@@ -3,8 +3,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// Version from git: versionCode = number of commits (grows with every commit, the same locally and in CI),
-// versionName = NAVI_VERSION (CI: the tag, e.g. 0.52) or 0.<count>.
+// Version from git: versionCode = number of commits (grows with every commit, the same locally and in CI) plus
+// [HISTORY], versionName = NAVI_VERSION (CI: the tag, e.g. 1.52) or 1.<count>.
+// HISTORY: this repository started fresh on 2026-11-28; builds of the earlier history reached versionCode 378, and
+// Android refuses to install a lower one over them.
+val HISTORY = 1000
 val commitCount: Int = try {
     providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }.standardOutput.asText.get().trim().toInt()
 } catch (e: Exception) { 1 }
@@ -17,8 +20,8 @@ android {
         applicationId = "ch.pburkhalter.navitv"
         minSdk = 31
         targetSdk = 34
-        versionCode = commitCount
-        versionName = System.getenv("NAVI_VERSION")?.removePrefix("v") ?: "0.$commitCount"
+        versionCode = HISTORY + commitCount
+        versionName = System.getenv("NAVI_VERSION")?.removePrefix("v") ?: "1.$commitCount"
     }
 
     buildTypes {

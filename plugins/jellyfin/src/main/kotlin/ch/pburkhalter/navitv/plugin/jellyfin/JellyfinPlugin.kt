@@ -1,0 +1,368 @@
+package ch.pburkhalter.navitv.plugin.jellyfin
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Process
+import android.util.Log
+import ch.pburkhalter.navitv.core.Field
+import ch.pburkhalter.navitv.core.Genre
+import ch.pburkhalter.navitv.core.MediaDetails
+import ch.pburkhalter.navitv.core.MediaFact
+import ch.pburkhalter.navitv.core.MediaItem
+import ch.pburkhalter.navitv.core.MediaKind
+import ch.pburkhalter.navitv.core.MediaLibrary
+import ch.pburkhalter.navitv.core.MediaPage
+import ch.pburkhalter.navitv.core.MediaQuery
+import ch.pburkhalter.navitv.core.MediaSegment
+import ch.pburkhalter.navitv.core.PhoneStep
+import ch.pburkhalter.navitv.core.PlayMethod
+import ch.pburkhalter.navitv.core.PlaybackDevice
+import ch.pburkhalter.navitv.core.PlaybackFallback
+import ch.pburkhalter.navitv.core.PlaybackReport
+import ch.pburkhalter.navitv.core.PlaybackSource
+import ch.pburkhalter.navitv.core.PluginHost
+import ch.pburkhalter.navitv.core.PluginStatus
+import ch.pburkhalter.navitv.core.Season
+import ch.pburkhalter.navitv.core.SetupFlow
+import ch.pburkhalter.navitv.core.net.LoginState
+import ch.pburkhalter.navitv.core.net.objects
+import ch.pburkhalter.navitv.core.t
+import ch.pburkhalter.navitv.core.net.Http
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+
+/**
+ * Jellyfin as media library (docs/plugins.md → Jellyfin). Login with Quick Connect; the whole library (pages, genres,
+ * details, seasons, episodes, favourites, played) and native playback in Navi's player (PlaybackInfo with a
+ * DeviceProfile of the box, session reports for resume points). [playIntent] hands over to a player app via deep link
+ * instead (default Moonfin: `moonfin://play?id=…` resumes at the saved position).
+ *
+ * Settings (`plugins.jellyfin`): url, userId (set by setup), deviceId (generated), playerPackage, playerScheme,
+ * hlsVideoCodecs (HLS video codecs, default "h264"), tokenInUrl (stream URLs keep the server's ApiKey, default false).
+ * Secret: `jellyfin.token`. A 401 makes [status] "expired" until Quick Connect stores a new token (or a call succeeds).
+ * Ids are checked before they go into a path (32 hex digits); anything else fails without a request.
+ */
+class JellyfinPlugin : MediaLibrary {
+    override val id = "jellyfin"
+    override val name = "Jellyfin"
+    override val description get() = t("jellyfin.description")
+    override val secretNames = listOf("token")
+    override val fields get() = listOf(Field("url", t("jellyfin.field.url"), hint = t("jellyfin.field.url_hint"), address = true))
+
+    private lateinit var host: PluginHost
+    private val s get() = host.settings(id)
+
+    /** The HTTP call (method, url, headers, body, timeout); tests answer with recorded responses. */
+    internal var transport: (String, String, Map<String, String>, ByteArray?, Int) -> Http.Response =
+        { method, url, headers, body, timeout -> Http.request(method, url, headers, body, timeoutMs = timeout) }
+
+    /** No default address (2026-11-27): the household enters its own on the phone page; a stored one stays. */
+    override fun init(host: PluginHost) {
+        this.host = host
+    }
+
+    private val base get() = s.optString("url").trimEnd('/')
+    private val token get() = host.secret("$id.token")
+    private val userId get() = s.optString("userId")
+    private val api get() = JfApi(userId)
+    /** The token the server refused. */
+    private val login = LoginState()
+
+    override fun status() = when {
+        base.isEmpty() -> PluginStatus(false, t("jellyfin.status.no_address"), t("plugin.short.not_set_up"))
+        token.isEmpty() || userId.isEmpty() -> PluginStatus(false, t("jellyfin.status.not_connected"), t("plugin.short.not_connected"))
+        login.refused(token) -> PluginStatus(false, t("jellyfin.status.login_expired"), t("plugin.short.login_expired"))
+        else -> PluginStatus(true, t("jellyfin.status.connected", base))
+    }
+
+    /** Logged in: every Jellyfin server answers PlaybackInfo (the profile decides per file). */
+    override val canStream get() = status().ready
+
+    /** Made once; parallel first requests (genres, details) must not each make their own. */
+    private fun deviceId(): String = s.optString("deviceId").ifEmpty {
+        var made = ""
+        host.editSettings(id) { st ->
+            made = st.optString("deviceId").ifEmpty { UUID.randomUUID().toString().replace("-", "").also { st.put("deviceId", it) } }
+        }
+        made
+    }
+
+    private fun auth(withToken: Boolean = true): Map<String, String> {
+        val t = if (withToken) token else ""
+        // Device name as Jellyfin lists it (a fixed identifier, not UI text).
+        return mapOf(
+            "Authorization" to "MediaBrowser Client=\"Navi\", Device=\"TV-Box\", DeviceId=\"${deviceId()}\", Version=\"1\"" +
+                if (t.isNotEmpty()) ", Token=\"$t\"" else "",
+        )
+    }
+
+    // ---- HTTP (errors name the call and the status, never the URL: it may carry ids, never the token) ----
+
+    private fun call(method: String, path: String, body: JSONObject? = null, timeoutMs: Int = 8000, what: String = "Jellyfin"): Http.Response =
+        login.watch(token) { Http.requireOk(transport(method, base + path, auth(), body?.toString()?.toByteArray(), timeoutMs), what) }
+
+    private fun json(path: String): JSONObject = call("GET", path).json()
+
+    private fun items(path: String): List<JfItem> = JfParse.items(call("GET", path).text(), base)
+
+    /** Own threads (not [ch.pburkhalter.navitv.core.Bg.io]: the caller runs there and waits for them). */
+    private val pool = Executors.newCachedThreadPool { r ->
+        Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "navi-jellyfin").apply { isDaemon = true }
+    }
+
+    /** Runs [block] next to the caller's own request (details, genres, playback need two or three). */
+    private fun <T> async(block: () -> T): Future<T> = pool.submit(Callable(block))
+
+    private fun <T> Future<T>.await(): T = try { get() } catch (e: ExecutionException) { throw e.cause ?: e }
+
+    // ---- continue watching, search (Für dich, Start's live card) ----
+
+    /** One request (Start's live card asks this while Start is visible). */
+    override fun continueWatching(limit: Int): List<MediaItem> = items(api.resume(limit))
+
+    override fun search(query: String, limit: Int): List<MediaItem> = items(api.search(query, limit))
+
+    // ---- the full library ----
+
+    override fun items(query: MediaQuery): MediaPage {
+        val page = if (!query.resumable || query.kind != MediaKind.SERIES) JfParse.page(json(api.items(query)), base) else {
+            // "Angefangen" for series: Jellyfin's IsResumable looks at an item's own position, which a series never has.
+            // The series being watched are those with a next episode (Next Up); the other filters, the sort and the
+            // paging run on that set on the server.
+            val ids = items(api.watchingSeries()).mapNotNullTo(LinkedHashSet()) { it.seriesId }
+            if (ids.isEmpty()) MediaPage(emptyList(), 0) else JfParse.page(json(api.items(query, ids.toList())), base)
+        }
+        return if (MediaFact.LAST_PLAYED in query.facts) withSeriesPlayed(page) else page
+    }
+
+    /**
+     * The series of [page] with the date their episodes were last played (a series' own user data has none), from the
+     * episodes played last (one request); a series none of them belongs to keeps none (not watched for a long time).
+     * A nicety: when it fails, the page comes without these dates.
+     */
+    private fun withSeriesPlayed(page: MediaPage): MediaPage {
+        if (page.items.none { it.kind == MediaKind.SERIES && it.lastPlayedAt == 0L }) return page
+        val latest = HashMap<String, Long>()
+        try {
+            for (e in items(api.playedEpisodes())) if (e.lastPlayedAt > 0L) e.seriesId?.let { latest.merge(it, e.lastPlayedAt, ::maxOf) }
+        } catch (e: Exception) { Log.w(TAG, "series last played: ${e.message}"); return page }
+        return MediaPage(page.items.map { i ->
+            latest[i.id]?.takeIf { i.kind == MediaKind.SERIES && i.lastPlayedAt == 0L }?.let { Played(i, it) } ?: i
+        }, page.total)
+    }
+
+    /** A series with its episodes' last played date. */
+    private class Played(item: MediaItem, override val lastPlayedAt: Long) : MediaItem by item
+
+    /**
+     * The years of release per library of [kind] (12.4's filters answer no years without a library), side by side when
+     * there are several, merged; a server without such a library is asked as a whole. One request more than the
+     * filters themselves: the libraries (the app's MediaRepo keeps the years per kind).
+     */
+    override fun years(kind: MediaKind): List<Int> {
+        val libraries = JfParse.libraries(json(api.views()), JfApi.collectionTypes(kind))
+        if (libraries.isEmpty()) return JfParse.years(json(api.filters(kind)))
+        val answers = libraries.drop(1).map { id -> async { json(api.filters(kind, id)) } }
+        val first = json(api.filters(kind, libraries[0]))
+        return JfParse.years(first, *answers.map { it.await() }.toTypedArray())
+    }
+
+    /**
+     * Two requests side by side: the genres, and the best rated items with a backdrop as their pictures. The pictures
+     * are a nicety: when they fail, the genres come without them (like [details] without `similar`).
+     */
+    override fun genres(kind: MediaKind): List<Genre> {
+        val sample = async { json(api.genreSample(kind)) }
+        val genres = json(api.genres(kind))
+        val pictures = try { sample.await() } catch (e: Exception) { Log.w(TAG, "genre pictures: ${e.message}"); JSONObject() }
+        return JfParse.genres(genres, pictures, base, GENRE_IMAGE_WIDTH)
+    }
+
+    /** The item and its similar ones side by side; a series' seasons follow (its type is known only then). */
+    override fun details(id: String): MediaDetails? {
+        checkId(id)
+        val similar = async { items(api.similar(id)) }
+        val o = json(api.item(id)).optJSONArray("Items")?.objects()?.firstOrNull() ?: return null
+        val type = o.optString("Type")
+        val seasons = if (type == "Series") seasons(id) else emptyList()
+        val like = if (type == "Movie" || type == "Series" || type == "BoxSet") {
+            try { similar.await() } catch (e: Exception) { Log.w(TAG, "similar: ${e.message}"); emptyList() }
+        } else emptyList()
+        return JfParse.details(o, like, seasons, base)
+    }
+
+    override fun seasons(seriesId: String): List<Season> = JfParse.seasons(json(api.seasons(checkId(seriesId))), seriesId)
+
+    override fun episodes(seriesId: String, seasonId: String?): List<MediaItem> =
+        items(api.episodes(checkId(seriesId), seasonId?.let(::checkId)))
+
+    override fun nextUp(seriesId: String): MediaItem? = items(api.nextUp(checkId(seriesId))).firstOrNull()
+
+    override fun setFavorite(id: String, favorite: Boolean) {
+        call(if (favorite) "POST" else "DELETE", api.favorite(checkId(id)), if (favorite) JSONObject() else null)
+    }
+
+    // ---- native playback ----
+
+    /**
+     * The item (title, resume point, series), its skip segments and PlaybackInfo side by side, then for an episode the
+     * next one (a second PlaybackInfo only to avoid a burn-in, see [JfPlayback.textAlternative]). Resuming
+     * ([startMs] < 0) needs the item's saved position before PlaybackInfo; a known start does not wait for it. Null
+     * when the item is unknown or the server offers no stream for this box (→ [playIntent]). Conventions for the
+     * player: [JfPlayback.source]. [fallback] after a stream that did not play: [JfPlayback.playbackInfoBody].
+     */
+    override fun playback(
+        itemId: String, device: PlaybackDevice, startMs: Long, audioIndex: Int?, subtitleIndex: Int?, fallback: PlaybackFallback,
+    ): PlaybackSource? {
+        checkId(itemId)
+        val segments = async { segments(itemId) }
+        // The chapters come with the item (the player's Kapitel); PlaybackInfo's media source has none.
+        val lookup = async { items(api.item(itemId, fields = "Chapters")).firstOrNull() }
+        val resumed = if (startMs >= 0) null else lookup.await() ?: return null
+        val start = resumed?.let { it.positionTicks / TICKS_PER_MS } ?: startMs
+        // The next episode as soon as the item tells the series; its failure only costs the "next" button.
+        val next = async {
+            try { lookup.await()?.takeIf { it.type == "Episode" }?.let { it.seriesId?.let { sid -> nextEpisode(sid, itemId) } } }
+            catch (e: Exception) { null }
+        }
+        val hls = s.optString("hlsVideoCodecs").split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            .ifEmpty { JfPlayback.HLS_VIDEO_DEFAULT }
+        val profile = JfPlayback.deviceProfile(device, hls)
+        fun info(sub: Int?) = call("POST", api.playbackInfo(itemId),
+            JfPlayback.playbackInfoBody(userId, device, profile, start * TICKS_PER_MS, audioIndex, sub, fallback),
+            timeoutMs = 20_000, what = "PlaybackInfo").json()
+        var sub = subtitleIndex
+        var info = info(sub)
+        // The person chose nothing and the server's default is a picture subtitle (burnt in = the video encoded): its
+        // text twin (same language, same "forced") shows the same without a transcode.
+        if (sub == null) JfPlayback.textAlternative(info)?.let { alt -> sub = alt; info = info(alt) }
+        val item = resumed ?: lookup.await() ?: return null
+        val src = JfPlayback.source(
+            info, item, base, deviceId(), auth(), start, audioIndex, sub,
+            segments = segments.await(), next = next.await(), tokenInUrl = s.optBoolean("tokenInUrl"), deviceHdr = device.hdr,
+            fallback = fallback,
+        )
+        if (src == null) {
+            Log.i(TAG, "no stream for this device: ${info.optString("ErrorCode", "no media source")} (fallback $fallback)")
+        } else if (src.method != PlayMethod.DIRECT_PLAY || fallback != PlaybackFallback.NONE) {
+            // Why the server streams it (the box's logcat tells a fallback's outcome); the reasons name no title.
+            val reasons = JfPlayback.transcodeReasons(src.url).joinToString(",").ifEmpty { "none" }
+            Log.i(TAG, "stream ${src.method} (fallback $fallback), reasons $reasons")
+        }
+        return src
+    }
+
+    /** Skip segments (Intro Skipper and the like); none when the server has none for the item. */
+    private fun segments(itemId: String): List<MediaSegment> = try {
+        val r = transport("GET", base + api.segments(itemId), auth(), null, 8000)
+        if (r.ok) JfParse.segments(r.json()) else emptyList()
+    } catch (e: Exception) { Log.w(TAG, "segments: ${e.message}"); emptyList() }
+
+    private fun nextEpisode(seriesId: String, episodeId: String): MediaItem? = try {
+        items(api.nextEpisode(seriesId, episodeId)).dropWhile { it.id != episodeId }.getOrNull(1)
+    } catch (e: Exception) { Log.w(TAG, "next episode: ${e.message}"); null }
+
+    /** Start, progress (every 10 s, pause, resume) and stop: resume points and "played" for every Jellyfin app. */
+    override fun report(report: PlaybackReport) {
+        val (path, body) = JfPlayback.report(report)
+        try { call("POST", path, body, what = "Report") } catch (e: Exception) { Log.w(TAG, "report ${report.event}: ${e.message}") }
+    }
+
+    // ---- an external player app ----
+
+    override fun playIntent(itemId: String, autoPlay: Boolean): Intent {
+        val scheme = s.optString("playerScheme", "moonfin")
+        val pkg = s.optString("playerPackage", "org.moonfin.androidtv")
+        return Intent(Intent.ACTION_VIEW, Uri.parse("$scheme://${if (autoPlay) "play" else "item"}?id=${Uri.encode(itemId)}"))
+            .setPackage(pkg)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    /**
+     * Quick Connect: show a code, wait until it is approved in another Jellyfin client, store the token. Already
+     * connected: the account and two choices, „Neu verbinden“ (sign out, then Quick Connect at once: another account)
+     * and „Abmelden“.
+     */
+    override fun setup() = SetupFlow { ui ->
+        if (status().ready) {
+            val who = try { if (ID.matches(userId)) json("/Users/$userId").optString("Name") else "" } catch (e: Exception) { "" }
+            val title = if (who.isEmpty()) t("jellyfin.setup.already") else t("jellyfin.quick_connect.done", who)
+            ui.show(title, null, t("jellyfin.setup.already_hint"))
+            when (ui.choose(title, listOf(t("jellyfin.setup.reconnect"), t("jellyfin.setup.sign_out")))) {
+                0 -> signOut()
+                1 -> { signOut(); ui.show(t("jellyfin.setup.signed_out"), null, t("jellyfin.setup.signed_out_hint")); return@SetupFlow }
+                else -> return@SetupFlow
+            }
+        }
+        if (base.isEmpty()) {
+            ui.show(t("jellyfin.setup.no_address"), null, t("jellyfin.setup.no_address_hint"))
+            return@SetupFlow
+        }
+        ui.show(t("jellyfin.quick_connect.requesting"))
+        val init = Http.requireOk(transport("POST", "$base/QuickConnect/Initiate", auth(false), ByteArray(0), 8000), "Quick Connect").json()
+        val code = init.getString("Code")
+        val secret = init.getString("Secret")
+        ui.show(t("jellyfin.quick_connect.waiting"), code, t("jellyfin.quick_connect.hint"))
+        val until = System.currentTimeMillis() + 5 * 60_000
+        while (!ui.cancelled && System.currentTimeMillis() < until) {
+            Thread.sleep(2000)
+            val st = transport("GET", "$base/QuickConnect/Connect?secret=" + URLEncoder.encode(secret, "UTF-8"), auth(false), null, 8000)
+            if (st.ok && st.json().optBoolean("Authenticated")) {
+                val body = JSONObject().put("Secret", secret).toString().toByteArray()
+                val r = Http.requireOk(transport("POST", "$base/Users/AuthenticateWithQuickConnect", auth(false), body, 8000), "Login").json()
+                val tok = r.getString("AccessToken")
+                val user = r.getJSONObject("User")
+                val uid = user.getString("Id")
+                // The user first, then the token: status() is ready only once both belong to this login.
+                host.editSettings(id) { it.put("userId", uid) }
+                host.setSecret("$id.token", tok)
+                login.succeeded()
+                ui.show(t("jellyfin.quick_connect.done", user.optString("Name")), "✓")
+                return@SetupFlow
+            }
+        }
+        if (!ui.cancelled) ui.show(t("jellyfin.quick_connect.expired"), null, t("jellyfin.quick_connect.expired_hint"))
+    }
+
+    /**
+     * Signs out: the server forgets this device's token (`/Sessions/Logout`, best effort), the box forgets the token
+     * and the user; the status reads not connected until Quick Connect connects an account again.
+     */
+    private fun signOut() {
+        if (token.isNotEmpty() && base.isNotEmpty()) {
+            try { transport("POST", "$base/Sessions/Logout", auth(), ByteArray(0), 5000) } catch (e: Exception) { Log.w(TAG, "logout: ${e.message}") }
+        }
+        host.setSecret("$id.token", null)
+        host.editSettings(id) { it.remove("userId") }
+    }
+
+    /** The phone page: the address, and while connected the account with „Abmelden“ (Quick Connect runs on the TV). */
+    override fun phoneSteps(): List<PhoneStep> = super.phoneSteps() +
+        if (status().ready) listOf(PhoneStep.Done(t("jellyfin.status.connected", base)), PhoneStep.Action(SIGN_OUT, t("jellyfin.phone.sign_out")))
+        else listOf(PhoneStep.Text(t("jellyfin.phone.connect_on_tv")))
+
+    override fun phoneInput(key: String, value: String): String? {
+        if (key == SIGN_OUT) signOut()
+        return null
+    }
+
+    /** [id] when it is a Jellyfin id (32 hex digits, a GUID without dashes); else nothing is asked. */
+    private fun checkId(id: String): String {
+        require(ID.matches(id)) { "Jellyfin: not an item id" }
+        return id
+    }
+
+    private companion object {
+        const val TAG = "NaviJellyfin"
+        /** The phone page's action that signs out. */
+        const val SIGN_OUT = "sign_out"
+        val ID = Regex("^[0-9a-f]{32}$")
+        /** Genre cards are a fifth of the 1696 px content row; twice that stays sharp. */
+        const val GENRE_IMAGE_WIDTH = 640
+    }
+}

@@ -1,0 +1,211 @@
+package ch.pburkhalter.navitv.data
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.graphics.Rect
+import android.util.Log
+import ch.pburkhalter.navitv.core.Bg
+import android.util.LruCache
+import ch.pburkhalter.navitv.core.net.Http
+import java.nio.ByteBuffer
+import java.util.concurrent.LinkedBlockingDeque
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import kotlin.math.ceil
+import kotlin.math.max
+
+/**
+ * Remote images (Jellyfin art, channel logos): fetched on a worker thread (http(s), content:// from another app's
+ * provider, e.g. the Swisscom TV library's logo files, or `asset:<path>` from Navi's own assets), decoded straight to
+ * the display size with a centre crop, into
+ * HARDWARE bitmaps (GPU memory only). Opaque art may decode as RGB_565 (low-RAM policy) to halve the memory.
+ *
+ * Own two threads, newest request first: the pictures of the page on screen never wait behind older or prefetched
+ * ones, nor behind slow plugin calls on [Bg.io]. Downloaded bytes are kept on disk ([DiskCache], [DISK_BYTES]).
+ */
+object Images {
+    private const val TAG = "NaviImages"
+    private const val MAX_BYTES = 24 * 1024 * 1024
+    private const val DISK_BYTES = 40L * 1024 * 1024
+    /** The largest picture downloaded (a 4K backdrop JPEG is ≈ 2 MB); a bigger answer fails while it is read. */
+    private const val DOWNLOAD_BYTES = 12L * 1024 * 1024
+    @Volatile private var app: Context? = null
+    @Volatile private var contentLogged = false
+
+    /** Needed for asset: and content:// images and the disk cache (call once, e.g. in the activity's onCreate). */
+    fun init(ctx: Context) { app = ctx.applicationContext }
+
+    @Volatile private var disk: DiskCache? = null
+
+    private fun disk(ctx: Context): DiskCache = disk ?: synchronized(this) {
+        disk ?: DiskCache(java.io.File(ctx.applicationContext.cacheDir, "img"), DISK_BYTES).also { disk = it }
+    }
+
+    /** Last in, first out: the newest request (the page on screen) is decoded next. */
+    private class Lifo : LinkedBlockingDeque<Runnable>() {
+        override fun offer(e: Runnable): Boolean = offerFirst(e)
+    }
+
+    private val loader = ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS, Lifo()) { r ->
+        Thread({
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            r.run()
+        }, "navi-img")
+    }.apply { allowCoreThreadTimeOut(true) }
+
+    private val cache = object : LruCache<String, Bitmap>(MAX_BYTES) {
+        override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+    }
+    /** A [load] that is still waiting; [cancel] drops it (a recycled cell shows another item now). Main thread. */
+    class Request internal constructor(internal val key: String, internal val cb: (Bitmap?) -> Unit) {
+        fun cancel() = Images.cancel(this)
+    }
+
+    /** One fetch and the requests waiting for it; [cancelled] when none is left (the fetch is skipped). */
+    private class Job(val url: String, val w: Int, val h: Int, val fit: Boolean) {
+        val waiters = ArrayList<Request>(2)
+        @Volatile var cancelled = false
+    }
+
+    private val pending = HashMap<String, Job>()
+
+    /**
+     * Loads [url] cropped to exactly [w]x[h] px, or with [fit] scaled to fit inside w x h keeping transparency (logos).
+     * [cb] runs on the main thread (immediately when cached: then the result is null). The returned request can be
+     * cancelled; a fetch nobody waits for any more is not made (fast scrolling queues no pictures that scrolled away).
+     */
+    fun load(url: String, w: Int, h: Int, fit: Boolean = false, cb: (Bitmap?) -> Unit): Request? {
+        val key = "$url|$w|$h|$fit"
+        cache.get(key)?.let { cb(it); return null }
+        val r = Request(key, cb)
+        pending[key]?.let { it.waiters += r; it.cancelled = false; return r }
+        val job = Job(url, w, h, fit)
+        job.waiters += r
+        pending[key] = job
+        run(key, job)
+        return r
+    }
+
+    private fun run(key: String, job: Job) {
+        loader.execute {
+            if (job.cancelled) {
+                // Nobody waits any more: not fetched. Someone who asked meanwhile gets it fetched after all.
+                Bg.main.post {
+                    if (pending[key] !== job) return@post
+                    if (job.waiters.isEmpty()) pending.remove(key) else { job.cancelled = false; run(key, job) }
+                }
+                return@execute
+            }
+            val bmp = try { fetch(job.url, job.w, job.h, job.fit) } catch (e: Exception) { Log.d(TAG, "load failed: ${e.message}"); null }
+            Bg.main.post {
+                if (bmp != null) cache.put(key, bmp)
+                if (pending[key] === job) pending.remove(key)
+                job.waiters.toList().forEach { it.cb(bmp) }
+            }
+        }
+    }
+
+    private fun cancel(r: Request) {
+        val job = pending[r.key] ?: return
+        job.waiters.remove(r)
+        if (job.waiters.isEmpty()) job.cancelled = true
+    }
+
+
+    fun trim() = cache.trimToSize(MAX_BYTES / 4)
+
+    /** Prefix of an image shipped in Navi's assets, e.g. `asset:sources/ps5_card.jpg`. */
+    const val ASSET = "asset:"
+
+    /**
+     * Prefix of a picture in Navi's own files, e.g. `file:/data/…/weather/day-clear.jpg#<stamp>`: what follows `#` is no
+     * part of the path, only of the address (a replaced file gets a new stamp, so it is decoded anew, not taken from the
+     * cache).
+     */
+    const val FILE = "file:"
+
+    /**
+     * Prefix of a picture the design names (`art:lake`, `art:tile/3`: the demo data names its pictures so, content/ knows
+     * no design); [art] says which asset that is.
+     */
+    const val ART = "art:"
+    /** After [ART]: the i-th picture of the design's card cycle (`art:tile/3`). */
+    const val ART_TILE = "tile/"
+
+    /** The asset path an `art:` name stands for (set by [ch.pburkhalter.navitv.theme.Theme.get]; any thread), or null. */
+    @Volatile var art: (String) -> String? = { null }
+
+    fun clear() = cache.evictAll()
+
+    /** Bytes of decoded pictures the cache holds (for the trim log). */
+    val cachedBytes: Int get() = cache.size()
+
+    /**
+     * The bytes of an http(s) picture: from the disk cache, else downloaded (and kept). Null when the server has none.
+     * Blocking, worker threads only.
+     */
+    internal fun bytes(ctx: Context, url: String): ByteArray? {
+        val cache = disk(ctx)
+        cache.get(url)?.let { return it }
+        val r = Http.get(url, timeoutMs = 8000, maxBytes = DOWNLOAD_BYTES)
+        if (!r.ok || r.body.isEmpty()) return null
+        cache.put(url, r.body)
+        return r.body
+    }
+
+    /**
+     * What to decode for [url]: `asset:<path>`, `art:<name>` ([art]), `file:<path>`, content:// or http(s) (through [bytes]: the disk
+     * cache). The one resolver of picture addresses (pages, the player's poster, the item backgrounds). Blocking,
+     * worker threads only.
+     */
+    internal fun source(ctx: Context, url: String): ImageDecoder.Source? = when {
+        // Asset images (console art, demo content) are small: read them whole, then decode like any other.
+        url.startsWith(ASSET) -> ImageDecoder.createSource(ByteBuffer.wrap(ctx.assets.open(url.removePrefix(ASSET)).use { it.readBytes() }))
+        url.startsWith(ART) -> art(url.removePrefix(ART))?.let { source(ctx, ASSET + it) }
+        url.startsWith(FILE) -> ImageDecoder.createSource(java.io.File(url.removePrefix(FILE).substringBefore('#')))
+        url.startsWith("content://") -> ImageDecoder.createSource(ctx.contentResolver, Uri.parse(url))
+        else -> bytes(ctx, url)?.let { ImageDecoder.createSource(ByteBuffer.wrap(it)) }
+    }
+
+    /**
+     * [url] decoded and cropped to [w] x [h] px like [load], but not kept in the memory cache (the player's poster: a
+     * large picture that is gone a few seconds later). Blocking, worker threads only.
+     */
+    internal fun decodeUncached(ctx: Context, url: String, w: Int, h: Int): Bitmap? = source(ctx, url)?.let { decode(it, w, h, fit = false) }
+
+    private fun fetch(url: String, w: Int, h: Int, fit: Boolean): Bitmap? {
+        val content = url.startsWith("content://")
+        val src = source(app ?: return null, url) ?: return null
+        val bmp = try { decode(src, w, h, fit) } catch (e: Exception) {
+            if (content) Log.w(TAG, "content image ${Uri.parse(url).authority}: ${e.javaClass.simpleName} ${e.message}")
+            throw e
+        }
+        if (content && !contentLogged) {
+            contentLogged = true
+            Log.i(TAG, "content image ok: ${Uri.parse(url).authority} → ${bmp.width}x${bmp.height}")
+        }
+        return bmp
+    }
+
+    private fun decode(src: ImageDecoder.Source, w: Int, h: Int, fit: Boolean): Bitmap =
+        ImageDecoder.decodeBitmap(src) { dec, info, _ ->
+            dec.allocator = ImageDecoder.ALLOCATOR_HARDWARE
+            dec.memorySizePolicy = ImageDecoder.MEMORY_POLICY_LOW_RAM
+            val iw = info.size.width
+            val ih = info.size.height
+            if (fit) {
+                val f = minOf(1f, minOf(w / iw.toFloat(), h / ih.toFloat()))
+                dec.setTargetSize(maxOf(1, (iw * f).toInt()), maxOf(1, (ih * f).toInt()))
+                return@decodeBitmap
+            }
+            val s = max(w / iw.toFloat(), h / ih.toFloat())
+            val tw = max(w, ceil(iw * s).toInt())
+            val th = max(h, ceil(ih * s).toInt())
+            dec.setTargetSize(tw, th)
+            val x = (tw - w) / 2
+            val y = (th - h) / 2
+            dec.crop = Rect(x, y, x + w, y + h)
+        }
+}

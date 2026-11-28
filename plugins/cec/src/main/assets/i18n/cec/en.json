@@ -1,0 +1,14 @@
+{
+  "cec.description": "Switches the TV to the TV box over HDMI-CEC",
+  "cec.status.ready": "Ready",
+  "cec.status.no_shell": "Box permission missing",
+  "cec.source.box": "TV box",
+  "cec.error.unknown_source": "Unknown source {0}",
+  "cec.error.no_shell": "Box permission missing (Settings → General → Start assistant)",
+  "cec.setup.title": "Box permission",
+  "cec.setup.hint": "Android will ask “Allow debugging?” in a moment. Please tick “Always allow” and choose “Allow”.",
+  "cec.setup.allowed": "Allowed.",
+  "cec.setup.denied": "Not allowed.",
+  "cec.setup.allowed_hint": "Navi can now switch the TV to the TV box over HDMI-CEC.",
+  "cec.setup.denied_hint": "Please try again."
+}

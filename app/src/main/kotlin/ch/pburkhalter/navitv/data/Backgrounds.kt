@@ -1,0 +1,150 @@
+package ch.pburkhalter.navitv.data
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.util.Log
+import ch.pburkhalter.navitv.core.Bg
+import ch.pburkhalter.navitv.theme.Theme
+import ch.pburkhalter.navitv.theme.ThemeArt
+
+/**
+ * The pages' backgrounds ([ThemeArt]: the design's gradient with the page's art at 24 %), baked on a worker into
+ * HARDWARE bitmaps (GPU memory only) at two thirds of the screen (an item's picture at half: soft art looks the same and
+ * costs less than half the memory). The dark gradient behind the subpages also gets a 1/8-size blurred copy for their
+ * glass. A few baked backgrounds are kept for page switches.
+ */
+object Backgrounds {
+    /** The bakes of local art: one thread, ended after a minute without work. */
+    private val baker = java.util.concurrent.ThreadPoolExecutor(1, 1, 60, java.util.concurrent.TimeUnit.SECONDS,
+        java.util.concurrent.LinkedBlockingQueue()) { r -> Thread(r, "navi-bake") }.apply { allowCoreThreadTimeOut(true) }
+
+    const val TAG = "NaviBg"
+
+    class Loaded(val key: String, val full: Bitmap, val blurred: Bitmap)
+
+    private val cache = LinkedHashMap<String, Loaded>(4, 0.75f, true)
+    /** Backgrounds of an item's own picture (a hero, details, an album, what plays): a few, apart from the pages'. */
+    private val items = LinkedHashMap<String, Loaded>(4, 0.75f, true)
+
+    /**
+     * Keeps the pages' backgrounds (≈ 3.7 MB of GPU memory each), so a page switch never bakes again. Evicted ones are
+     * recycled at once when nothing shows them: HARDWARE bitmaps free their GPU memory only on recycle() or after a GC,
+     * and the small Java heap rarely triggers one — before this, decoded backgrounds piled up to ~85 MB of GPU memory
+     * after a few page rounds. Item backgrounds change with every hero or track: they have their own [ITEM_MAX] entries,
+     * so they never push a page's art (Start's) out.
+     */
+    private fun remember(l: Loaded, item: Boolean) {
+        val map = if (item) items else cache
+        // The same key baked twice (should not happen with [loading]): the older one is freed, not leaked.
+        map.put(l.key, l)?.takeIf { it.full !== l.full }?.let { release(it) }
+        val max = if (map === items) ITEM_MAX else MAX
+        while (map.size > max) {
+            val victim = map.keys.firstOrNull { it != l.key } ?: break
+            map.remove(victim)?.let { release(it) }
+        }
+    }
+
+    private const val MAX = 5
+    private const val ITEM_MAX = 2
+
+    /** The blurred copy of a background no glass samples (the design's pages): one shared pixel, never recycled. */
+    private val NO_BLUR: Bitmap by lazy { Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888) }
+
+    /** Asks the UI whether a bitmap is still drawn (on screen, fading out, or the blurred copy glass samples). */
+    var inUse: (Bitmap) -> Boolean = { false }
+
+    private fun release(l: Loaded) {
+        // A crossfade may still draw it: retry after the longest fade.
+        Bg.main.postDelayed({
+            if (cache.values.any { it.full === l.full } || items.values.any { it.full === l.full }) return@postDelayed // decoded again meanwhile
+            if (inUse(l.full)) { release(l); return@postDelayed } // still on screen: try again later
+            l.full.recycle()
+            if (l.blurred !== NO_BLUR && !inUse(l.blurred)) l.blurred.recycle()
+        }, 3500)
+    }
+
+    /** How many decoded backgrounds are kept (page art and item pictures; for the trim log). */
+    val cachedCount: Int get() = cache.size + items.size
+
+    /** An already decoded image, or null. */
+    fun cached(key: String): Loaded? = cache[key] ?: items[key]
+
+    /** Memory pressure or Navi hidden: keep only [keep] (the image on screen, Start's). */
+    fun trim(keep: Collection<String>) {
+        for (map in listOf(cache, items)) map.keys.filter { it !in keep }.toList().forEach { k -> map.remove(k)?.let { release(it) } }
+    }
+
+    /** Keys being baked and who waits for them (one bake per key, however often it is asked meanwhile). */
+    private val loading = HashMap<String, MutableList<(Loaded) -> Unit>>()
+
+    /** Shows [key] ([cb] on the main thread, at once when baked already). */
+    fun load(ctx: Context, key: String, screenW: Int, screenH: Int, cb: (Loaded) -> Unit) {
+        cached(key)?.let { cb(it); return }
+        loading[key]?.let { it += cb; return }
+        loading[key] = mutableListOf(cb)
+        val app = ctx.applicationContext
+        val item = ThemeArt.isItem(key)
+        val blur = ThemeArt.needsBlur(key)
+        val w = if (item) screenW / 2 else screenW * 2 / 3
+        val h = if (item) screenH / 2 else screenH * 2 / 3
+        // Local work (the art from the assets, the gradient) on its own thread, never behind the network on [Bg.io]
+        // (back from another app, every page but Start bakes again while the pages ask their services); an item's own
+        // picture may have to be fetched, so it goes to the network's threads.
+        (if (key.substringAfter(ThemeArt.DARK_ART).startsWith(ThemeArt.IMG)) Bg.io else baker).execute {
+            try {
+                val t0 = System.nanoTime()
+                val sw = ThemeArt.bake(app, Theme.get(app), key, w, h)
+                val small = if (blur) Bitmap.createScaledBitmap(sw, maxOf(1, w / 8), maxOf(1, h / 8), true) else null
+                val full = sw.copy(Bitmap.Config.HARDWARE, false) ?: sw
+                if (full !== sw) sw.recycle()
+                val blurred = small?.let { s -> s.copy(Bitmap.Config.ARGB_8888, true).also { s.recycle(); boxBlur(it, 4, 3) } } ?: NO_BLUR
+                Log.i(TAG, "bg $key ${(System.nanoTime() - t0) / 1_000_000} ms")
+                Bg.main.post {
+                    val l = Loaded(key, full, blurred)
+                    remember(l, item)
+                    loading.remove(key)?.forEach { it(l) }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "bg $key failed", e)
+                Bg.main.post { loading.remove(key) }
+            }
+        }
+    }
+
+    /** Separable box blur, [passes] times (≈ Gaussian). Runs once on a 240x135 image. */
+    private fun boxBlur(b: Bitmap, r: Int, passes: Int) {
+        val w = b.width
+        val h = b.height
+        val src = IntArray(w * h)
+        val tmp = IntArray(w * h)
+        b.getPixels(src, 0, w, 0, 0, w, h)
+        repeat(passes) {
+            blurLine(src, tmp, w, h, r, true)
+            blurLine(tmp, src, w, h, r, false)
+        }
+        b.setPixels(src, 0, w, 0, 0, w, h)
+    }
+
+    private fun blurLine(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int, horizontal: Boolean) {
+        val outer = if (horizontal) h else w
+        val inner = if (horizontal) w else h
+        val div = 2 * r + 1
+        for (o in 0 until outer) {
+            var sr = 0; var sg = 0; var sb = 0
+            fun px(i: Int): Int {
+                val c = i.coerceIn(0, inner - 1)
+                return if (horizontal) src[o * w + c] else src[c * w + o]
+            }
+            for (i in -r..r) { val p = px(i); sr += (p shr 16) and 255; sg += (p shr 8) and 255; sb += p and 255 }
+            for (i in 0 until inner) {
+                val out = (0xFF shl 24) or ((sr / div) shl 16) or ((sg / div) shl 8) or (sb / div)
+                if (horizontal) dst[o * w + i] = out else dst[i * w + o] = out
+                val pa = px(i + r + 1)
+                val pr = px(i - r)
+                sr += ((pa shr 16) and 255) - ((pr shr 16) and 255)
+                sg += ((pa shr 8) and 255) - ((pr shr 8) and 255)
+                sb += (pa and 255) - (pr and 255)
+            }
+        }
+    }
+}

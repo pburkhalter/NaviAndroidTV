@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only texts Android shows itself (system settings); the UI texts live in assets/i18n (see core/I18n.kt). -->
+<resources>
+    <string name="app_name" translatable="false">Navi</string>
+    <string name="key_service_label">Navi Menu key</string>
+    <string name="key_service_description">Menu key of the remote: a short press opens Navi, a long press opens Live TV.</string>
+</resources>

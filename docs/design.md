@@ -1,0 +1,646 @@
+# Navi's design
+
+Navi has one design, from Navi's design repo (not public; `tools/design_sync.py` imports it, by default from
+`~/Development/Navi/Design`, read-only for us):
+`design-system/DESIGN.md`, `tokens.json`, `pages.json`, `navigation.json`, the renderer `design-system/render.py` (the
+exact geometry — read it, do not guess from the PNGs) and the PNGs in `renders/png/`. Numbers like (06) are the
+design's view numbers; „renderings“ are variants the owner approved later in the design repo. Destinations, Start's
+entries and keys: `docs/navigation.md`; plugins: `docs/plugins.md`; the control API: `docs/api.md`.
+
+The design's rules: 112 px side margin, 1696 px content width, five equal cards per row with 24 px gaps, one primary
+action per view (a light filled pill, 64 px), secondary pills transparent, the focus around exactly the element OK
+would activate, media cards 16:10 with rounded corners, a darkening gradient and the title, „‹ Zurück“ top left, the
+tools top right (search, settings, profile, divider, clock), page title and subtitle on one left axis, tabs top right,
+full-screen views (player, HDMI) without the library's navigation.
+
+Config keys from before (`ui.theme`, `ui.themeTokens`, `ui.nav`, `background`, `watch.liveView`) are ignored when a
+config still has them; `ui.startStyle` `pills` and `tiles` read as `design`.
+
+## Layers
+
+```
+plugins/*            services (Jellyfin, Spotify, Home Assistant, Samsung TV, PSN …) behind :core capabilities
+:core                capability interfaces + UI-free models (Plugin.kt, Media.kt, Library.kt): the plugin contract only
+app/plugins/         PluginRegistry (the only place naming plugins; per capability, demo stand-ins with `ui.demo`)
+app/content/         repositories: MediaRepo, MusicRepo, HomeRepo, GamesRepo, LiveTvRepo, SearchRepo on one AsyncCache;
+                     AreaStatus (status views), HomeBoard, HomeFavorites, HomeText, the Demo* stand-ins. UI-free: the
+                     pages get data, never a plugin (a music service is a MusicSource)
+app/summary/         Start's live data: one SummarySource per destination on the repositories, SummaryPoller
+app/settings/        the settings model (SettingItem, SettingsCategory, SettingsModel: every row), SettingsHost
+app/nav/             the navigation model (Nav: destinations) and Routes (subpage keys, the setup rule)
+app/theme/           Theme (the design's tokens, parsed once), ThemeArt (the baked page backgrounds)
+app/data/            Config, Images, Backgrounds (the baked backgrounds' cache), Apps, WeatherArt, Sun
+app/host/            page machinery: Screen, PageHost, Navigator, BackgroundController, Prebuilder, Ticker, Pointer,
+                     Subpages, SettingsHost, UserActions (what several places do)
+app/ui/pages/        the design's pages and views: PageKit, StackScreen/StackPage, the components, every page
+app/ui/subpages/     SubpageScreen and the subpages (wizard, plugin setup, phone page, sharing, pairing)
+app/ui/              shared pieces: GuideView + GuideController (live TV), Glow, BackgroundView, Glass, GlassCard and
+                     Buttons (the subpages' glass), Grid, SetupPanel, Qr, Sounds/Music, Ui
+app/fairy/, app/player/   the fairy; Navi's own video player
+app/api/, keys/, system/, debug/, util/   control API and MCP, the Menu key, the box (shell, TV routing), debug tools,
+                     leaf helpers (Idle: the one 10-min rule, TimeText, Greeting)
+```
+
+A page never calls a plugin: it asks a repository, which calls the capability on a worker thread (`Bg`) and answers on
+the main thread. A plugin never knows a page. A new service is a plugin module.
+
+## Tokens
+
+- **`app/src/main/assets/design/design.json`:** `tokens` (the design repo's tokens.json: margin, the colours ink,
+  muted, light, primary, surface, top/bottom, dark_top/dark_bottom, canvas size, card gap and radius, button height,
+  focus colour/width/outer, font, `type_scale` caption 20 · body 24 · body_large 26 · section 30 · symbol 32 ·
+  display_small 42 · title 56 · hero 64 · metric 80) plus Navi's own groups `colors` and `radii` — the fills and radii
+  render.py writes as literals (`calm` #ffffff55 for rows and keys, `focus_fill` #ffffff99, `chosen` #ffffff88, `panel`,
+  the media cards' shade, the placeholder gradient, the seam's `focus_lift`/`focus_glow`/`focus_shadow`, Zuhause's
+  `on`/`heat`/`lit`, Spielen's `ready`/`inactive` …; radii
+  `row` 16, `cover` 24, `start` 26, `panel` 28 …). Also `art` (name → asset: landscape, lake, aurora, living-room,
+  console, bedroom, kitchen), `tile_art` (the cycle for cards without a picture), `pages` (page → art, see
+  Backgrounds), `start_cards` (Start's tall cards, cropped like render.py) and `start_art` (a live card's art without
+  data). Nothing in `ui/pages` writes a colour or radius of its own.
+- **Parsed once** (`theme/Theme.kt`: `Theme.warm` on a worker at process start, `Theme.get(ctx)`) into plain fields
+  (ARGB ints, px): no lookups or parsing while drawing. Lengths are px of the 1920 × 1080 canvas, scaled once by
+  `screenWidth / canvas_width` (1 on the box); colours `#rrggbb` or `#rrggbbaa` (alpha last); a missing token takes
+  the design's value. `Theme.get` also lets `Images` resolve art names (`art:lake`, `art:tile/3`), so the demo data
+  names pictures without knowing the design's files.
+- **Sync:** `python3 -I tools/design_sync.py [design repo]` writes `assets/design/design.json`, the page art
+  (`assets/design/<art>.jpg`, 1280 × 720, centre crop), `assets/design/start_<key>.jpg` and the originals in
+  `art/design/`; only macOS `sips`. `colors` and `radii` are kept from the existing file until the design's tokens.json
+  defines them. Nothing is written to the design repo.
+- **Type:** the platform's sans-serif (Android ships no Arial), so texts are a little narrower than the PNGs; pills keep
+  the design's widths through render.py's width estimate (`designWidth`). Texts sit on the design's baselines
+  (`BaselineText`, its word wrap `wrap`). The 20 px caption (below Android TV's 12 sp) is kept by the owner's decision.
+
+## Backgrounds
+
+- **One bitmap per page:** the gradient `top → bottom` (diagonal, like the SVG's) with the page's art at 24 %, baked
+  on a worker (`theme/ThemeArt.bake`): a frame draws one full-screen texture, no overlay views, no scrim.
+- **Keys** `theme:<art>`: an art name; `dark` (the dark gradient, no art: subpages, HDMI); `plain`; `img:<url>` (an
+  item's own picture through `Images`' resolver and disk cache); or one of these after `dark/` (the dark gradient with
+  the art at 24 %: the music player).
+- **Which art:** `PageKit.backgroundKey(screen)` = the shown view's `Screen.art` (a stack screen: its top view's), else
+  `pages[key]`:
+
+  | Page or view | Art |
+  |---|---|
+  | Start, Ansehen (Filme, Live-TV, Apps), Spielen, Einstellungen, Suche, Profil, Zuhause's scenes, Musik's grids | landscape |
+  | Serien (library, genres, overviews), Musik (library, album, playlist, artist without a cover) | lake |
+  | Zuhause, a room, a device, a scene | living-room; bedroom or kitchen by the room's name (whole words) |
+  | the music player | `dark/` + the cover (else lake) |
+  | the HDMI view, the subpages | `dark` |
+
+- **The selected item's picture** (the design's `content_ref`): the library's hero, details, episodes, an album or an
+  artist bake their item's picture (`img:<url>`, or the design's art name when it is one of its assets:
+  `PageKit.artOf`) and crossfade to it (`StackHost.artChanged` → `PageHost.refreshBackground`).
+- **Sizes and caches** (`data/Backgrounds`): page art baked at two thirds of the screen (1280 × 720 on the box), an
+  item's picture at half (960 × 540); one HARDWARE bitmap drawn by `ui/BackgroundView` (320 ms crossfade). Five page
+  backgrounds and two item pictures are kept apart, so an item never pushes Start's art out; one bake per key; an
+  evicted bitmap is recycled once nothing draws it. Only `dark` gets the 1/8-size blurred copy the subpages' glass
+  samples.
+- **The fairy** is drawn normally over the light pages and additively over the dark ones (`PageKit.isBright`); her idle
+  exit vanishes where she is (the art has no sun or moon to fly into). She waits while Start loads (owner 2026-11-28:
+  she lagged while the cards came in): see docs/navigation.md → Start.
+
+## Pages
+
+- **The kit** (`ui/pages/PageKit.kt`, one per activity): `start` → `StartScreen`; `screen(key)` → `WatchScreen`,
+  `MusicScreen`, `PlayScreen`, `HomeScreen`, `SettingsScreen`, `SearchScreen`, `ProfileScreen`; any other key is a
+  subpage (`host/Subpages`; an unknown key, e.g. an old Menu-key mapping or an API typo, goes to Start and the fairy
+  says „Diese Seite gibt es nicht mehr.“, a toast with the fairy off: `GoneScreen`). It also gives the background key, the header
+  (`decorate`), `onShow` (the tools hide over full-screen views and subpages), a subpage's glass (`onBackground`) and
+  `pageInset`.
+- **Pages** extend `host/Screen` (`key`, `root`, `defaultFocus()`, `art`, `fullscreen`, `headerDown()`, `prepare`,
+  `warmPictures`, `onOpen`/`onShow`/`onHide`, `onBack`, `showSection`, `showView`/`showItem` for the API, `onHour`,
+  `dropPictures`) and reach the launcher only through `host/PageHost` (open, navigate, back, the fairy, messages,
+  `launch`, `playChannel`, `playMedia`, `refreshBackground`); what several places do is `host/UserActions`. The
+  activity keeps the window, keys, the Menu key and the lifecycle; the page stack is `host/Navigator`
+  (docs/navigation.md).
+- **The window**, bottom to top: `BackgroundView` (z −2, so the fairy can fly behind the pages), the pages, the header's
+  tools, the fairy, a 1 px parking view (Start with nothing selected; never a D-pad target).
+- **Header** (`HeaderTools`): search, settings, profile (`HeaderTool`: the design's 2.5 px strokes in ink, 48 px
+  circles on one centre line), the divider and the clock (`HeaderClock`, on the activity's `Ticker`). Search and
+  profile open their pages (Back returns), settings navigates to Einstellungen; Down from a tool → the page's
+  `headerDown()` (the chosen pill under the tools), else the nearest view below. „‹ Zurück“ (`BackButton`, OK = Back)
+  or Start's greeting belong to the page. Without a focus the fairy hovers in the sky right of Start's title, at 0.75
+  of her size.
+- **Subpages** (`ui/subpages/`: `WizardScreen`, `SetupScreen` for a plugin's setup, the phone page and sharing,
+  `PairScreen`; all `SubpageScreen`) are on the dark gradient so their light text stays readable, with glass cards that
+  sample its blurred copy (`Glass`, `GlassCard`, `PillButton`, `ChipButton`, `SetupPanel`), their own Back chip
+  (`SubHeader`) and no header tools: a mode of their own. `PageKit.pageInset` puts their 72 dp grid edge (`ui/Grid`) on
+  the design's 112 px margin. Kept from the refactor, not an owner decision: rebuilding them in the design's status
+  layout (renders 66–68: page head, hero title, status line, `TextButton`s, `PanelSurface` cards, the light pages) waits
+  for the owner (review 2026-11-28, ux 1). The phone's web page (`/setup`, `api/WebSetup`) keeps its own dark mobile
+  look for the same reason; it follows the subpages when they are rebuilt.
+- **Lifecycle:** a page shows (`onShow`) from `onResume`, after the intent that brought Navi to the front was handled
+  (the Menu key from another app shows only Start), and hides in `onStop`. The `Prebuilder` builds Ansehen 0.7 s after
+  the start, then Zuhause, Spielen, Musik, Einstellungen and Suche (like the Tizen app; review 2026-11-28, perf 13), and
+  an overview's „Darstellung“ panel is built hidden in an idle moment after its first show: one step per idle moment (views, `prepare`, background, `warmPictures`,
+  record, one GPU frame), waiting 1 s after a key, while the fairy flies and while she waits for Start (its cards
+  first), resting while Navi is stopped.
+
+### Components
+
+`ui/pages/Basics.kt`, `Components.kt`, `Controls.kt`: geometry in design px, texts on their baselines, sizes and
+colours only from `Theme`; views draw themselves with fixed sizes (a rebind never lays out the page) inside their
+bounds.
+
+- `FixedLayer` (children at absolute positions), `BaselineText`, `Fitted` (ellipsized once per text and width),
+  `FocusItem` (every focusable element: its shape inside the view, the room for its focus).
+- `TextButton` (primary, secondary, inverse; ▷), `ChoicePill` (tabs, the section switch, seasons), `IconPill`,
+  `BackButton`, `HeaderTool`, `HeaderClock`; `MediaCard` (16:10 with the shade, title, second line, progress; a
+  picture alone; round for artists; plain), `RoundImage`.
+- `ListRow` (every list row: settings, choice, search, profile, episodes, tracks), `SlotText`, `PanelSurface`,
+  `ScrollList` (short lists that scroll with the focus, Up/Down in order), `Slider`, `KeyButton`, `RoomCard`,
+  `HomeDeviceCard`.
+- `RecyclingRow` (sideways beyond five cards), `RecyclingGrid` (long lists; `reshape`, `peek`), `CoverGrid` (the
+  design's grids of five): only the visible cells plus one buffer exist, the D-pad moves by index, scrolling is a short
+  animation of the view's own offset. A row or grid still empty when its view shows hands the focus to its first cell
+  when the items arrive (`whenFilled`).
+- `StatusBlock` (19 empty, 20 no connection: the state, what the service says, what to do, „<Dienst> einrichten“ or
+  „Erneut versuchen“) and `LoadingBlock` (43, only when an answer takes more than 150 ms).
+- **Whole rows:** lists, grids and the guide end at `CONTENT_BOTTOM` (1026, above the overscan band) and show only rows
+  that fit whole (`rowsHeight`); the rest scrolls in with the focus. The overview grids peek (Overview views).
+
+### Focus
+
+- **Cards, pictures and rows:** the element's own rim (`FocusItem`): the dark edge (`focus_width + 4`) before the fill,
+  the 4 px light line after it, like the SVG. No blur, no scale; a focus change redraws only that view.
+- **Controls, the „Lichtsaum“** (owner 2026-11-25, variant B of renderings 09/10; `FocusItem(seam = true)`): buttons,
+  pills, tabs, seasons, the toolbar, chips, „‹ Zurück“, the header's tools, console pills, the live cards' controls get
+  a light fill under the label (`focus_lift`), a 2 px light line outside the shape, a soft glow (`Glow`'s baked
+  9-slice, drawn twice, 26 px) and a faint shadow 5 px below; the label is semibold, light text turns ink. Their room
+  (`seamPad`) is larger than the rim's, but `getFocusedRect` reports the shape, so the D-pad's geometry is the same. The
+  focused control is lifted (translationZ 1, no outline) above its neighbours. Chosen tabs and seasons are `chosen`,
+  so the light fill means focus. Glows are baked on a worker before first use; those used are kept in
+  `cache/glows.json` and baked ahead at the next activity creation (`Glow.remember`/`warm`).
+- **Tabs** sit in one calm capsule that ends on the content edge (`StackPage.tabGroup`; owner 2026-11-25: „rechts alle
+  Elemente auf einer Linie wie links“).
+- **Paths:** Left/Right never jump up to „‹ Zurück“ (Up reaches it); explicit paths where the geometry would guess
+  (`keys(view)`). The slider's rim goes around the whole strip, not the knob (render.py; the light line vanished on the
+  white knob). On dark views an idle primary pill is drawn dimmer (`TextButton.onDark`).
+
+### Stacks of views
+
+- Ansehen, Musik, Spielen, Zuhause, Einstellungen, Suche and Profil are each a `StackScreen` with a stack of
+  `StackPage`s (the design's views): a card or action pushes one, Back pops it and restores its focus (a grid cell:
+  the same item, wherever it scrolled), Back on the first view leaves the page; background and header follow the top
+  view. `replace` (a scene's confirmation) and `popTo`.
+- **Pool:** at most one spare view per type, never one on the stack; a popped view becomes the spare without its
+  pictures, or leaves the page. Hidden views block focus; late answers act only while their view still shows what they
+  were asked for.
+- **Views of a moment** (`transient`: the HDMI view, a scene's confirmation) leave the stack when their page is left.
+  A page keeps its stack between visits; `popToFirst` (a section, view or item opened from outside: Ansehen's
+  sections, the API, Start's favourites) passes the views between silently.
+- **First focus:** `defaultFocus()` is a query, `focusDefault()` the action; a recycling cell not laid out yet has a
+  stand-in (▷, „Konsole starten“, the chosen tab, „‹ Zurück“) until it can take the focus.
+- **Back goes up first** (owner 2026-11-25, „Zurück führt zuerst nach oben“): with the focus below the view's chooser
+  (`StackPage.chooser()`, by default `headerDown()`: the section switch, an overview's view segment, the season, the
+  chosen tab), Back sends the list to its start and the focus to the chooser; from the chooser's line or above, Back
+  leaves. Order (`StackScreen.onBack`): the view's panel (`dismiss`), `backToTop`, pop.
+
+### Demo data
+
+`ui.demo` (adb or API only): `PluginRegistry` hands out a stand-in for every area whose plugin is not ready —
+`DemoLibrary` (the catalog's movies and series with the design's art, seasons, genres, ratings, progress; filters,
+sorts and the A–Z count like a server), `DemoLiveTv`, `DemoMusic` (simulated playback), `DemoHome` (four rooms, 23
+devices, four scenes; `sampleTiles/sampleScenes` while none are chosen), `DemoGames` with `DemoSources` (a
+`SourceControl` that switches like a TV). So a real Jellyfin (`tools/emulator_jellyfin.sh`) shows next to demo music.
+
+## Start
+
+`ui/pages/Start.kt` (`StartScreen`, design 00-start): the greeting („Guten Abend“, without the period, following the
+hour), „Willkommen zu Hause.“ (hero, bold) and „Was möchtest du heute erleben?“, then Start's entries (config `start`,
+`Nav.startEntries`) across the content width in one of two looks (`ui.startStyle`, Einstellungen → Allgemein →
+Bedienung → Startseite, applied at once; the focused entry keeps the focus): live cards (`cards`, the default) or the
+design's art cards (`design`). Fewer entries make the cards wider. Both ask the same `SummaryPoller`
+(docs/navigation.md → Live data); keys: docs/navigation.md → Start.
+
+- **Art cards** (`StartCard`, „Karten“): 480 px from y 340; the destination's tall art (`start_cards`) with the
+  design's veil folded into its draw (a SRC_ATOP colour filter, no extra fill), the title and one live line from its
+  summary („Weiterschauen · Nordlicht“, „Jetzt läuft · Waldlicht“, the console, „18° · Bern · Sonnig“; else the
+  Start subtitle) over the media cards' shade from 55 % down (not in render.py: light text over bright art was
+  unreadable).
+- **Live cards** (`LiveCard`, „Live-Karten“; owner 2026-11-28: „sauberes layout“ for all; spec: renderings
+  `renders/wetter-serie/*.png` and variant A „gemeinsames Raster“ of `renders/card-system/00-vergleich.png`, geometry
+  from `design-system/entwuerfe/card_varianten.py`, `card_interaktiv.py`, `wetterkarten.py`): 550 px from y 318 (four
+  cards of 406 px). Every card has the same structure: the header (the destination 28 px bold, the status line 21 px
+  `muted`), the picture stage (198 px tall from 105; a wide picture fills it, Musik's cover is square at its left,
+  Ansehen's progress a slim bar inside its bottom), the main line (29 px bold) and the second line, and the action row
+  at 446 (76 px): Ansehen „Weiter ansehen ›“ and Spielen „Konsole öffnen ›“ as one wide button, Musik ⏮ ⏯ ⏭ as 64 px
+  circles, Zuhause two mini tiles (label, live value, ›), or without favourites one wide button „Favoriten wählen ›“.
+  Without data: the header with the Start subtitle and the destination's own art (`start_art`) on the stage, no lines,
+  no row. Colours and controls as before that layout (owner
+  2026-11-28: „farblich wie zuvor“): the card `chosen`, texts ink and `muted`, the picture with the `key` radius;
+  controls `calm`, focused `focus_fill` with the rim (no seam), a mini tile that is on `primary`; keys round, tiles and
+  the wide button with the `cover` radius. „Weiter ansehen ›“ resumes without the
+  „Fortsetzen ab …“ question (`Player.RESUME`); „Konsole öffnen ›“ puts the console on the TV; ⏯ flips at once;
+  Zuhause's mini tiles are its first two favourites (OK opens the favourite's control page over Zuhause); without
+  favourites the row is „Favoriten wählen ›“, which opens Zuhause's favourites page (owner 2026-11-28: the „Kacheln“
+  are gone, and every live card keeps its action row; an old config's other tiles became the favourites once). One
+  display list per card; the picture decoded at the stage's
+  size; a data change redraws the card, a control only when its action changed.
+- **Zuhause's weather:** the stage shows the picture for the condition by day or night (`data/WeatherArt`:
+  `day-`/`night-` + `clear`, `partly-cloudy`, `cloudy`, `fog`, `rain`, `sleet`, `snow`, `thunder` from core
+  `EntityState.weather`; night = Navi's sun at config `location` below the horizon, or the home's own clear-night), the
+  main line the temperature, the second „<place> · <Condition>“ (`location.name`), the status the place, „Nicht alles
+  erreichbar“ when a shown favourite is unreachable, else „Zuhause in Balance“. The weather is config `home.weather`
+  (Einstellungen → Zuhause „Wetter auf der Startseite“ or the phone page), else the home's first weather entity
+  (`HomeRepo.weather`); an old config's first weather tile seeded it once. Without a (reachable) weather:
+  Zuhause's art, no lines, the mini tiles (or „Favoriten wählen ›“) stay; with neither, the status is the Start
+  subtitle. The default pictures are Navi's own set without a town
+  (`art/weather/` → `assets/weather/<id>.jpg`, 960 × 540, `tools/weather_art.sh`); own ones (`PUT /api/v1/weather/<id>`,
+  the phone page's „Wetterbilder“, docs/api.md) replace single ids in `files/weather/` and show at once.
+
+## Ansehen
+
+`ui/pages/Watch.kt` (`WatchScreen`; design 01/02 library, 21/22 Alle, 23/24 Genres, 11 details, 12/58/59 episodes, 19
+empty, 43 loading). Data only through `content/MediaRepo` (worker, 5 min cache, one request per key); every ▷ calls
+`player/Player.play`. No view goes blank when the library does not answer (review 2026-11-28): the library, the
+overviews, the episodes and seasons and the genres show the page's `LoadingBlock` until the first answer and the
+`StatusBlock` on a failure (`error.hero`, `MediaRepo.lastError` in plain words, „Erneut versuchen“ asks again).
+
+- **The library** (`LibraryPage`): the section switch on the title line, centred however many show (owner 2026-11-27;
+  `StackPage.centred`): Filme · Serien · Live-TV · Apps, those that exist (`Nav.watchSections`, docs/navigation.md →
+  Areas; followed on every show), title and subtitle the section's. Filme and Serien have the tabs Für dich · Alle ·
+  Genres · Liste. Für dich = the hero (the item to continue, else the newest; ▷ „Weiterschauen“ / „Film ansehen“ /
+  „Folge ansehen“ and „Details“ / „Folgen“) and the row „Deine Auswahl“ / „Serienauswahl“ (up to 20, sideways beyond
+  five) with „Alle ansehen ›“. Alle and Liste open the overview, Genres the genre cards (`GenresPage`), Live-TV the
+  guide, Apps a grid of every app's banner (the operator's TV app resumes live TV).
+- **Focus:** opened from Start, the row's first card; the switch and tabs Down → ▷ (else the row); ▷ Up → the chosen
+  section, Down → the row; Back from the content → the switch.
+- **Details** (`DetailsPage`, 11): the title, „2025 · Drama · 2 Std. 36 Min.“, the overview, ▷ with the focus and
+  „Merken“, then „Ähnliche Filme“. **Episodes** (`EpisodesPage`, 12/58/59): season pills (more scroll sideways), the
+  focused episode on the left, the list on the right; the focus starts on the episode to continue.
+- **Back from playback** (`MediaRepo.afterPlayback`): the answers about progress are dropped and the library, details
+  and episodes ask again (`MediaRepo.changes`), so „Weiterschauen“ and the next episode follow.
+- **Deviations:** card pictures are centre-cropped; details focus ▷ first; the switch and tabs stay while loading;
+  hero titles keep the library's case (as 9 of the design's 12 hero views do); no rating, age rating or cast (`:core`
+  has none).
+
+### Overview views
+
+The owner approved renderings 01–05 (the view switcher, Poster, Liste, Kompakt, the „Darstellung“ panel). Alle, a
+genre's titles and Liste are one page, `OverviewPage` (`ui/pages/Overview.kt`, cells in `OverviewCells.kt`, the look in
+`LibraryView.kt`, JVM-tested).
+
+- **Toolbar** on the title line at the right: four view segments (Breitbild · Poster · Liste · Kompakt; the focused one
+  names its view under it), „⇅ <Sortierung>“ („Name · Z–A“ turned round) and „Filter“ („Filter · 2“). A segment
+  switches at once; Sortierung and Filter open the panel. Down → the grid's current title, Up from its top row → the
+  chosen segment.
+- **Views** (`LibraryView.shape`, Gross/Mittel/Klein each): Breitbild = render.py's 16:10 grid (4/5/6 a row); Poster =
+  2:3 with title and „2021 · 3 Staffeln“ under each (6/7/8), badges (episodes left, „Neu“ = added ≤ 14 days and not
+  begun, ✓) and progress; Liste = one row per title (thumbnail, title, genre, year, length, ★ rating, the state, ★
+  favourite; 8/9/11 rows); Kompakt = posters only (8/10/12), the focused title's line above, and while sorted by name
+  the A–Z bar. Rows under the content's bottom line peek in (`RecyclingGrid.peek`); the focus never rests there.
+- **A–Z bar:** its letter follows the focus (articles skipped, accents under their base letter); Up/Down move it, and
+  250 ms later the grid jumps to the letter's first title, found with one count (`MediaQuery.nameLessThan`, limit 1);
+  Left or OK takes the focus there.
+- **„Darstellung“ panel** (05, `ViewPanel`, on `sheet_top → sheet_bottom` over the `scrim`): Ansicht, Grösse,
+  Sortierung (Name, Neu hinzugefügt, Erscheinungsjahr, Bewertung, Zuletzt gesehen; OK again turns it round), Filter
+  (Ungesehen, Favoriten, Angefangen; Genre and Jahr lists inside the panel). Every choice applies at once; Back closes
+  the list, then the panel (`StackPage.dismiss`). Nothing left: „Keine Titel“ with „Filter zurücksetzen“.
+- **Per library** (config `watch.views.movies` / `watch.views.series`: view, size, sort, reverse, filters, genre,
+  year): kept across Alle, the genres' pages and Liste; defaults Poster, Mittel, Name A–Z, no filter.
+- **Data:** a view asks only what it shows (`MediaQuery.facts` and `image`), paged by 60 and cached per query
+  (`MediaRepo.page`); „Angefangen“ for series = the series Next Up names. Switching the view asks again, the old items
+  stand in until the pages come, so the grid never empties; one `RecyclingGrid` makes the view's cells anew once
+  (`reshape(…, remake = true)`).
+- **Deviations:** the A–Z bar dims no letter (it would cost 27 counts); a series being watched shows its episodes left
+  and its progress together; the scrim leaves the header tools undimmed; Liste's sizes are row heights.
+
+### Live-TV
+
+The programme guide (`ui/GuideView`, driven by `ui/GuideController` on `content/LiveTvRepo`; `LiveSection`), from under
+the switch to the content's bottom line, whole rows only. Its controller starts when the section shows, never in the
+prebuild's `prepare` (a page built ahead never hides, so nothing would stop it); a guide that does not answer says
+„Keine Programminfo“ instead of loading for good.
+
+- **Look** (`guidePalette`): calm channel cells and blocks, running ones `focus_fill`, past ones `inverse`, ink text
+  (body for titles and channels, caption for times and the ruler), the now line at 35 % ink behind the titles, the focus
+  as the rim with a light veil.
+- **Drawing:** a grid layer redrawn only on scroll, data or the minute, and a one-row focus strip; scrolling jumps; no
+  child view per broadcast.
+- **Keys:** Up/Down the channel (keeping the time), Left/Right the broadcasts; OK on a running or past one starts the
+  channel in the operator's app with the TV on the box (`PageHost.playChannel`), on a later one the fairy says when it
+  begins.
+- **Data:** lineup and logos when the section shows, the window from half an hour ago and more hours as the focus moves
+  right, a minute tick; what runs at most every 5 minutes; nothing while the section is left or 10 min after a key.
+
+## Musik
+
+`ui/pages/Music.kt` (`MusicScreen`; design 03/04 library, 25/26 Playlists and Radio, 27/28 all, 13 album, 52
+playlist, 14 artist, 08/38/44/53 player). Data only through `content/MusicRepo`. As in the Tizen app: until the
+first answer a `LoadingBlock`; a service that does not answer (Spotify's shelves throw when none answered) shows the
+`StatusBlock` with the reason (`MusicRepo.lastError`) and „Erneut versuchen“, an empty list „Hier ist noch nichts.“, and
+a service with playlists but no albums shows its playlists as the library's row. The artist page says why too.
+
+- **The library:** tabs for what some service offers (Alben · Interpreten · Playlists · Radio), a service switch
+  „Alle · Spotify · …“ when several are ready, the hero (cover or the artist round, ▷; while something plays:
+  „Jetzt läuft · <Interpret>“ with „▷ Player öffnen“ and „Titel ansehen“), the row „Deine Alben · 42“
+  (`MusicService.count`) with „Alle ansehen ›“ (`MusicGridPage`, paged by 50).
+- **Album and playlist** (`TrackListPage`): ▷, „Zufallswiedergabe“ when the service can shuffle, the tracks (paged);
+  a playlist whose tracks the service hides plays as a whole. **Artist** (`ArtistMusicPage`): round picture, ▷, „Alle
+  Titel“, the artist's albums (else further artists).
+- **The player** (`MusicPlayerPage`, full screen): cover, title, artist, the room line; ⏮ ⏯ ⏭ (⏯ flips at once);
+  the progress runs on locally and seeks with Left/Right (−10/+30 s, adding up) when the service can; Right from ⏭
+  opens „Als Nächstes“ (`QueuePanel`); a station shows „■ Radio beenden“ and „● LIVE“. The room line is a pill (owner
+  2026-11-25, design 50): OK opens the choice of the service's devices („Navi · auf diesem Fernseher“ …), picking one
+  moves the playback there (`MusicRepo.devices`/`transfer`).
+- **`MusicRepo`:** every ready `MusicService` merged (or the switched one), each a `MusicSource` for the pages; lists
+  cached 5 min; what plays asked every 5 s only while a view watches it, not 10 min after a key; stale answers dropped;
+  play and controls on `Bg.flows` (Spotify's first ▷ may wait for its player); the lists go when the accounts change.
+  It alone picks a service: „what plays“ is the first that plays, else the first that has something — for the pages,
+  Start's card, the background music and the API.
+- **Deviations:** the tabs keep one order; album and artist pages focus ▷ first; tracks show their length left of ›;
+  the switch is untested with two real services.
+
+## Spielen
+
+`ui/pages/Play.kt` (`PlayScreen`; the owner's renderings 16-a1 and 17-a2b, variant A „Konsolen im Bild“; design 29
+Quellen, 15/45/46 details, 09/39/40/75/76 HDMI). Data only through `content/GamesRepo`. Without a console the page is
+the design's empty state (19): „Noch keine Konsole“, a sentence, „Quellen einrichten“ (Einstellungen → Quellen) and
+„Spielen ausblenden“ (Allgemein → Bereiche).
+
+- **Consoles** (`ConsolesPage`, every set-up console): the shown console's name, „● Bereit · HDMI 3“ and what runs on
+  it; a row of console pills (`ConsolePill`): Left/Right show a console at once, OK starts it, Down goes to its games;
+  right the console in the scene (`ConsoleStage`: a haze of gradients and `sources/<id>_shot.png`, staged by
+  `tools/consoleshot` from the owner's renderings `art/sources/<id>_render.png`; else the card art
+  `sources/<id>_card.jpg` from `tools/consolecards`). Below „Zuletzt gespielt auf …“ with its games (`GameCard`; OK
+  starts the console), or a panel that says why there are none („Noch kein Konto verbunden“ with „Am Handy
+  anmelden“). Built ahead, the page warms every console's picture (`warmPictures`), so the first move onto one is one
+  short frame.
+- **Quellen** (`SourcesPage`, cards in each console's colour) and **details** (`ConsoleDetailsPage`).
+- **HDMI view** (`HdmiPage`, full screen on `dark`): shown while the source plugin switches the TV; then the source's
+  `signal` is asked up to three times 1.5 s apart. A picture or no way to tell: quietly back to Start. No picture: the
+  TV shows the box again with what to check and „Quelle wechseln“.
+- **`GamesRepo`:** config `sources[]`, the source plugins (ready → „Bereit“), the game accounts (online, recently
+  played; at most every 5 min for the page and Start's card together), `artUrl` and `shotUrl`.
+
+## Zuhause
+
+`ui/pages/Home.kt` and `HomeViews.kt` (`HomeScreen`; approved renderings 06 Übersicht, 07 Alle Geräte, 08 a favourite
+set; design 60 a room, 10/41/47 light, 61 blinds, 62 heating, 30 scenes, 56 a scene, 57 its confirmation, 20 no
+connection). Each view watches what it shows while on top. **OK on a device always opens its control page** (owner
+2026-11-24: no toggle, no long press).
+
+- **First view** (`HomePage`): „Übersicht“ / „Alle Geräte“ on the title line (the choice stays while Navi runs).
+- **A room** (`RoomPage`): a card per device (`HomeDeviceCard`), „Szenen“ last; a room with one device opens its
+  control at once.
+- **Controls** (`ControlPage`): the room, the kind, the value, the slider (5 % steps; while held it sends at most every
+  250 ms and the final value on release, and keeps the person's value 1.2 s before following the pushes), the stepper
+  (by the entity's `step`), the on/off action (lights: primary with the focus; blinds, media, heating: secondary, the
+  slider or „−“ has the focus) and „☆ Zu Favoriten“.
+- **Scenes** (`ScenesPage`), a scene (`ScenePage`: „Szene aktivieren“, the devices it sets where the home tells them)
+  and its confirmation (`SceneDonePage`, replaces the scene's view; „Fertig“ → the scenes, „Geräte ansehen“ → the
+  room).
+- **`content/HomeRepo`:** rooms cached 10 min, the scenes (the owner's `home.scenes`, else every scene), one cache of
+  states. **Pushed:** a view opens `watch(ids)` while shown (Home Assistant: one `subscribe_entities` each on the shared
+  socket); only a home without push is polled (10 s while shown, not after 10 min without a key); states a push did
+  not bring within 1.5 s are asked once. **Optimistic:** the cache shows the new value at once, the call runs on a
+  worker, pushes for a just-set entity wait 1.5 s; a failure says why (the fairy) and asks the real state again.
+  `HomeText` words a device by its `DeviceKind` (nothing reads entity ids). The API and the phone page use the same
+  repository.
+- **Deviations:** one card per light in a room (60 shows one „Licht“ card); a light that is off loses its colour (Home
+  Assistant reports none); a scene lists devices only where the home tells them.
+
+### Zuhause favourites
+
+- **Config** `home.favorites`: entity ids of devices and scenes in order, at most six, none by default.
+  `content/HomeFavorites` (pure list rules, JVM-tested) and `HomeRepo.favorites/addFavorite/removeFavorite/
+  setFavorites`. Set on a device's control page or a scene's page, ordered on the edit page or the phone page.
+- **Übersicht (06):** „Favoriten“ with „Favoriten bearbeiten ›“, six tile places (`FavoriteTile`: the icon disc in
+  `on`/`heat` or faint ink, the live value, the name, „Wohnzimmer · Lila“, a level bar; `lit` while on). A scene tile
+  shows „▶ Starten“; OK runs it at once (the fairy: „Filmabend ausgelöst.“), one that also switches things off
+  (`confirm`) opens its page first. Without favourites one tile „Favoriten wählen“ → Alle Geräte. Then „Deine Räume“:
+  `RoomCard`s (five across, „Szenen“ last): name, „3 von 7 an“ (`HomeBoard.isOn`), up to two chips, „Öffnen ›“; the
+  Szenen card names the last scene run from Navi.
+- **Setting one (08):** „☆ Zu Favoriten“ / „★ In Favoriten“ (`IconPill`) beside the main action with one line under it;
+  with six favourites the line links to the edit page. Down from a slider goes to the action, not the pill.
+- **Favoriten bearbeiten** (`FavoritesPage`): the favourites as tiles with „Entfernen“; OK picks a tile up, the arrows
+  move it, OK puts it down; stored then and when the view is left.
+- **Start's live card:** the first two favourites with their live values (`HomeSummary`); OK opens the control page.
+- **Deviations:** no light colour dot on the icon (the contract has no colour); icons follow the kind, not the name;
+  an off heating reads „Aus“.
+
+### Alle Geräte
+
+Every device of the rooms in four columns (`DeviceBoard`, eight rows a column; `DeviceRow`: icon disc, name, ★ for a
+favourite, value; `veil` at 55 % while unreachable). „⇅ Nach Raum“ cycles Nach Raum → Nach Name (columns „A – E“) →
+Nach Typ; „Nur eingeschaltete“ keeps devices that are on (`content/HomeBoard`, pure, JVM-tested). Keys are explicit:
+Up/Down in a column (scrolling by whole rows), Left/Right to the same row of the next column, the window of columns
+moves by one at the ends. One watch while the first view shows; a push binds the tile, card and row that show the
+device. Views are fixed and bound by index; icons are the renderings' line icons (`res/drawable/ic_home_*`, one tinted
+copy per view). Devices only (scenes stay on the Szenen card).
+
+## Einstellungen
+
+### The model
+
+The settings are data (`app/…/settings/`), and `SettingsModel` is the one place every row lives (added once, there;
+every setting is also in `/api/v1/config`).
+
+- `SettingsCategory` (id, label, icon, `headings()` without building it, `items()` built when shown) and one
+  `SettingItem` kind per kind of setting: `Heading`, `Note`, `Toggle` (a second line or one per state), `Choice`
+  (options, `describe` for a value's line), `Slider` (0..100 in steps), `Action` (a status value, ›, `visible`, `run`),
+  `Removable` (OK twice), `Info` (`stacked` for long values) and `Apps`. Getters are read where a value is shown; texts
+  are made when a category is built.
+- `SettingsModel.categories(host)` and `IDS` (the API's `navigate` categories). `SettingsHost` (made by
+  `settingsHost(act)`) gives the model a context, `open` and the restart (config flushed, CLEAR_TASK, process killed),
+  so it knows no view. A plugin is set up where `Routes.setupOrNull` says (Profil too); `SettingsModel.loginLine` says
+  when a login runs out.
+- **Principles:** one row kind per kind of setting; section headings that never repeat the row under them; notes only
+  where a rule is not obvious; every list fits or scrolls with the focus; removing takes OK twice; grouping by what
+  people look for; platform rows only where they exist.
+
+### Categories and rows
+
+| Category | Section | Rows |
+|---|---|---|
+| **Allgemein** | Sprache | Anzeigesprache: Auto (<language>) / every bundle by its own name · „Jetzt neu starten“ (only after a change) |
+| | Bedienung | Startseite: Karten (`design`) / Live-Karten (`cards`), the second line explains (`ui.startStyle`) |
+| | Bereiche | a note, then one toggle each for Live-TV, Filme, Serien, Apps (second line „In Ansehen“, or why it does not exist), Musik, Spielen, Zuhause (`ui.navHide`, docs/navigation.md → Areas) |
+| | TV-Box | Menü-Taste öffnet Navi („Kurz drücken: Navi · lang: Live-TV“) · Navi beim Einschalten (`power.showNavi`) |
+| | Einrichtung | Assistent starten · Am Handy einrichten |
+| **Fee** (id `look`) | – | Fee zeigen (`fairy.enabled`) · Bewegung: Lebhaft / Ruhig |
+| **Klänge** | Oberfläche | Effekte · Lautstärke Effekte · Ton beim Navigieren · Ruf der Fee („Nur mit eingeschalteter Fee“ while she is off) |
+| | Startseite | Hintergrundmusik („Leise, nie über anderer Wiedergabe“) · Lautstärke Hintergrundmusik |
+| **Ansehen** | Wiedergabe | Player: Navi-Player / App der Mediathek (Moonfin) (`watch.player`) · Bevorzugte Audiosprache (`watch.audioLanguage`) · Auswahl pro Serie merken (`watch.rememberPerSeries`) |
+| | Untertitel | Untertitel-Modus: Standard / Immer / Nur erzwungene / Aus · Untertitelsprache · Untertitel-Grösse, -Hintergrund, -Position (`watch.subtitle*`; the player's menu changes the same values) |
+| | Apps auf „Ansehen“ | a note; „Apps auswählen“ (`watch.apps`) |
+| **Musik** | Apps auf „Musik“ | a note; „Apps auswählen“ (`music.apps`) |
+| **Quellen** | Externe Quellen | a note; one toggle per source („Konsole · HDMI3 · weckt mit …“), „Noch keine Quellen eingerichtet.“; „Aufwecken“ (the phone page, with a home) |
+| **Zuhause** | Startseite und Szenen | Am Handy anpassen · Wetter auf der Startseite (Automatisch or one of the home's weather entities, `home.weather`) · Wetterbilder (Standard / „Eigene · 12 von 16“, OK opens the phone page there) · Standardbilder verwenden (while own pictures exist) |
+| | Szenen | each chosen scene, removable |
+| **Dienste & Zugänge** | Dienste | one row per plugin: „bereit“ / „Einrichten“, the reason or when its login runs out as the second line; OK opens its setup where it has one |
+| | Fernzugang | Tailscale with its status (OK opens its page; docs/plugins.md → Tailscale) · „Über Tailscale“ while on and in use |
+| | Steuerung von aussen | REST-API (`api.rest`) · MCP für KI-Agenten (`api.mcp`), at once, the second line per state (docs/api.md) |
+| | Zugänge | the paired clients („seit …“, removable), „Noch keine gekoppelten Geräte.“ |
+| **System** | Navi | Version · Auf anderem Fernseher installieren · Navi als Startbildschirm (where the vendor allows another home app) |
+| | Steuerung | Steuerung (API) · MCP (Sprachmodell) · TLS-Fingerabdruck (SHA-256) |
+| | Android | Android-Einstellungen · Entwickleroptionen |
+| | Entwicklung | Leistungsanzeige · Neu gezeichnete Bereiche · Überzeichnung (without the box shell „Braucht die Box-Freigabe (Assistent)“); `debug.*` |
+| | Open Source | Navi's licence, the icons, each plugin's parts (Tailscale's Go modules): one note each, last |
+
+„Apps auswählen“ ticks apps into `watch.apps` / `music.apps`; Ansehen's Apps section lists every app, and only the
+API's app search reads these lists (as a label fallback).
+
+### The page
+
+`ui/pages/Settings.kt` (`SettingsScreen`; design 17 areas, 31–35 a category, 49/50 choice), the design's split list:
+
+- **Areas** (`AreasPage`): the categories as rows („Allgemein ›“); the panel on the left explains the focused one (its
+  first section headings, a line, „Allgemein öffnen“).
+- **A category** (`CategoryPage`): its rows under its headings („Anzeigesprache · Deutsch ›“, „Effekte · An“, a volume
+  with a small track); the panel explains the focused row (value, second line or the section's note) and offers its
+  action (Ändern, Einschalten / Ausschalten, Öffnen, Entfernen). Toggles switch in place, volumes move with Left/Right
+  in 5 % steps, removable entries take OK twice („Nochmals OK zum Entfernen“; leaving the row cancels), info rows only
+  read (the TLS fingerprint can be focused to show it whole). A section of notes alone lists each note as a row that
+  only reads, so the focus reaches it (`categoryEntries`, JVM-tested). Long lists scroll with the focus (`ScrollList`).
+- **A choice** (`ChoicePage`): „<Einstellung> wählen“, what the value means, one row per value with ✓ on the chosen
+  one; OK chooses and stays. The apps of a page use the same view.
+- Back from a category returns to the areas; Back from a subpage (wizard, phone page, a setup) returns to the category
+  it was opened from. The API's navigate opens a category (`showSection`).
+- **Deviation:** Navi's nine categories instead of the design's (Anzeige, Ton, Netzwerk, Fernbedienung, Über Navi).
+
+## Suche
+
+`ui/pages/Search.kt` (`SearchScreen`, the header's search tool; design 16, 42, 54): the field, the keyboard (A–Z, 0–9,
+Leerzeichen, ⌫ Löschen; a hardware keyboard types too) and on the right „Zuletzt gesucht“ (the last five searches that
+led somewhere, kept on the box). While typing, the hits show there instead: `content/SearchRepo` asks 300 ms after the
+last key the library, every ready music service and the home's rooms and devices by name, each on a worker, and drops
+answers to an older query. „Alle Treffer zeigen“ opens them as cards (`SearchResultsPage`); no hits: „Keine Treffer“;
+a source that failed says why (its reason in plain words), so a library that is down does not read as a spelling error.
+OK on a hit opens it in the search's own stack (details, episodes, an album or artist, the player, a room, a device).
+Deviation: the hits and „Keine Treffer“ stand beside the keyboard (16 shows only the recent searches, 42 replaces the
+keyboard).
+
+## Profil
+
+`ui/pages/Profile.kt` (`ProfileScreen`, the header's profile tool; design 51): Navi has one user, so instead of viewer
+profiles the page lists its accounts (`SettingsModel.accounts()`, the rows of Einstellungen → Dienste too) — every
+plugin with a short state, ✓ when ready: the login's end, else „Verbunden“; not ready its `PluginStatus.short`
+(„Nicht eingerichtet“, „Nicht gekoppelt“, „Anmeldung abgelaufen“ …), else „Nicht eingerichtet“ where it can be set up,
+else „Nicht bereit“ (the long text stays in Dienste); OK sets one up by `Routes.setupOrNull`; „Am Handy einrichten“ last.
+
+## The player
+
+`app/player/`: the platform `MediaPlayer` (hardware decoders) on a `SurfaceView`, so video goes to the box's 4K video
+plane and the UI plane only draws the overlay. The device's abilities come from `MediaCodecList` once
+(`PlaybackDevice`); the library plugin resolves the stream (`MediaLibrary.playback`: direct play, remux or transcode)
+and gets the reports (start, every 10 s while playing, every 4 min while paused, pause, stop; a stop after an error is
+marked failed). Overlay per 06/36/37: title, progress with elapsed / total, the control bar; OK = pause/play,
+Left/Right = −10/+30 s (held: faster), Back = stop (position saved); resume asks „Fortsetzen ab 1:24:18 / Von vorne“;
+at an episode's end, the next one. Config `watch.player` = `navi` (default, when the plugin can stream) | `external`
+(the library's app, Moonfin's deep link). Look: the video template with the design's tokens (`PlayerViews.Style`).
+
+### The player's menu
+
+Owner 2026-11-24: „die ganzen Einstellungen, die man in Jellyfin oder Moonfin machen kann“. The design has no player
+menu: it is built from the video template's parts (the tokens, the rim, the music queue's dark panel).
+
+- **Control bar** (`PlayerMenuViews.ControlBar`, one view drawing every button): ⏮ · −10 s · ⏯ · +30 s · ⏭ on the
+  left, Audio · Untertitel · Qualität · Geschwindigkeit · Bild · Kapitel (with chapters) · Folgen (episodes) · Info on
+  the right; 64 px round buttons, the rim for focus, the focused button's name above it. Title and progress sit 76 px
+  higher than in 06 (`ControlBar.LIFT`).
+- **Keys** (`PlayerActivity`): chrome away: OK = pause/play, Left/Right seek, Up/Down bring the chrome. Chrome shown:
+  three focus rows (the floater — skip intro, next episode —, the progress knob, the bar). Back: closes a menu →
+  cancels a pending seek → dismisses the next episode → hides the chrome → leaves. CAPTIONS, MEDIA_AUDIO_TRACK, INFO,
+  TV_ZOOM_MODE and MEDIA_PREVIOUS/NEXT act directly.
+- **Panels** (`PlayerMenu`, built when opened from the stream that plays, GONE when closed; the focus lives only in a
+  panel): Audio („Deutsch · E-AC3 · 5.1“); Untertitel (Aus, every track, Darstellung: Grösse, Hintergrund, Position —
+  saved as the defaults — and Verzögerung ±10 s for the item; picture subtitles are burnt in by the server); Qualität
+  (Original, Automatisch = the box's 60 Mbit/s, 40 … 2 Mbit/s below the file's rate; lower means a transcode);
+  Geschwindigkeit (0.5–2×, pitch kept; passthrough sound cannot be sped up and the menu says so); Bild (Anpassen,
+  Füllen, Strecken); Kapitel with stills; Folgen (the season's episodes); Info (method and reason, container, video,
+  sound, bit rates, the decoder, the box's output and passthrough: `DeviceCaps.outputFacts`).
+- **Defaults** (Einstellungen → Ansehen; never written to the server): audio language (`watch.audioLanguage`),
+  subtitle mode and language (`watch.subtitleMode`/`subtitleLanguage`), „Auswahl pro Serie merken“ (a track picked
+  in an episode is kept per series, the 100 most recent: `SeriesMemory`). Applied when a stream is resolved without a
+  choice (`Tracks.choose`, JVM-tested); a second resolution only when the choice needs a new stream
+  (`Tracks.needsNewStream`).
+- **One way to a new stream** (`PlayerActivity.restream`): a track change, another quality and a fallback all ask the
+  library again from where it is (`Resolution.quality` → `PlaybackDevice.withMaxBitrate`); speed, delay, picture and
+  subtitle look stay.
+- Not built: trickplay thumbnails (≈ 20 MB per Jellyfin tile grid as a bitmap; needs a region decoder), audio delay, a
+  second subtitle line, a bandwidth test.
+
+### Structure and threads
+
+- `Player.play` resolves through the library Ansehen shows (`MediaRepo.library`; with `ui.demo` `DemoLibrary`, which
+  hands over to `DemoMedia`'s clips); `Player.warm` measures the decoders and reads the language table and series
+  memory 5 s after the start.
+- `PlaybackSession` (one per stream: prepare, resume check, seek, buffering, end, errors, reports) talks to the platform
+  through `Engine` (`MediaPlayerEngine`) and to time through `Timers`, so it is JVM-tested with fakes;
+  `SubtitleController`, `Marks` (intro skip, next episode), `PlayerPrefs` and `PlayerText` (the menu's rules,
+  JVM-tested).
+- Threads: reports on their own thread (`Reports`); players released one after another (`Releases`), a new stream
+  prepares only after them (the box has one 4K/HEVC decoder); players are made on `PlayerThread`, so the platform's
+  event work runs there, while the calls that steer a stream stay on the main thread.
+- **Fallback** (like Jellyfin's clients and Moonfin): a stream that does not play is asked for again with less kept
+  (core `PlaybackFallback`: NONE → REMUX → TRANSCODE → the error view). `PlaybackSession.fallbackAfter` (JVM-tested)
+  decides: no audio track although the source lists some, a stall (15 s; 45 s for a transcode), an error a server
+  stream can fix, a picture the platform cannot decode; never for a refused token, a missing file or a dead server. A
+  black shutter (`PlayerOverlay.shutter`) covers the old frame until the next stream's first.
+- **Demo streams:** `python3 -I tools/demo_media/demo_media.py fetch` then `… serve` (range requests; `ui.demoMedia`,
+  default `http://10.0.2.2:8642/`); `demo:movie` has tracks, chapters and Info facts, `demo:s1e1` … `s1e3` a season,
+  `demo:fallback` and `serve --rate …` force the fallback ladder.
+
+## Data (`:core`)
+
+All with defaults, so a plugin that lacks something still compiles; the UI hides what is missing.
+
+- `MediaLibrary`: `items(MediaQuery)`, `genres`, `years`, `details`, `seasons`, `episodes`, `nextUp`, `setFavorite`,
+  `continueWatching`, `search`, `playback`, `report`; `MediaItem` (kind, year, runtime, series, favourite, played,
+  rating, counts, added, genres, last played); `MediaQuery` (sort and direction, filters, `nameLessThan`, `search`, the
+  `facts` and `image` a view shows).
+- `MusicService`: `features`, `albums`, `artists`, `playlists`, `stations`, `tracks`, `artist`, `queue`, `seek`,
+  `shuffle`, `count`, `devices`/`transfer`, `search`, `loginExpires`. Several services may be ready at once: Musik
+  merges them and shows a switch.
+- `HomeControl`: `rooms()`, `turn`, `setLevel`, `setTarget`, `scenes(roomId)`, `watch` (push), `runScene`;
+  `EntityState` (kind, name, level, target, current, min/max/step, unit, detail, controls, weather); scenes carry their
+  room and members (`EntityInfo.roomId/members`).
+
+## Efficiency
+
+1. Each page is built once and rebound; no view is created per update; fixed sizes, so a rebind lays out nothing
+   outside the card; texts change only when they changed.
+2. Long lists recycle fixed cells (`RecyclingGrid`, `RecyclingRow`): only the visible ones plus a buffer exist. No
+   AndroidX.
+3. Images (`data/Images`): decoded once at display size on its own two threads (newest first, a 40 MB disk cache) as
+   HARDWARE bitmaps; requests carry the display width so the server scales; a cell cancels its request when it shows
+   another item, so fast scrolling fetches only what stays.
+4. Focus is drawn by the focused view (rim or seam): no blur at draw time, no scale; damage stays inside the view.
+5. Backgrounds: one baked bitmap per page key, crossfaded only when the key changes; panels are translucent fills, no
+   blur sampling (only the subpages' glass samples a blurred copy).
+6. Nothing allocates in draw code: `Fitted` texts, paths and tinted icons made when a view gets its size, glows baked
+   on a worker.
+7. Network only on workers; one `AsyncCache` (TTL, a cap, one request per key, a generation so an answer asked before a
+   drop is not cached; emptied on `onTrimMemory`); only visible pages ask; nothing polls 10 min after the last key
+   (`util/Idle`); Home Assistant pushes.
+8. Memory: a pool spare drops its pictures; `Screen.dropPictures` empties pages that are not on screen, on `onStop`
+   (the foreground service keeps Android from sending UI_HIDDEN) and for hidden pages when the box runs low; Start
+   keeps its own.
+9. Measure after every change of a page: `dumpsys gfxinfo` (or `scripts/measure.sh`) while moving the focus: 0 janky
+   frames on the emulator; the player: no dropped frames from the overlay. The box is the reference (not measured
+   there yet).
+
+### Measured
+
+Emulator, `dumpsys gfxinfo`, keys 0.35 s apart:
+
+| What | When | Result |
+|---|---|---|
+| Start, art cards, 12–14 moves | 2026-11-24 | 0 janky, p50 5 / p90 7 ms |
+| Start, live cards, 20 keys over cards and controls (headless, software GPU, three runs) | 2026-11-28 | 0 janky, p50 6–7 / p99 7–20 ms; no StrictMode violation |
+| Ansehen row and details → similar → back (real Jellyfin) | 2026-11-24 | 0 janky, p99 9 ms |
+| Alle Filme with scrolling (real Jellyfin) | 2026-11-24 | 0 janky, p99 9–11 ms (p50 17 / p99 21 ms while posters first arrive) |
+| Overviews: Poster, view switches, Liste, the A–Z bar | 2026-11-24 | 0 janky; p99 12 / 11 / 10 / 22 ms; idle 12 s: 0 frames |
+| Live-TV guide, 16 moves | 2026-11-24 | 0 janky, p99 10 ms |
+| Musik row; album, player, back | 2026-11-24 | 0 janky, p99 11 / 12 ms |
+| Zuhause Übersicht and Alle Geräte (headless, fairy off) | 2026-11-24 | 0 janky, p50 6 / p90 8 ms; idle 10 s: 0 frames |
+| Einstellungen areas; a category; a choice page | 2026-11-24 | 0 janky, p99 12 / 10 / 13 ms |
+| Suche: keyboard; typing with live hits | 2026-11-24 | 0 janky, p99 12 / 21 ms |
+| The seam on the switch and tabs, 16 moves | 2026-11-25 | 0 janky, p99 7 ms |
+| PSS on Start 12 s after a cold start; cold start | 2026-11-24 | 58.5–58.6 MB; 112–134 ms |
+
+Watches open and close one subscription per view (Zuhause → a room → a light → Start; logcat `NaviHome`); ten rounds
+details → similar → back keep the view count flat from the second round.

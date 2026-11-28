@@ -1,0 +1,34 @@
+{
+  "samsungtv.name": "Samsung TV",
+  "samsungtv.description": "Inputs, volume and keys over the local network",
+  "samsungtv.field.host": "IP address of the TV",
+  "samsungtv.field.host_hint": "e.g. 192.168.1.30",
+
+  "samsungtv.status.paired": "Paired with {0}",
+  "samsungtv.status.inputs_only": "Inputs paired, keys not",
+  "samsungtv.status.keys_only": "Only keys paired · pair again",
+  "samsungtv.status.not_paired": "Not paired",
+  "samsungtv.status.keys_no_inputs": "Paired with {0} · no inputs",
+  "samsungtv.status.short_keys_only": "Only keys paired",
+
+  "samsungtv.error.unknown_input": "Unknown input {0}",
+  "samsungtv.error.not_paired": "TV not paired (Setup)",
+  "samsungtv.error.ip_control": "IP Control: {0} Turn on “IP Remote” on the TV: Settings → General → Network → Expert Settings.",
+  "samsungtv.error.no_answer": "No answer.",
+  "samsungtv.error.denied": "Denied on the TV",
+  "samsungtv.error.no_answer_tv": "No answer on the TV",
+  "samsungtv.error.timeout": "Timed out",
+  "samsungtv.error.no_inputs": "This TV does not switch its inputs over the network. Turn on “IP Remote” ({0}) and pair the TV again.",
+  "samsungtv.menu.ip_remote": "Settings → All Settings → Connection → Network → Expert Settings → IP Remote",
+  "samsungtv.menu.ip_remote_2021": "Settings → General → Network → Expert Settings → IP Remote",
+
+  "samsungtv.setup.inputs": "1/2 Inputs: choose “Allow” on the TV …",
+  "samsungtv.setup.inputs_hint": "With the Samsung remote. The prompt waits 30 seconds.",
+  "samsungtv.setup.keys": "2/2 Keys: choose “Allow” once more …",
+  "samsungtv.setup.keys_hint": "Second prompt, for volume and keys.",
+  "samsungtv.setup.done": "Paired.",
+  "samsungtv.setup.done_hint": "Navi now switches the inputs and controls the volume directly on the TV.",
+  "samsungtv.setup.done_no_inputs": "Navi controls the volume and keys. This TV switches its inputs only with “IP Remote”: {0}, then pair again.",
+  "samsungtv.setup.no_host": "Enter the TV's IP address first.",
+  "samsungtv.setup.no_host_hint": "Enter it on the phone page, then pair again."
+}

@@ -1,0 +1,21 @@
+{
+  "swisscomtv.name": "Swisscom TV",
+  "swisscomtv.description": "Live TV channels of the Swisscom TV box (blue TV, Wingo) with what is on now",
+  "swisscomtv.status.ready": "Ready ({0} channels)",
+  "swisscomtv.status.no_app": "Swisscom TV app missing on the box",
+  "swisscomtv.error.no_app": "The Swisscom TV app is not installed on this box.",
+  "swisscomtv.phone.count": "{0} channels ({1})",
+  "swisscomtv.phone.own": "own list",
+  "swisscomtv.phone.preset": "default list",
+  "swisscomtv.phone.add": "Add a channel",
+  "swisscomtv.phone.add_hint": "Number and name, e.g. “29 VOX”, or number, Swisscom id and name, e.g. “29 651 VOX”",
+  "swisscomtv.phone.remove": "Remove a channel",
+  "swisscomtv.phone.remove_hint": "Its number or name, e.g. “12”",
+  "swisscomtv.phone.reset": "Back to the default list",
+  "swisscomtv.phone.epg_off": "Hide what is on now",
+  "swisscomtv.phone.epg_on": "Show what is on now",
+  "swisscomtv.phone.epg_note": "What is on comes from Swisscom's public TV guide (tv.blue.ch), only while Watch is open.",
+  "swisscomtv.error.add_format": "Please enter the number and the name, e.g. “29 VOX”.",
+  "swisscomtv.error.not_in_lineup": "“{0}” is not in the Swisscom lineup. Please also enter the Swisscom id, e.g. “29 651 VOX”.",
+  "swisscomtv.error.no_channel": "No channel “{0}” in the list."
+}

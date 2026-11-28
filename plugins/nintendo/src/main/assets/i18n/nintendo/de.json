@@ -1,0 +1,27 @@
+{
+  "nintendo.description": "Zuletzt gespielt auf der Switch (inoffiziell, über die Anmeldung der Nintendo-Store-App).",
+  "nintendo.unofficial": "Inoffiziell: nutzt die Anmeldung der Nintendo-Store-App, keine öffentliche Schnittstelle; kann jederzeit aufhören zu funktionieren. Navi gehört nicht zu Nintendo.",
+  "nintendo.status.signed_out": "Nicht angemeldet · am Handy anmelden",
+  "nintendo.status.signed_in": "Angemeldet",
+  "nintendo.status.login_expired": "Anmeldung abgelaufen · am Handy erneuern",
+
+  "nintendo.phone.signed_in": "Angemeldet (hält etwa 2 Jahre)",
+  "nintendo.phone.login": "1. Bei Nintendo anmelden",
+  "nintendo.phone.login_again": "Neu: 1. Bei Nintendo anmelden",
+  "nintendo.phone.copy_link": "2. Nach der Anmeldung zeigt Nintendo „Diese Person auswählen“: lange auf den Knopf drücken und „Link kopieren“ wählen.",
+  "nintendo.phone.paste": "3. Kopierten Link einfügen",
+  "nintendo.phone.paste_hint": "Er beginnt mit {0}",
+
+  "nintendo.error.wrong_link": "Das ist nicht der richtige Link. Beim Knopf „Diese Person auswählen“ lange drücken und den Link kopieren.",
+  "nintendo.error.expired": "Die Anmeldung ist abgelaufen. Bitte nochmals „Bei Nintendo anmelden“.",
+  "nintendo.error.login_failed": "Nintendo-Anmeldung fehlgeschlagen (HTTP {0}). Bitte nochmals anmelden.",
+  "nintendo.error.signed_out": "Nintendo ist nicht angemeldet.",
+  "nintendo.error.session_expired": "Nintendo-Anmeldung abgelaufen.",
+
+  "nintendo.setup.title": "Nintendo am Handy einrichten",
+  "nintendo.setup.hint": "Mit der Handy-Kamera scannen. Die Seite führt durch die Anmeldung bei Nintendo.",
+  "nintendo.setup.waiting": "Navi wartet, bis die Anmeldung steht.",
+  "nintendo.setup.done": "Nintendo ist verbunden.",
+  "nintendo.setup.recent": "Zuletzt: {0}",
+  "nintendo.setup.no_history": "Der Spielverlauf erscheint, sobald Nintendo ihn liefert."
+}

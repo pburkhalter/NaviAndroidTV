@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Leanback banner: dusk gradient with a glowing fairy light. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="160dp"
+    android:height="90dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:pathData="M0,0h320v180h-320z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="180"
+                android:startColor="#FF0E1330" android:centerColor="#FF2E2C60" android:endColor="#FF6A4A70" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,150 L40,120 L70,135 L110,105 L150,130 L190,110 L230,132 L270,112 L320,138 L320,180 L0,180Z"
+        android:fillColor="#FF1A1C38" />
+    <path android:pathData="M160,90m-70,0a70,70 0,1 1,140 0a70,70 0,1 1,-140 0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="160" android:centerY="90" android:gradientRadius="70"
+                android:startColor="#7096C8FF" android:endColor="#0096C8FF" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M160,90 C150,60 120,40 112,52 C104,66 136,84 160,90Z" android:fillColor="#88D8E8FF" />
+    <path android:pathData="M160,90 C170,60 200,40 208,52 C216,66 184,84 160,90Z" android:fillColor="#88D8E8FF" />
+    <path android:pathData="M160,90 C146,100 128,118 134,124 C142,130 156,108 160,90Z" android:fillColor="#66D8E8FF" />
+    <path android:pathData="M160,90 C174,100 192,118 186,124 C178,130 164,108 160,90Z" android:fillColor="#66D8E8FF" />
+    <path android:pathData="M160,90m-16,0a16,16 0,1 1,32 0a16,16 0,1 1,-32 0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="160" android:centerY="90" android:gradientRadius="16"
+                android:startColor="#FFFFFFFF" android:centerColor="#FFE0F0FF" android:endColor="#0080B8FF" />
+        </aapt:attr>
+    </path>
+</vector>

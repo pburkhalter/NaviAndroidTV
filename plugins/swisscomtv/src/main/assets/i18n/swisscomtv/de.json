@@ -1,0 +1,21 @@
+{
+  "swisscomtv.name": "Swisscom TV",
+  "swisscomtv.description": "Live-TV-Sender der Swisscom-TV-Box (blue TV, Wingo) mit dem, was gerade läuft",
+  "swisscomtv.status.ready": "Bereit ({0} Sender)",
+  "swisscomtv.status.no_app": "Swisscom-TV-App fehlt auf der Box",
+  "swisscomtv.error.no_app": "Die Swisscom-TV-App fehlt auf dieser Box.",
+  "swisscomtv.phone.count": "{0} Sender ({1})",
+  "swisscomtv.phone.own": "eigene Liste",
+  "swisscomtv.phone.preset": "Standardliste",
+  "swisscomtv.phone.add": "Sender hinzufügen",
+  "swisscomtv.phone.add_hint": "Nummer und Name, z. B. „29 VOX“, oder Nummer, Swisscom-ID und Name, z. B. „29 651 VOX“",
+  "swisscomtv.phone.remove": "Sender entfernen",
+  "swisscomtv.phone.remove_hint": "Seine Nummer oder sein Name, z. B. „12“",
+  "swisscomtv.phone.reset": "Zurück zur Standardliste",
+  "swisscomtv.phone.epg_off": "Laufende Sendung ausblenden",
+  "swisscomtv.phone.epg_on": "Laufende Sendung anzeigen",
+  "swisscomtv.phone.epg_note": "Was läuft, kommt aus Swisscoms öffentlichem TV-Programm (tv.blue.ch), nur solange Ansehen offen ist.",
+  "swisscomtv.error.add_format": "Bitte Nummer und Name eingeben, z. B. „29 VOX“.",
+  "swisscomtv.error.not_in_lineup": "„{0}“ ist nicht in der Swisscom-Senderliste. Bitte auch die Swisscom-ID angeben, z. B. „29 651 VOX“.",
+  "swisscomtv.error.no_channel": "Kein Sender „{0}“ in der Liste."
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The Swisscom TV library's file provider (protection level "normal", granted at install): for a content://
+         logo template in config (plugins.swisscomtv.logo); the default logos are Swisscom's public ones. -->
+    <uses-permission android:name="swisscom.android.tv.permission.READ_CONTENT" />
+
+    <queries>
+        <!-- The Swisscom/Wingo TV app (channel intents) and its TV library (logo provider). -->
+        <package android:name="com.swisscom.aot.ui" />
+        <package android:name="com.swisscom.aot.library.standalone" />
+    </queries>
+</manifest>

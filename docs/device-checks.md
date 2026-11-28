@@ -1,0 +1,38 @@
+# Open device checks
+
+What the emulator cannot show and still needs the real box (the Swisscom IP1800), a Samsung Q60R (2019) or a Frame
+(2023). Tick an item off by moving its result into the doc it belongs to
+(CLAUDE.md's measurement table, docs/plugins.md, docs/api.md) and deleting it here.
+
+## From the review round of 2026-11-28
+
+**Performance on the box** (review perf 3, 13; `scripts/measure.sh`, a calm box: `/proc/loadavg` < 1.2):
+- cold and warm start (median) and the log line `fairy: Start ready after <ms> ms`;
+- PSS on Start after a cold start, and again after one round of every page, Netflix and back (the `trim:` line);
+  re-open the PSS to-do in CLAUDE.md if Start is still far above the 52–54 MB of 2026-11-21;
+- `gfxinfo` while moving over the live cards and their inner controls, Alle Filme with posters arriving, the guide;
+- the first opening of Einstellungen, Suche and Profil (now built ahead: is the prebuild's extra memory worth it?);
+- the background music's start and stop (the audio focus and the playback callback are asked on the player's thread
+  now) with Spotify playing on the box and elsewhere.
+
+**Playback and the Menu key:**
+- `POST /api/v1/play` after Android ended Navi's activity (low_ram): it plays in Navi's player, with the track wishes;
+- the Menu key during playback: Start's Ansehen card shows the new state once the player's STOP reached Jellyfin
+  (it asks again on that report);
+- a `keys.map` entry `navi:<page>` on the real remote (it now starts Navi through the internal alias).
+
+**Services:**
+- Samsung remote-only pairing on the 2023 Frame (IP Control closed): status „… · ohne Eingänge“, keys work, the input
+  switch names the IP Remote menu by model year;
+- Home Assistant over https with a public certificate (validated, no pin, survives a renewal) and a self-signed one
+  (pinned on first use);
+- Spotify's web player after an SDK error (it binds again at the next play) and the `:spotify` process ending 10 min
+  after the last playback;
+- Fernzugang „Erneut versuchen“: the new node keeps running (no delayed kill of the fresh instance);
+- Jellyfin „Abmelden“ / „Neu verbinden“ on the TV and „Abmelden“ on the phone page, then Ansehen with the new account.
+
+**The API on the box:**
+- an admin token stored before the update keeps working (it is rehashed when the API starts);
+- Home Assistant through a reverse proxy stays under the limits (60 requests per 10 s and 20 failed logins per
+  minute count per address, and every proxied request has the proxy's address);
+- the phone page through the reverse proxy's name: its forms and uploads still pass the Origin check.

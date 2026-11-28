@@ -1,0 +1,36 @@
+# Third-party screenshots and the first design's mockup (third-party logos and game art); never publish
+docs/reference/
+docs/0d4953bc-*.png
+
+# macOS
+.DS_Store
+
+# Build
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+*.apk
+.idea/
+*.iml
+
+# Hand-over folder only; the originals live in art/ (in the repo), the prepared copies in app/src/main/assets
+TMP/
+
+# Signing keys never go into the repo (signing/lineage.bin holds only certificates and is committed)
+*.jks
+*.p12
+*.keystore
+release-signing.properties
+
+# Agent worktrees (Claude Code)
+.claude/worktrees/
+
+# Per-developer notes and settings that never go into the repo: the owner's facts for agents (Claude Code reads
+# CLAUDE.local.md next to CLAUDE.md) and the scripts' local values (scripts/env.sh sources scripts/local.env)
+CLAUDE.local.md
+scripts/local.env
+
+# Python byte code of the tools
+__pycache__/

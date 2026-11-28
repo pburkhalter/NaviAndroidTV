@@ -1,0 +1,83 @@
+package ch.pburkhalter.navitv.theme
+
+import ch.pburkhalter.navitv.ui.pages.CONTENT_BOTTOM
+import ch.pburkhalter.navitv.ui.pages.rimPad
+import ch.pburkhalter.navitv.ui.pages.roomArt
+import ch.pburkhalter.navitv.ui.pages.rowsHeight
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** The design's tokens (docs/design.md → Tokens): its colours and radii, defaults, lengths, art. */
+class ThemeTest {
+    private val tokens = JSONObject(
+        """{ "tokens": { "margin": 112, "ink": "#1b2848", "canvas_width": 1920,
+                         "colors": { "calm": "#ffffff55", "panel_dark": "#101d39cc" }, "radii": { "row": 16 } },
+             "art": { "landscape": "design/landscape.jpg", "kitchen": "design/kitchen.jpg",
+                      "bedroom": "design/bedroom.jpg" },
+             "tile_art": [ "landscape" ], "pages": { "home": "living-room" } }""",
+    )
+
+    @Test fun colorsAndRadiiAreParsedWithDefaults() {
+        val th = Theme(tokens, 1920)
+        assertEquals(0x55FFFFFF, th.calm)
+        assertEquals(0xCC101D39.toInt(), th.panelDark)
+        // Not in the file: the design's value.
+        assertEquals(0x99FFFFFF.toInt(), th.focusFill)
+        assertEquals(16f, th.rowRadius, 0f)
+        assertEquals(175f, th.artistRadius, 0f)
+    }
+
+    @Test fun artNamesResolveThroughTheTheme() {
+        val th = Theme(JSONObject(tokens.toString()).put("tile_art", org.json.JSONArray(listOf("landscape", "kitchen"))), 1920)
+        assertEquals("design/kitchen.jpg", th.artPath("kitchen"))
+        assertEquals("kitchen", th.artName("tile/3"))
+        assertEquals("design/landscape.jpg", th.artPath("tile/4"))
+        assertNull(th.artPath("aurora"))
+        // Without art (an unreadable file) nothing resolves.
+        val none = Theme(JSONObject(), 1920)
+        assertNull(none.artPath("tile/0"))
+        assertNull(none.artName("landscape"))
+    }
+
+    @Test fun theTrackFollowsInk() {
+        val th = Theme(JSONObject(tokens.toString()).put("tokens", JSONObject("""{ "ink": "#000000" }""")), 1920)
+        // Ink at 40 % unless set.
+        assertEquals(0x66000000, th.track)
+    }
+
+    @Test fun lengthsScaleWithTheScreen() {
+        val th = Theme(tokens, 1280)
+        assertEquals(16f * 1280 / 1920, th.rowRadius, 0.001f)
+        assertEquals(112f * 1280 / 1920, th.margin, 0.001f)
+    }
+
+    @Test fun tileArtUrlCyclesTheTileArt() {
+        val th = Theme(tokens, 1920)
+        assertEquals("asset:design/landscape.jpg", th.tileArtUrl(3))
+        assertNull(Theme(JSONObject(), 1920).tileArtUrl(0))
+    }
+
+    @Test fun rowsHeightShowsOnlyWholeRows() {
+        val th = Theme(tokens, 1920)
+        val pad = rimPad(th)
+        // Grid cards (200 high, 270 apart) from y 350: two rows end above the content's bottom line, a third would not.
+        assertEquals(270f + 200f + 2 * pad, rowsHeight(th, 350f, 200f, 270f), 0.001f)
+        val n = 1 + ((CONTENT_BOTTOM - 332f - 82f) / 100f).toInt()
+        assertEquals((n - 1) * 100f + 82f + 2 * pad, rowsHeight(th, 332f, 82f, 100f), 0.001f)
+    }
+
+    @Test fun roomArtMatchesWholeWords() {
+        val th = Theme(tokens, 1920)
+        assertEquals("bedroom", roomArt(th, "Schlafzimmer"))
+        assertEquals("bedroom", roomArt(th, "Elternschlafzimmer"))
+        assertEquals("kitchen", roomArt(th, "Esszimmer"))
+        assertEquals("kitchen", roomArt(th, "Wohnküche"))
+        assertEquals("kitchen", roomArt(th, "Kitchen"))
+        // Not inside a word.
+        assertEquals("living-room", roomArt(th, "Fitness"))
+        assertEquals("living-room", roomArt(th, "Büro Tessa"))
+        assertEquals("living-room", roomArt(th, null))
+    }
+}

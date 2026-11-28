@@ -1,0 +1,20 @@
+{
+  "common.error": "Error",
+  "format.date": "MMM d, yyyy",
+  "format.percent": "{0}%",
+  "plugin.short.not_set_up": "Not set up",
+  "plugin.short.not_connected": "Not connected",
+  "plugin.short.signed_out": "Not signed in",
+  "plugin.short.login_expired": "Sign-in expired",
+  "plugin.short.not_paired": "Not paired",
+  "plugin.short.app_missing": "App missing",
+  "net.unreachable": "No connection. Is the address right, and is the device switched on?",
+  "net.timeout": "No answer in time. Is the address right, and is the device switched on?",
+  "net.unknown_host": "Address not found. Is the name right, and is the box online?",
+  "net.secure": "The secure connection failed.",
+  "net.dropped": "The connection broke off. Please try again.",
+  "net.refused": "The service refused the request (HTTP {0}).",
+  "net.server_error": "The service reports an error (HTTP {0}). Please try again later.",
+  "net.login_refused": "The login was refused. Please sign in again.",
+  "net.bad_answer": "The service gave an unexpected answer."
+}

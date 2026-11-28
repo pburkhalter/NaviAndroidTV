@@ -1,0 +1,28 @@
+{
+  "psn.description": "Zuletzt gespielt und „spielt gerade“ auf der PS5 (inoffiziell, über die Anmeldung der PlayStation-App).",
+  "psn.unofficial": "Inoffiziell: nutzt die Anmeldung der PlayStation-App, keine öffentliche Schnittstelle; kann jederzeit aufhören zu funktionieren. Navi gehört nicht zu Sony.",
+  "psn.status.expired": "Anmeldung abgelaufen · am Handy erneuern",
+  "psn.status.no_npsso": "Nicht angemeldet · am Handy anmelden",
+  "psn.status.signed_in": "Angemeldet",
+
+  "psn.phone.signed_in": "Angemeldet",
+  "psn.phone.signed_in_until": "Angemeldet, gültig bis {0}",
+  "psn.phone.renews": "Navi erneuert die Anmeldung selbst, bis das NPSSO abläuft (etwa 60 Tage). Dann neu:",
+  "psn.phone.private_window": "Am besten in einem privaten Browserfenster (Inkognito); danach schliessen, ohne dich abzumelden: Abmelden macht das NPSSO ungültig.",
+  "psn.phone.login": "1. Bei PlayStation anmelden",
+  "psn.phone.show_npsso": "2. NPSSO anzeigen",
+  "psn.phone.paste": "3. Den Wert von „npsso“ (64 Zeichen) einfügen",
+  "psn.phone.paste_hint": "Die Seite zeigt {\"npsso\":\"…\"}. Einfach alles kopieren, Navi nimmt den Wert heraus.",
+
+  "psn.error.not_npsso": "Das ist kein NPSSO (64 Buchstaben und Ziffern).",
+  "psn.error.login_failed": "Anmeldung fehlgeschlagen.",
+  "psn.error.no_npsso": "NPSSO fehlt.",
+  "psn.error.npsso_invalid": "PlayStation: NPSSO ungültig oder abgelaufen.",
+  "psn.error.login_http": "PlayStation-Anmeldung: HTTP {0}",
+
+  "psn.setup.title": "PlayStation am Handy einrichten",
+  "psn.setup.hint": "Mit der Handy-Kamera scannen. Die Seite führt durch die Anmeldung bei PlayStation.",
+  "psn.setup.waiting": "Navi wartet, bis die Anmeldung steht.",
+  "psn.setup.done": "PlayStation ist verbunden.",
+  "psn.setup.recent": "Zuletzt: {0}"
+}

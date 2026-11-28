@@ -1,0 +1,204 @@
+package ch.pburkhalter.navitv.plugin.jellyfin
+
+import ch.pburkhalter.navitv.core.ImageKind
+import ch.pburkhalter.navitv.core.MediaFact
+import ch.pburkhalter.navitv.core.MediaKind
+import ch.pburkhalter.navitv.core.MediaQuery
+import ch.pburkhalter.navitv.core.MediaSort
+import java.net.URLEncoder
+
+/**
+ * The request paths of the Jellyfin API (checked against the server's own OpenAPI document, 12.4.0, at
+ * `/api-docs/openapi.json`). Pure string building, so tests check every parameter. Each list asks only for the fields
+ * a card shows (`fields`, one image per type, user data); the server scales images ([JfItem.image] `maxWidth`).
+ */
+internal class JfApi(private val userId: String) {
+    /** Path plus query; null values are left out, commas stay readable (Jellyfin splits comma lists itself). */
+    class Q(path: String) {
+        private val sb = StringBuilder(path)
+        private var first = !path.contains('?')
+
+        fun p(name: String, value: Any?): Q {
+            if (value == null) return this
+            sb.append(if (first) '?' else '&').append(name).append('=')
+                .append(URLEncoder.encode(value.toString(), "UTF-8").replace("%2C", ","))
+            first = false
+            return this
+        }
+
+        /** The image and user data parameters every card list shares. */
+        fun cards(fields: String? = "Overview", images: String = IMAGE_TYPES): Q =
+            p("fields", fields).p("enableImageTypes", images).p("imageTypeLimit", 1).p("enableUserData", true)
+
+        override fun toString() = sb.toString()
+    }
+
+    private fun q(path: String) = Q(path).p("userId", userId)
+
+    // ---- continue watching, search ----
+
+    fun resume(limit: Int) = q("/UserItems/Resume").p("limit", limit).p("mediaTypes", "Video").cards().toString()
+
+    fun search(term: String, limit: Int) = q("/Items").p("searchTerm", term).p("recursive", true)
+        .p("includeItemTypes", "Movie,Series,Episode").p("limit", limit).p("enableTotalRecordCount", false).cards().toString()
+
+    // ---- the full library ----
+
+    /**
+     * One page of [query]; `collapseBoxSetItems=false` so "Alle Filme" lists movies, never their collections. Only the
+     * fields and picture types the view shows ([MediaQuery.facts], [MediaQuery.image]). [ids]: only these items (the
+     * series being watched: Jellyfin's `IsResumable` looks at an item's own position, which a series never has).
+     */
+    fun items(query: MediaQuery, ids: List<String>? = null): String {
+        val (sortBy, order) = sort(query.sort, query.kind, query.reversed)
+        val filters = listOfNotNull("IsUnplayed".takeIf { query.unplayed }, "IsResumable".takeIf { query.resumable && ids == null },
+            "IsFavorite".takeIf { query.favorites }).joinToString(",").ifEmpty { null }
+        return q("/Items").p("ids", ids?.joinToString(",")).p("includeItemTypes", typeOf(query.kind)).p("recursive", true)
+            .p("sortBy", sortBy).p("sortOrder", order)
+            .p("genreIds", query.genre).p("years", query.year.takeIf { it > 0 }).p("filters", filters)
+            .p("nameLessThan", query.nameLessThan).p("searchTerm", query.search)
+            .p("isMissing", if (query.kind == MediaKind.EPISODE) false else null)
+            .p("collapseBoxSetItems", false)
+            .p("startIndex", query.start).p("limit", query.limit).p("enableTotalRecordCount", true)
+            .cards(fields(query.facts), images(query.image)).toString()
+    }
+
+    /** The series the person is watching (a next episode each, the last watched first; ids only). */
+    fun watchingSeries(limit: Int = WATCHING) = q("/Shows/NextUp").p("limit", limit).p("enableResumable", true)
+        .p("enableRewatching", false).p("enableImages", false).p("enableUserData", false)
+        .p("enableTotalRecordCount", false).toString()
+
+    /**
+     * The episodes played last, the latest first, without pictures: a series' own user data has no last played date
+     * (measured on 12.4), its episodes do ([MediaFact.LAST_PLAYED]).
+     */
+    fun playedEpisodes(limit: Int = PLAYED_EPISODES) = q("/Items").p("includeItemTypes", "Episode").p("recursive", true)
+        .p("sortBy", "DatePlayed").p("sortOrder", "Descending").p("limit", limit).p("enableImages", false)
+        .p("enableUserData", true).p("enableTotalRecordCount", false).toString()
+
+    /**
+     * The filters of [kind]'s titles in the library [parentId] (legacy endpoint: the only one with the years of
+     * release). Without a library 12.4 answers empty lists (measured 2026-11-26), so [JellyfinPlugin.years] asks per
+     * library ([views]); null only when the person has none of that kind.
+     */
+    fun filters(kind: MediaKind, parentId: String? = null) = q("/Items/Filters").p("includeItemTypes", typeOf(kind))
+        .p("parentId", parentId).toString()
+
+    /** The person's libraries (`CollectionType` "movies", "tvshows" …; [JfParse.libraries]). */
+    fun views() = q("/UserViews").p("includeExternalContent", false).toString()
+
+    fun genres(kind: MediaKind) = q("/Genres").p("includeItemTypes", typeOf(kind)).p("sortBy", "SortName")
+        .p("sortOrder", "Ascending").p("enableImages", false).p("enableTotalRecordCount", false).toString()
+
+    /**
+     * The best rated items of [kind] that have a backdrop, with their genres: one request gives every genre its
+     * picture ([JfParse.genres]) instead of one request per genre.
+     */
+    fun genreSample(kind: MediaKind, limit: Int = GENRE_SAMPLE) = q("/Items").p("includeItemTypes", typeOf(kind))
+        .p("recursive", true).p("imageTypes", "Backdrop").p("sortBy", "CommunityRating,SortName")
+        .p("sortOrder", "Descending,Ascending").p("limit", limit).p("fields", "Genres")
+        .p("enableImageTypes", "Backdrop").p("imageTypeLimit", 1).p("enableUserData", false)
+        .p("enableTotalRecordCount", false).toString()
+
+    /** One item with what a details page shows (`/Items/{id}` would send every field incl. media streams). */
+    fun item(id: String, fields: String? = DETAIL_FIELDS) = q("/Items").p("ids", id).p("recursive", true)
+        .p("enableTotalRecordCount", false).cards(fields).toString()
+
+    fun similar(id: String, limit: Int = 12) = q("/Items/$id/Similar").p("limit", limit).p("fields", "Overview").toString()
+
+    /**
+     * Seasons without images (the series page shows them as pills), each with its episodes and the unwatched ones
+     * (`RecursiveItemCount` and `UserData.UnplayedItemCount`, counted without missing episodes).
+     */
+    fun seasons(seriesId: String) = q("/Shows/$seriesId/Seasons").p("isMissing", false).p("fields", "RecursiveItemCount")
+        .p("enableImages", false).p("enableUserData", true).toString()
+
+    fun episodes(seriesId: String, seasonId: String?) = q("/Shows/$seriesId/Episodes").p("seasonId", seasonId)
+        .p("isMissing", false).cards().toString()
+
+    /** The episode after [episodeId] in the series' order (the list starts at the episode itself). */
+    fun nextEpisode(seriesId: String, episodeId: String) = q("/Shows/$seriesId/Episodes").p("startItemId", episodeId)
+        .p("isMissing", false).p("limit", 2).cards().toString()
+
+    /** Resume or the next unwatched episode; for a given series Jellyfin also answers the first one. */
+    fun nextUp(seriesId: String) = q("/Shows/NextUp").p("seriesId", seriesId).p("limit", 1).p("enableResumable", true)
+        .p("enableTotalRecordCount", false).cards().toString()
+
+    fun favorite(id: String) = q("/UserFavoriteItems/$id").toString()
+
+    // ---- playback ----
+
+    fun playbackInfo(id: String) = q("/Items/$id/PlaybackInfo").toString()
+
+    fun segments(id: String) = "/MediaSegments/$id"
+
+    companion object {
+        const val IMAGE_TYPES = "Primary,Backdrop,Thumb,Logo"
+        const val DETAIL_FIELDS = "Overview,Genres"
+        const val GENRE_SAMPLE = 200
+        /** Series being watched at most (their ids go into one URL: ≈ 3.3 KB). */
+        const val WATCHING = 100
+        /** Episodes asked for the series' last played dates (≈ 0.6 KB each without pictures): weeks of watching. */
+        const val PLAYED_EPISODES = 200
+
+        /** Jellyfin's `fields` for what a view shows; null = none beyond the default DTO. */
+        fun fields(facts: Set<MediaFact>): String? = facts.mapNotNull {
+            when (it) {
+                MediaFact.OVERVIEW -> "Overview"
+                MediaFact.GENRES -> "Genres"
+                MediaFact.ADDED -> "DateCreated"
+                MediaFact.SEASONS -> "ChildCount"
+                // Not a field: the series' episodes tell it (playedEpisodes).
+                MediaFact.LAST_PLAYED -> null
+            }
+        }.sorted().joinToString(",").ifEmpty { null }
+
+        /** The picture types for [kind] (null: every type a card may use). [JfItem.image] falls back to Primary. */
+        fun images(kind: ImageKind?): String = when (kind) {
+            null -> IMAGE_TYPES
+            ImageKind.POSTER -> "Primary"
+            ImageKind.CARD -> "Primary,Backdrop,Thumb"
+            ImageKind.BACKDROP -> "Primary,Backdrop"
+            ImageKind.LOGO -> "Logo"
+        }
+
+        /** The libraries' collection types that hold [kind]'s titles. */
+        fun collectionTypes(kind: MediaKind): Set<String> = when (kind) {
+            MediaKind.MOVIE -> setOf("movies")
+            MediaKind.SERIES, MediaKind.SEASON, MediaKind.EPISODE -> setOf("tvshows")
+            MediaKind.COLLECTION -> setOf("boxsets")
+            MediaKind.OTHER -> setOf("movies", "tvshows")
+        }
+
+        fun typeOf(kind: MediaKind) = when (kind) {
+            MediaKind.MOVIE -> "Movie"
+            MediaKind.SERIES -> "Series"
+            MediaKind.SEASON -> "Season"
+            MediaKind.EPISODE -> "Episode"
+            MediaKind.COLLECTION -> "BoxSet"
+            MediaKind.OTHER -> "Movie,Series"
+        }
+
+        /**
+         * sortBy/sortOrder pairs; the name breaks ties so pages never shuffle between requests. [reversed] turns the
+         * order round (the name as a tie-breaker stays A–Z; sorted by name alone it turns too).
+         */
+        fun sort(sort: MediaSort, kind: MediaKind, reversed: Boolean = false): Pair<String, String> {
+            val (by, order) = when (sort) {
+                MediaSort.NAME -> "SortName" to "Ascending"
+                MediaSort.ADDED -> "DateCreated,SortName" to "Descending,Ascending"
+                MediaSort.RELEASED -> "PremiereDate,ProductionYear,SortName" to "Descending,Descending,Ascending"
+                MediaSort.RATING -> "CommunityRating,SortName" to "Descending,Ascending"
+                // A series is "played" when one of its episodes was (SeriesDatePlayed), not the series item itself.
+                MediaSort.PLAYED -> (if (kind == MediaKind.SERIES) "SeriesDatePlayed,SortName" else "DatePlayed,SortName") to
+                    "Descending,Ascending"
+            }
+            if (!reversed) return by to order
+            val keys = by.split(',')
+            val dirs = order.split(',')
+            return by to dirs.mapIndexed { i, d ->
+                if (keys[i] == "SortName" && keys.size > 1) d else if (d == "Ascending") "Descending" else "Ascending"
+            }.joinToString(",")
+        }
+    }
+}

@@ -1,0 +1,27 @@
+{
+  "nintendo.description": "Recently played on the Switch (unofficial, through the Nintendo Store app’s sign-in).",
+  "nintendo.unofficial": "Unofficial: uses the Nintendo Store app’s sign-in, not a public interface; it may stop working at any time. Navi is not affiliated with Nintendo.",
+  "nintendo.status.signed_out": "Not signed in · sign in on the phone",
+  "nintendo.status.signed_in": "Signed in",
+  "nintendo.status.login_expired": "Sign-in expired · renew it on the phone",
+
+  "nintendo.phone.signed_in": "Signed in (lasts about 2 years)",
+  "nintendo.phone.login": "1. Sign in to Nintendo",
+  "nintendo.phone.login_again": "Again: 1. Sign in to Nintendo",
+  "nintendo.phone.copy_link": "2. After signing in, Nintendo shows “Select this person”: long-press the button and choose “Copy link”.",
+  "nintendo.phone.paste": "3. Paste the copied link",
+  "nintendo.phone.paste_hint": "It starts with {0}",
+
+  "nintendo.error.wrong_link": "That is not the right link. Long-press the “Select this person” button and copy the link.",
+  "nintendo.error.expired": "The sign-in has expired. Please choose “Sign in to Nintendo” again.",
+  "nintendo.error.login_failed": "Nintendo sign-in failed (HTTP {0}). Please sign in again.",
+  "nintendo.error.signed_out": "Nintendo is not signed in.",
+  "nintendo.error.session_expired": "Nintendo sign-in expired.",
+
+  "nintendo.setup.title": "Set up Nintendo on your phone",
+  "nintendo.setup.hint": "Scan with your phone’s camera. The page guides you through signing in to Nintendo.",
+  "nintendo.setup.waiting": "Navi waits until you are signed in.",
+  "nintendo.setup.done": "Nintendo is connected.",
+  "nintendo.setup.recent": "Recently: {0}",
+  "nintendo.setup.no_history": "The play history appears as soon as Nintendo delivers it."
+}

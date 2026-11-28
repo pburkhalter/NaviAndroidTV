@@ -1,0 +1,20 @@
+{
+  "common.error": "Fehler",
+  "format.date": "d.M.yyyy",
+  "format.percent": "{0} %",
+  "plugin.short.not_set_up": "Nicht eingerichtet",
+  "plugin.short.not_connected": "Nicht verbunden",
+  "plugin.short.signed_out": "Nicht angemeldet",
+  "plugin.short.login_expired": "Anmeldung abgelaufen",
+  "plugin.short.not_paired": "Nicht gekoppelt",
+  "plugin.short.app_missing": "App fehlt",
+  "net.unreachable": "Keine Verbindung. Stimmt die Adresse, und ist das Gerät eingeschaltet?",
+  "net.timeout": "Keine Antwort in der erwarteten Zeit. Stimmt die Adresse, und ist das Gerät eingeschaltet?",
+  "net.unknown_host": "Adresse nicht gefunden. Stimmt der Name, und ist die Box im Netz?",
+  "net.secure": "Die sichere Verbindung ist fehlgeschlagen.",
+  "net.dropped": "Die Verbindung ist abgebrochen. Bitte nochmals versuchen.",
+  "net.refused": "Der Dienst hat die Anfrage abgelehnt (HTTP {0}).",
+  "net.server_error": "Der Dienst meldet einen Fehler (HTTP {0}). Bitte später nochmals versuchen.",
+  "net.login_refused": "Die Anmeldung wurde abgelehnt. Bitte neu anmelden.",
+  "net.bad_answer": "Der Dienst hat unerwartet geantwortet."
+}

@@ -1,0 +1,108 @@
+name: Build
+
+# Every push builds the one APK (artifact navi.apk, 14 days; Tailscale's Go library built in, docs/install.md). A tag v*
+# publishes a GitHub release with the signed APK.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+# Read-only (a pull request's code runs here too); only the release job of a tag writes.
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # versionCode = commit count
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # The Go node (plugins/tailscale/go), part of every build: Go as its go.mod asks, the NDK pinned in scripts/env.sh.
+      # Go's module and build caches live in build/go (scripts/env.sh) and are kept between runs: with them the library
+      # (both ABIs) and the tests rebuild only Navi's own Go package. A new go.sum, NDK or Go starts a fresh cache.
+      - uses: actions/setup-go@v5
+        id: go
+        with:
+          go-version-file: plugins/tailscale/go/go.mod
+          cache: false
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            build/go/pkg/mod
+            build/go/cache
+          key: go-${{ steps.go.outputs.go-version }}-${{ hashFiles('plugins/tailscale/go/go.sum', 'scripts/env.sh') }}
+
+      - name: Install the NDK
+        run: |
+          ndk="$(sed -n 's/^export NAVI_NDK_VERSION=//p' scripts/env.sh)"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" >/dev/null
+
+      - name: Test the Go node
+        run: |
+          . scripts/env.sh
+          go test -C plugins/tailscale/go ./...
+
+      - name: Build the release APK
+        env:
+          NAVI_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+        run: |
+          [ -n "$NAVI_VERSION" ] || unset NAVI_VERSION
+          ./gradlew --no-daemon assembleRelease
+
+      # The release key only for pushes to main and tags (never for a pull request's own scripts/sign.sh); a tag without
+      # the key fails instead of publishing a debug-signed APK.
+      - name: Sign with the release key
+        env:
+          NAVI_KEYSTORE_B64: ${{ github.event_name == 'push' && secrets.NAVI_KEYSTORE_B64 || '' }}
+          NAVI_KEYSTORE_PASS: ${{ github.event_name == 'push' && secrets.NAVI_KEYSTORE_PASS || '' }}
+          NAVI_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && 'yes' || '' }}
+        run: |
+          if [ -n "$NAVI_TAG" ] && [ -z "$NAVI_KEYSTORE_B64" ]; then
+            echo "::error::a release tag needs the release key (secret NAVI_KEYSTORE_B64)"; exit 1
+          fi
+          if [ -n "$NAVI_KEYSTORE_B64" ]; then
+            echo "$NAVI_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/navi.p12"
+            export NAVI_KEYSTORE="$RUNNER_TEMP/navi.p12" NAVI_KEY_ALIAS=navi
+          fi
+          scripts/sign.sh app/build/outputs/apk/release/app-release.apk navi.apk
+          rm -f "$RUNNER_TEMP/navi.p12"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: navi-apk
+          path: navi.apk
+          retention-days: 14
+
+  # A tag v*: the signed APK of the build above as a GitHub release (the only job that may write to the repository).
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: apk
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cp navi.apk "navi-${GITHUB_REF_NAME}.apk"
+          gh release create "$GITHUB_REF_NAME" "navi-${GITHUB_REF_NAME}.apk" --title "Navi ${GITHUB_REF_NAME}" --generate-notes

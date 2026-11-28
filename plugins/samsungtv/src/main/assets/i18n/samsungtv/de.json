@@ -1,0 +1,34 @@
+{
+  "samsungtv.name": "Samsung-Fernseher",
+  "samsungtv.description": "Eingänge, Lautstärke und Tasten über das lokale Netz",
+  "samsungtv.field.host": "IP-Adresse des Fernsehers",
+  "samsungtv.field.host_hint": "z. B. 192.168.1.30",
+
+  "samsungtv.status.paired": "Gekoppelt mit {0}",
+  "samsungtv.status.inputs_only": "Eingänge gekoppelt, Tasten nicht",
+  "samsungtv.status.keys_only": "Nur Tasten gekoppelt · neu koppeln",
+  "samsungtv.status.not_paired": "Nicht gekoppelt",
+  "samsungtv.status.keys_no_inputs": "Gekoppelt mit {0} · ohne Eingänge",
+  "samsungtv.status.short_keys_only": "Nur Tasten gekoppelt",
+
+  "samsungtv.error.unknown_input": "Unbekannter Eingang {0}",
+  "samsungtv.error.not_paired": "Fernseher nicht gekoppelt (Einrichtung)",
+  "samsungtv.error.ip_control": "IP Control: {0} Am Fernseher „IP Remote“ einschalten: Einstellungen → Allgemein → Netzwerk → Experteneinstellungen.",
+  "samsungtv.error.no_answer": "Keine Antwort.",
+  "samsungtv.error.denied": "Am Fernseher abgelehnt",
+  "samsungtv.error.no_answer_tv": "Keine Antwort am Fernseher",
+  "samsungtv.error.timeout": "Zeitüberschreitung",
+  "samsungtv.error.no_inputs": "Dieser Fernseher schaltet seine Eingänge nicht über das Netz um. Dafür „IP Remote“ einschalten ({0}) und den Fernseher nochmals koppeln.",
+  "samsungtv.menu.ip_remote": "Einstellungen → Alle Einstellungen → Verbindung → Netzwerk → Experteneinstellungen → IP Remote",
+  "samsungtv.menu.ip_remote_2021": "Einstellungen → Allgemein → Netzwerk → Experteneinstellungen → IP Remote",
+
+  "samsungtv.setup.inputs": "1/2 Eingänge: am Fernseher „Zulassen“ wählen …",
+  "samsungtv.setup.inputs_hint": "Mit der Samsung-Fernbedienung. Die Abfrage wartet 30 Sekunden.",
+  "samsungtv.setup.keys": "2/2 Tasten: nochmals „Zulassen“ wählen …",
+  "samsungtv.setup.keys_hint": "Zweite Abfrage für Lautstärke und Tasten.",
+  "samsungtv.setup.done": "Gekoppelt.",
+  "samsungtv.setup.done_hint": "Navi schaltet jetzt die Eingänge und steuert die Lautstärke direkt am Fernseher.",
+  "samsungtv.setup.done_no_inputs": "Navi steuert Lautstärke und Tasten. Die Eingänge schaltet dieser Fernseher erst mit „IP Remote“ um: {0}, dann nochmals koppeln.",
+  "samsungtv.setup.no_host": "Zuerst die IP-Adresse des Fernsehers eingeben.",
+  "samsungtv.setup.no_host_hint": "Am Handy eintragen, dann nochmals koppeln."
+}

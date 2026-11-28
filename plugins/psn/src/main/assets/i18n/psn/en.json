@@ -1,0 +1,28 @@
+{
+  "psn.description": "Recently played and “playing now” on the PS5 (unofficial, through the PlayStation App’s sign-in).",
+  "psn.unofficial": "Unofficial: uses the PlayStation App’s sign-in, not a public interface; it may stop working at any time. Navi is not affiliated with Sony.",
+  "psn.status.expired": "Sign-in expired · renew it on the phone",
+  "psn.status.no_npsso": "Not signed in · sign in on the phone",
+  "psn.status.signed_in": "Signed in",
+
+  "psn.phone.signed_in": "Signed in",
+  "psn.phone.signed_in_until": "Signed in, valid until {0}",
+  "psn.phone.renews": "Navi renews the sign-in by itself until the NPSSO expires (about 60 days). Then again:",
+  "psn.phone.private_window": "Best in a private browser window (incognito); close it afterwards without signing out: signing out invalidates the NPSSO.",
+  "psn.phone.login": "1. Sign in to PlayStation",
+  "psn.phone.show_npsso": "2. Show the NPSSO",
+  "psn.phone.paste": "3. Paste the value of “npsso” (64 characters)",
+  "psn.phone.paste_hint": "The page shows {\"npsso\":\"…\"}. Just copy all of it, Navi picks out the value.",
+
+  "psn.error.not_npsso": "That is not an NPSSO (64 letters and digits).",
+  "psn.error.login_failed": "Sign-in failed.",
+  "psn.error.no_npsso": "NPSSO missing.",
+  "psn.error.npsso_invalid": "PlayStation: NPSSO invalid or expired.",
+  "psn.error.login_http": "PlayStation sign-in: HTTP {0}",
+
+  "psn.setup.title": "Set up PlayStation on your phone",
+  "psn.setup.hint": "Scan with your phone’s camera. The page guides you through signing in to PlayStation.",
+  "psn.setup.waiting": "Navi waits until you are signed in.",
+  "psn.setup.done": "PlayStation is connected.",
+  "psn.setup.recent": "Recently: {0}"
+}

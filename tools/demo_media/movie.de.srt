@@ -1,0 +1,149 @@
+1
+00:00:00,000 --> 00:00:08,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 0:00
+
+2
+00:00:10,000 --> 00:00:18,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 0:10
+
+3
+00:00:20,000 --> 00:00:28,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 0:20
+
+4
+00:00:30,000 --> 00:00:38,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 0:30
+
+5
+00:00:40,000 --> 00:00:48,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 0:40
+
+6
+00:00:50,000 --> 00:00:58,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 0:50
+
+7
+00:01:00,000 --> 00:01:08,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 1:00
+
+8
+00:01:10,000 --> 00:01:18,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 1:10
+
+9
+00:01:20,000 --> 00:01:28,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 1:20
+
+10
+00:01:30,000 --> 00:01:38,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 1:30
+
+11
+00:01:40,000 --> 00:01:48,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 1:40
+
+12
+00:01:50,000 --> 00:01:58,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 1:50
+
+13
+00:02:00,000 --> 00:02:08,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 2:00
+
+14
+00:02:10,000 --> 00:02:18,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 2:10
+
+15
+00:02:20,000 --> 00:02:28,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 2:20
+
+16
+00:02:30,000 --> 00:02:38,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 2:30
+
+17
+00:02:40,000 --> 00:02:48,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 2:40
+
+18
+00:02:50,000 --> 00:02:58,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 2:50
+
+19
+00:03:00,000 --> 00:03:08,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 3:00
+
+20
+00:03:10,000 --> 00:03:18,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 3:10
+
+21
+00:03:20,000 --> 00:03:28,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 3:20
+
+22
+00:03:30,000 --> 00:03:38,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 3:30
+
+23
+00:03:40,000 --> 00:03:48,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 3:40
+
+24
+00:03:50,000 --> 00:03:58,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 3:50
+
+25
+00:04:00,000 --> 00:04:08,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 4:00
+
+26
+00:04:10,000 --> 00:04:18,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 4:10
+
+27
+00:04:20,000 --> 00:04:28,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 4:20
+
+28
+00:04:30,000 --> 00:04:38,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 4:30
+
+29
+00:04:40,000 --> 00:04:48,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 4:40
+
+30
+00:04:50,000 --> 00:04:58,000
+Untertitel <i>Deutsch</i> (SRT)
+ab 4:50

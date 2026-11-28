@@ -1,0 +1,14 @@
+{
+  "cec.description": "Schaltet den Fernseher per HDMI-CEC auf die TV-Box",
+  "cec.status.ready": "Bereit",
+  "cec.status.no_shell": "Box-Freigabe fehlt",
+  "cec.source.box": "TV-Box",
+  "cec.error.unknown_source": "Unbekannte Quelle {0}",
+  "cec.error.no_shell": "Box-Freigabe fehlt (Einstellungen → Allgemein → Assistent starten)",
+  "cec.setup.title": "Box-Freigabe",
+  "cec.setup.hint": "Gleich fragt Android „Debugging zulassen?“. Bitte „Immer zulassen“ anhaken und „Zulassen“ wählen.",
+  "cec.setup.allowed": "Freigegeben.",
+  "cec.setup.denied": "Nicht freigegeben.",
+  "cec.setup.allowed_hint": "Navi kann den Fernseher jetzt per HDMI-CEC auf die TV-Box schalten.",
+  "cec.setup.denied_hint": "Nochmals versuchen."
+}

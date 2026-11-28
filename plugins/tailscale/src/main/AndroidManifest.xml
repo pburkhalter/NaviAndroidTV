@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The node follows network changes (ConnectivityManager's default-network callback). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application>
+        <!-- The tailnet node (Go, libnavitailnet.so) in its own process: its memory and any crash stay out of Navi's.
+             Bound by Navi only while Tailscale should run (TailnetLink); not exported. -->
+        <service
+            android:name="ch.pburkhalter.navitv.plugin.tailscale.TailnetService"
+            android:exported="false"
+            android:process=":tailnet" />
+    </application>
+</manifest>

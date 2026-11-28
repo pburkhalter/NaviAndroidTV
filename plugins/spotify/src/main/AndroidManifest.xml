@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Navi's Spotify player (a WebView with Spotify's Web Playback SDK) in its own process: Chromium starts there,
+             not on Navi's UI thread, and its memory goes with the process. Bound by Navi only while the player should
+             run (WebPlayer); not exported. -->
+        <service
+            android:name="ch.pburkhalter.navitv.plugin.spotify.WebPlayerService"
+            android:exported="false"
+            android:process=":spotify" />
+    </application>
+</manifest>

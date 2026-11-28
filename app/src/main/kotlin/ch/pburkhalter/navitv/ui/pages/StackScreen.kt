@@ -1,0 +1,220 @@
+package ch.pburkhalter.navitv.ui.pages
+
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import ch.pburkhalter.navitv.host.PageActivity
+import ch.pburkhalter.navitv.theme.Theme
+import ch.pburkhalter.navitv.ui.GlassCard
+import ch.pburkhalter.navitv.ui.Sounds
+import ch.pburkhalter.navitv.host.Screen
+
+/**
+ * A page made of a stack of views (Ansehen, Musik, Spielen): the first view stays, a card or an action pushes
+ * one, Back pops it and restores its focus (a grid cell: its item, wherever the grid scrolled), Back on the first
+ * view leaves the page. Views are reused from a pool of at most one spare per type (never one that is on the stack); a
+ * popped view becomes the spare without its pictures (it is bound anew before it shows again), or, when its type has a
+ * spare already, leaves the page; so going details → similar → details … and back never piles up hidden views or
+ * pictures. A view of a moment ([StackPage.transient]: the HDMI view, a scene's confirmation) leaves the stack when the
+ * page is left. The page's background and header follow the top view ([art], [fullscreen]).
+ */
+abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(act), StackHost {
+    override val main: PageActivity get() = act
+    protected val stack = ArrayList<StackPage>()
+    private val spare = HashMap<Class<*>, StackPage>()
+    private val layer = FixedLayer(act)
+    override val root: View = layer
+    override val art: String? get() = stack.lastOrNull()?.art
+    override val fullscreen: Boolean get() = stack.lastOrNull()?.fullscreen == true
+    protected val top: StackPage get() = stack.last()
+    /** Views of a moment left the stack while the page was hidden: its header and focus follow when it shows. */
+    private var unwound = false
+
+    /** Puts the first view in place (from the subclass's init, once its view exists). */
+    protected fun begin(first: StackPage) {
+        layer.addView(first, FrameLayout.LayoutParams(-1, -1))
+        stack += first
+    }
+
+    override fun defaultFocus(): View? = top.defaultFocus()
+
+    override fun headerDown(): View? = top.headerDown()
+
+    override fun onShow() {
+        shown(top)
+        if (unwound) { unwound = false; changed(); restoreFocus(top) }
+        // The activity puts the focus on [defaultFocus] (or where it was) right after this, and the page's data may bind
+        // after this too: then a row not laid out yet takes the focus over from its stand-in.
+        val placed = top.defaultFocus()
+        layer.post { if (act.current === this) top.claimFocus(placed) }
+    }
+
+    override fun onHide() {
+        top.onHidden()
+        // A view of a moment does not wait for the next visit (the HDMI view after the console started, a scene's
+        // confirmation after the Menu key): it leaves with the views opened from it, the view below shows then, nothing
+        // runs for those in between.
+        val first = stack.indexOfFirst { it.transient }
+        if (first < 1) return
+        while (stack.size > first) retire(stack.removeAt(stack.size - 1))
+        reveal(top)
+        // The activity restores the page's focus from here when it shows the page again.
+        lastFocus = top.lastFocus
+        unwound = true
+    }
+
+    /**
+     * The top view closes what it has open first (an overview's „Darstellung“ panel), then the focus goes up to its
+     * chooser ([StackPage.backToTop]), else it is popped.
+     */
+    override fun onBack(): Boolean = top.dismiss() || top.backToTop() || pop(animate = true)
+
+    override fun push(page: StackPage) {
+        val old = top
+        old.lastFocus = act.root.findFocus()
+        old.onHidden()
+        spare.remove(page.javaClass)
+        if (page.parent == null) layer.addView(page, FrameLayout.LayoutParams(-1, -1))
+        stack += page
+        page.lastFocus = null
+        reveal(page)
+        enter(page)
+        conceal(old)
+        shown(page)
+        page.focusDefault()
+        changed()
+        Sounds.play("page")
+    }
+
+    /**
+     * Replaces the top view by [page]: a scene's confirmation replaces the scene's page, so Back from it goes to the
+     * scenes. The view below keeps the focus it had.
+     */
+    fun replace(page: StackPage) {
+        if (stack.size <= 1) return push(page)
+        val old = stack.removeAt(stack.size - 1)
+        old.onHidden()
+        if (old !== page) retire(old)
+        spare.remove(page.javaClass)
+        if (page.parent == null) layer.addView(page, FrameLayout.LayoutParams(-1, -1))
+        stack += page
+        page.lastFocus = null
+        reveal(page)
+        enter(page)
+        shown(page)
+        page.focusDefault()
+        changed()
+        Sounds.play("page")
+    }
+
+    /** Back to the nearest view of type [cls] on the stack (one animated step); false when there is none. */
+    fun popTo(cls: Class<out StackPage>): Boolean {
+        val i = stack.indexOfLast { cls.isInstance(it) }
+        if (i < 0 || i == stack.size - 1) return i >= 0
+        // The views between leave without showing (they were hidden when covered).
+        while (stack.size > i + 2) retire(stack.removeAt(stack.size - 2))
+        return pop(animate = true)
+    }
+
+    /**
+     * Back to the first view (a destination opened again, an empty list's "Filme entdecken") without passing the views
+     * between: they leave silently, only the first one shows (its watches, its background); the caller places the focus.
+     */
+    protected fun popToFirst() {
+        if (stack.size <= 1) return
+        val on = act.current === this
+        if (on) top.onHidden()
+        while (stack.size > 1) retire(stack.removeAt(stack.size - 1))
+        reveal(top)
+        if (on) { shown(top); changed() }
+    }
+
+    protected fun pop(animate: Boolean): Boolean {
+        if (stack.size <= 1) return false
+        val page = stack.removeAt(stack.size - 1)
+        page.onHidden()
+        retire(page)
+        val back = top
+        reveal(back)
+        if (animate) enter(back)
+        shown(back)
+        restoreFocus(back)
+        if (animate) { changed(); Sounds.play("back") }
+        return true
+    }
+
+    /** [p] shows (again): the pictures it dropped meanwhile come back, then its own start (watches, data). */
+    private fun shown(p: StackPage) {
+        p.restorePictures()
+        p.onShown()
+    }
+
+    /**
+     * [p] left the stack: hidden; the spare of its type (without its pictures: it is bound anew before it shows again)
+     * unless there is one already, then it leaves the page for good.
+     */
+    private fun retire(p: StackPage) {
+        p.animate().cancel()
+        conceal(p)
+        p.lastFocus = null
+        p.dropPictures()
+        val cur = spare[p.javaClass]
+        if (cur == null || cur === p) { spare[p.javaClass] = p; return }
+        layer.removeView(p)
+    }
+
+    /**
+     * A view goes out of sight: hidden, and no focus may land in it any more (a late answer's focus request into a
+     * view that was popped or covered: Android hands focus to views whose parent is GONE).
+     */
+    private fun conceal(p: StackPage) {
+        p.visibility = View.GONE
+        p.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+    }
+
+    private fun reveal(p: StackPage) {
+        p.descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS
+        p.visibility = View.VISIBLE
+    }
+
+    /** The top view changed: its background and the header (tools hidden over full-screen views). */
+    private fun changed() {
+        if (act.current !== this) return
+        act.refreshBackground()
+        act.kit.onShow(this)
+    }
+
+    /** The view's last focus (a grid or row cell: its item, wherever it scrolled), else its default. */
+    private fun restoreFocus(p: StackPage) {
+        val f = p.lastFocus
+        (f?.parent as? Recycling)?.let { if (it.focusCurrent()) return }
+        if (f != null && f.isAttachedToWindow && f.isShown && f.requestFocus()) return
+        p.focusDefault()
+    }
+
+    /** A view comes in: a short fade and rise (RenderNode properties only). */
+    private fun enter(p: View) {
+        p.animate().cancel()
+        p.alpha = 0f
+        p.translationY = th.px(14f)
+        p.animate().alpha(1f).translationY(0f).setDuration(200).setInterpolator(GlassCard.DECEL).start()
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : StackPage> page(cls: Class<T>, make: () -> T): T =
+        (spare[cls] as? T)?.takeIf { it !in stack }?.also { it.rebound() } ?: make()
+
+    override fun artChanged(page: StackPage) { if (page === stack.lastOrNull() && act.current === this) act.refreshBackground() }
+
+    override fun home(section: String) {
+        popToFirst()
+        if (act.current === this) top.focusDefault()
+    }
+
+    /** Memory: every view's pictures go while the page is not on screen; a view loads them again when it shows. */
+    override fun dropPictures() {
+        if (act.current === this && act.isVisible) return
+        for (p in stack) p.dropPictures()
+        for (p in spare.values) p.dropPictures()
+    }
+}

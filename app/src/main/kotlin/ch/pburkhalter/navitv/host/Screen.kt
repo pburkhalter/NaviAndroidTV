@@ -1,0 +1,78 @@
+package ch.pburkhalter.navitv.host
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.view.View
+import android.widget.FrameLayout
+
+/**
+ * A full-screen page: a destination's page under the header's tools, or a subpage
+ * ([ch.pburkhalter.navitv.ui.subpages.SubpageScreen]). Built lazily on first show (or ahead, [Prebuilder]), then kept.
+ */
+abstract class Screen(val act: PageActivity) : Navigator.Page {
+    abstract override val key: String
+    abstract val root: View
+    var lastFocus: View? = null
+
+    abstract fun defaultFocus(): View?
+
+    /**
+     * The art behind the page ([ch.pburkhalter.navitv.theme.ThemeArt]: an art name of the design, or `img:<url>`, an
+     * item's picture), baked behind it; null = the page's own art ([ch.pburkhalter.navitv.theme.Theme.pages]).
+     */
+    open val art: String? get() = null
+    /** A full-screen view (the music player, HDMI) or a subpage: no header tools over it. */
+    open val fullscreen: Boolean get() = false
+    /** Where Down from the header's tools goes; null: the nearest view below them. */
+    open fun headerDown(): View? = null
+
+    /** Built ahead of time (idle after start): load data now, so the first opening is instant. */
+    open fun prepare() {}
+    /**
+     * Built ahead, after [prepare]: decodes the pictures the page's first steps show besides the first one (Spielen:
+     * every console's art for its hero) and draws them once with the page's GPU frame ([Prebuilder]), so the
+     * first move onto one neither waits for its decode nor pays its first draw. [done] on the main thread when they are
+     * there (at once when there are none).
+     */
+    open fun warmPictures(done: () -> Unit) = done()
+    /**
+     * The page is opened by going to it (not by Back, not by Navi coming to the front again): a page with steps starts
+     * over. Runs before [onShow].
+     */
+    override fun onOpen() {}
+    /** On screen while Navi is in front (again after another app); [onHide] when it leaves the screen or Navi stops. */
+    override fun onShow() {}
+    override fun onHide() {}
+    /** A page of one request (a pairing, a phone page for one service): dropped (views and all) once it is left. */
+    override val oneShot = false
+    /** Return true when the page handled Back itself (e.g. closing a tab). */
+    override fun onBack(): Boolean = false
+    /** Shows a section of the page (Ansehen: "for_you", "live" …). */
+    override fun showSection(section: String) {}
+    /**
+     * The control API's navigate (docs/api.md → Navigation): a view of the page — Zuhause "overview"/"all",
+     * Filme/Serien "poster", "wide", "list", "compact" (their Alle overview, which reads the look from the config).
+     * False when the page has no such view.
+     */
+    open fun showView(view: String): Boolean = false
+    /** The control API's navigate: library item [itemId]'s details page; false when the page has none. */
+    open fun showItem(itemId: String): Boolean = false
+    /**
+     * Whether the page is still loading what its first frames show (Start: every card's first answer and its pictures,
+     * drawn); then [whenLoaded] runs once, on the main thread. False: loaded now, [whenLoaded] is not kept.
+     */
+    open fun loading(whenLoaded: () -> Unit): Boolean = false
+    /** The hour changed (Start's greeting follows the time of day). */
+    open fun onHour(hour: Int) {}
+    /**
+     * Memory is short or the page is hidden for long: its decoded pictures go (they come again when it shows). Cheap;
+     * main thread; nothing while the page is on screen.
+     */
+    open fun dropPictures() {}
+}
+
+/** Root container of a page: no overlapping-rendering layer, so fading it costs no offscreen buffer. */
+@SuppressLint("ViewConstructor")
+open class PageLayout(ctx: Context) : FrameLayout(ctx) {
+    override fun hasOverlappingRendering() = false
+}

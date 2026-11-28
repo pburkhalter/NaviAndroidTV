@@ -19,6 +19,7 @@ import ch.pburkhalter.navitv.core.Room
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.theme.Theme
+import ch.pburkhalter.navitv.ui.Ui
 import java.text.Collator
 import kotlin.math.abs
 
@@ -88,18 +89,21 @@ private val NON_LETTERS = Regex("[^\\p{L}]+")
 /**
  * Zuhause's first view: the switch on the title line („Übersicht“ / „Alle Geräte“, 06/07; the chosen view stays while
  * Navi runs) and the chosen view. Übersicht (06): the favourites (config `home.favorites`: up to six tiles with their
- * live values, „Favoriten bearbeiten ›“) above the rooms (a card per room with how many devices are on and a chip or
- * two, then „Szenen“). Alle Geräte (07): every device of the rooms in columns ([DeviceBoard]) by room, name or kind,
+ * live values, „Favoriten bearbeiten ›“), the scenes (owner 2026-11-28, „Können wir die Szenen auch einfügen?“: the
+ * chosen ones, else the home's, as 30's picture cards) and the rooms (a card per room with how many devices are on and a
+ * chip or two). Taller than the screen with scenes: it scrolls the rooms up under the scenes while a room has the focus
+ * ([ScrollLayer]). Alle Geräte (07): every device of the rooms in columns ([DeviceBoard]) by room, name or kind,
  * optionally only those that are on. OK on a device opens its control page (owner, 2026-11-24: no toggle on OK); OK on
- * a scene tile starts the scene (its "▶ Starten"). While shown it watches the favourites and the rooms' devices: a push
- * binds the tile, card or row that shows the device; nothing is rebuilt.
+ * a scene starts it (a favourite's "▶ Starten" too; one that also switches things off asks on its page first). While
+ * shown it watches the favourites and the rooms' devices: a push binds the tile, card or row that shows the device;
+ * nothing is rebuilt.
  */
 @SuppressLint("ViewConstructor")
 class HomePage(host: StackHost) : StackPage(host) {
     private val binder = FavoriteBinder(act, th)
     private var rooms: List<Room> = emptyList()
     private var favs: List<String> = emptyList()
-    private var sceneCount = -1
+    private var scenes: List<HomeRepo.Scene> = emptyList()
     private var allMode = false
     private var sort = HomeBoard.Sort.ROOM
     private var onlyOn = false
@@ -125,9 +129,11 @@ class HomePage(host: StackHost) : StackPage(host) {
     private val sortPill = item(toolbarPill(sortLabel(), R.drawable.ic_home_sort).apply { onClick = { nextSort() } }, 0f, px(130f), px(160f), px(48f))
     private val filterPill = item(toolbarPill(t("home.only_on"), R.drawable.ic_home_filter).apply { onClick = { toggleFilter() } }, 0f, px(130f), px(160f), px(48f))
 
-    // Übersicht (06): Favoriten at 310, six tiles from 350 (190 tall), the hint at 584, Deine Räume at 668, the rooms
-    // from 708 (250 tall, five across; more rows scroll in their band).
-    private val overview = FixedLayer(context)
+    // Übersicht (06): Favoriten at 310, six tiles from 350 (190 tall), the hint at 584; Deine Szenen at 668, the scenes
+    // from 708 (30's cards: 200 tall, five across like the rooms, more scroll sideways), the scene run last at its right;
+    // Deine Räume [SHIFT] lower (992), the rooms from 1032 (250 tall, five across; more rows scroll in their band). Without
+    // scenes the rooms take their place (668/708, all on one screen).
+    private val overview = ScrollLayer(context, px(CLIP_TOP), px(ROW_TOP + SHIFT + PEEK))
     private val favTitle = overview.text(textPaint(th.section, th.ink, 700), m, px(310f), contentW * 0.6f, text = t("home.favorites"))
     private val editLink = ChoicePill(context, th, t("home.edit_favorites") + "  ›", 0, inset = px(16f))
     private val tileW = (contentW - (HomeFavorites.MAX - 1) * th.cardGap) / HomeFavorites.MAX
@@ -135,7 +141,12 @@ class HomePage(host: StackHost) : StackPage(host) {
         overview.item(FavoriteTile(context, th).apply { onClick = { openTile(i) } }, m + i * (tileW + th.cardGap), px(350f), tileW, px(190f))
     }
     private val hint = overview.text(textPaint(th.caption, th.muted), m, px(584f), contentW)
-    private val roomsTitle = overview.text(textPaint(th.section, th.ink, 700), m, px(668f), contentW, text = t("home.rooms_row"))
+    private val scenesTitle = overview.text(textPaint(th.section, th.ink, 700), m, px(ROW_TITLE), contentW * 0.6f, text = t("home.scenes_row"))
+    private val lastScene = overview.text(textPaint(th.caption, th.muted, 400, android.graphics.Paint.Align.RIGHT), right, px(ROW_TITLE), contentW * 0.35f)
+    private val sceneW = (contentW - 4 * th.cardGap) / 5
+    private val sceneRow = RecyclingRow(context, sceneW, px(SCENE_H), th.cardGap,
+        { MediaCard(context, th, row = true).also { c -> c.onClick = { (c.payload as? HomeRepo.Scene)?.let { startScene(it) } } } }) { c, i -> bindScene(c, i) }
+    private val roomsTitle = overview.text(textPaint(th.section, th.ink, 700), m, px(ROW_TITLE), contentW, text = t("home.rooms_row"))
     private val grid: RecyclingGrid<RoomCard>
 
     // Alle Geräte (07).
@@ -153,8 +164,10 @@ class HomePage(host: StackHost) : StackPage(host) {
         editLink.onClick = { openEdit() }
         val cw = (contentW - 4 * th.cardGap) / 5
         val pad = rimPad(th)
+        overview.put(sceneRow, m - pad, px(ROW_TOP) - pad, contentW + 2 * pad, px(SCENE_H) + 2 * pad)
         grid = RecyclingGrid(context, 5, cw, px(250f), th.cardGap, px(274f), { RoomCard(context, th).also { c -> c.onClick = { open(c) } } }) { c, i -> bindCard(c, i) }
-        overview.put(grid, m - pad, px(708f) - pad, contentW + 2 * pad, rowsHeight(th, px(708f), px(250f), px(274f)))
+        overview.put(grid, m - pad, px(ROW_TOP) - pad, contentW + 2 * pad, rowsHeight(th, px(ROW_TOP), px(250f), px(274f)))
+        placeRows()
         board.text(textPaint(th.caption, th.muted), m, px(1000f), contentW, text = t("home.all_hint"))
         addView(overview, LayoutParams(-1, -1))
         addView(board, LayoutParams(-1, -1))
@@ -163,8 +176,12 @@ class HomePage(host: StackHost) : StackPage(host) {
         loading.visibility = GONE
         status.visibility = GONE
         showMode()
-        // The phone page (or the API) changed the favourites while Zuhause shows.
-        Config.get(act).onChange(act) { if (shown && favs != HomeRepo.favorites(act)) { bindFavorites(); subscribe() } }
+        // The phone page (or the API) changed the favourites or the chosen scenes while Zuhause shows.
+        Config.get(act).onChange(act) {
+            if (!shown) return@onChange
+            if (favs != HomeRepo.favorites(act)) { bindFavorites(); subscribe() }
+            HomeRepo.scenes(act, null) { s -> if (s != null && shown) bindScenes(s) }
+        }
     }
 
     private fun toolbarPill(label: String, icon: Int) =
@@ -172,14 +189,23 @@ class HomePage(host: StackHost) : StackPage(host) {
 
     override val art: String? get() = th.pages["home"]
 
-    /** Without favourites the rooms' current card is the first focus (it may take it only once the rooms are laid out). */
-    override val content: Recycling? get() = grid.takeIf { status.visibility != VISIBLE && !allMode && favs.isEmpty() }
+    /** The first row under the favourites: the scenes, else the rooms. */
+    private val firstRow: Recycling get() = if (scenes.isNotEmpty()) sceneRow else grid
+
+    /** Without favourites the first row's current card is the first focus (it may take it only once the row is laid out). */
+    override val content: Recycling? get() = firstRow.takeIf { status.visibility != VISIBLE && !allMode && favs.isEmpty() }
 
     override fun defaultFocus(): View? = when {
         status.visibility == VISIBLE -> status.primary
         allMode -> board.firstRow() ?: segs[1]
         favs.isNotEmpty() -> tiles[0]
-        else -> grid.takeIf { it.count > 0 && it.ready() }?.let { it.cellFor(it.focusIndex) } ?: backItem
+        else -> firstRow.takeIf { it.count > 0 && it.ready() }?.let { it.cellFor(it.focusIndex) } ?: backItem
+    }
+
+    /** Every focus in the page: the Übersicht follows it ([follow]). */
+    override fun requestChildFocus(child: View?, focused: View?) {
+        super.requestChildFocus(child, focused)
+        follow(focused, animate = isShown)
     }
 
     /** Down from the header's tools: the chosen view's segment under them. */
@@ -188,6 +214,7 @@ class HomePage(host: StackHost) : StackPage(host) {
     override fun onShown() {
         shown = true
         bindFavorites()
+        bindLastScene()
         // Again after a while (rooms are cached for 10 minutes; a refresh that fails keeps them).
         load(force = SystemClock.uptimeMillis() - loadedAt > 60_000 && rooms.isNotEmpty())
     }
@@ -199,7 +226,10 @@ class HomePage(host: StackHost) : StackPage(host) {
         watched = emptySet()
     }
 
-    /** Asks the rooms (cached answers come at once) and, while shown, watches the favourites and the rooms' devices. */
+    /**
+     * Asks the rooms and the scenes (cached answers come at once) and, while shown, watches the favourites and the rooms'
+     * devices.
+     */
     fun load(force: Boolean) {
         val r = ++req
         val h = HomeRepo.status(act)
@@ -229,7 +259,8 @@ class HomePage(host: StackHost) : StackPage(host) {
             bind()
             if (shown) subscribe()
         }
-        if (sceneCount < 0) HomeRepo.scenes(act, null) { s -> if (s != null) { sceneCount = s.size; grid.rebind() } }
+        // The chosen scenes answer at once, the home's from the cache (a failure keeps the row as it is).
+        HomeRepo.scenes(act, null) { s -> if (r == req && s != null) bindScenes(s) }
     }
 
     private fun showLoading() {
@@ -246,7 +277,8 @@ class HomePage(host: StackHost) : StackPage(host) {
         chrome(false)
         status.visibility = VISIBLE
         val f = act.root.findFocus()
-        if (isShown && (f?.isShown != true || f === backItem || f.parent === grid || f.parent === overview || f.parent === board)) status.primary.requestFocus()
+        if (isShown && (f?.isShown != true || f === backItem || f.parent === grid || f.parent === sceneRow || f.parent === overview || f.parent === board))
+            status.primary.requestFocus()
     }
 
     /** The views and the title line's switch, hidden while the loading or status view shows. */
@@ -261,15 +293,16 @@ class HomePage(host: StackHost) : StackPage(host) {
         loading.visibility = GONE
         status.visibility = GONE
         chrome(true)
-        grid.setCount(rooms.size + 1)
+        grid.setCount(rooms.size)
         grid.rebind()
+        placeRows()
         bindFavorites()
         if (allMode) bindBoard(keep = true)
         // The page came up before its rooms (focus on "Zurück"): the content takes the focus when they arrive.
         if (waiting()) when {
             allMode -> board.firstRow()?.requestFocus()
             favs.isNotEmpty() -> tiles[0].requestFocus()
-            else -> focusLater(grid) { waiting() }
+            else -> focusLater(firstRow) { waiting() }
         }
     }
 
@@ -403,15 +436,53 @@ class HomePage(host: StackHost) : StackPage(host) {
         }
     }
 
+    /** The scenes' row: anew only when the scenes changed (their names and order), so no picture blinks. */
+    private fun bindScenes(list: List<HomeRepo.Scene>) {
+        if (list.map { it.id to it.name } == scenes.map { it.id to it.name }) return
+        scenes = list
+        sceneRow.setCount(list.size)
+        sceneRow.rebind()
+        placeRows()
+        follow(act.root.findFocus(), animate = false)
+        // The page came up without favourites before its scenes: the first scene takes the focus.
+        if (list.isNotEmpty() && favs.isEmpty() && !allMode && waiting()) focusLater(sceneRow) { waiting() }
+    }
+
+    /** A scene's picture card (30): its name on the design's tile art. */
+    private fun bindScene(c: MediaCard, i: Int) {
+        val s = scenes.getOrNull(i)
+        c.payload = s
+        c.title = s?.name.orEmpty()
+        c.progress = -1f
+        c.loadPicture(th.tileArtUrl(i), sceneW.toInt(), px(SCENE_H).toInt()) { c.image = it }
+    }
+
+    /** „Filmabend zuletzt“ at the scenes' right: the scene run last from Navi. */
+    private fun bindLastScene() {
+        lastScene.text = HomeRepo.lastScene?.let { t("home.last_scene", it) }.orEmpty()
+    }
+
+    /** The scenes' row while there are any; Deine Räume under it, or in its place without (nothing to scroll then). */
+    private fun placeRows() {
+        val v = if (scenes.isEmpty()) INVISIBLE else VISIBLE
+        if (sceneRow.visibility != v) { scenesTitle.visibility = v; lastScene.visibility = v; sceneRow.visibility = v }
+        roomsTitle.visibility = if (rooms.isEmpty()) INVISIBLE else VISIBLE
+        val dy = if (scenes.isEmpty()) 0f else px(SHIFT)
+        overview.moveY(roomsTitle, px(ROW_TITLE) + dy - roomsTitle.ascent)
+        overview.moveY(grid, px(ROW_TOP) + dy - rimPad(th))
+    }
+
+    /**
+     * The Übersicht with scenes is taller than the screen: while a room has the focus it rests [SHIFT] up (the scenes
+     * where the favourites were, the rooms in their usual place), else at its top.
+     */
+    private fun follow(focused: View?, animate: Boolean) {
+        val down = scenes.isNotEmpty() && focused != null && Ui.contains(grid, focused)
+        overview.to(if (down) px(SHIFT).toInt() else 0, animate)
+    }
+
     private fun bindCard(c: RoomCard, i: Int) {
-        val room = rooms.getOrNull(i)
-        if (room == null) {
-            c.payload = SCENES
-            c.title = t("home.scenes")
-            c.line = if (sceneCount > 0) nScenes(sceneCount) else t("home.scenes_line")
-            c.chips(R.drawable.ic_home_scene, HomeRepo.lastScene?.let { t("home.last_scene", it) }.orEmpty())
-            return
-        }
+        val room = rooms.getOrNull(i) ?: return
         c.payload = room
         c.title = room.name
         val states = room.entityIds.map { HomeRepo.state(it) }
@@ -465,8 +536,8 @@ class HomePage(host: StackHost) : StackPage(host) {
     // ---- opening -----------------------------------------------------------------------------------------------------
 
     private fun openTile(i: Int) {
-        // The placeholder: Alle Geräte, where every device can be opened (and made a favourite).
-        val id = favs.getOrNull(i) ?: return showAll()
+        // The placeholder: the favourites page, which leads to every device and every scene (like Start's „Favoriten wählen ›“).
+        val id = favs.getOrNull(i) ?: return openEdit()
         val sc = binder.scene(id)
         if (sc != null) startScene(sc) else openDevice(id)
     }
@@ -489,14 +560,14 @@ class HomePage(host: StackHost) : StackPage(host) {
     private fun openScene(sc: HomeRepo.Scene) =
         host.push(host.page(ScenePage::class.java) { ScenePage(host) }.also { it.bind(sc, rooms.firstOrNull { r -> r.id == sc.roomId }) })
 
-    /** A scene tile: the scene runs (the fairy says so); one that also switches things off asks first on its page. */
+    /** A scene card or tile: the scene runs (the fairy says so); one that also switches things off asks first on its page. */
     private fun startScene(sc: HomeRepo.Scene) {
         if (sc.confirm) return openScene(sc)
         act.fairy.wake()
         HomeRepo.activate(act, sc) { err ->
             if (err != null) { act.say(err, 5); return@activate }
             act.say(t("home.scene_done", sc.name), 3)
-            grid.cellFor(rooms.size)?.let { bindCard(it, rooms.size) }
+            bindLastScene()
         }
     }
 
@@ -504,15 +575,24 @@ class HomePage(host: StackHost) : StackPage(host) {
     fun openEdit() = host.push(host.page(FavoritesPage::class.java) { FavoritesPage(host) })
 
     private fun open(c: RoomCard) {
-        val room = c.payload as? Room
-        if (room == null) { host.push(host.page(ScenesPage::class.java) { ScenesPage(host) }.also { it.bind(null) }); return }
+        val room = c.payload as? Room ?: return
         // A room with one device opens its control at once (design: Schlafzimmer → 47).
         if (room.entityIds.size == 1) { host.push(host.page(ControlPage::class.java) { ControlPage(host) }.also { it.bind(room, room.entityIds[0]) }); return }
         host.push(host.page(RoomPage::class.java) { RoomPage(host) }.also { it.bind(room) })
     }
 
     companion object {
-        private val SCENES = Any()
+        /** The row under the favourites (Deine Szenen, else Deine Räume): its title's baseline and its cards' top (design px). */
+        private const val ROW_TITLE = 668f
+        private const val ROW_TOP = 708f
+        /** The scenes' picture cards (30). */
+        private const val SCENE_H = 200f
+        /** Deine Räume under the scenes: their cards, then 84 to its title like the hint above (06), its cards 40 lower. */
+        private const val SHIFT = SCENE_H + 124f
+        /** Scrolled, nothing of the Übersicht draws above this (the subtitle and the switch stay clear). */
+        private const val CLIP_TOP = 280f
+        /** At the top, the rooms under the scenes peek in this far: their cards' edge, not yet their names. */
+        private const val PEEK = 20f
     }
 }
 
@@ -533,20 +613,25 @@ internal fun strongValue(s: EntityState?): Boolean =
 
 /**
  * Binds favourite tiles (Zuhause's Übersicht and its edit page): a device by its state ([HomeRepo], pushed) and its
- * room ("Wohnzimmer · Warmweiss"), a scene by [HomeRepo.scene] (asked once per id; when found, `again` binds anew).
+ * room ("Wohnzimmer · Warmweiss"), a scene by [scene] (a chosen one by its label, else one the home has, asked once per
+ * id; when found, `again` binds anew).
  */
 internal class FavoriteBinder(private val act: PageActivity, private val th: Theme) {
     var rooms: List<Room> = emptyList()
     private val scenes = HashMap<String, HomeRepo.Scene>()
     private val asked = HashSet<String>()
 
-    /** The scene behind favourite [id], once known. */
-    fun scene(id: String): HomeRepo.Scene? = scenes[id]
+    /**
+     * The scene behind favourite [id]: a chosen one (config `home.scenes`, whatever state its entity has: a switch used
+     * as „Gute Nacht“), one [HomeRepo.scene] found, or an entity of a scene's kind; null for a device (or not known yet).
+     */
+    fun scene(id: String): HomeRepo.Scene? = scenes[id] ?: HomeRepo.chosenScene(act, id)
+        ?: HomeRepo.state(id)?.takeIf { it.kind == DeviceKind.SCENE || it.kind == DeviceKind.SCRIPT }?.let { HomeRepo.Scene(id, HomeRepo.name(id)) }
 
     fun bind(tile: FavoriteTile, id: String, again: () -> Unit) {
         val s = HomeRepo.state(id)
         val room = rooms.firstOrNull { id in it.entityIds }
-        val sc = scenes[id] ?: s?.takeIf { it.kind == DeviceKind.SCENE || it.kind == DeviceKind.SCRIPT }?.let { HomeRepo.Scene(id, HomeRepo.name(id)) }
+        val sc = scene(id)
         if (sc != null) {
             val n = sc.members.size
             val line = when (n) { 0 -> t("home.scene"); 1 -> t("home.scene_devices_one", n); else -> t("home.scene_devices", n) }
@@ -562,7 +647,7 @@ internal class FavoriteBinder(private val act: PageActivity, private val th: The
         tile.bind(homeIcon(kind), discFill(th, s, 0x14), HomeBoard.isOn(s), HomeRepo.name(id), line, where, deviceValue(s), strongValue(s), level, scene = false)
     }
 
-    /** No favourites yet: one tile that leads to Alle Geräte. */
+    /** No favourites yet: one tile that leads to the favourites page (every device and scene from there). */
     fun placeholder(tile: FavoriteTile) {
         val line = t("home.fav_choose_line")
         tile.bind(R.drawable.ic_home_star_outline, inkAlpha(th, 0x14), false, t("home.fav_choose"), line, line, "", false, -1, scene = false)
@@ -981,7 +1066,9 @@ internal class FavoriteControl(private val page: StackPage, private val th: Them
  * „Favoriten bearbeiten“ (Zuhause's „Favoriten bearbeiten ›“, a full list's link): the favourites as on Zuhause (one
  * row of tiles at 350) with „Entfernen“ under each. OK picks a tile up (`primary`), the arrows move it (Left/Up one place
  * earlier, Right/Down one later), OK puts it down; the order is stored then, and when the view is left with one still
- * picked up. No favourites: a sentence and „Alle Geräte“.
+ * picked up. The ways to add one: „Alle Geräte“ and „Szenen“ (owner 2026-11-28: scenes are favourites too; there OK
+ * opens a device's or a scene's page with „☆ Zu Favoriten“), under „Weitere hinzufügen“, or under the sentence while
+ * there are none; with six, none.
  */
 @SuppressLint("ViewConstructor")
 class FavoritesPage(host: StackHost) : StackPage(host) {
@@ -1000,15 +1087,21 @@ class FavoritesPage(host: StackHost) : StackPage(host) {
     }
     private val hint = text(textPaint(th.body, th.muted), m, px(690f), contentW)
     private val empty = text(textPaint(th.bodyLarge, th.muted), m, px(390f), contentW, text = t("home.edit_empty"))
+    private val addTitle = text(textPaint(th.section, th.ink, 700), m, px(790f), contentW * 0.6f, text = t("home.fav_more"))
     private val allButton = TextButton(context, th, t("home.all"), primary = true)
+    private val scenesButton = TextButton(context, th, t("home.scenes"), primary = false)
     private val binder = FavoriteBinder(act, th)
     private var list: List<String> = emptyList()
+    /** The home has scenes to offer („Szenen“ shows then). */
+    private var hasScenes = false
     private var picked = -1
     private var watch: AutoCloseable? = null
 
     init {
         item(allButton, m, px(440f), allButton.widthFor(), th.buttonHeight)
+        item(scenesButton, m + allButton.widthFor() + px(20f), px(440f), scenesButton.widthFor(), th.buttonHeight)
         allButton.onClick = { showAllDevices(act) }
+        scenesButton.onClick = { host.push(host.page(ScenesPage::class.java) { ScenesPage(host) }.also { it.bind(null) }) }
         // Carrying a tile: the arrows move it (and only it) until OK puts it down.
         tiles.forEachIndexed { i, tile -> keys(tile) { code -> picked == i && carry(code) } }
     }
@@ -1021,6 +1114,7 @@ class FavoritesPage(host: StackHost) : StackPage(host) {
         picked = -1
         list = HomeRepo.favorites(act)
         HomeRepo.rooms(act) { r -> if (r != null) { binder.rooms = r; bindTiles() } }
+        HomeRepo.scenes(act, null) { s -> hasScenes = !s.isNullOrEmpty(); bindTiles() }
         bindTiles()
         watch?.close()
         watch = HomeRepo.watch(act, list) { s -> list.indexOf(s.id).takeIf { it >= 0 }?.let { i -> binder.bind(tiles[i], s.id) { bindTiles() } } }
@@ -1042,9 +1136,16 @@ class FavoritesPage(host: StackHost) : StackPage(host) {
             if (id != null) binder.bind(tile, id) { bindTiles() }
         }
         val none = list.isEmpty()
+        val full = list.size >= HomeFavorites.MAX
         count.text = t("home.n_of_max", list.size, HomeFavorites.MAX)
         empty.visibility = if (none) VISIBLE else INVISIBLE
-        allButton.visibility = if (none) VISIBLE else INVISIBLE
+        addTitle.visibility = if (none || full) INVISIBLE else VISIBLE
+        // The ways to add: under the sentence without favourites, under „Weitere hinzufügen“ with some, none with six.
+        val y = px(if (none) 440f else 830f)
+        move(allButton, m, y)
+        move(scenesButton, m + allButton.widthFor() + px(20f), y)
+        allButton.visibility = if (full) INVISIBLE else VISIBLE
+        scenesButton.visibility = if (full || !hasScenes) INVISIBLE else VISIBLE
         hint.text = when {
             none -> ""
             picked >= 0 -> t("home.edit_moving", label(list[picked]))

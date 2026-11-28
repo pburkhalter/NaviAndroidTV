@@ -1,5 +1,6 @@
 package ch.pburkhalter.navitv.ui.pages
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
@@ -16,6 +17,7 @@ import ch.pburkhalter.navitv.data.Images
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.FairyAnchored
 import ch.pburkhalter.navitv.ui.Fonts
+import ch.pburkhalter.navitv.ui.GlassCard
 import ch.pburkhalter.navitv.ui.Glow
 import ch.pburkhalter.navitv.ui.Sounds
 import ch.pburkhalter.navitv.ui.Ui
@@ -237,6 +239,47 @@ open class FixedLayer(ctx: Context) : FrameLayout(ctx) {
         val lp = v.layoutParams as LayoutParams
         val ww = (w + 2 * v.pad).toInt()
         if (lp.width != ww) { lp.width = ww; v.layoutParams = lp }
+    }
+
+    /** Moves any child's view (a text's box, a grid with its rim's room) to [top], same x and size. */
+    fun moveY(v: View, top: Float) {
+        val lp = v.layoutParams as LayoutParams
+        if (lp.topMargin != top.toInt()) { lp.topMargin = top.toInt(); v.layoutParams = lp }
+    }
+}
+
+/**
+ * A [FixedLayer] taller than the screen that scrolls up and down as a whole ([to]): Zuhause's Übersicht, whose
+ * favourites, scenes and rooms do not fit one screen. Nothing of it draws below [clipBottom] (screen px: the next row
+ * peeks in as a sliver, its texts stay below the line), and scrolled nothing above [clipTop], so the page's title line
+ * stays clear; at the top it clips nothing there (a control's glow reaches above that line). The page says where to
+ * scroll for the focus; the focus search, [Ui.layoutPos] (the fairy) and the pointer include the scroll.
+ */
+@SuppressLint("ViewConstructor")
+class ScrollLayer(ctx: Context, private val clipTop: Float, private val clipBottom: Float) : FixedLayer(ctx) {
+    private var anim: ValueAnimator? = null
+    /** Where it rests (the end of a scroll under way). */
+    private var target = 0
+
+    /** Scrolls to [y] (screen px): animated like the lists (180 ms), or at once. */
+    fun to(y: Int, animate: Boolean) {
+        if (y == target && (anim != null || scrollY == y)) return
+        target = y
+        anim?.cancel()
+        anim = null
+        if (!animate || scrollY == y) { scrollTo(0, y); return }
+        anim = ValueAnimator.ofInt(scrollY, y).setDuration(180).apply {
+            interpolator = GlassCard.DECEL
+            addUpdateListener { scrollTo(0, it.animatedValue as Int) }
+            start()
+        }
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        canvas.save()
+        canvas.clipRect(0f, if (scrollY == 0) 0f else scrollY + clipTop, width.toFloat(), scrollY + clipBottom)
+        super.dispatchDraw(canvas)
+        canvas.restore()
     }
 }
 

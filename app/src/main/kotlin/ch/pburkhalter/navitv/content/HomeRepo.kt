@@ -58,7 +58,7 @@ object HomeRepo {
         val roomId: String? = null, val members: List<String> = emptyList(), val target: String = id,
     ) {
         /** A chosen scene (config `home.scenes`). */
-        constructor(s: HomeScene) : this(s.entity.ifEmpty { s.action }, s.label, s.action, s.confirm, target = s.entity)
+        constructor(s: HomeScene) : this(s.id, s.label, s.action, s.confirm, target = s.entity)
     }
 
     /**
@@ -148,6 +148,12 @@ object HomeRepo {
     fun chosenScenes(ctx: Context): List<HomeScene> =
         Config.get(ctx).homeScenes.ifEmpty { if (control() === DemoHome) DemoHome.sampleScenes else emptyList() }
 
+    /**
+     * The chosen scene [id] names (a favourite: its label and how it runs, whatever state its entity has, e.g. a switch
+     * used as „Gute Nacht“), or null. Any thread.
+     */
+    fun chosenScene(ctx: Context, id: String): Scene? = chosenScenes(ctx).firstOrNull { it.id == id }?.let { Scene(it) }
+
     /** The last known state of [id] (cached or pushed), or null. */
     fun state(id: String): EntityState? = states[id]
 
@@ -208,7 +214,7 @@ object HomeRepo {
      */
     fun scene(ctx: Context, id: String, cb: (Scene?) -> Unit) {
         val h = current() ?: return cb(null)
-        chosenScenes(ctx).firstOrNull { it.entity.ifEmpty { it.action } == id }?.let { return cb(Scene(it)) }
+        chosenScene(ctx, id)?.let { return cb(it) }
         cache.get<List<Scene>>("scenes:", { all -> cb(all?.firstOrNull { it.id == id }) }) {
             h.scenes(null).map { Scene(it.id, it.name, roomId = it.roomId, members = it.members) }
         }

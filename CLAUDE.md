@@ -245,10 +245,13 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   ThemeArt: page backgrounds baked once, gradient + art at 24 %). `ui/pages/PageKit`: which page a key is, the
   background behind it, the header tools. Start, Ansehen (library, Alle, Genres, details, episodes, Liste, Live-TV,
   Apps), Musik (library, grids, album/playlist/artist, full-screen player), Spielen (consoles in the scene with their
-  games — owner's renderings 16/17 —, sources, details, HDMI view), Zuhause (Übersicht: up to six favourites above the
-  rooms; Alle Geräte: every device in room columns, sort and „Nur eingeschaltete“; a room's devices, light/blinds/
-  heating controls with „☆ Zu Favoriten“, the favourites' edit page, scenes and their confirmation; owner 2026-11-24,
-  renderings 06–08: OK on a device always opens its control page, never toggles), Einstellungen, Suche (keyboard, live
+  games — owner's renderings 16/17 —, sources, details, HDMI view), Zuhause (Übersicht: up to six favourites, the
+  scenes as picture cards — owner 2026-11-28: „Können wir die Szenen auch einfügen?“; OK runs one, a `confirm` one asks
+  on its page — and the rooms, a `ScrollLayer` that scrolls the rooms up under the scenes while a room has the focus;
+  Alle Geräte: every device in room columns, sort and „Nur eingeschaltete“; a room's devices, light/blinds/heating
+  controls with „☆ Zu Favoriten“, the favourites' edit page (adds through „Alle Geräte“ and „Szenen“), scenes with
+  „☆ Zu Favoriten“ and their confirmation; owner 2026-11-24, renderings 06–08: OK on a device always opens its control
+  page, never toggles), Einstellungen, Suche (keyboard, live
   hits, recent searches) and Profil (the accounts), each a `StackScreen` of views. Subpages (wizard, phone, setup,
   share, pair: `host/Subpages`, `ui/subpages/SubpageScreen`) are on the dark gradient at the design's 112 px margin,
   without the header tools, with their own glass buttons. Focus = the element's own rim (light 4 px + dark edge) on

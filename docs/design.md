@@ -384,15 +384,26 @@ connection). Each view watches what it shows while on top. **OK on a device alwa
 2026-11-24: no toggle, no long press).
 
 - **First view** (`HomePage`): „Übersicht“ / „Alle Geräte“ on the title line (the choice stays while Navi runs).
-- **A room** (`RoomPage`): a card per device (`HomeDeviceCard`), „Szenen“ last; a room with one device opens its
-  control at once.
+- **Übersicht** (06 with the scenes; owner 2026-11-28: „Zuhause: nur Geräte, keine Szenen? Können wir die Szenen auch
+  einfügen?“): the favourites (below), then „Deine Szenen“ at 668: the scenes `HomeRepo.scenes` gives (the chosen
+  `home.scenes`, else every scene of the home) as 30's picture cards (`MediaCard` on the design's tile art, 200 tall,
+  five across like the rooms, more scroll sideways; „Filmabend zuletzt“ at the right names the scene run last from
+  Navi). OK runs a scene like a scene favourite: at once (the fairy: „Filmabend ausgelöst.“), one that also switches
+  things off (`confirm`) opens its page first. Then „Deine Räume“ 324 px lower (992, the rooms from 1032): taller than
+  the screen, the Übersicht is a `ScrollLayer` that rests 324 px up while a room has the focus (the scenes where the
+  favourites were, the rooms in their usual place) and at its top otherwise (the rooms peek in 20 px under the scenes,
+  their names below the line); scrolled, nothing draws above 280. Up/Down go from row to row by the geometry. Without
+  scenes the rooms take their place at 668/708 and nothing scrolls. Without favourites the first scene (else the first
+  room) is the first focus.
+- **A room** (`RoomPage`): a card per device (`HomeDeviceCard`), „Szenen“ last (the room's own scenes); a room with one
+  device opens its control at once.
 - **Controls** (`ControlPage`): the room, the kind, the value, the slider (5 % steps; while held it sends at most every
   250 ms and the final value on release, and keeps the person's value 1.2 s before following the pushes), the stepper
   (by the entity's `step`), the on/off action (lights: primary with the focus; blinds, media, heating: secondary, the
   slider or „−“ has the focus) and „☆ Zu Favoriten“.
-- **Scenes** (`ScenesPage`), a scene (`ScenePage`: „Szene aktivieren“, the devices it sets where the home tells them)
-  and its confirmation (`SceneDonePage`, replaces the scene's view; „Fertig“ → the scenes, „Geräte ansehen“ → the
-  room).
+- **Scenes** (`ScenesPage`: a room's „Szenen“, the favourites page's „Szenen“), a scene (`ScenePage`: „Szene
+  aktivieren“, the devices it sets where the home tells them, „☆ Zu Favoriten“) and its confirmation (`SceneDonePage`,
+  replaces the scene's view; „Fertig“ → back, „Geräte ansehen“ → the room).
 - **`content/HomeRepo`:** rooms cached 10 min, the scenes (the owner's `home.scenes`, else every scene), one cache of
   states. **Pushed:** a view opens `watch(ids)` while shown (Home Assistant: one `subscribe_entities` each on the shared
   socket); only a home without push is polled (10 s while shown, not after 10 min without a key); states a push did
@@ -407,18 +418,25 @@ connection). Each view watches what it shows while on top. **OK on a device alwa
 
 - **Config** `home.favorites`: entity ids of devices and scenes in order, at most six, none by default.
   `content/HomeFavorites` (pure list rules, JVM-tested) and `HomeRepo.favorites/addFavorite/removeFavorite/
-  setFavorites`. Set on a device's control page or a scene's page, ordered on the edit page or the phone page.
+  setFavorites`. Set on a device's control page or a scene's page, ordered on the edit page or the phone page. A scene
+  favourite is a chosen scene (`home.scenes`, by `HomeScene.id`: its entity, else its action; `HomeRepo.chosenScene`:
+  its label and how it runs, whatever state its entity has, e.g. a switch used as „Gute Nacht“), one the home has, or
+  an entity of a scene's kind (`FavoriteBinder.scene`).
 - **Übersicht (06):** „Favoriten“ with „Favoriten bearbeiten ›“, six tile places (`FavoriteTile`: the icon disc in
   `on`/`heat` or faint ink, the live value, the name, „Wohnzimmer · Lila“, a level bar; `lit` while on). A scene tile
-  shows „▶ Starten“; OK runs it at once (the fairy: „Filmabend ausgelöst.“), one that also switches things off
-  (`confirm`) opens its page first. Without favourites one tile „Favoriten wählen“ → Alle Geräte. Then „Deine Räume“:
-  `RoomCard`s (five across, „Szenen“ last): name, „3 von 7 an“ (`HomeBoard.isOn`), up to two chips, „Öffnen ›“; the
-  Szenen card names the last scene run from Navi.
+  shows its name, „Szene · 4 Geräte“ and „▶ Starten“; OK runs it at once (the fairy: „Filmabend ausgelöst.“), one that
+  also switches things off (`confirm`) opens its page first. Without favourites one tile „Favoriten wählen · Geräte und
+  Szenen“ → the favourites page. Then the scenes and „Deine Räume“ (above): `RoomCard`s (five across): name, „3 von 7
+  an“ (`HomeBoard.isOn`), up to two chips, „Öffnen ›“.
 - **Setting one (08):** „☆ Zu Favoriten“ / „★ In Favoriten“ (`IconPill`) beside the main action with one line under it;
   with six favourites the line links to the edit page. Down from a slider goes to the action, not the pill.
 - **Favoriten bearbeiten** (`FavoritesPage`): the favourites as tiles with „Entfernen“; OK picks a tile up, the arrows
-  move it, OK puts it down; stored then and when the view is left.
-- **Start's live card:** the first two favourites with their live values (`HomeSummary`); OK opens the control page.
+  move it, OK puts it down; stored then and when the view is left. The ways to add one: „Alle Geräte“ (primary) and
+  „Szenen“ (while the home has scenes; `ScenesPage`, OK opens the scene's page with „☆ Zu Favoriten“), under the sentence
+  without favourites (440), under „Weitere hinzufügen“ (790, the buttons at 830) with some, none with six.
+- **Start's live card:** the first two favourites as mini tiles (`HomeSummary`): a device with its live value, a scene
+  with its name (a chosen one's label) and „Szene“, never lit; OK opens the device's control page or the scene's page
+  over Zuhause (Back: the Übersicht).
 - **Deviations:** no light colour dot on the icon (the contract has no colour); icons follow the kind, not the name;
   an off heating reads „Aus“.
 
@@ -430,7 +448,7 @@ Nach Typ; „Nur eingeschaltete“ keeps devices that are on (`content/HomeBoard
 Up/Down in a column (scrolling by whole rows), Left/Right to the same row of the next column, the window of columns
 moves by one at the ends. One watch while the first view shows; a push binds the tile, card and row that show the
 device. Views are fixed and bound by index; icons are the renderings' line icons (`res/drawable/ic_home_*`, one tinted
-copy per view). Devices only (scenes stay on the Szenen card).
+copy per view). Devices only (the scenes are the Übersicht's row).
 
 ## Einstellungen
 

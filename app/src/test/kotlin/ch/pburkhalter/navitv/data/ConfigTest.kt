@@ -92,6 +92,9 @@ class ConfigTest {
         assertEquals(listOf("script.nacht", "script.x"), c.homeScenes.map { it.entity })
         assertEquals("", c.homeScenes[0].action)
         assertEquals("script.turn_on", c.homeScenes[1].action)
+        // A chosen scene is a favourite by its entity, one without by its action (HomeRepo.chosenScene).
+        assertEquals("script.nacht", c.homeScenes[0].id)
+        assertEquals("script.wake", HomeScene("Weck", "", "script.wake", "", false).id)
         assertEquals(listOf("light.a", "scene.b"), c.homeFavorites)
         assertEquals(listOf("watch", "home"), cfg("""{"start":["watch","home"]}""").startPages)
     }

@@ -266,10 +266,13 @@ class HomeSummary(private val ctx: Context) : SummarySource {
             actions = if (favs.isEmpty()) listOf(SummaryAction(PICK, t("start.card.home.pick_favorites"), "chevron_right"))
             else favs.map { id ->
                 val s = HomeRepo.state(id)
-                // A scene (no state of its own in most homes) reads "Szene"; a device its live value ("75 %").
-                val value = if (s == null || s.kind == DeviceKind.SCENE || s.kind == DeviceKind.SCRIPT) t("home.scene")
-                else if (!s.available) t("home.offline") else HomeText.value(s)
-                SummaryAction(OPEN + id, HomeRepo.name(id), "", value, HomeBoard.isOn(s), tile = true, opens = true)
+                // A scene (no state of its own in most homes) reads its name and "Szene", a chosen one by its label whatever
+                // state its entity has (a switch used as „Gute Nacht“); a device its live value ("75 %").
+                val scene = HomeRepo.chosenScene(ctx, id)
+                if (scene != null || s == null || s.kind == DeviceKind.SCENE || s.kind == DeviceKind.SCRIPT)
+                    SummaryAction(OPEN + id, scene?.name ?: HomeRepo.name(id), "", t("home.scene"), false, tile = true, opens = true)
+                else SummaryAction(OPEN + id, HomeRepo.name(id), "", if (!s.available) t("home.offline") else HomeText.value(s),
+                    HomeBoard.isOn(s), tile = true, opens = true)
             },
         )
     }

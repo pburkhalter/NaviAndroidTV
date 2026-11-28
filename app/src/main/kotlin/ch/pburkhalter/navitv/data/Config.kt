@@ -667,6 +667,9 @@ data class ExternalSource(
  * opaque here; Home Assistant: "script.turn_on"), "" = the entity's natural action. Needs an entity or an action.
  */
 data class HomeScene(val label: String, val icon: String, val action: String, val entity: String, val confirm: Boolean) {
+    /** What names it as a favourite (`home.favorites`): its entity, else its action. */
+    val id: String get() = entity.ifEmpty { action }
+
     fun toJson(): JSONObject = JSONObject().put("label", label).put("icon", icon).put("service", action).put("entity", entity).put("confirm", confirm)
 
     companion object {

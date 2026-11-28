@@ -18,7 +18,7 @@ platform allows, no box needed.
 | ![Start with live cards](docs/media/start.png)<br>**Start:** live cards — continue watching, the album playing, the console that is on, the weather and two favourites | ![Ansehen, Für dich](docs/media/ansehen.png)<br>**Ansehen:** Filme, Serien, Live-TV and Apps as a switch; Für dich, Alle, Genres and Liste as tabs |
 | ![A series' episodes](docs/media/serie.png)<br>**A series:** seasons and episodes, „Weiterschauen“ where you left off | ![Alle Filme as posters](docs/media/filme.png)<br>**Alle Filme:** the library as posters, wide pictures, a list or compact, sorted and filtered |
 | ![The music player](docs/media/musik.png)<br>**Musik:** the full-screen player; the room line picks the speaker (Spotify Connect) | ![Spielen with the Switch](docs/media/spielen.png)<br>**Spielen:** each console in its scene, with what was played last on it |
-| ![Zuhause](docs/media/zuhause.png)<br>**Zuhause:** favourites and rooms from Home Assistant; OK opens a device's controls | ![Einstellungen, Ansehen](docs/media/einstellungen.png)<br>**Einstellungen:** calm lists per area; here the player and its track defaults |
+| ![Zuhause](docs/media/zuhause.png)<br>**Zuhause:** favourites, scenes and rooms from Home Assistant; OK opens a device's controls | ![Einstellungen, Ansehen](docs/media/einstellungen.png)<br>**Einstellungen:** calm lists per area; here the player and its track defaults |
 
 Taken on the Android TV emulator with demo data (`tools/readmeshots/readmeshots.sh`); every name and title in them is
 made up or comes from the design's demo catalog.
@@ -30,8 +30,8 @@ made up or comes from the design's demo catalog.
   On the box: cold start ≈ 0.5 s, 0 % janky frames while moving focus (p50 9 ms at a 20 ms budget), 0 % CPU when
   idle.
 - **One design** ([`docs/design.md`](docs/design.md)), light and calm with big pictures: Start, Ansehen with overviews
-  and details, Musik with its full-screen player, Spielen with the consoles in their scene, Zuhause with favourites and
-  device controls, Einstellungen, Suche and Profil. Its tokens and art come from Navi's design repo
+  and details, Musik with its full-screen player, Spielen with the consoles in their scene, Zuhause with favourites,
+  scenes and device controls, Einstellungen, Suche and Profil. Its tokens and art come from Navi's design repo
   (`assets/design/design.json`); the pages, Start's cards and the API read their data from the same repositories.
 - **Start** ([`docs/navigation.md`](docs/navigation.md)): live cards by default (continue watching, the current album
   with ⏮ ⏯ ⏭, the console, weather and favourites, each with its own controls) or the design's picture cards; the pages'

@@ -179,7 +179,10 @@ class LiveCard(
             loadPicture()
         }
 
-        /** The content's picture, else the destination's art, at the stage's size. */
+        /**
+         * The content's picture, else the destination's art, at the stage's size. A new picture replaces the shown one
+         * once it is decoded (a newer summary after the first: no placeholder in between, owner 2026-11-28).
+         */
         private fun loadPicture() {
             val url = s?.image ?: art()
             val pw = pic.width().toInt()
@@ -189,8 +192,8 @@ class LiveCard(
             pictureKey = key
             pictureReq?.cancel()
             pictureReq = null
-            picture = null
-            if (key.isNotEmpty()) pictureReq = Images.load(url!!, pw, ph) { b ->
+            if (key.isEmpty()) picture = null
+            else pictureReq = Images.load(url!!, pw, ph) { b ->
                 if (pictureKey == key) { pictureReq = null; picture = b; invalidate(); onPicture() }
             }
         }

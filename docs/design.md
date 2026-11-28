@@ -30,7 +30,7 @@ app/settings/        the settings model (SettingItem, SettingsCategory, Settings
 app/nav/             the navigation model (Nav: destinations) and Routes (subpage keys, the setup rule)
 app/theme/           Theme (the design's tokens, parsed once), ThemeArt (the baked page backgrounds)
 app/data/            Config, Images, Backgrounds (the baked backgrounds' cache), Apps, WeatherArt, Sun
-app/host/            page machinery: Screen, PageHost, Navigator, BackgroundController, Prebuilder, Ticker, Pointer,
+app/host/            page machinery: Screen, PageHost, Navigator, BackgroundController, Prebuilder, CalmWatch, Ticker, Pointer,
                      Subpages, SettingsHost, UserActions (what several places do)
 app/ui/pages/        the design's pages and views: PageKit, StackScreen/StackPage, the components, every page
 app/ui/subpages/     SubpageScreen and the subpages (wizard, plugin setup, phone page, sharing, pairing)
@@ -135,7 +135,8 @@ the main thread. A plugin never knows a page. A new service is a plugin module.
   the start, then Zuhause, Spielen, Musik, Einstellungen and Suche (like the Tizen app; review 2026-11-28, perf 13), and
   an overview's „Darstellung“ panel is built hidden in an idle moment after its first show: one step per idle moment (views, `prepare`, background, `warmPictures`,
   record, one GPU frame), waiting 1 s after a key, while the fairy flies and while she waits for Start (its cards
-  first), resting while Navi is stopped.
+  first) or for calm, resting while Navi is stopped. While the fairy waits for the pages (docs/navigation.md → Start)
+  every page is queued at once and the pauses are 30 ms; the queue's end (`onIdle`) lets her wait for calm.
 
 ### Components
 

@@ -11,8 +11,10 @@ import ch.pburkhalter.navitv.data.Backgrounds
  * Builds pages ahead in idle time after start (CLAUDE.md → subpages are built ahead), so their first opening does not
  * stall. One small step per idle moment of the main thread, never a page in one go (that cost 80–100 ms on the box
  * between two of the fairy's frames, and a key pressed then waited): the views, the data, the background and the
- * pictures the page warms, measure + lay out + record, one real GPU frame. A step waits while a key came in the last second or the
- * fairy flies; the steps of a page that is shown meanwhile are dropped. Nothing runs while Navi is behind another app
+ * pictures the page warms, measure + lay out + record, one real GPU frame. A step waits while a key came in the last
+ * second, the fairy flies or she waits for Start or for calm ([Host.busy]); while she waits for the pages ([Host.hurry])
+ * the pauses are short, also between two pages, and the queue's end tells her ([onIdle]). The steps of a page that is
+ * shown meanwhile are dropped. Nothing runs while Navi is behind another app
  * ([pause] … [resume]): what it loaded then stayed in memory past the stop's trim, and its work competed with the app
  * starting in front. Main thread.
  */
@@ -20,8 +22,10 @@ class Prebuilder(private val container: ViewGroup, private val host: Host) {
     /** What the activity does for it. */
     interface Host {
         val destroyed: Boolean
-        /** A key came within the last second, the fairy flies, or she waits for Start: the next step waits. */
+        /** A key came within the last second, the fairy flies, or she waits for Start or for calm: the next step waits. */
         val busy: Boolean
+        /** The fairy waits for the pages ([idle]): short pauses, also between two pages. */
+        val hurry: Boolean
         fun isBuilt(key: String): Boolean
         /** Builds page [key] hidden (GONE, no focus inside) in the page container, at its place. */
         fun buildHidden(key: String): Screen
@@ -41,7 +45,13 @@ class Prebuilder(private val container: ViewGroup, private val host: Host) {
     private var scheduled = false
     /** Navi is behind another app: no step runs (a step posted before finds this and stops). */
     private var paused = false
-    private val idle = Runnable { Looper.myQueue().addIdleHandler { scheduled = false; step(); false } }
+    private val nextStep = Runnable { Looper.myQueue().addIdleHandler { scheduled = false; step(); false } }
+
+    /** Nothing queued: every page is built ahead. */
+    val idle: Boolean get() = jobs.isEmpty()
+
+    /** The last queued page is done ([idle]): the fairy waits for it at the start (MainActivity). */
+    var onIdle: (() -> Unit)? = null
 
     /** Builds [keys] ahead, in this order, after what is queued already (pages built meanwhile are skipped). */
     fun add(keys: List<String>) {
@@ -66,7 +76,7 @@ class Prebuilder(private val container: ViewGroup, private val host: Host) {
     private fun schedule(delayMs: Long) {
         if (scheduled || paused || jobs.isEmpty()) return
         scheduled = true
-        container.postDelayed(idle, delayMs)
+        container.postDelayed(nextStep, delayMs)
     }
 
     private fun step() {
@@ -95,7 +105,7 @@ class Prebuilder(private val container: ViewGroup, private val host: Host) {
                 fun ready() {
                     if (!bg || !pictures) return
                     j.step = RECORD
-                    schedule(STEP_MS)
+                    schedule(stepPause)
                 }
                 host.loadBackground(s!!) { if (waiting()) { bg = true; ready() } }
                 s.warmPictures { if (waiting()) { pictures = true; ready() } }
@@ -113,12 +123,15 @@ class Prebuilder(private val container: ViewGroup, private val host: Host) {
             }
             GPU -> { gpuWarm(s!!); done(); return }
         }
-        schedule(STEP_MS)
+        schedule(stepPause)
     }
 
+    /** The pause before a page's next step. */
+    private val stepPause: Long get() = if (host.hurry) HURRIED_MS else STEP_MS
+
     private fun done() {
-        jobs.removeFirstOrNull()
-        schedule(PAGE_MS)
+        if (jobs.removeFirstOrNull() != null && jobs.isEmpty()) onIdle?.invoke()
+        schedule(if (host.hurry) HURRIED_MS else PAGE_MS)
     }
 
     /**
@@ -167,6 +180,8 @@ class Prebuilder(private val container: ViewGroup, private val host: Host) {
         const val GPU = 5
         /** Between two steps of a page: each lands in its own idle moment, between frames. */
         const val STEP_MS = 60L
+        /** Between two steps and two pages while the fairy waits for them (nothing moves on Start then). */
+        const val HURRIED_MS = 30L
         /** Between two pages (as before the split). */
         const val PAGE_MS = 400L
         /** Busy (a key, the fairy flying): look again after this. */

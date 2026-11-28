@@ -32,6 +32,7 @@ import ch.pburkhalter.navitv.debug.DirtyRegions
 import ch.pburkhalter.navitv.fairy.FairyLayer
 import ch.pburkhalter.navitv.fairy.OverlayFairy
 import ch.pburkhalter.navitv.host.BackgroundController
+import ch.pburkhalter.navitv.host.CalmWatch
 import ch.pburkhalter.navitv.host.Navigator
 import ch.pburkhalter.navitv.host.Navigator.Focus
 import ch.pburkhalter.navitv.host.PageActivity
@@ -159,15 +160,17 @@ class MainActivity : PageActivity() {
         // the main thread) must not compete with the cold start. The service also keeps the launcher resident.
         root.postDelayed({ showBoxOnTv() }, 150)
         root.postDelayed({ ApiService.start(applicationContext) }, 1200)
-        // While Start loads its cards the fairy waits; her call (at a real start, not a re-creation) comes with her.
-        holdFairyWhileStartLoads()
+        // Until the start is calm the fairy waits (Start's cards, then the pages built ahead); her call (at a real start,
+        // not a re-creation) comes with her.
+        holdFairyUntilCalm()
         if (savedInstanceState == null) { if (fairyHeldAt != 0L) greetOnArrival = true else Sounds.greet() }
         root.postDelayed({ Sounds.init(this) }, 900)
         // Build the subpages in idle time, so their first opening does not stall (views, data, images).
-        // Watch first (most used, heaviest): right after the first frames; the rest later.
-        root.postDelayed({ prebuilder.add(listOf("watch")) }, 700)
+        // Watch first (most used, heaviest): right after the first frames; the rest later. While the fairy waits they come
+        // once Start is loaded, all at once ([startLoaded]).
+        root.postDelayed({ prebuilder.add(PREBUILT.take(1)) }, 700)
         // Einstellungen (the header's gear) and Suche too: on the Q60R Einstellungen' first opening was the slowest key.
-        root.postDelayed({ prebuilder.add(listOf("home", "play", "music", "settings", "search")) }, 3000)
+        root.postDelayed({ prebuilder.add(PREBUILT.drop(1)) }, 3000)
         root.postDelayed({ Player.warm(this) }, 5000)
         // The languages' own names (Einstellungen → Allgemein; a whole bundle each), once the start's work is done.
         root.postDelayed({ I18n.warmNames() }, 5000)
@@ -404,7 +407,9 @@ class MainActivity : PageActivity() {
     override fun onResume() {
         super.onResume()
         if (nav.visible) return // back from a dialog over Navi: nothing was hidden
-        holdFairyWhileStartLoads()
+        holdFairyUntilCalm()
+        // Behind another app a calm moment says nothing: measured again now.
+        if (fairyWait == FairyWait.CALM) calm.wait { releaseFairy("calm") }
         background.load(fade = false)
         // The page hidden in onStop (or one switched to while Navi was stopped) shows again: it polls again.
         nav.started()
@@ -414,6 +419,7 @@ class MainActivity : PageActivity() {
         isVisible = false
         Music.stop()
         fairy.stop()
+        calm.cancel()
         ticker.stop()
         prebuilder.pause()
         // The foreground service keeps the process alive for hours: stop the page's polling (Spotify, Home Assistant).
@@ -466,9 +472,12 @@ class MainActivity : PageActivity() {
     private val prebuilder by lazy {
         Prebuilder(pagesView, object : Prebuilder.Host {
             override val destroyed: Boolean get() = isDestroyed
-            // Also while the fairy waits for Start: Start's cards come first (on the box a page's build competed with them).
+            // Also while the fairy waits for Start (its cards come first: on the box a page's build competed with them) or for
+            // calm (nothing new starts while it is measured); while she waits for the pages they are built.
             override val busy: Boolean
-                get() = SystemClock.uptimeMillis() - Idle.lastKeyAt < BUSY_AFTER_KEY_MS || fairy.inMotion || fairy.held
+                get() = SystemClock.uptimeMillis() - Idle.lastKeyAt < BUSY_AFTER_KEY_MS || fairy.inMotion ||
+                    fairyWait == FairyWait.START || fairyWait == FairyWait.CALM
+            override val hurry: Boolean get() = fairyWait == FairyWait.PAGES
             override fun isBuilt(key: String) = nav.isBuilt(key)
             override fun buildHidden(key: String): Screen {
                 val s = nav.make(key)
@@ -481,7 +490,7 @@ class MainActivity : PageActivity() {
             }
             override fun isCurrent(s: Screen) = current === s
             override fun loadBackground(s: Screen, cb: (Backgrounds.Loaded) -> Unit) = background.decode(s, cb)
-        })
+        }).apply { onIdle = ::pagesBuilt }
     }
 
     /** Start with nothing selected: the fairy hovers at her home point until the first key. */
@@ -489,38 +498,71 @@ class MainActivity : PageActivity() {
         if (current === start) parking.requestFocus()
     }
 
-    // ---- the fairy waits for Start ------------------------------------------------------------------------
+    // ---- the fairy waits until the start is calm ------------------------------------------------------------
 
-    /** Since when the fairy waits for Start (uptime ms); 0 = she does not wait. */
+    /** What the fairy waits for: Start's cards, then the pages built ahead, then a calm moment. */
+    private enum class FairyWait { NONE, START, PAGES, CALM }
+    private var fairyWait = FairyWait.NONE
+    /** Since when the fairy waits (uptime ms); 0 = she does not wait. */
     private var fairyHeldAt = 0L
+    /** When Start was loaded and when the pages were built, in ms since she waits (−1: not yet). */
+    private var startReadyMs = -1L
+    private var pagesBuiltMs = -1L
     /** What her arrival brings: the start's call ([Sounds.greet]) or the Menu key's ([Sounds.call]). */
     private var greetOnArrival = false
     private var callOnArrival = false
     private val fairyFallback = Runnable { releaseFairy("timeout") }
+    private val calm = CalmWatch()
 
     /**
      * Start shows but still loads its cards (a cold start, or a return while they reload): the fairy waits outside the
-     * picture until Start is loaded ([Screen.loading]: every card's first answer and pictures, drawn), at most
-     * [FAIRY_WAIT_MS]; then she flies in (owner 2026-11-28: she lagged while the cards came in). Keys work meanwhile but do
-     * not bring her. Nothing changes with the fairy off.
+     * picture until the start is calm (owner 2026-11-28: „Navi fliegt immer noch rein und dann lägt's“ — on the Q60R she
+     * arrived with Start's cards and hovered through the pages built ahead): Start is loaded ([Screen.loading]: every
+     * card's first answer and pictures, drawn), then the pages are built ahead ([Prebuilder.idle]: they run while she
+     * waits, with short pauses), then [CalmWatch] sees half a second without a slow frame; at most [FAIRY_WAIT_MS]. Then
+     * she flies in. Keys work meanwhile but do not bring her; another page releases her. Nothing changes with the fairy off.
      */
-    private fun holdFairyWhileStartLoads() {
+    private fun holdFairyUntilCalm() {
         if (fairyHeldAt != 0L || !fairy.fairyOn || current !== start) return
-        if (!start.loading { releaseFairy("ready") }) return
+        if (!start.loading(::startLoaded)) return
         fairyHeldAt = SystemClock.uptimeMillis()
+        fairyWait = FairyWait.START
+        startReadyMs = -1L
+        pagesBuiltMs = -1L
         fairy.held = true
         root.postDelayed(fairyFallback, FAIRY_WAIT_MS)
     }
 
-    /** She flies in from the side; her call comes with her (only while Navi is in front). One log line with the time. */
+    /** Start is loaded: every page is built ahead now (the later adds find them queued or built). */
+    private fun startLoaded() {
+        if (fairyWait != FairyWait.START) return
+        startReadyMs = SystemClock.uptimeMillis() - fairyHeldAt
+        Log.i(TAG, "fairy: Start ready after $startReadyMs ms")
+        fairyWait = FairyWait.PAGES
+        prebuilder.add(PREBUILT)
+        if (prebuilder.idle) pagesBuilt()
+    }
+
+    /** The last page built ahead is done ([Prebuilder.onIdle]): she waits for calm. */
+    private fun pagesBuilt() {
+        if (fairyWait != FairyWait.PAGES) return
+        pagesBuiltMs = SystemClock.uptimeMillis() - fairyHeldAt
+        fairyWait = FairyWait.CALM
+        if (isVisible) calm.wait { releaseFairy("calm") }
+    }
+
+    /** She flies in from the side; her call comes with her (only while Navi is in front). One log line with the times. */
     private fun releaseFairy(why: String) {
         if (fairyHeldAt == 0L) return
         val ms = SystemClock.uptimeMillis() - fairyHeldAt
         fairyHeldAt = 0L
+        fairyWait = FairyWait.NONE
+        calm.cancel()
         root.removeCallbacks(fairyFallback)
+        val times = "start ${if (startReadyMs < 0) "-" else startReadyMs}, prebuild ${if (pagesBuiltMs < 0) "-" else pagesBuiltMs}"
         Log.i(TAG, when (why) {
-            "ready" -> "fairy: Start ready after $ms ms"
-            "timeout" -> "fairy: Start not ready after $ms ms, she comes anyway"
+            "calm" -> "fairy: calm after $ms ms ($times)"
+            "timeout" -> "fairy: not calm after $ms ms ($times), she comes anyway"
             else -> "fairy: Start left after $ms ms"
         })
         fairy.held = false
@@ -628,10 +670,12 @@ class MainActivity : PageActivity() {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A,
         )
         const val TAG = "Navi"
-        /** Prebuilding waits this long after a key (and while the fairy flies or waits for Start). */
+        /** Prebuilding waits this long after a key (and while the fairy flies or waits for Start or for calm). */
         private const val BUSY_AFTER_KEY_MS = 1000L
-        /** The fairy waits at most this long for Start's cards. */
-        private const val FAIRY_WAIT_MS = 8000L
+        /** She comes after this at the latest (owner 2026-11-28: only once the start is calm). */
+        private const val FAIRY_WAIT_MS = 20_000L
+        /** The pages built ahead, in this order: Ansehen first (most used, heaviest). */
+        private val PREBUILT = listOf("watch", "home", "play", "music", "settings", "search")
         const val EXTRA_SCREEN = "screen"
         /** With [EXTRA_SCREEN], from the control API's navigate: a view, a settings category, an item's details. */
         const val EXTRA_VIEW = "view"

@@ -163,22 +163,26 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   into the distance); after 120 s she shrinks where she is behind the UI (negative z), rising a little, flashes like a
   shooting star and is gone; the loop stops until a key, then she flies in from the side. Normal blending over the light
   pages, additive over the dark ones (`FairyLayer.brightBackdrop`). Body: a white glowing ball; long slender upper wings (mockup); soft rim-less ghost
-  wings for motion blur. **She waits for Start (owner 2026-11-28: „bis das UI geladen ist … die Fee noch nicht zeigen,
-  da sie sonst laggt“):** at a cold start and when Navi comes back with Start still loading, `FairyLayer.held` keeps her
-  out of the picture with her loop stopped until Start is loaded (`StartScreen.loading`: every card's first answer —
-  a summary, nothing or a failure, `SummaryPoller.answered` — and its pictures decoded and drawn, art cards too), at
-  most 8 s; then she flies in from the side and her call comes with her (`Sounds.greet`). Keys work meanwhile but do
-  not bring her, and the prebuild waits too (Start's cards first); another page (wizard, deep link) releases her; fairy
-  off changes nothing. Log line `fairy: Start
-  ready after <ms> ms` (or `not ready after … she comes anyway`). Emulator with demo data: ≈ 70 ms.
+  wings for motion blur. **She waits until the start is calm (owner 2026-11-28: „bis das UI geladen ist … die Fee noch
+  nicht zeigen, da sie sonst laggt“, then „Navi fliegt immer noch rein und dann lägt's“: on the Q60R she came with
+  Start's cards and hovered through the pages built ahead):** at a cold start and when Navi comes back with Start still
+  loading, `FairyLayer.held` keeps her out of the picture with her loop stopped until (1) Start is loaded
+  (`StartScreen.loading`: every card's first answer — a summary, nothing or a failure, `SummaryPoller.answered` — and its
+  pictures decoded and drawn, art cards too), (2) the pages are built ahead (`Prebuilder.idle`: the prebuild waits for
+  (1), then runs while she waits, every page queued at once, 30 ms pauses) and (3) `host/CalmWatch` saw 500 ms without a
+  frame over 50 ms (the prebuild rests meanwhile); at most 20 s. Then she flies in from the side and her call comes with
+  her (`Sounds.greet`). Keys work meanwhile but do not bring her; another page (wizard, deep link) releases her; fairy
+  off changes nothing. Log lines `fairy: Start ready after <ms> ms`, then `fairy: calm after <ms> ms (start <ms>,
+  prebuild <ms>)` (or `not calm after … she comes anyway`). Emulator with demo data: Start ≈ 530 ms, pages ≈ 2.0 s, calm
+  ≈ 2.5 s. A live card's newer picture replaces the shown one once decoded (no placeholder between).
 - **Fairy off** (Einstellungen → Fee → Fee zeigen, `fairy.enabled`): no fairy anywhere, no fairy
   sounds (no call at start or on the Menu key), messages become a toast (overlay bubble without her over other apps);
   the focus shows through the rim and glow alone.
 - **Subpages are built ahead** in idle time after start (Ansehen, then Zuhause, Spielen, Musik, Einstellungen and Suche;
   `host/Prebuilder`: one step per idle moment — build, data,
   background and the pictures the page warms (`Screen.warmPictures`: Spielen's console arts), record, one GPU
-  frame; it waits 1 s after a key, while the fairy flies and while she waits for Start, and rests while Navi is
-  stopped), so their first opening does not stall.
+  frame; it waits 1 s after a key, while the fairy flies and while she waits for Start or for calm, hurries (30 ms
+  pauses) while she waits for the pages, and rests while Navi is stopped), so their first opening does not stall.
 - **UI resolution:** the box's graphics plane is 1920×1080 (`ro.surface_flinger.max_graphics_*`, read-only); the
   display hardware scales it to 4K, video uses its own 4K plane. A 4K UI is not possible on this box.
 - **HA access:** a dedicated non-admin, local-only HA user "Navi TV" with its own long-lived token, stored only on the
@@ -365,9 +369,9 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
                            (pages show from onResume), memory trim on stop
   host/                    Screen (art, fullscreen, headerDown) + PageLayout, PageHost (what pages may use), Pointer
                            (mouse/touch → focus and OK), Navigator (pages, history, one-shot pages; JVM-tested),
-                           BackgroundController, Prebuilder, Ticker (minute/hour), Subpages (wizard, phone, share, pair,
-                           setup), SettingsHost, UserActions (console start, app launch with the live-TV rule, playback
-                           for the API)
+                           BackgroundController, Prebuilder, CalmWatch (the fairy's calm start), Ticker (minute/hour),
+                           Subpages (wizard, phone, share, pair, setup), SettingsHost, UserActions (console start, app
+                           launch with the live-TV rule, playback for the API)
   nav/                     Nav.kt (destinations, availability, Ansehen's sections, Start's entries), Routes.kt (subpage
                            keys, Routes.setup / setupOrNull, parse)
   theme/                   Theme (the design's tokens, Theme.get), ThemeArt (the baked page backgrounds)

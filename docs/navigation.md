@@ -88,15 +88,23 @@ same `SummaryPoller` ([Live data](#live-data)); the cards' look is docs/design.m
 - **Nothing selected** after opening and after the Menu key: a 1 px parking view holds the focus and the fairy hovers
   in the sky right of the title. The first D-pad or OK key only selects the first card (its release is swallowed too);
   Back on Start deselects again. The parking view is never a D-pad target.
-- **The fairy waits for Start** (owner 2026-11-28): at a cold start, and when Navi comes back to the front while Start
-  still loads, she stays out of the picture with her frame loop stopped (`FairyLayer.held`) until Start is loaded
-  (`Screen.loading`: every card has its first answer — a summary, nothing, or a failure — and the pictures it shows are
-  decoded and drawn, for the art cards too), at most 8 s. Then she flies in from the side and the call („Hey!“) comes
-  with her (`Sounds.greet`; the Menu key's call waits the same way). Keys work meanwhile (the focus rim) but do not bring
-  her early, and the prebuild of the other pages waits too (Start's cards first); showing another page (the wizard, a deep link) releases her. With the fairy off nothing changes. One log
-  line says how long it took: `fairy: Start ready after 1830 ms` (or `fairy: Start not ready after 8000 ms, she comes
-  anyway`). No polling: the poller's answers and the pictures' callbacks check it, the frame after the last one
-  releases her.
+- **The fairy waits until the start is calm** (owner 2026-11-28: first „bis das UI geladen ist“, then „Navi fliegt
+  immer noch rein und dann lägt's“ — she came with Start's cards and hovered through the pages built ahead): at a cold
+  start, and when Navi comes back to the front while Start still loads, she stays out of the picture with her frame loop
+  stopped (`FairyLayer.held`) until
+  1. Start is loaded (`Screen.loading`: every card has its first answer — a summary, nothing, or a failure — and the
+     pictures it shows are decoded and drawn, for the art cards too),
+  2. the other pages are built ahead (`Prebuilder.idle`): the prebuild waits for Start's cards, then runs while she
+     waits, every page queued at once and 30 ms between its steps,
+  3. the main thread is calm: half a second without a frame over 50 ms (`host/CalmWatch`; the prebuild rests meanwhile),
+
+  at most 20 s. Then she flies in from the side and the call („Hey!“) comes with her (`Sounds.greet`; the Menu key's call
+  waits the same way). Keys work meanwhile (the focus rim) but do not bring her early; showing another page (the wizard,
+  a deep link) releases her. With the fairy off nothing changes. Log lines: `fairy: Start ready after 530 ms`, then
+  `fairy: calm after 2550 ms (start 530, prebuild 2040)` (or `fairy: not calm after 20000 ms (…), she comes anyway`). No
+  polling: the poller's answers, the pictures' callbacks, the prebuild's end and the frames' callbacks check it.
+- **Live cards after the first answer:** a newer summary only sets texts and pictures; a new picture replaces the shown
+  one once it is decoded (no placeholder in between, no visible reload).
 - **Keys:**
 
   | Where | Key | Result |

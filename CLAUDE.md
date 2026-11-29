@@ -85,7 +85,8 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   „Gäste“ (`GuestSheet`): Wi-Fi QR (`guests.ssid`, secret `guests.wifi` from the phone page), three steps with the real
   speaker names, „Läuft gerade bei Gästen“. API `GET/POST /api/v1/music/speakers`, MCP `navi_speakers`/`navi_speaker`.
   The active output's volume (`content/ActiveOutput`: Navi or a Connect device through the service, a Sonos/group
-  through the home): a slider beside the hero's chip, a round 🔈 in the player; steps snap to 5; a group shows its
+  through the home): a round 🔈 at the end of the hero's and the player's controls, „🔈 ‹ 35 % ›“ when focused (variant A
+  everywhere, owner 2026-11-29); steps snap to 5; a group shows its
   quietest member and sets all (`content/SpeakerVolume`). The player follows a playing speaker too.
   **Never make a real speaker sound without the owner's go.**
 - **Modular (owner, 2026-11-21):** every service is a plugin module behind `:core` interfaces, so another client

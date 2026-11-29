@@ -33,8 +33,8 @@ import ch.pburkhalter.navitv.util.TimeText
  * Musik's start view, Für dich (owner 2026-11-29, variant A, drafts musik-a-*; docs/design.md → Musik): „Musik“ with
  * the tabs Für dich · Alben · Interpreten · Playlists (· Radio) and „Gäste“ left of them. The hero shows what plays —
  * on the music service, or on a speaker of the home (its state from Home Assistant, pushed; the controls go there) —
- * with its progress, ⏮ ⏯ ⏭ ⛶, the output chip („🔈 Navi ›“ opens the Audioausgabe) and beside it the output's volume
- * (owner 2026-11-29, variant B: a slim slider, Left/Right in steps of 5; [ActiveOutputs]); with nothing playing what
+ * with its progress, ⏮ ⏯ ⏭ ⛶ and the output's volume 🔈 (owner 2026-11-29, variant A: it grows into „🔈 ‹ 35 % ›“
+ * when focused, Left/Right in steps of 5; [ActiveOutputs]), the output chip („🔈 Navi ›“ opens the Audioausgabe); with nothing playing what
  * played last, „Weiter bei …“ and „Weiterhören“. Then the rows Zuletzt gehört, Deine Top-Künstler, Deine Playlists.
  * With the focus in a lower row the view scrolls, the title and tabs give way to the place, and while something plays a
  * slim strip with its cover, title and ⏯ stays at the top (OK on it scrolls back up to the hero). The backdrop is the
@@ -70,7 +70,6 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
     private val title = layer.text(textPaint(th.title, th.ink, 700), hx, px(TITLE), right - hx)
     private val meta = layer.text(textPaint(th.bodyLarge, th.muted), hx, px(META), right - hx)
     private val chip = ToolPill(context, th, Glyphs.SPEAKER, segment = false)
-    private val volume = VolumeSlider(context, th)
     /** A volume set here, shown until the answers carry it ([ActiveOutputs.HOLD_MS]). */
     private var heldVolume = -1
     private var heldAt = 0L
@@ -162,9 +161,6 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
         rows[1].title.text = t("music.top_artists")
         rows[2].title.text = t("music.your_playlists")
         chip.onClick = { openOutput() }
-        layer.item(volume, hx + px(176f), px(CHIP_Y), px(VOLUME_W), px(CHIP_H))
-        volume.onStep = { up -> stepVolume(up) }
-        keys(volume) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && bar.focus() || code == KeyEvent.KEYCODE_DPAD_UP && chosenTab()?.requestFocus() == true }
         keys(chip) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && bar.focus() || code == KeyEvent.KEYCODE_DPAD_UP && chosenTab()?.requestFocus() == true }
         bar.up = { chip.visibility == VISIBLE && chip.requestFocus() || chosenTab()?.requestFocus() == true }
         bar.down = { rows.firstOrNull { it.items.isNotEmpty() }?.row?.focusCurrent() == true }
@@ -382,7 +378,6 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
         }
         val moving = h is Hero.Now || h is Hero.Spk
         chip.visibility = if (h is Hero.None) INVISIBLE else VISIBLE
-        bindVolume()
         cover.visibility = if (h is Hero.None) INVISIBLE else VISIBLE
         progress.visibility = if (moving) VISIBLE else INVISIBLE
         elapsed.visibility = progress.visibility
@@ -401,7 +396,10 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
         return o
     }
 
-    /** ⏮ ⏯ ⏭ ⛶ (the player follows the active output too): ⏯ is the primary, the first focus. */
+    /**
+     * ⏮ ⏯ ⏭ ⛶ (the player follows the active output too) and the output's volume 🔈 at the end while it is known (a
+     * Connect device without volume: none): ⏯ is the primary, the first focus.
+     */
     private fun actions(playing: Boolean) {
         val list = arrayListOf(
             ActionBar.Action(Glyphs.PREVIOUS, t("music.previous")) { control(MusicControl.PREVIOUS) },
@@ -409,28 +407,23 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
             ActionBar.Action(Glyphs.NEXT, t("music.next")) { control(MusicControl.NEXT) },
             ActionBar.Action(Glyphs.EXPAND, t("music.open_player")) { showPlayer(host) },
         )
-        setActions("now:$playing", list, first = 1)
+        val v = shownVolume()
+        if (v != null) list += ActionBar.Action(Glyphs.SPEAKER, "‹  " + t("format.percent", v) + "  ›", step = { up -> stepVolume(up) }) {}
+        setActions("now:$playing:$v", list, first = 1)
     }
 
-    /**
-     * The active output's volume beside the chip (variant B): shown while it is known (a Connect device without volume,
-     * or nothing playing: none); a value set here stays until the answers carry it.
-     */
-    private fun bindVolume() {
-        val o = when (val h = hero) { is Hero.Now -> h.out; is Hero.Spk -> h.out; else -> null }
-        val real = o?.let { ActiveOutputs.volume(it, speakerStates) }
-        val v = if (heldVolume >= 0 && ActiveOutputs.clock() - heldAt < ActiveOutputs.HOLD_MS) heldVolume else real
-        if (v == real) heldVolume = -1
-        val on = v != null
-        if (!on && volume.isFocused) bar.focus()
-        volume.visibility = if (on) VISIBLE else INVISIBLE
-        if (v != null) volume.value = v
-        layer.move(volume, hx + chip.widthFor() + px(16f), px(CHIP_Y))
+    /** The active output's volume, or one set here until the answers carry it ([ActiveOutputs.HOLD_MS]); null unknown. */
+    private fun shownVolume(): Int? {
+        val o = when (val h = hero) { is Hero.Now -> h.out; is Hero.Spk -> h.out; else -> return null }
+        val real = ActiveOutputs.volume(o, speakerStates)
+        if (heldVolume >= 0 && ActiveOutputs.clock() - heldAt < ActiveOutputs.HOLD_MS && heldVolume != real) return heldVolume
+        heldVolume = -1
+        return real
     }
 
     private fun stepVolume(up: Boolean) {
         val o = when (val h = hero) { is Hero.Now -> h.out; is Hero.Spk -> h.out; else -> return }
-        ActiveOutputs.step(act, o, volume.value, up) { e -> act.toast(e) }?.let { heldVolume = it; heldAt = ActiveOutputs.clock(); volume.value = it }
+        ActiveOutputs.step(act, o, shownVolume(), up) { e -> act.toast(e) }?.let { heldVolume = it; heldAt = ActiveOutputs.clock(); actions(playingNow(hero)) }
     }
 
     private fun setActions(key: String, list: List<ActionBar.Action>, first: Int) {
@@ -619,8 +612,6 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
         const val STRIP_Y = 42f
         const val STRIP_H = 64f
         const val OPTIMISTIC_MS = 4000L
-        /** The volume beside the chip (vol-b-hero-ruhig: 260 wide, as tall as the chip). */
-        const val VOLUME_W = 260f
 
         fun rowTitle(k: Int): Float = ROW0 + (if (k >= 1) PITCH_SQUARE else 0f) + (if (k >= 2) PITCH_ROUND else 0f)
     }
@@ -698,54 +689,3 @@ internal class NowStrip(ctx: Context, th: Theme) : FocusItem(ctx, th, seam = tru
     }
 }
 
-/**
- * The output's volume on Musik's page (owner 2026-11-29, variant B, vol-b-hero-ruhig/-gruppe): a slim calm capsule as
- * tall as the output chip, always shown: 🔈, the track with its fill and knob, „35 %“. Focused: light with the rim, a
- * larger knob, the value bold; Left/Right ask [onStep] (the page steps by 5 and sets it).
- */
-@SuppressLint("ViewConstructor")
-internal class VolumeSlider(ctx: Context, th: Theme) : FocusItem(ctx, th) {
-    var value = 0
-        set(v) { if (v == field) return; field = v; text = t("format.percent", v); contentDescription = t("music.volume") + " " + text; invalidate() }
-    var onStep: ((up: Boolean) -> Unit)? = null
-    private var text = t("format.percent", 0)
-    private val calm = fillPaint(th.calm)
-    private val light = fillPaint(th.primary)
-    private val track = fillPaint(th.track)
-    private val ink = fillPaint(th.ink)
-    private val icon = Glyphs.paint(th.px(20f), th.ink)
-    private val path = android.graphics.Path()
-    private val normal = textPaint(th.px(20f), th.ink, 400, android.graphics.Paint.Align.RIGHT)
-    private val bold = textPaint(th.px(20f), th.ink, 600, android.graphics.Paint.Align.RIGHT)
-    /** Room for the widest value („100 %“). */
-    private val valueW = bold.measureText(t("format.percent", 100))
-
-    init { fairyX = 0.9f; fairyY = 0.1f; fairyScale = 0.34f }
-
-    override fun sized() {
-        radius = box.height() / 2
-        path.rewind()
-        val s = th.px(20f)
-        Glyphs.add(path, Glyphs.SPEAKER, box.left + th.px(16f), box.centerY() - s / 2, s)
-    }
-
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) { onStep?.invoke(keyCode == KeyEvent.KEYCODE_DPAD_RIGHT); return true }
-        return super.onKeyDown(keyCode, event)
-    }
-
-    override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {
-        canvas.drawRoundRect(r, radius, radius, if (focused) light else calm)
-        canvas.drawPath(path, icon)
-        val cy = r.centerY()
-        val tx = r.left + th.px(50f)
-        val tw = r.width() - th.px(50f) - valueW - th.px(30f)
-        val h = th.px(4f)
-        canvas.drawRoundRect(tx, cy - h / 2, tx + tw, cy + h / 2, h / 2, h / 2, track)
-        val x = tx + tw * value.coerceIn(0, 100) / 100f
-        canvas.drawRoundRect(tx, cy - h / 2, x, cy + h / 2, h / 2, h / 2, ink)
-        canvas.drawCircle(x, cy, th.px(if (focused) 9f else 6f), ink)
-        val p = if (focused) bold else normal
-        canvas.drawText(text, r.right - th.px(18f), cy + p.textSize * 0.36f, p)
-    }
-}

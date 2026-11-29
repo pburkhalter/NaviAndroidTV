@@ -98,7 +98,12 @@ class BarButton(ctx: Context, th: Theme) : FocusItem(ctx, th, seam = true) {
  * its pill and the others move aside.
  */
 class ActionBar(private val layer: FixedLayer, private val th: Theme, private val x: Float, private val y: Float) {
-    class Action(val icon: Int, val label: String, val primary: Boolean = false, val on: Boolean = false, val run: () -> Unit)
+    /**
+     * One button; [step] makes it a value that Left/Right change instead of moving on (Musik's volume, variant A:
+     * „🔈 ‹ 35 % ›“; true = up).
+     */
+    class Action(val icon: Int, val label: String, val primary: Boolean = false, val on: Boolean = false,
+                 val step: ((Boolean) -> Unit)? = null, val run: () -> Unit)
 
     private val rows = listOf(ArrayList<BarButton>(), ArrayList<BarButton>())
     private val actions = listOf(ArrayList<Action>(), ArrayList<Action>())
@@ -163,6 +168,8 @@ class ActionBar(private val layer: FixedLayer, private val th: Theme, private va
         b.onFocusChangeListener = View.OnFocusChangeListener { _, has -> if (has) { current[r] = rows[r].indexOf(b); arrange() } else arrange() }
         keys(b) { code ->
             val i = rows[r].indexOf(b)
+            val step = (b.payload as? Action)?.step
+            if (step != null && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) { step(code == KeyEvent.KEYCODE_DPAD_RIGHT); return@keys true }
             when (code) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> { if (i > 0) rows[r][i - 1].requestFocus(); true }
                 KeyEvent.KEYCODE_DPAD_RIGHT -> if (i + 1 < actions[r].size) { rows[r][i + 1].requestFocus(); true } else r == 0 && right() || true

@@ -499,12 +499,11 @@ a service with playlists but no albums shows its playlists as the library's row.
   output chip „🔈 <Gerät> ›“ (opens the Audioausgabe), the progress with its times (run on by the clock, once a second,
   resting when idle), and the bar ⏮ · ⏯ · ⏭ · ⛶ (`ActionBar`: ⏯ is the primary, always a labelled pill „Pause“ /
   „Abspielen“ and the first focus; the circles grow their labels when focused; a speaker's ⏮ ⏯ ⏭ go through the home).
-  Beside the chip the **active output's volume** (owner 2026-11-29, variant B, `VolumeSlider`; drafts vol-b-hero-*): a
-  slim calm capsule as tall as the chip, always shown while the volume is known — 🔈, the track with its fill and knob,
-  „35 %“; focused light with the rim, a larger knob and the value bold; Left/Right one step (Volume below). The active
-  output (`content/ActiveOutput`, one rule for the hero and the player) is Navi itself or a Connect device (the
-  service's volume, Spotify's Web API) or a speaker or group of the home (through the home; a group's quietest member,
-  every member set); nothing playing, or a device without volume: no slider. Nothing playing: „Zuletzt gehört · gestern“, the album or
+  At the end of the bar the **active output's volume** (owner 2026-11-29, variant A everywhere; drafts vol-a-hero-*): a
+  round 🔈 that grows into „🔈 ‹ 35 % ›“ when focused (`ActionBar.Action.step`: Left/Right one step instead of moving
+  on, Volume below). The active output (`content/ActiveOutput`, one rule for the hero and the player) is Navi itself or
+  a Connect device (the service's volume, Spotify's Web API) or a speaker or group of the home (through the home; a
+  group's quietest member, every member set); nothing playing, or a device without volume: no 🔈. Nothing playing: „Zuletzt gehört · gestern“, the album or
   playlist, „Weiter bei „Lichtung“ · 2:14“, „▷ Weiterhören“ (the container at the track and position) · Zufallswiedergabe
   · Album öffnen. A new kind of hero puts the focus on its primary. **The rows:** Zuletzt gehört (`recentContexts`: square
   covers with two lines under them, `MediaCard.SQUARE`; an artist round), Deine Top-Künstler (round, 7 a row), Deine

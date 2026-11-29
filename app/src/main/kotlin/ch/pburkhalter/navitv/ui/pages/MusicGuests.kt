@@ -92,7 +92,9 @@ class GuestSheet(page: StackPage, from: View?) : Sheet(page, from) {
         // The three steps beside the code (without it, from the left).
         val sx = if (code != null) box.left + px(STEPS_X) else qx
         val sw = box.right - px(PAD) - sx - px(56f)
-        val keys = listOf("music.guests.step1" to "music.guests.step1_sub", "music.guests.step2" to "music.guests.step2_sub")
+        // Without the code step 1 names no code to scan.
+        val keys = listOf("music.guests.step1" to if (code != null) "music.guests.step1_sub" else "music.guests.step1_home",
+            "music.guests.step2" to "music.guests.step2_sub")
         for ((i, k) in keys.withIndex()) {
             val y = top + px(188f + i * 96f)
             marks += RectF(sx, y - px(28f), sx + px(40f), y + px(12f))

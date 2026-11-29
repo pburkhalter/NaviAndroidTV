@@ -175,6 +175,34 @@ class LiveServerTest {
         }.firstOrNull()
         timed("search", { p.search(movie.title.take(4), 5) }) { s -> s.joinToString { it.title } }
 
+        // Ansehen phase 2 (read-only; counts, no titles).
+        timed("last finished movie / series", { p.lastFinished(MediaKind.MOVIE) to p.lastFinished(MediaKind.SERIES) }) { (m, s) ->
+            "movie ${if (m != null) "yes" else "none"}, series ${if (s != null) "yes" else "none"}"
+        }
+        timed("similar (Weil du …)", { p.similar(movie.id, 20) }) { "${it.size} titles" }
+        timed("played movies (Nochmals)", { p.items(MediaQuery(MediaKind.MOVIE, MediaSort.PLAYED, played = true, limit = 20)) }) { "${it.total} played" }
+        val withPeople = timed("details movie (phase 2)", { assertNotNullAnd(p.details(movie.id)) }) { d ->
+            "people ${d.people.size} (${d.people.count { it.image != null }} with portraits), web trailers ${d.trailerUrls.size}, " +
+                "extras ${d.extras.size}, collection ${d.collection?.let { "part ${it.index} of ${it.count}" } ?: "none"}"
+        }
+        withPeople.people.firstOrNull()?.let { person ->
+            timed("person", { assertNotNullAnd(p.person(person.id)) }) { d ->
+                "bio ${d.overview?.length ?: 0} chars, born ${d.born > 0}, ${d.titles.size} titles, ${d.roles.size} roles"
+            }
+        }
+        timed("studios movies / series", { p.studios(MediaKind.MOVIE) to p.studios(MediaKind.SERIES) }) { (m, s) ->
+            "${m.size} studios (${m.count { it.images.isNotEmpty() }} with stills), ${s.size} networks"
+        }
+        val ratings = timed("age ratings (filter)", { p.ageRatings(MediaKind.MOVIE) }) { "${it.size} ratings" }
+        for ((what, q) in listOf(
+            "filter 4K" to MediaQuery(MediaKind.MOVIE, uhd = true, limit = 0),
+            "filter subtitles" to MediaQuery(MediaKind.MOVIE, subtitles = true, limit = 0),
+            "filter audio ger" to MediaQuery(MediaKind.MOVIE, audioLanguage = "ger", limit = 0),
+            "filter age up to 12" to MediaQuery(MediaKind.MOVIE, ageRatings = ratings.filter { r ->
+                Regex("^(?:(?:fsk|fsf|ch|de|at|ab)[-\\s/]?)?(\\d{1,2})\\+?$", RegexOption.IGNORE_CASE).matchEntire(r.trim())?.groupValues?.get(1)?.toInt()?.let { it <= 12 } == true
+            }, limit = 0),
+        )) timed(what, { p.items(q) }) { "${it.total} of ${movies.total}" }
+
         say("")
         val assFile = library()
 

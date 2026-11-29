@@ -51,6 +51,8 @@ interface PageHost {
     fun playMedia(itemId: String, from: View?, startMs: Long = ch.pburkhalter.navitv.player.Player.ASK,
                   audio: String? = null, subtitle: String? = null)
     fun startIntent(intent: Intent, from: View?)
+    /** Asks the person for [permission] (the system's question); [cb] hears whether it was granted. */
+    fun askPermission(permission: String, cb: (Boolean) -> Unit)
 }
 
 /**

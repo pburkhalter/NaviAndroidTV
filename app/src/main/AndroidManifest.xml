@@ -14,6 +14,9 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Granted once through the box shell (pm grant): keeps the Menu-key service enabled (KeyGuardian). -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <!-- Asked when „Sprechen“ is first pressed on Suche (H1): the platform's speech recognition hears the remote's
+         microphone. Without it the phone page's field takes the words. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <queries>
         <intent>
@@ -29,6 +32,10 @@
             <data android:scheme="moonfin" />
         </intent>
         <package android:name="com.swisscom.aot.ui" />
+        <!-- SpeechRecognizer.isRecognitionAvailable (H1) sees the box's recognition service. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
     </queries>
 
     <application

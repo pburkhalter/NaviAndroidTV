@@ -42,12 +42,31 @@ class SearchField(ctx: Context, private val th: Theme) : View(ctx) {
     private val caret = fillPaint(th.ink)
     private val r = RectF()
     private val hintText = t("search.hint")
+    /** Listening (H1, draft h1-sprachsuche): the microphone, „Ich höre zu …“ over the words so far, the loudness bars. */
+    var listening = false
+        set(v) { if (v == field) return; field = v; levels.fill(0f); invalidate() }
+    private val levels = FloatArray(BARS)
+    private val small = textPaint(th.caption, th.ink, 600)
+    private val listenText = t("search.listening")
+    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = th.px(2.5f); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = th.ink
+    }
+    private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = th.ink }
+    private val micPath = android.graphics.Path()
+
+    /** The loudness now (0..1): the bars move one step on. */
+    fun level(v: Float) {
+        System.arraycopy(levels, 1, levels, 0, BARS - 1)
+        levels[BARS - 1] = v
+        invalidate()
+    }
 
     init { isFocusable = false }
 
     override fun onDraw(canvas: Canvas) {
         r.set(0f, 0f, width.toFloat(), height.toFloat())
         canvas.drawRoundRect(r, th.fieldRadius, th.fieldRadius, bg)
+        if (listening) { drawListening(canvas); return }
         // render.py: "⌕   …" at x + 30, baseline + 53; the glyph drawn as the header's magnifier, smaller.
         val base = th.px(53f)
         val cx = th.px(39f)
@@ -64,7 +83,31 @@ class SearchField(ctx: Context, private val th: Theme) : View(ctx) {
         }
     }
 
+    private fun drawListening(canvas: Canvas) {
+        micPath.rewind()
+        micGlyph(micPath, th.px(39f), height / 2f, th.px(1f))
+        canvas.drawPath(micPath, ink)
+        val x = th.px(76f)
+        canvas.drawText(listenText, x, th.px(31f), small)
+        if (query.isNotEmpty()) canvas.drawText(fit(query, text, width - x - th.px(200f)), x, th.px(64f), text)
+        val cxr = x + minOf(text.measureText(query), width - x - th.px(200f)) + th.px(3f)
+        canvas.drawRect(cxr, th.px(64f) - th.bodyLarge * 0.8f, cxr + th.px(2.5f), th.px(68f), caret)
+        // Nine bars at the right, 6 wide and 10 apart, as loud as the last moments.
+        val w = th.px(6f)
+        val cy = height / 2f
+        var bx = width - th.px(42f) - BARS * th.px(16f)
+        for (v in levels) {
+            val h = th.px(8f) + v * th.px(28f)
+            canvas.drawRoundRect(bx, cy - h / 2, bx + w, cy + h / 2, w / 2, w / 2, bar)
+            bx += th.px(16f)
+        }
+    }
+
     override fun hasOverlappingRendering() = false
+
+    private companion object {
+        const val BARS = 9
+    }
 }
 
 /** The search view (16 / 42): field, keyboard, recent searches or the query's hits. */
@@ -78,9 +121,21 @@ class SearchPage(host: StackHost) : StackPage(host) {
         item(KeyButton(context, th, k, th.calm, th.focusFill, th.bodyLarge, th.keyRadius), m + (i % 9) * px(102f), px(390f) + (i / 9) * px(94f), px(86f), px(76f))
             .apply { onClick = { type(k) } }
     }
-    private val space = item(KeyButton(context, th, t("search.space"), th.calm, th.focusFill, th.body, th.keyRadius), m, px(780f), px(494f), px(76f))
+    // The bottom row (h1): Leerzeichen · Löschen · Sprechen.
+    private val space = item(KeyButton(context, th, t("search.space"), th.calm, th.focusFill, th.body, th.keyRadius), m, px(780f), px(392f), px(76f))
     private val delete = item(KeyButton(context, th, t("search.delete"), th.calm, th.focusFill, th.body, th.keyRadius, backspace = true),
-        m + px(510f), px(780f), px(392f), px(76f))
+        m + px(408f), px(780f), px(290f), px(76f))
+    private val speak = item(KeyButton(context, th, t("search.speak"), th.calm, th.focusFill, th.body, th.keyRadius, mic = true),
+        m + px(714f), px(780f), px(188f), px(76f))
+    private val voice = VoiceInput(act, object : VoiceInput.Listener {
+        override fun listening(on: Boolean) = listeningUi(on)
+        override fun partial(text: String) { field.query = text }
+        override fun level(v: Float) = field.level(v)
+        override fun done(text: String?, cancelled: Boolean) {
+            if (text == null && !cancelled) act.say(t("search.voice.none"), 4)
+            heard(text)
+        }
+    })
     private val rightX = right - px(648f)
     private val listTitle = text(textPaint(th.section, th.ink, 700), rightX, px(300f), px(648f))
     private val pad = rimPad(th)
@@ -100,12 +155,13 @@ class SearchPage(host: StackHost) : StackPage(host) {
         put(list, rightX - pad, px(335f) - pad, px(648f) + 2 * pad, px(CONTENT_BOTTOM - 335f) + 2 * pad)
         space.onClick = { type(" ") }
         delete.onClick = { erase() }
+        speak.onClick = { speak() }
         // The caret shows while the keyboard has the focus.
-        val keyboard = letterKeys + space + delete
+        val keyboard = letterKeys + space + delete + speak
         keyboard.forEach { k -> k.onFocusChangeListener = OnFocusChangeListener { _, _ -> post { field.typing = keyboard.any { it.isFocused } } } }
         // Right from the keyboard's last column goes to the list (its first row), never geometrically into the middle.
         keyboard.filterIndexed { i, _ -> i % 9 == 8 || i >= letterKeys.size }.forEach { k ->
-            keys(k) { code -> code == KeyEvent.KEYCODE_DPAD_RIGHT && (k !== space) && list.first()?.requestFocus() == true }
+            keys(k) { code -> code == KeyEvent.KEYCODE_DPAD_RIGHT && k !== space && k !== delete && list.first()?.requestFocus() == true }
         }
         listRecent()
     }
@@ -120,10 +176,27 @@ class SearchPage(host: StackHost) : StackPage(host) {
         else if (results?.done != true) session.query(query)
     }
 
-    override fun onHidden() = session.cancel()
+    override fun onHidden() {
+        session.cancel()
+        voice.cancel()
+    }
 
-    /** A hardware keyboard (or the emulator's) types into the field too. */
+    /** Back while listening: nothing is searched, the query before comes back. */
+    override fun dismiss(): Boolean {
+        if (!voice.active) return false
+        voice.cancel()
+        return true
+    }
+
+    /** A hardware keyboard (or the emulator's) types into the field too; listening, OK ends and nothing else moves. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (voice.active) {
+            val code = event.keyCode
+            if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) return super.dispatchKeyEvent(event)
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && (code == KeyEvent.KEYCODE_DPAD_CENTER ||
+                    code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER)) voice.finish()
+            return true
+        }
         if (event.action == KeyEvent.ACTION_DOWN) {
             if (event.keyCode == KeyEvent.KEYCODE_DEL) { erase(); return true }
             val c = event.unicodeChar
@@ -137,6 +210,30 @@ class SearchPage(host: StackHost) : StackPage(host) {
         if (k == " " && (query.isEmpty() || query.endsWith(" "))) return
         val start = query.isEmpty() || query.endsWith(" ")
         query += if (start) k.uppercase() else k.lowercase()
+        changed()
+    }
+
+    /** „Sprechen“: the box listens, or the phone page's field takes the words (no recognizer or no microphone). */
+    private fun speak() = voice.listen {
+        PhoneDictation.await { text ->
+            PhoneDictation.stop()
+            if (act.current?.let { it !is SearchScreen } == true) act.back()
+            heard(text)
+        }
+        act.open(ch.pburkhalter.navitv.nav.Routes.phone(ch.pburkhalter.navitv.api.WebSetup.ANCHOR_SEARCH))
+    }
+
+    private fun listeningUi(on: Boolean) {
+        field.listening = on
+        val a = if (on) DIM else 1f
+        for (k in letterKeys + space + delete) k.alpha = a
+        if (on) { field.query = ""; speak.requestFocus() }
+    }
+
+    /** The words heard (null: nothing; the query stays as it was): they are the query, as if typed. */
+    private fun heard(text: String?) {
+        if (text == null) { field.query = query; return }
+        query = text.split(' ').filter { it.isNotEmpty() }.joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
         changed()
     }
 
@@ -249,6 +346,8 @@ class SearchPage(host: StackHost) : StackPage(host) {
     companion object {
         /** Hits listed beside the keyboard; "Alle Treffer" shows every one as a card. */
         private const val MAX_ROWS = 12
+        /** The keys while listening (h1: faded behind the field). */
+        private const val DIM = 0.4f
     }
 }
 

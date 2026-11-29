@@ -240,7 +240,7 @@ fun FixedLayer.slider(s: Slider, th: Theme, x: Float, y: Float, w: Float): Slide
  */
 @SuppressLint("ViewConstructor")
 class KeyButton(ctx: Context, th: Theme, label: String, private val idle: Int, private val focus: Int, size: Float, rad: Float = -1f,
-               private val backspace: Boolean = false) : FocusItem(ctx, th) {
+               private val backspace: Boolean = false, private val mic: Boolean = false) : FocusItem(ctx, th) {
     var label: String = label
         set(v) { if (v == field) return; field = v; contentDescription = v; invalidate() }
     private val bg = fillPaint(idle)
@@ -262,6 +262,18 @@ class KeyButton(ctx: Context, th: Theme, label: String, private val idle: Int, p
         bg.color = if (focused) focus else idle
         canvas.drawRoundRect(r, radius, radius, bg)
         val base = r.centerY() + text.textSize * 0.36f
+        if (mic) {
+            // "🎤  Sprechen" (H1): the microphone (16 × 26) and the label, the pair centred.
+            val iw = th.px(16f)
+            val gap = th.px(14f)
+            val lw = text.measureText(label)
+            val x0 = r.centerX() - (iw + gap + lw) / 2
+            icon.reset()
+            micGlyph(icon, x0 + iw / 2, r.centerY(), th.px(1f))
+            canvas.drawPath(icon, stroke)
+            canvas.drawText(label, x0 + iw + gap + lw / 2, base, text)
+            return
+        }
         if (!backspace) { canvas.drawText(label, r.centerX(), base, text); return }
         // "⌫  Löschen": the icon (26 × 18) and two spaces before the label, the pair centred.
         val iw = th.px(26f)
@@ -536,4 +548,16 @@ class ScrollList(ctx: Context) : ViewGroup(ctx) {
 
     /** The first focusable row. */
     fun first(): View? = (0 until childCount).map { getChildAt(it) }.firstOrNull { it.isFocusable && it.visibility == VISIBLE }
+}
+
+/**
+ * A microphone (H1: the search's „Sprechen“ key and its listening field), centred on [cx], [cy], 16 × 26 at [u] = 1 px:
+ * the capsule, the cup under it and the stand.
+ */
+internal fun micGlyph(out: Path, cx: Float, cy: Float, u: Float) {
+    val top = cy - 13 * u
+    out.addRoundRect(RectF(cx - 5 * u, top, cx + 5 * u, top + 15 * u), 5 * u, 5 * u, Path.Direction.CW)
+    out.addArc(RectF(cx - 8 * u, top + 4 * u, cx + 8 * u, top + 20 * u), 0f, 180f)
+    out.moveTo(cx, top + 20 * u)
+    out.lineTo(cx, top + 26 * u)
 }

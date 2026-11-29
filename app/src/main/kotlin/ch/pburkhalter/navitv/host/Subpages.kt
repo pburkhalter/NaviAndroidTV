@@ -19,7 +19,9 @@ import ch.pburkhalter.navitv.ui.subpages.WizardScreen
 object Subpages {
     fun create(act: PageActivity, key: String): Screen = when (val r = Routes.parse(key)) {
         is Routes.Route.PairRequest -> PairScreen(act, r.id)
-        is Routes.Route.Phone -> SetupScreen(act, key, t("phone.title"), t("phone.subtitle"), R.drawable.ic_link) {
+        is Routes.Route.Phone -> if (r.anchor == WebSetup.ANCHOR_SEARCH)
+            SetupScreen(act, key, t("phone.search.title"), t("phone.search.subtitle"), R.drawable.ic_link) { WebSetup.searchFlow(act) }
+        else SetupScreen(act, key, t("phone.title"), t("phone.subtitle"), R.drawable.ic_link) {
             WebSetup.flow(act, r.anchor)
         }
         is Routes.Route.Setup -> PluginRegistry.get(r.pluginId)?.let { SetupScreen(act, it) }

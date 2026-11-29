@@ -46,6 +46,9 @@ object WebSetup {
     const val ANCHOR_WAKE = "wake"
     const val ANCHOR_MUSIC = "music"
     const val ANCHOR_WEATHER = "weather"
+    /** The search's dictation field (H1: Suche's „Sprechen“ without a microphone on the box). */
+    const val ANCHOR_SEARCH = "search"
+    private const val SEARCH_MAX = 100
 
     fun open(): String {
         val p = (100000 + rnd.nextInt(900000)).toString()
@@ -115,6 +118,14 @@ object WebSetup {
         }
     }
 
+    /** The TV side of Suche's dictation (H1): the QR code to the page's search field; Suche takes the words. */
+    fun searchFlow(app: Context) = SetupFlow { ui ->
+        val url = urlFor(app, ANCHOR_SEARCH)
+        ui.show(t("web.tv.pin"), pin, t("web.tv.search"))
+        ui.link(url, t("web.tv.scan_search"))
+        while (!ui.cancelled) Thread.sleep(500)
+    }
+
     // ---- HTTP ------------------------------------------------------------------------------------------------------
 
     /** The request carries a valid page session (checked before an upload's body is read). */
@@ -155,6 +166,12 @@ object WebSetup {
                 // A token would travel in the clear across the internet: saved, but said.
                 val warn = if (err == null && p.fields.any { it.key == key && it.address } && Access.cleartextOutside(value)) " " + t("web.cleartext_warning") else ""
                 back((err ?: done) + warn, err == null, p.id)
+            }
+            path == "/setup/search" && req.method == "POST" -> {
+                val q = parseForm(req.text())["q"].orEmpty().replace(Regex("\\s+"), " ").trim().take(SEARCH_MAX)
+                if (q.isEmpty()) back(t("web.search.empty"), false, ANCHOR_SEARCH)
+                else if (ch.pburkhalter.navitv.ui.pages.PhoneDictation.deliver(q)) back(t("web.search.sent"), true, ANCHOR_SEARCH)
+                else back(t("web.search.nobody"), false, ANCHOR_SEARCH)
             }
             path == "/setup/home" && req.method == "POST" -> { saveHome(app, parseMulti(req.text())); saves++; back(t("web.home.saved"), true, ANCHOR_HOME) }
             path == "/setup/wake" && req.method == "POST" -> { saveWake(app, parseForm(req.text())); saves++; back(t("web.wake.saved"), true, ANCHOR_WAKE) }
@@ -307,6 +324,12 @@ small{color:#9aa5c8;display:block;margin-top:4px}.copy{display:flex;align-items:
         homeSection(app, sb, note)?.let { (all, offered) -> wakeSection(app, sb, note, all, offered) }
         weatherSection(sb, note)
         musicSection(app, sb, note)
+        // Suche's field (H1): the phone's keyboard types or dictates, the TV searches.
+        sb.append("<section id=\"").append(ANCHOR_SEARCH).append("\"><h2>").append(esc(t("web.search.title"))).append("</h2>")
+        note.put(sb, ANCHOR_SEARCH)
+        sb.append("<p>").append(esc(t("web.search.intro"))).append("</p><form method=\"post\" action=\"/setup/search\">")
+            .append("<input name=\"q\" type=\"search\" enterkeyhint=\"search\" autocomplete=\"off\" maxlength=\"").append(SEARCH_MAX)
+            .append("\" required><button>").append(esc(t("web.search.send"))).append("</button></form></section>")
         note.rest(sb, top)
         // Texts for the script as a JSON object (org.json escapes "/", so a text can never close the script tag).
         val js = JSONObject().put("copied", t("web.copied")).put("uploading", t("web.uploading")).put("saved", t("web.saved"))

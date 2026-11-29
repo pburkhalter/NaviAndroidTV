@@ -614,6 +614,21 @@ class MainActivity : PageActivity() {
         Player.play(this, itemId, startMs, audio, subtitle)
     }
 
+    private var permissionAnswer: ((Boolean) -> Unit)? = null
+
+    override fun askPermission(permission: String, cb: (Boolean) -> Unit) {
+        permissionAnswer = cb
+        requestPermissions(arrayOf(permission), REQUEST_PERMISSION)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_PERMISSION) return
+        val cb = permissionAnswer ?: return
+        permissionAnswer = null
+        cb(grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED)
+    }
+
     override fun startIntent(intent: Intent, from: View?) {
         Music.stop()
         dashTo(from)
@@ -665,6 +680,7 @@ class MainActivity : PageActivity() {
     }
 
     companion object {
+        private const val REQUEST_PERMISSION = 41
         private val SELECT_KEYS = intArrayOf(
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A,

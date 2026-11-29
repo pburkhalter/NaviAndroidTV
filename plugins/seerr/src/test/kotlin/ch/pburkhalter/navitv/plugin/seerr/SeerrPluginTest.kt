@@ -22,6 +22,31 @@ import org.junit.Test
 import java.util.Collections
 
 private const val BASE = "http://seerr.test:5055"
+
+/**
+ * Seerr's query parameters per call (seerr-api.yml v3.5.2): name → its allowed values (null: any). POSTs and the calls
+ * without parameters take none.
+ */
+private val SPEC: Map<String, Map<String, List<String>?>> = mapOf(
+    "GET /settings/public" to emptyMap(),
+    "GET /auth/me" to emptyMap(),
+    "GET /search" to mapOf("query" to null, "page" to null, "language" to null),
+    "GET /discover/trending" to mapOf("page" to null, "language" to null, "mediaType" to listOf("all", "movie", "tv"), "timeWindow" to listOf("day", "week")),
+    "GET /discover/movies/upcoming" to mapOf("page" to null, "language" to null),
+    "GET /discover/tv/upcoming" to mapOf("page" to null, "language" to null),
+    "GET /movie/{id}" to mapOf("language" to null),
+    "GET /tv/{id}" to mapOf("language" to null),
+    "GET /request" to mapOf("take" to null, "skip" to null, "sortDirection" to listOf("asc", "desc"), "requestedBy" to null,
+        "mediaType" to listOf("movie", "tv", "all"), "sort" to listOf("added", "modified"),
+        "filter" to listOf("all", "approved", "available", "pending", "processing", "unavailable", "failed", "deleted", "completed")),
+    "GET /issue" to mapOf("take" to null, "skip" to null, "requestedBy" to null, "sort" to listOf("added", "modified"),
+        "filter" to listOf("all", "open", "resolved")),
+    "POST /request" to emptyMap(),
+    "POST /issue" to emptyMap(),
+    "POST /auth/jellyfin" to emptyMap(),
+    "POST /auth/jellyfin/quickconnect/initiate" to emptyMap(),
+    "POST /auth/jellyfin/quickconnect/authenticate" to emptyMap(),
+)
 private const val ACCOUNT = "11111111111111111111111111111111"
 private const val OTHER = "22222222222222222222222222222222"
 
@@ -253,6 +278,50 @@ class SeerrPluginTest {
         // A picture path that leaves TMDB's tree is refused.
         assertNull(SeerrParse.Images(BASE, false).poster("//evil.test/x.jpg"))
         assertEquals("https://image.tmdb.org/t/p/w342/a.jpg", SeerrParse.Images(BASE, false).poster("/a.jpg"))
+    }
+
+    /**
+     * Seerr's OpenAPI validator answers 400 to a query parameter its spec does not name (live 2026-11-29: `/issue?
+     * createdBy=` broke Meine Anfragen). Every call the plugin makes, against the query parameters and values of
+     * seerr-api.yml v3.5.2 (embedded here: the spec is not in the repo).
+     */
+    @Test fun everyQueryParameterIsInSeerrsSpec() {
+        seerr.on("GET", "/search", JSONObject().put("results", JSONArray()))
+        for (d in listOf("/discover/trending", "/discover/movies/upcoming", "/discover/tv/upcoming")) seerr.on("GET", d, JSONObject().put("results", JSONArray()))
+        seerr.on("GET", "/movie/603", movie(603, "Matrix", 5))
+        seerr.on("GET", "/tv/1399", JSONObject().put("id", 1399).put("name", "Drachen"))
+        seerr.on("GET", "/request", JSONObject().put("results", JSONArray()))
+        seerr.on("GET", "/issue", JSONObject().put("results", JSONArray()))
+        seerr.on("POST", "/request", "{}", 201)
+        seerr.on("POST", "/issue", "{}", 201)
+        p.search("die matrix")
+        DiscoverList.entries.forEach { p.discover(it) }
+        p.details(MediaKind.MOVIE, 603)
+        p.details(MediaKind.SERIES, 1399)
+        p.myRequests()
+        p.myIssues()
+        p.request(MediaKind.SERIES, 1399, listOf(1), false)
+        p.reportIssue(MediaKind.MOVIE, 603, IssueKind.AUDIO, 0, 0, "x")
+        assertTrue(seerr.requests.size > 10)
+        for (r in seerr.requests) {
+            val path = r.path.replace(Regex("^/(movie|tv)/\\d+$"), "/$1/{id}")
+            val allowed = SPEC["${r.method} $path"] ?: throw AssertionError("${r.method} $path is not in Seerr's spec")
+            for (pair in r.query.split('&').filter { it.isNotEmpty() }) {
+                val name = pair.substringBefore('=')
+                val value = java.net.URLDecoder.decode(pair.substringAfter('=', ""), "UTF-8")
+                assertTrue("${r.method} $path: unknown query parameter '$name'", name in allowed.keys)
+                allowed.getValue(name)?.let { values -> assertTrue("${r.method} $path: $name=$value not one of $values", value in values) }
+            }
+        }
+    }
+
+    @Test fun onlyTheirOwnIssues() {
+        fun issue(id: Int, by: Int) = JSONObject().put("id", id).put("issueType", 2).put("status", 1).put("createdBy", JSONObject().put("id", by))
+            .put("media", JSONObject().put("mediaType", "movie").put("tmdbId", 603))
+        seerr.on("GET", "/movie/603", movie(603, "Matrix", 5))
+        seerr.on("GET", "/issue", JSONObject().put("results", JSONArray().put(issue(1, 7)).put(issue(2, 3)).put(issue(3, 7))))
+        // The signed-in user is Seerr's user 7 (the fake's Quick Connect login).
+        assertEquals(listOf(1, 3), p.myIssues().map { it.id })
     }
 
     private fun season(n: Int, episodes: Int) = JSONObject().put("seasonNumber", n).put("episodeCount", episodes).put("airDate", "2012-04-01")

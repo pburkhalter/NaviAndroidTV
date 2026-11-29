@@ -169,10 +169,17 @@ class SeerrPlugin : MediaRequests {
         return (o.optJSONArray("results") ?: JSONArray()).objects().mapNotNull { SeerrParse.request(it, now, ::titleOf) }
     }
 
+    /**
+     * The person's own problems. `/issue` takes no `createdBy` (its OpenAPI validator answers 400 to any query parameter
+     * the spec does not name, and the spec's `requestedBy` is not read by the route): the list is filtered here by
+     * `createdBy.id` (an account without the right to see all issues gets only its own anyway).
+     */
     override fun myIssues(): List<MediaIssue> {
         val me = userId()
-        val o = get("/issue?take=$PAGE&skip=0&sort=added&filter=all" + (if (me > 0) "&createdBy=$me" else ""))
-        return (o.optJSONArray("results") ?: JSONArray()).objects().mapNotNull { SeerrParse.issue(it, ::titleOf) }
+        val o = get("/issue?take=$ISSUES&skip=0&sort=added&filter=all")
+        return (o.optJSONArray("results") ?: JSONArray()).objects()
+            .filter { me <= 0 || (it.optJSONObject("createdBy")?.optInt("id", 0) ?: 0).let { by -> by == 0 || by == me } }
+            .mapNotNull { SeerrParse.issue(it, ::titleOf) }
     }
 
     override fun reportIssue(kind: MediaKind, tmdbId: Int, issue: IssueKind, season: Int, episode: Int, message: String): String? {
@@ -362,6 +369,8 @@ class SeerrPlugin : MediaRequests {
         private const val CSRF_SECRET = "_csrf"
         private const val CSRF_TOKEN = "XSRF-TOKEN"
         private const val PAGE = 20
+        /** Issues asked at once: everybody's for an admin, so more than the person's own [PAGE]. */
+        private const val ISSUES = 50
         private const val PUBLIC_MS = 10 * 60_000L
         private const val MAX_TITLES = 500
     }

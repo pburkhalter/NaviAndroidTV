@@ -400,7 +400,8 @@ class RequestTitlePage(host: StackHost) : StackPage(host) {
     private val textW = contentW - px(POSTER_W + 60f)
     private val heroTitle = text(textPaint(th.hero, th.ink, 700), m, px(347f), textW)
     private val meta = metaLine(th, m, px(391f), textW, th.bodyLarge, th.muted)
-    private val overview = text(textPaint(th.bodyLarge, th.ink), m, px(443f), textW, maxLines = 4)
+    /** Three lines: a fourth would touch the bar (live 2026-11-29, Seerr's long German overviews). */
+    private val overview = text(textPaint(th.bodyLarge, th.ink), m, px(443f), textW, maxLines = 3)
     private val bar = ActionBar(this, th, m, px(BAR_Y))
     private val poster = MediaCard(context, th, MediaCard.PICTURE)
     private var title: RequestTitle? = null

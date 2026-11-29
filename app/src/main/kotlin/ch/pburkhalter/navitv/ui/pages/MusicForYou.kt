@@ -323,7 +323,7 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
     /** The speaker Navi sent music to when it plays, else the first one that plays (one alone before a group). */
     private fun playingSpeaker(): Hero.Spk? {
         fun playing(s: Speaker) = speakerStates[s.id]?.takeIf { it.media?.playing == true }
-        MusicOutput.sentTo?.let { id -> speakers.firstOrNull { it.id == id }?.let { s -> playing(s)?.let { return Hero.Spk(s, it) } } }
+        HomeRepo.sentTo?.let { id -> speakers.firstOrNull { it.id == id }?.let { s -> playing(s)?.let { return Hero.Spk(s, it) } } }
         val s = speakers.sortedBy { it.group }.firstOrNull { playing(it) != null } ?: return null
         return Hero.Spk(s, speakerStates.getValue(s.id))
     }
@@ -598,11 +598,6 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
 
         fun rowTitle(k: Int): Float = ROW0 + (if (k >= 1) PITCH_SQUARE else 0f) + (if (k >= 2) PITCH_ROUND else 0f)
     }
-}
-
-/** Where Navi last sent music (a speaker of the home): the hero shows that one first while it plays. Main thread. */
-internal object MusicOutput {
-    var sentTo: String? = null
 }
 
 /** The hero's progress line (variant A): the track and what has played, 6 px high. */

@@ -161,6 +161,20 @@ internal object McpTools {
         ToolSpec("navi_tv_guide", "Live TV programme guide (Swisscom/Wingo channels shown in Navi): per channel the broadcasts " +
             "in a window, times in epoch ms (UTC). Use navi_tv_channel to switch.",
             obj("from" to int("Start, epoch ms (default: now)", 0, null), "hours" to int("Length in hours, 1-6 (default 3)", 1, 6))),
+        ToolSpec("navi_speakers", "The home's speakers music can play on (Sonos through Home Assistant, and the home's groups of " +
+            "them): id, name, available, playing, title, artist, volume, who plays together.", obj()),
+        ToolSpec("navi_speaker", "Controls a speaker of the home (id from navi_speakers): 'send' plays what plays now in Navi's music " +
+            "(its album or playlist; or uri) there and pauses Navi, play/pause/toggle/next/previous, volume (0-100), group (members " +
+            "play with it), ungroup.",
+            obj(
+                "speaker" to str("Speaker id from navi_speakers"),
+                "action" to str("What to do", ApiArgs.SPEAKER_ACTIONS),
+                "volume" to int("Volume 0-100 (action volume)", 0, 100),
+                "members" to JSONObject().put("type", "array").put("description", "Speaker ids that join it (action group)")
+                    .put("items", str("A speaker id")),
+                "uri" to str("A music service uri to send instead of what plays (action send)"),
+                required = listOf("speaker", "action"),
+            )),
         ToolSpec("navi_home_scene", "Triggers a scene of the Home page, by its label as shown on the TV (e.g. Moodlight) or its entity id.",
             obj("name" to str("Scene label or entity id"), required = listOf("name"))),
         // Setup for agents: the same steps as the phone setup page (needs a paired token like every MCP call).

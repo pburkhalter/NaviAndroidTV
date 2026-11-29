@@ -198,8 +198,8 @@ class MusicOutputPage(host: StackHost) : StackPage(host) {
         val s = src ?: return
         MusicRepo.transfer(s, d.id) { err -> if (err != null) act.toast(err) }
         // What Navi sent to a speaker comes back here: the speaker stops.
-        MusicOutput.sentTo?.let { id -> if (states[id]?.media?.playing == true) HomeRepo.speakerControl(act, id, MusicControl.PAUSE) { e -> act.toast(e) } }
-        MusicOutput.sentTo = null
+        HomeRepo.sentTo?.let { id -> if (states[id]?.media?.playing == true) HomeRepo.speakerControl(act, id, MusicControl.PAUSE) { e -> act.toast(e) } }
+        HomeRepo.sentTo = null
         postDelayed({ src?.let { s2 -> MusicRepo.devices(s2) { list -> if (list != null) { devices = list; lay() } } } }, 1500)
     }
 
@@ -217,7 +217,6 @@ class MusicOutputPage(host: StackHost) : StackPage(host) {
     private fun send(s: Speaker, link: String, n: MusicNow?) {
         HomeRepo.playOn(act, s.id, link) { err ->
             if (err != null) return@playOn act.toast(err)
-            MusicOutput.sentTo = s.id
             // Navi's own playback pauses (the music goes on there).
             if (n?.np?.playing == true) MusicRepo.control(n.service, MusicControl.PAUSE)
             act.toast(t("music.output.sent", s.name))
@@ -315,7 +314,7 @@ class MusicGroupPage(host: StackHost) : StackPage(host) {
      * names it first), else the one that plays, else the first.
      */
     private fun pickLeader(): Speaker? {
-        val sent = MusicOutput.sentTo?.let { id -> HomeRepo.speakersNow().firstOrNull { it.id == id } }
+        val sent = HomeRepo.sentTo?.let { id -> HomeRepo.speakersNow().firstOrNull { it.id == id } }
         speakers.firstOrNull { it.id == (sent?.members?.firstOrNull() ?: sent?.id) }?.let { return it }
         val p = speakers.firstOrNull { states[it.id]?.media?.playing == true } ?: return speakers.firstOrNull()
         val lead = states[p.id]?.media?.grouped?.firstOrNull()

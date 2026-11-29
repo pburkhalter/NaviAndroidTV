@@ -77,6 +77,9 @@ internal class GuideArgs(val from: Long?, val hours: Int?)
 /** `POST /music/play`: what plays, on which Connect device ([device] null = the active one) and service. */
 internal class MusicArgs(val item: MusicItem, val device: String?, val service: String?)
 
+/** `POST /music/speakers`: a speaker of the home, the action and its value. */
+internal class SpeakerArgs(val speaker: String, val action: String, val volume: Int?, val members: List<String>, val uri: String?)
+
 /** `GET /image`: the address and the wanted size. */
 internal class ImageArgs(val url: String, val w: Int, val h: Int, val fit: String?, val format: String?)
 
@@ -464,6 +467,33 @@ internal object ApiArgs {
         val c = MusicControl.of(a.lowercase()) ?: bad("action: one of ${MusicControl.entries.joinToString { it.id }}")
         return c to text(o, "service")
     }
+
+    /**
+     * `POST /music/speakers`, MCP `navi_speaker` (owner 2026-11-29): a speaker of the home ([SpeakerArgs.speaker], an id
+     * from `GET /music/speakers`) and what to do: `send` (what plays now, or [SpeakerArgs.uri], plays there), the
+     * transport, `volume` (0–100), `group` ([SpeakerArgs.members] play with it), `ungroup`.
+     */
+    fun speaker(o: JSONObject): SpeakerArgs {
+        known(o, "speaker", "action", "volume", "members", "uri")
+        val id = text(o, "speaker") ?: bad("speaker missing")
+        if (!ID.matches(id)) bad("speaker: letters, digits and : _ . - only (at most 128)")
+        val action = text(o, "action")?.lowercase() ?: bad("action missing")
+        if (action !in SPEAKER_ACTIONS) bad("action: one of ${SPEAKER_ACTIONS.joinToString()}")
+        val volume = int(o, "volume")
+        if (action == "volume" && (volume == null || volume !in 0..100)) bad("volume: 0 to 100")
+        val m = o.opt("members")
+        val members = when (m) {
+            null, JSONObject.NULL -> emptyList()
+            is org.json.JSONArray -> (0 until m.length()).map { i -> (m.opt(i) as? String)?.takeIf { ID.matches(it) } ?: bad("members: speaker ids") }
+            else -> bad("members: a list of speaker ids")
+        }
+        if (action == "group" && members.isEmpty()) bad("members missing")
+        val uri = text(o, "uri")?.also { if (action != "send") bad("uri only with send"); if (it.length > 256) bad("uri: at most 256 characters") }
+        return SpeakerArgs(id, action, volume, members, uri)
+    }
+
+    /** What `POST /music/speakers` may do with a speaker. */
+    val SPEAKER_ACTIONS = listOf("send", "play", "pause", "toggle", "next", "previous", "volume", "group", "ungroup")
 
     /** `POST /music/transfer`: a Connect device's id and optionally the service's plugin id. */
     fun musicTransfer(o: JSONObject): Pair<String, String?> {

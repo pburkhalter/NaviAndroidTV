@@ -612,6 +612,56 @@ class Actions(private val app: Context) {
         })
     }
 
+    /**
+     * The home's speakers (owner 2026-11-29): id, name, a group with its members, and their state as the pages know it
+     * (pushed) or as the home tells now: available, playing, the track, the volume and who plays together.
+     */
+    fun musicSpeakers(): JSONObject {
+        val list = HomeRepo.speakersBlocking()
+        val states = HomeRepo.statesBlocking(app, list.map { it.id })
+        return JSONObject().put("speakers", JSONArray().apply {
+            for (s in list) {
+                val st = states[s.id]
+                val md = st?.media
+                put(JSONObject().put("id", s.id).put("name", s.name).put("group", s.group)
+                    .apply { if (s.group) put("members", JSONArray(s.members)) }
+                    .put("available", st?.available ?: false).put("playing", md?.playing ?: false)
+                    .put("title", md?.title ?: JSONObject.NULL).put("artist", md?.artist ?: JSONObject.NULL).put("album", md?.album ?: JSONObject.NULL)
+                    .put("volume", st?.level ?: JSONObject.NULL).put("grouped", JSONArray(md?.grouped.orEmpty())))
+            }
+        })
+    }
+
+    /**
+     * A speaker action ([ApiArgs.speaker]). `send` plays [SpeakerArgs.uri] (a music service's uri) or what plays now —
+     * its album or playlist, else the track — there through the home, and pauses the service's own playback.
+     */
+    internal fun musicSpeaker(a: SpeakerArgs): String {
+        val home = HomeRepo.speakerHome() ?: throw ActionError("No home with speakers ready.")
+        val speakers = home.speakers()
+        val sp = speakers.firstOrNull { it.id == a.speaker } ?: throw ApiError(404, "unknown speaker '${a.speaker}' (see GET /api/v1/music/speakers)")
+        when (a.action) {
+            "send" -> {
+                val m = MusicRepo.service(app) ?: throw ActionError("No music service active.")
+                val now = if (a.uri == null) try { m.nowPlaying() } catch (e: Exception) { null } else null
+                val uri = a.uri ?: now?.contextUri ?: now?.trackUri ?: m.lastPlayed()?.context?.uri ?: throw ActionError("Nothing plays that could continue there.")
+                val link = m.shareLink(uri) ?: now?.trackUri?.let { m.shareLink(it) } ?: throw ActionError("The music service has no link a speaker can play for '$uri'.")
+                HomeRepo.playOnBlocking(sp.id, link)
+                if (now?.playing == true) m.control(MusicControl.PAUSE)
+                return "Playing on ${sp.name}"
+            }
+            "volume" -> home.setLevel(sp.id, a.volume!!)
+            "group" -> {
+                val unknown = a.members.filter { id -> speakers.none { it.id == id && !it.group } }
+                if (unknown.isNotEmpty()) throw ApiError(404, "unknown speakers: ${unknown.joinToString()}")
+                home.group(sp.id, a.members)
+            }
+            "ungroup" -> home.ungroup(sp.id)
+            else -> home.speakerControl(sp.id, MusicControl.of(a.action) ?: throw ApiError(400, "action"))
+        }
+        return "ok"
+    }
+
     /** Plays an item; `service` (a music plugin's id) picks the service, else the one playing or the first ready. */
     internal fun musicPlay(a: MusicArgs): String {
         val m = MusicRepo.service(app, a.service) ?: throw ActionError("No music service active.")

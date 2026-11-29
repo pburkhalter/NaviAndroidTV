@@ -212,6 +212,8 @@ class Api(private val app: Context) {
             p == "/api/v1/music/devices" && m == "GET" -> Response.json(200, actions.musicDevices())
             p == "/api/v1/music/play" && m == "POST" -> ok(actions.musicPlay(ApiArgs.musicItem(body(req))))
             p == "/api/v1/music/control" && m == "POST" -> ApiArgs.musicControl(body(req)).let { (c, service) -> ok(actions.musicControl(c, service)) }
+            p == "/api/v1/music/speakers" && m == "GET" -> Response.json(200, actions.musicSpeakers())
+            p == "/api/v1/music/speakers" && m == "POST" -> ok(actions.musicSpeaker(ApiArgs.speaker(body(req))))
             p == "/api/v1/music/transfer" && m == "POST" -> ApiArgs.musicTransfer(body(req)).let { (d, service) -> ok(actions.musicTransfer(d, service)) }
             p == "/api/v1/games/recent" && m == "GET" -> Response.json(200, actions.gamesRecent(req.query["source"]?.trim()?.ifEmpty { null }))
             p == "/api/v1/tv/guide" && m == "GET" -> Response.json(200, actions.tvGuide(ApiArgs.guide(params(req))))

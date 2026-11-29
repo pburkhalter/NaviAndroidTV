@@ -387,6 +387,9 @@ object HomeRepo {
         cache.get("speakers:${h.id}", cb) { h.speakers() }
     }
 
+    /** The speaker Navi last sent music to (Musik's hero shows it first while it plays). Main thread. */
+    var sentTo: String? = null
+
     /** The speakers known from the last answer (Musik's hero looks for one that plays); empty before it. Main thread. */
     fun speakersNow(): List<Speaker> = current()?.let { h -> cache.last<List<Speaker>>("speakers:${h.id}") }.orEmpty()
 
@@ -399,7 +402,7 @@ object HomeRepo {
         local(speaker, hold = false) { s -> s.copy(active = true, media = (s.media ?: SpeakerMedia(true)).copy(playing = true)) }
         Bg.io.execute {
             val err = try { h.playLink(speaker, link); null } catch (e: Exception) { Log.w(TAG, "play on $speaker: ${e.message}"); Errors.text(e) }
-            Bg.main.post { if (err != null) failed(ctx, speaker); done(err) }
+            Bg.main.post { if (err != null) failed(ctx, speaker) else sentTo = speaker; done(err) }
         }
     }
 
@@ -421,6 +424,13 @@ object HomeRepo {
 
     /** Blocking (the API): the speakers, asked again. Throws when the home cannot be asked; empty without a home. */
     fun speakersBlocking(): List<Speaker> = control()?.takeIf { it.status().ready }?.speakers().orEmpty()
+
+    /** Blocking (the API): [playOn] on the caller's thread; throws what the home threw. */
+    fun playOnBlocking(speaker: String, link: String) {
+        val h = speakerHome() ?: throw IllegalStateException("no home")
+        h.playLink(speaker, link)
+        Bg.main.post { sentTo = speaker }
+    }
 
     /** Blocking (the API): the home in use for a speaker action, null without a ready one. */
     fun speakerHome(): HomeControl? = control()?.takeIf { it.status().ready }

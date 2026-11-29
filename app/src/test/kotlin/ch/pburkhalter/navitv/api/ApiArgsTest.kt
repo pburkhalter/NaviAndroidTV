@@ -335,6 +335,26 @@ class ApiArgsTest {
         refused("device missing") { ApiArgs.musicTransfer(j("""{"service":"spotify"}""")) }
     }
 
+    @Test fun speaker() {
+        val send = ApiArgs.speaker(j("""{"speaker":"media_player.living","action":"send"}"""))
+        assertEquals("media_player.living", send.speaker)
+        assertEquals("send", send.action)
+        assertNull(send.uri)
+        assertEquals("spotify:album:x", ApiArgs.speaker(j("""{"speaker":"media_player.living","action":"send","uri":"spotify:album:x"}""")).uri)
+        assertEquals(35, ApiArgs.speaker(j("""{"speaker":"media_player.living","action":"volume","volume":35}""")).volume)
+        assertEquals(listOf("media_player.kitchen"), ApiArgs.speaker(j("""{"speaker":"media_player.living","action":"group","members":["media_player.kitchen"]}""")).members)
+        assertEquals("next", ApiArgs.speaker(j("""{"speaker":"media_player.living","action":"NEXT"}""")).action)
+        refused("speaker missing") { ApiArgs.speaker(j("""{"action":"play"}""")) }
+        refused("speaker: letters") { ApiArgs.speaker(j("""{"speaker":"a b","action":"play"}""")) }
+        refused("action: one of") { ApiArgs.speaker(j("""{"speaker":"media_player.x","action":"louder"}""")) }
+        refused("volume: 0 to 100") { ApiArgs.speaker(j("""{"speaker":"media_player.x","action":"volume","volume":120}""")) }
+        refused("volume: 0 to 100") { ApiArgs.speaker(j("""{"speaker":"media_player.x","action":"volume"}""")) }
+        refused("members missing") { ApiArgs.speaker(j("""{"speaker":"media_player.x","action":"group"}""")) }
+        refused("members: speaker ids") { ApiArgs.speaker(j("""{"speaker":"media_player.x","action":"group","members":["a b"]}""")) }
+        refused("uri only with send") { ApiArgs.speaker(j("""{"speaker":"media_player.x","action":"play","uri":"spotify:album:x"}""")) }
+        refused("unknown") { ApiArgs.speaker(j("""{"speaker":"media_player.x","action":"play","room":"x"}""")) }
+    }
+
     @Test fun setupInput() {
         assertEquals(Triple("jellyfin", "url", "http://x:8096"), ApiArgs.setupInput(j("""{"plugin":"jellyfin","key":"url","value":" http://x:8096 "}""")))
         assertEquals(Triple("jellyfin", "sign_out", ""), ApiArgs.setupInput(j("""{"plugin":"jellyfin","key":"sign_out"}""")))

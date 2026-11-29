@@ -50,6 +50,8 @@ class Mcp(private val actions: Actions) {
         "navi_fairy_say" to { a, _ -> ApiArgs.fairySay(a).let { (text, sec) -> actions.fairySay(text, sec) } },
         "navi_tv_guide" to { a, _ -> actions.tvGuide(ApiArgs.guide(a)) },
         "navi_home_scene" to { a, _ -> actions.homeScene(ApiArgs.homeScene(a)) },
+        "navi_speakers" to { _, _ -> actions.musicSpeakers() },
+        "navi_speaker" to { a, _ -> actions.musicSpeaker(ApiArgs.speaker(a)) },
         "navi_setup_list" to { _, _ -> actions.setupList() },
         "navi_setup_input" to { a, admin -> ApiArgs.setupInput(a).let { (p, k, v) -> actions.setupInput(p, k, v, admin) } },
     )

@@ -13,16 +13,19 @@ import org.json.JSONObject
 
 /**
  * Profiles (owner 2026-11-29, I1): each person their own account on the media library, signed in on this box (the
- * library keeps one login per account: [ch.pburkhalter.navitv.core.MediaLibrary.accounts]). Navi adds a local PIN per
+ * library keeps one login per account: [ch.pburkhalter.navitv.core.MediaLibrary.accounts]). Navi adds a name per
+ * profile ([displayName]: Jellyfin users have only a user name), a local PIN per
  * profile (set on the phone page; secret `profiles.pins`: {account: SHA-256 of "<account>:<pin>"}), the guest
  * (`profiles.guest`, shown as „Gast“) and whether to ask at a cold start and after standby (`profiles.ask`).
  * Switching drops every cached answer of the library ([MediaRepo.accountChanged]); Spotify, Zuhause and the consoles
  * stay shared. The library's calls run on [Bg.io]; callbacks on the main thread.
  */
 object Profiles {
-    /** A profile: its account, whether it has a PIN, whether it is the guest. */
-    class Profile(val account: LibraryAccount, val pin: Boolean, val guest: Boolean) {
+    /** A profile: its account, whether it has a PIN, whether it is the guest, and its [name] in Navi. */
+    class Profile(val account: LibraryAccount, val pin: Boolean, val guest: Boolean, val name: String = derive(account.name)) {
         val id: String get() = account.id
+        /** The first word of [name] (Start's greeting). */
+        val firstName: String get() = name.trim().split(SPACES).first()
     }
 
     private const val TAG = "NaviProfiles"
@@ -51,9 +54,37 @@ object Profiles {
         val cfg = Config.get(ctx)
         val pins = pins(ctx)
         val guest = cfg.profilesGuest
-        val all = lib.accounts().map { Profile(it, pins.has(it.id), it.id == guest) }
+        val all = lib.accounts().map { Profile(it, pins.has(it.id), it.id == guest, displayName(cfg, it)) }
         return (all.filter { !it.guest } + all.filter { it.guest }).also { known = it }
     }
+
+    /** [a]'s name in Navi: the one given on the phone page (`profiles.names`), else [derive]d from its user name. */
+    fun displayName(cfg: Config, a: LibraryAccount): String = cfg.profileName(a.id) ?: derive(a.name)
+
+    /**
+     * A user name as a person's name: „patrik.burkhalter“ → „Patrik Burkhalter“ (split at . _ - and spaces, each part
+     * capitalised); a name without them stays as it is („Anna“, „anna“).
+     */
+    fun derive(user: String): String {
+        val u = user.trim()
+        val parts = u.split(SEPARATORS).filter { it.isNotEmpty() }
+        if (parts.isEmpty() || !SEPARATORS.containsMatchIn(u)) return u
+        return parts.joinToString(" ") { p -> p.replaceFirstChar { it.titlecase(java.util.Locale.ROOT) } }
+    }
+
+    /**
+     * Sets [id]'s name (blank: the derived one again). The pages that show it follow the config's change (Start's
+     * greeting, the header's initial). Any thread.
+     */
+    fun rename(ctx: Context, id: String, name: String?) {
+        val given = name?.trim()?.takeIf { it.isNotEmpty() }
+        known = known.map { p -> if (p.id == id) Profile(p.account, p.pin, p.guest, given ?: derive(p.account.name)) else p }
+        Config.get(ctx).setProfileName(id, given)
+    }
+
+    /** The active profile (its name for the greeting), when the profiles were read; null without one. Cheap. */
+    fun activeProfile(ctx: Context): Profile? = active(ctx)?.let { a -> known.firstOrNull { it.id == a } }
+
 
     /** The account playing now (the library's active one), or null. Cheap. */
     fun active(ctx: Context): String? = MediaRepo.library(ctx)?.account
@@ -95,4 +126,8 @@ object Profiles {
     private fun hash(id: String, pin: String) = Tls.sha256Hex("$id:$pin".toByteArray())
 
     val PIN = Regex("^[0-9]{4}$")
+    private val SEPARATORS = Regex("[._\\-\\s]+")
+    private val SPACES = Regex("\\s+")
+    /** A name's longest length (the phone page's field). */
+    const val NAME_MAX = 40
 }

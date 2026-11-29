@@ -54,7 +54,8 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   library's trickplay tiles (`TrickplayPreview`: region decode, ≤ 2 tiles); Suche's „Sprechen“ (`VoiceInput`: the box's
   SpeechRecognizer with `RECORD_AUDIO`, else the phone page's field, `PhoneDictation`); profiles (`content/Profiles`,
   `ProfilesScreen`): „Wer sieht gerade fern?“ with the library's accounts (`MediaLibrary.accounts/switchAccount`, Jellyfin
-  one login per account), Navi-local PINs (secret `profiles.pins`), the guest, asking at a cold start and after standby
+  one login per account), Navi's own name per profile (`profiles.names`, else derived from the user name:
+  „patrik.burkhalter“ → „Patrik Burkhalter“), Navi-local PINs (secret `profiles.pins`), the guest, asking at a cold start and after standby
   (`profiles.ask`), `GET/POST /api/v1/profiles…` (switching: admin token).
 - **Ansehen, phase 4: Seerr (owner 2026-11-29, H2; drafts s1–s4, same in the Tizen app):** the optional plugin
   `plugins/seerr` (`MediaRequests` in core `Requests.kt`; Seerr API v1 built against its v3.5.2 source, the owner's

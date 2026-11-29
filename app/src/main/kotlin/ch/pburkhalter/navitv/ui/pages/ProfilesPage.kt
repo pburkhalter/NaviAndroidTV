@@ -31,11 +31,10 @@ class ProfilesScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
 }
 
 /** A profile's initial: the first letter of its name (the guest's „G“ of „Gast“). */
-internal fun initialOf(p: Profiles.Profile): String =
-    (if (p.guest) t("profiles.guest") else p.account.name).trim().take(1).uppercase()
+internal fun initialOf(p: Profiles.Profile): String = nameOf(p).trim().take(1).uppercase()
 
-/** The name a profile shows: its account's, the guest's „Gast“. */
-internal fun nameOf(p: Profiles.Profile): String = if (p.guest) t("profiles.guest") else p.account.name
+/** The name a profile shows: its name in Navi ([Profiles.displayName]), the guest's „Gast“. */
+internal fun nameOf(p: Profiles.Profile): String = if (p.guest) t("profiles.guest") else p.name
 
 /**
  * A profile's circle (i1: 200 px): its picture, else its initial on one of three calm colours; the name under it with a

@@ -217,6 +217,17 @@ object WebSetup {
                 saves++
                 back(t(if (pin.isEmpty()) "web.profiles.pin_removed" else "web.profiles.pin_set"), true, ANCHOR_PROFILES)
             }
+            path == "/setup/profiles/name" && req.method == "POST" -> {
+                val f = parseForm(req.text())
+                val id = f["account"].orEmpty()
+                val lib = MediaRepo.library(app)
+                if (lib == null || lib.accounts().none { it.id == id }) return back(t("web.unknown_service"), false, ANCHOR_PROFILES)
+                val name = f["name"].orEmpty().replace(Regex("\\s+"), " ").trim()
+                if (name.length > Profiles.NAME_MAX || name.any { it.isISOControl() }) return back(t("web.profiles.name_format", Profiles.NAME_MAX), false, ANCHOR_PROFILES)
+                Profiles.rename(app, id, name)
+                saves++
+                back(t(if (name.isEmpty()) "web.profiles.name_reset" else "web.profiles.name_saved"), true, ANCHOR_PROFILES)
+            }
             path == "/setup/profiles/remove" && req.method == "POST" -> {
                 val id = parseForm(req.text())["account"].orEmpty()
                 val lib = MediaRepo.library(app)
@@ -502,10 +513,16 @@ next()}
         sb.append("<section id=\"$ANCHOR_PROFILES\"><h2>").append(esc(t("web.profiles.title"))).append("</h2>")
         note.put(sb, ANCHOR_PROFILES)
         sb.append("<p>").append(esc(t("web.profiles.intro"))).append("</p>")
+        val cfg = Config.get(app)
         for (a in accounts) {
             val pin = Profiles.hasPin(app, a.id)
-            sb.append("<h3>").append(esc(a.name)).append(if (a.id == active) " <span class=\"badge ok\">${esc(t("web.profiles.active"))}</span>" else "")
+            val shown = Profiles.displayName(cfg, a)
+            sb.append("<h3>").append(esc(shown)).append(if (a.id == active) " <span class=\"badge ok\">${esc(t("web.profiles.active"))}</span>" else "")
                 .append(if (pin) " <span class=\"badge\">${esc(t("web.profiles.has_pin"))}</span>" else "").append("</h3>")
+                .append("<form method=\"post\" action=\"/setup/profiles/name\"><input type=\"hidden\" name=\"account\" value=\"").append(esc(a.id))
+                .append("\"><label>").append(esc(t("web.profiles.name_label"))).append("</label><input name=\"name\" maxlength=\"").append(Profiles.NAME_MAX)
+                .append("\" autocomplete=\"off\" value=\"").append(esc(shown)).append("\"><small>").append(esc(t("web.profiles.name_hint", a.name)))
+                .append("</small><button>").append(esc(t("web.profiles.name_save"))).append("</button></form>")
                 .append("<form method=\"post\" action=\"/setup/profiles/pin\"><input type=\"hidden\" name=\"account\" value=\"").append(esc(a.id))
                 .append("\"><label>").append(esc(t("web.profiles.pin_label"))).append("</label><input name=\"pin\" type=\"password\" inputmode=\"numeric\" ")
                 .append("pattern=\"[0-9]{4}\" maxlength=\"4\" autocomplete=\"off\"><button>").append(esc(t(if (pin) "web.profiles.pin_change" else "web.profiles.pin_save")))

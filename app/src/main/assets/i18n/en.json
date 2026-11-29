@@ -1249,5 +1249,11 @@
   "api.requests.available": "“{0}” is in the library already.",
   "api.requests.done": "“{0}” is requested.",
   "requests.action.request_4k": "Request 4K",
-  "requests.dialog.movie_4k": "Request the film in 4K"
+  "requests.dialog.movie_4k": "Request the film in 4K",
+  "web.profiles.name_label": "Name",
+  "web.profiles.name_hint": "How Navi calls you (greeting, profiles). Empty: from the user name “{0}”.",
+  "web.profiles.name_save": "Save name",
+  "web.profiles.name_saved": "Name saved.",
+  "web.profiles.name_reset": "The name comes from the user name again.",
+  "web.profiles.name_format": "The name has at most {0} characters."
 }

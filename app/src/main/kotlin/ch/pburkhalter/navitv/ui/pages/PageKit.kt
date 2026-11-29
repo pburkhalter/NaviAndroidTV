@@ -69,6 +69,8 @@ class PageKit(val theme: Theme) {
         }
         tools = t
         profileInitial()
+        // A profile renamed on the phone page (`profiles.names`): its initial follows.
+        ch.pburkhalter.navitv.data.Config.get(act).onChange(act) { profileInitial() }
         // Without a focus the fairy hovers in the free sky right of Start's title, not over the cards, a quarter smaller
         // than at full size (owner 2026-11-27: she looked big there).
         act.fairy.homeX = theme.px(1330f)

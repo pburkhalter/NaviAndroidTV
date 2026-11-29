@@ -1249,5 +1249,11 @@
   "api.requests.available": "„{0}“ ist schon in der Bibliothek.",
   "api.requests.done": "„{0}“ ist angefragt.",
   "requests.action.request_4k": "4K anfragen",
-  "requests.dialog.movie_4k": "Film in 4K anfragen"
+  "requests.dialog.movie_4k": "Film in 4K anfragen",
+  "web.profiles.name_label": "Name",
+  "web.profiles.name_hint": "So nennt Navi dich (Begrüssung, Profile). Leer: aus dem Benutzernamen „{0}“.",
+  "web.profiles.name_save": "Name speichern",
+  "web.profiles.name_saved": "Name gespeichert.",
+  "web.profiles.name_reset": "Der Name kommt wieder aus dem Benutzernamen.",
+  "web.profiles.name_format": "Der Name hat höchstens {0} Zeichen."
 }

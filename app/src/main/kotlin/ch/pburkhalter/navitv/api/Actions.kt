@@ -502,12 +502,12 @@ class Actions(private val app: Context) {
     /** In Navi: the fairy's bubble. Over other apps: the overlay fairy. [text] and [seconds] as [ApiArgs.fairySay] checks them. */
     // ---- profiles (I1) ----
 
-    /** `GET /profiles`: the profiles (id, name, active, pin, guest) and whether Navi asks at a start. */
+    /** `GET /profiles`: the profiles (id, name: the user name, displayName: Navi's, active, pin, guest) and whether Navi asks at a start. */
     fun profiles(): JSONObject {
         val list = try { Profiles.read(app) } catch (e: Exception) { throw ApiError(503, scrub(e.message ?: "the library does not answer")) }
         val active = Profiles.active(app)
         return JSONObject().put("ask", Config.get(app).profilesAsk).put("profiles", org.json.JSONArray().apply {
-            for (p in list) put(JSONObject().put("id", p.id).put("name", p.account.name).put("active", p.id == active)
+            for (p in list) put(JSONObject().put("id", p.id).put("name", p.account.name).put("displayName", p.name).put("active", p.id == active)
                 .put("pin", p.pin).put("guest", p.guest))
         })
     }
@@ -520,7 +520,7 @@ class Actions(private val app: Context) {
             if (!lib.switchAccount(id)) throw ApiError(409, "The profile has no login on this box.")
             ui { MediaRepo.accountChanged(); MainActivity.live?.kit?.profileInitial() }
         }
-        return "Profile '${p.account.name}' is active."
+        return "Profile '${p.name}' is active."
     }
 
     fun fairySay(text: String, seconds: Int = 6): String {

@@ -366,7 +366,8 @@ object DemoLibrary : MediaLibrary {
 
     @Volatile private var activeAccount = "demo"
     private val demoAccounts = mutableListOf(
-        ch.pburkhalter.navitv.core.LibraryAccount("demo", "Anna"),
+        // A user name as Jellyfin keeps them (owner 2026-11-29): Navi shows „Anna Keller“, greets „Anna“.
+        ch.pburkhalter.navitv.core.LibraryAccount("demo", "anna.keller"),
         ch.pburkhalter.navitv.core.LibraryAccount("demo-ben", "Ben"),
         ch.pburkhalter.navitv.core.LibraryAccount("demo-kids", t("demo.profile.kids"), Images.ART + "aurora"),
     )

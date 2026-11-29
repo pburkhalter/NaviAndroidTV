@@ -686,7 +686,12 @@ Owner 2026-11-29, I1 (drafts i1-profile, i1-profile-pin, i1-profil-wechseln; `co
 (`MediaLibrary.accounts`; Jellyfin keeps one login per account). „Wer sieht gerade fern?“ (`ProfilesScreen`, full
 screen): the title centred (300; its line under it went, owner 2026-11-29), the profiles' circles of 200 in a row
 (from 388) (the account's picture, else its initial
-on #7899BD, #34466A or light), the name under each with a lock when it has a PIN; the guest (`profiles.guest`) last as
+on #7899BD, #34466A or light), the name under each with a lock when it has a PIN (the profile's name in Navi, owner
+2026-11-29: Jellyfin users have only a user name, so Navi keeps its own per account, config `profiles.names`, set on the
+phone page's Profile section „Name“; without one it is derived from the user name: split at . _ - and spaces, each part
+capitalised, „patrik.burkhalter“ → „Patrik Burkhalter“, a name without those stays as it is; its first word is the
+first name of Start's greeting; the picker, the header's initial, Einstellungen → Profile and `GET /profiles`
+`displayName` use it); the guest (`profiles.guest`) last as
 „Gast“. OK switches the library's account (a PIN first: the sheet with four dots and the keypad, the remote's digits;
 „Falsche PIN“ clears), drops every cached answer (`MediaRepo.accountChanged`) and opens Start: continue watching, the
 list and Für dich follow the account; Spotify, Zuhause and the consoles stay shared. It asks at a cold start and after

@@ -194,6 +194,23 @@ class Config private constructor(private val file: File, src: JSONObject) {
         get() = obj("profiles").optString("guest")
         set(v) { obj("profiles").put("guest", v); changed() }
 
+    /**
+     * A profile's own name in Navi (`profiles.names`: account id → name; owner 2026-11-29: Jellyfin keeps only a user
+     * name), null when none was given ([ch.pburkhalter.navitv.content.Profiles.displayName] derives one then).
+     */
+    fun profileName(account: String): String? = synchronized(lock) {
+        obj("profiles").optJSONObject("names")?.optString(account)?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    /** Sets [account]'s name; null or blank: the one derived from its user name again. */
+    fun setProfileName(account: String, name: String?) {
+        synchronized(lock) {
+            val names = child(obj("profiles"), "names")
+            if (name.isNullOrBlank()) names.remove(account) else names.put(account, name.trim())
+        }
+        changed()
+    }
+
     /** „Schaust du noch?“ after this many episodes in a row without a key (`watch.stillWatching`, 0 = off, default 3). */
     var stillWatching: Int
         get() = obj("watch").optInt("stillWatching", 3).takeIf { it == 0 || it in 2..5 } ?: 3

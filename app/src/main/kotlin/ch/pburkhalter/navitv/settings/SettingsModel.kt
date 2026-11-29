@@ -138,7 +138,7 @@ object SettingsModel {
         val out = ArrayList<SettingItem>()
         out += Heading(t("settings.section.profiles"))
         out += Toggle(t("settings.profiles.ask"), t("settings.profiles.ask_sub"), { cfg.profilesAsk }) { cfg.profilesAsk = it }
-        out += Choice(t("settings.profiles.guest"), listOf("" to t("settings.profiles.guest_none")) + known.map { it.id to it.account.name },
+        out += Choice(t("settings.profiles.guest"), listOf("" to t("settings.profiles.guest_none")) + known.map { it.id to it.name },
             { cfg.profilesGuest.takeIf { g -> known.any { it.id == g } } ?: "" }, { cfg.profilesGuest = it; ch.pburkhalter.navitv.content.Profiles.list(host.context) {} }) { v ->
             if (v.isEmpty()) t("settings.profiles.guest_none_sub") else t("settings.profiles.guest_sub")
         }

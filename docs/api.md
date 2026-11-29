@@ -179,7 +179,7 @@ curl -s $B/api/v1/state -H "Authorization: Bearer $T"
 | DELETE | `/api/v1/clients/<id>` | – | admin token only: removes a client (its token stops working at once) |
 | GET | `/api/v1/requests` | – | the active profile's requests and reported problems at the request service (H2, Seerr): `{requests, issues}` (see Requests) |
 | POST | `/api/v1/requests` | `{"query":"Dune"}`, `{"tmdbId":1399,"kind":"series","seasons":[3]}` | requests a title the library lacks (see Requests) |
-| GET | `/api/v1/profiles` | – | the profiles (I1): `id`, `name`, `active`, `pin`, `guest`; `ask` (Navi asks after switching on) |
+| GET | `/api/v1/profiles` | – | the profiles (I1): `id`, `name` (the library's user name), `displayName` (the person's name in Navi), `active`, `pin`, `guest`; `ask` (Navi asks after switching on) |
 | POST | `/api/v1/profiles/active` | `{"id":"…"}` | makes a profile active (admin token only: it passes the PIN; `403` else, `404` unknown) |
 | POST | `/api/v1/fairy/say` | `{"text":"Die Wäsche ist fertig","seconds":8}` | fairy speech bubble (text ≤ 200 characters, `seconds` 1–60, default 6, else `400`); over other apps as an overlay |
 | POST | `/api/v1/home/scene` | `{"name":"Moodlight"}` | runs a configured Zuhause scene (by label or entity) |

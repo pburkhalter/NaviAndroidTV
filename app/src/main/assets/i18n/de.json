@@ -1334,5 +1334,7 @@
   "web.guests.remove": "Gäste-WLAN entfernen",
   "web.guests.ssid_format": "Der WLAN-Name fehlt oder ist zu lang (höchstens {0} Zeichen).",
   "web.guests.password_format": "Das Passwort braucht {0} bis {1} Zeichen.",
-  "music.guests.step1_home": "das WLAN, in dem die Lautsprecher sind"
+  "music.guests.step1_home": "das WLAN, in dem die Lautsprecher sind",
+  "music.output.speakers": "{0} · {1} Lautsprecher",
+  "music.volume": "Lautstärke"
 }

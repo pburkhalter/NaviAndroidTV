@@ -776,10 +776,14 @@ class ArtistMusicPage(host: StackHost) : StackPage(host) {
 
 
 /**
- * The player (08, 38 paused, 44 with the queue, 53 a live station): full screen on the dark gradient with the cover's
- * art; the cover, title, artist, room; ⏮ ⏯ ⏭ (a station: "Radio beenden"), the progress with the times (Left/Right on
- * it seek when the service can), "Als Nächstes" beside it (Right from ⏭). What plays is asked every 5 s while it shows;
- * the progress runs on in between (only its view redraws, once a second).
+ * The player (08, 38 paused, 44 with the queue, 53 a live station): full screen on the dark gradient with the cover as
+ * a colour field (owner 2026-11-29, vol-a-player-gruppe); the cover, title, artist, room; ⏮ ⏯ ⏭ and the volume (variant
+ * A: a round 🔈 that opens into „🔈 ‹ 35 % ›“ when focused, Left/Right in steps of 5) (a station: "Radio beenden"), the
+ * progress with the times (Left/Right on it seek when the service can), "Als Nächstes" beside it (Right from the room
+ * line). It follows the active output ([ActiveOutputs]): the service's playback, or a speaker of the home that plays
+ * (its pushed state; the controls and the volume go through the home; the room line „Lautsprecher Wohnung · 3
+ * Lautsprecher“). What the service plays is asked every 5 s while it shows; the progress runs on in between (only its
+ * view redraws, once a second).
  */
 @SuppressLint("ViewConstructor")
 class MusicPlayerPage(host: StackHost) : StackPage(host) {
@@ -796,6 +800,15 @@ class MusicPlayerPage(host: StackHost) : StackPage(host) {
     private val prev = PlayerButton(context, th, PlayerButton.PREVIOUS)
     private val toggle = PlayerButton(context, th, PlayerButton.PAUSE)
     private val next = PlayerButton(context, th, PlayerButton.NEXT)
+    private val volume = VolumeButton(context, th)
+    /** A volume set here, shown until the answers carry it. */
+    private var heldVolume = -1
+    private var heldAt = 0L
+    /** The output the page shows ([ActiveOutputs.pick]); the home's speakers and their pushed states for it. */
+    private var out: ch.pburkhalter.navitv.content.ActiveOutput? = null
+    private var speakers: List<ch.pburkhalter.navitv.core.Speaker> = emptyList()
+    private val speakerStates = HashMap<String, ch.pburkhalter.navitv.core.EntityState>()
+    private var speakerWatch: AutoCloseable? = null
     private val stop = TextButton(context, th, t("music.stop_radio"), primary = false, inverse = true)
     private val seek = PlayerSeek(context, th)
     private val liveText = text(textPaint(th.caption, th.light, 600), dx(800f), px(685f), px(400f), text = "●  " + t("music.live"))
@@ -804,6 +817,8 @@ class MusicPlayerPage(host: StackHost) : StackPage(host) {
     private var expected: MusicItem? = null
     /** When [expected] was asked to play: answers from before describe what played until then. */
     private var expectedAt = 0L
+    /** [expected] has no answer of the service yet (a speaker's state does not replace it meanwhile). */
+    private var waiting = false
     private var coverArt: String? = null
     private var showing = false
     /**
@@ -829,6 +844,11 @@ class MusicPlayerPage(host: StackHost) : StackPage(host) {
         item(prev, dx(830f) - d / 2, px(592f) - d / 2, d, d)
         item(toggle, dx(966f) - d / 2, px(592f) - d / 2, d, d)
         item(next, dx(1096f) - d / 2, px(592f) - d / 2, d, d)
+        // vol-a-player-gruppe: the round 🔈 at 1226, growing to the right into its value when focused.
+        item(volume, dx(1226f) - d / 2, px(592f) - d / 2, d, d)
+        resize(volume, volume.full)
+        volume.onStep = { up -> stepVolume(up) }
+        volume.visibility = INVISIBLE
         item(stop, dx(800f), px(560f), stop.widthFor(), th.buttonHeight)
         stop.onDark = true
         item(seek, dx(800f), px(664f), px(750f), px(80f))
@@ -838,7 +858,7 @@ class MusicPlayerPage(host: StackHost) : StackPage(host) {
         next.onClick = { control(MusicControl.NEXT) }
         stop.onClick = { control(MusicControl.PAUSE); host.main.goBack() }
         seek.onSeek = { delta ->
-            now?.let { n ->
+            (out as? ch.pburkhalter.navitv.content.ActiveOutput.Service)?.now?.let { n ->
                 val to = (position(n) + delta).coerceIn(0, n.np.durationMs)
                 seekTo = to
                 seekAt = android.os.SystemClock.uptimeMillis()
@@ -846,8 +866,9 @@ class MusicPlayerPage(host: StackHost) : StackPage(host) {
                 MusicRepo.seek(n.service, to)
             }
         }
-        keys(next) { code -> code == KeyEvent.KEYCODE_DPAD_RIGHT && queue.open() }
-        keys(queue) { code -> (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_BACK) && queue.close(next) }
+        // „Als Nächstes“ from the room line (Right from ⏭ is the volume now).
+        keys(output) { code -> code == KeyEvent.KEYCODE_DPAD_RIGHT && queue.open() }
+        keys(queue) { code -> (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_BACK) && queue.close(output) }
         queue.visibility = INVISIBLE
         liveText.visibility = GONE
         stop.visibility = GONE
@@ -855,16 +876,24 @@ class MusicPlayerPage(host: StackHost) : StackPage(host) {
 
     override val art: String? get() = ThemeArt.DARK_ART + (coverArt ?: "lake")
 
+    /** The page's backdrop: the cover as a colour field on the dark gradient ([ThemeArt.COVER]). */
+    private fun field(url: String?) {
+        val a = url?.let { ThemeArt.COVER + it }
+        if (a != coverArt) { coverArt = a; host.artChanged(this) }
+    }
+
     override fun defaultFocus(): View? = if (stop.visibility == VISIBLE) stop else toggle
 
     /** What is about to play (shown at once, until the service answers). */
     fun expect(item: MusicItem?) {
         expected = item
         expectedAt = android.os.SystemClock.uptimeMillis()
+        waiting = item != null
         if (item != null) {
             title.text = item.title
             artist.text = item.subtitle
             image(item.largeImageUrl ?: item.imageUrl)
+            field(item.imageUrl ?: item.largeImageUrl)
             live(item.kind == MusicKind.STATION)
         }
     }
@@ -872,6 +901,16 @@ class MusicPlayerPage(host: StackHost) : StackPage(host) {
     override fun onShown() {
         showing = true
         MusicRepo.watch(act, this) { n -> bind(n) }
+        ch.pburkhalter.navitv.content.HomeRepo.speakers(act) { list ->
+            speakers = list.orEmpty()
+            for (s in speakers) ch.pburkhalter.navitv.content.HomeRepo.state(s.id)?.let { speakerStates[s.id] = it }
+            speakerWatch?.close()
+            speakerWatch = if (!showing || speakers.isEmpty()) null else ch.pburkhalter.navitv.content.HomeRepo.watch(act, speakers.map { it.id }) { st ->
+                speakerStates[st.id] = st
+                bind(now)
+            }
+            bind(now)
+        }
         removeCallbacks(tick)
         post(tick)
     }
@@ -879,6 +918,8 @@ class MusicPlayerPage(host: StackHost) : StackPage(host) {
     override fun onHidden() {
         showing = false
         MusicRepo.unwatch(this)
+        speakerWatch?.close()
+        speakerWatch = null
         removeCallbacks(tick)
         queue.close(null)
     }
@@ -891,7 +932,11 @@ class MusicPlayerPage(host: StackHost) : StackPage(host) {
         override fun run() {
             if (!showing) return
             val idle = ch.pburkhalter.navitv.util.Idle.isIdle()
-            if (!idle) now?.let { n -> if (n.np.playing && n.np.durationMs > 0) seek.position(position(n)) }
+            if (!idle) when (val o = out) {
+                is ch.pburkhalter.navitv.content.ActiveOutput.Service -> o.now.let { n -> if (n.np.playing && n.np.durationMs > 0) seek.position(position(n)) }
+                is ch.pburkhalter.navitv.content.ActiveOutput.Home -> if (o.state.media?.playing == true) seek.position(ch.pburkhalter.navitv.content.ActiveOutputs.homePosition(o).first)
+                null -> {}
+            }
             postDelayed(this, if (idle) 5000 else 1000)
         }
     }
@@ -906,16 +951,18 @@ class MusicPlayerPage(host: StackHost) : StackPage(host) {
     private fun bind(n: MusicNow?) {
         if (n != null && expected != null && n.at < expectedAt) return
         now = n
+        // Something asked to play here and not answered yet: it stays what the page shows.
+        if (n != null && n.at >= expectedAt) waiting = false
+        if (waiting) return
+        val o = ch.pburkhalter.navitv.content.ActiveOutputs.pick(n, speakers, speakerStates, ch.pburkhalter.navitv.content.HomeRepo.sentTo)
+        out = o
+        bindVolume()
+        if (o is ch.pburkhalter.navitv.content.ActiveOutput.Home) return bindHome(o)
         val np = n?.np ?: return
         title.text = np.title
         artist.text = np.artist
         // The room and, when the service tells, that it shuffles ("Wohnzimmer · Zufallswiedergabe an"), as the output pill.
-        val line = listOfNotNull(np.device, t("music.shuffle_on").takeIf { np.shuffle == true }).joinToString(" · ")
-        if (line != output.label.removeSuffix(OUTPUT_MARK)) {
-            output.label = line + OUTPUT_MARK
-            resize(output, textPaint(th.body, th.ink, 600).measureText(output.label) + px(32f))
-        }
-        output.visibility = if (line.isEmpty()) INVISIBLE else VISIBLE
+        room(listOfNotNull(np.device, t("music.shuffle_on").takeIf { np.shuffle == true }).joinToString(" · "))
         toggle.kind = if (np.playing) PlayerButton.PAUSE else PlayerButton.PLAY
         val isLive = np.durationMs <= 0 && MusicRepo.live(expected)
         live(isLive)
@@ -925,9 +972,54 @@ class MusicPlayerPage(host: StackHost) : StackPage(host) {
         if (np.trackUri != trackUri) { trackUri = np.trackUri; seekAt = 0L }
         seek.position(position(n))
         image(np.largeImageUrl ?: np.imageUrl)
+        field(np.imageUrl ?: np.largeImageUrl)
         if (ch.pburkhalter.navitv.core.MusicFeature.QUEUE in n.service.features && queue.visibility == VISIBLE) loadQueue(n)
         queue.available = ch.pburkhalter.navitv.core.MusicFeature.QUEUE in n.service.features && !isLive
         queue.onOpen = { loadQueue(n) }
+    }
+
+    /** A speaker of the home plays: its track, its progress (no seeking, no queue), its room line „… · 3 Lautsprecher“. */
+    private fun bindHome(o: ch.pburkhalter.navitv.content.ActiveOutput.Home) {
+        val md = o.state.media ?: return
+        title.text = md.title.orEmpty()
+        artist.text = md.artist.orEmpty()
+        room(ch.pburkhalter.navitv.content.ActiveOutputs.roomLine(o, speakers))
+        toggle.kind = if (md.playing) PlayerButton.PAUSE else PlayerButton.PLAY
+        live(false)
+        val (pos, dur) = ch.pburkhalter.navitv.content.ActiveOutputs.homePosition(o)
+        seek.duration = dur
+        seek.seekable = false
+        seek.position(pos)
+        image(md.image)
+        field(md.image)
+        queue.close(output)
+        queue.available = false
+    }
+
+    /** The room line as the output pill („Wohnzimmer · Zufallswiedergabe an“, „Lautsprecher Wohnung · 3 Lautsprecher“). */
+    private fun room(line: String) {
+        if (line != output.label.removeSuffix(OUTPUT_MARK)) {
+            output.label = line + OUTPUT_MARK
+            resize(output, textPaint(th.body, th.ink, 600).measureText(output.label) + px(32f))
+        }
+        output.visibility = if (line.isEmpty()) INVISIBLE else VISIBLE
+    }
+
+    /** The output's volume (variant A): shown while it is known; a value set here stays until the answers carry it. */
+    private fun bindVolume() {
+        val o = out
+        val real = o?.let { ch.pburkhalter.navitv.content.ActiveOutputs.volume(it, speakerStates) }
+        val v = if (heldVolume >= 0 && ch.pburkhalter.navitv.content.ActiveOutputs.clock() - heldAt < ch.pburkhalter.navitv.content.ActiveOutputs.HOLD_MS) heldVolume else real
+        if (v == real) heldVolume = -1
+        if (v == null && volume.isFocused) toggle.requestFocus()
+        volume.visibility = if (v == null) INVISIBLE else VISIBLE
+        if (v != null) volume.value = v
+    }
+
+    private fun stepVolume(up: Boolean) {
+        val o = out ?: return
+        ch.pburkhalter.navitv.content.ActiveOutputs.step(act, o, volume.value, up) { e -> act.toast(e) }
+            ?.let { heldVolume = it; heldAt = ch.pburkhalter.navitv.content.ActiveOutputs.clock(); volume.value = it }
     }
 
     private fun loadQueue(n: MusicNow) = MusicRepo.queue(n.service) { q -> queue.items = q.orEmpty().take(8).map { it.item.title } }
@@ -945,8 +1037,6 @@ class MusicPlayerPage(host: StackHost) : StackPage(host) {
     }
 
     private fun image(url: String?) {
-        val a = PageKit.artOf(th, url)
-        if (a != coverArt) { coverArt = a; host.artChanged(this) }
         // The same cover again (every answer): nothing to load, unless its picture was dropped meanwhile.
         if (cover.payload == url && (url == null || cover.image != null || cover.request != null)) return
         cover.payload = url
@@ -957,10 +1047,13 @@ class MusicPlayerPage(host: StackHost) : StackPage(host) {
     private var trackUri: String? = null
 
     private fun control(action: MusicControl) {
-        val n = now ?: return
+        val o = out ?: return
         // Shown at once; the real state follows a moment later.
         if (action == MusicControl.TOGGLE) toggle.kind = if (toggle.kind == PlayerButton.PAUSE) PlayerButton.PLAY else PlayerButton.PAUSE
-        MusicRepo.control(n.service, action)
+        when (o) {
+            is ch.pburkhalter.navitv.content.ActiveOutput.Service -> MusicRepo.control(o.now.service, action)
+            is ch.pburkhalter.navitv.content.ActiveOutput.Home -> ch.pburkhalter.navitv.content.HomeRepo.speakerControl(act, o.speaker.id, action) { e -> act.toast(e) }
+        }
     }
 }
 
@@ -969,6 +1062,62 @@ private const val SEEK_HOLD_MS = 3000L
 
 /** After the music player's output pill: it opens a choice. */
 private const val OUTPUT_MARK = "  ›"
+
+/**
+ * The player's volume (owner 2026-11-29, variant A, vol-a-player-gruppe): a round 🔈 at the end of ⏮ ⏯ ⏭ that grows
+ * into „🔈 ‹ 35 % ›“ on the veil with the rim when focused; Left/Right ask [onStep]. Its view is as wide as the grown
+ * pill (nothing lays out on a focus step).
+ */
+@SuppressLint("ViewConstructor")
+class VolumeButton(ctx: android.content.Context, th: Theme) : FocusItem(ctx, th) {
+    var value = 0
+        set(v) {
+            if (v == field) return
+            field = v
+            label = "‹  " + t("format.percent", v) + "  ›"
+            grown = round + text.measureText(label) + th.px(26f)
+            contentDescription = t("music.volume") + " " + t("format.percent", v)
+            if (isFocused && width > 0) box.right = box.left + grown
+            invalidate()
+        }
+    var onStep: ((up: Boolean) -> Unit)? = null
+    private val round = th.px(76f)
+    private val text = textPaint(th.px(24f), th.light, 600)
+    private val veil = fillPaint(th.veil)
+    private val stroke = Glyphs.paint(th.px(30f), th.light)
+    private val path = android.graphics.Path()
+    private var label = "‹  " + t("format.percent", 0) + "  ›"
+    /** The view's width: the grown pill with the widest value („100 %“). */
+    val full: Float = round + text.measureText("‹  " + t("format.percent", 100) + "  ›") + th.px(26f)
+    /** The grown pill around the value it shows. */
+    private var grown = round + text.measureText(label) + th.px(26f)
+
+    init { fairyX = 0.5f; fairyY = 0.1f; fairyScale = 0.38f }
+
+    override fun sized() {
+        radius = round / 2
+        box.right = box.left + if (isFocused) grown else round
+        path.rewind()
+        val s = th.px(30f)
+        Glyphs.add(path, Glyphs.SPEAKER, box.left + round / 2 - s / 2, box.centerY() - s / 2, s)
+    }
+
+    override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
+        if (width > 0) box.right = box.left + if (gainFocus) grown else round
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) { onStep?.invoke(keyCode == KeyEvent.KEYCODE_DPAD_RIGHT); return true }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun drawOver(canvas: android.graphics.Canvas, r: android.graphics.RectF, focused: Boolean) {
+        if (focused) canvas.drawRoundRect(r, radius, radius, veil)
+        canvas.drawPath(path, stroke)
+        if (focused) canvas.drawText(label, r.left + round - th.px(6f), r.centerY() + text.textSize * 0.36f, text)
+    }
+}
 
 /** ⏮ ⏯ ⏭ of the player: light glyphs like the design's, a round focus shape. */
 @SuppressLint("ViewConstructor")
@@ -1092,7 +1241,7 @@ class PlayerSeek(ctx: android.content.Context, th: Theme) : FocusItem(ctx, th) {
 
 }
 
-/** "Als Nächstes" (44): a dark panel at the right with the next tracks; Right from ⏭ opens it, Left or Back closes it. */
+/** "Als Nächstes" (44): a dark panel at the right with the next tracks; Right from the room line opens it, Left or Back closes it. */
 @SuppressLint("ViewConstructor")
 class QueuePanel(ctx: android.content.Context, th: Theme) : FocusItem(ctx, th) {
     var items: List<String> = emptyList()

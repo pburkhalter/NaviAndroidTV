@@ -216,6 +216,9 @@ object MusicRepo {
 
     fun seek(s: MusicSource, ms: Long, cb: (String?) -> Unit = {}) = perform(cb) { plugin(s).seek(ms) }
 
+    /** The volume of the device [s] plays on (owner 2026-11-29: Musik's volume of the active output). */
+    fun setVolume(s: MusicSource, percent: Int, cb: (String?) -> Unit = {}) = perform(cb) { plugin(s).setVolume(percent) }
+
     /** The output devices of [src] (the player's Audioausgabe); null when they could not be asked. */
     fun devices(src: MusicSource, cb: (List<MusicDevice>?) -> Unit) {
         Bg.io.execute {

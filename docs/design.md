@@ -498,8 +498,13 @@ a service with playlists but no albums shows its playlists as the library's row.
   else what is paused, else what played last. Playing: „Jetzt läuft“ („Pausiert“), the title, „Künstler · Album“, the
   output chip „🔈 <Gerät> ›“ (opens the Audioausgabe), the progress with its times (run on by the clock, once a second,
   resting when idle), and the bar ⏮ · ⏯ · ⏭ · ⛶ (`ActionBar`: ⏯ is the primary, always a labelled pill „Pause“ /
-  „Abspielen“ and the first focus; the circles grow their labels when focused; ⛶ „Player öffnen“ only for the service's
-  own playback; a speaker's ⏮ ⏯ ⏭ go through the home). Nothing playing: „Zuletzt gehört · gestern“, the album or
+  „Abspielen“ and the first focus; the circles grow their labels when focused; a speaker's ⏮ ⏯ ⏭ go through the home).
+  Beside the chip the **active output's volume** (owner 2026-11-29, variant B, `VolumeSlider`; drafts vol-b-hero-*): a
+  slim calm capsule as tall as the chip, always shown while the volume is known — 🔈, the track with its fill and knob,
+  „35 %“; focused light with the rim, a larger knob and the value bold; Left/Right one step (Volume below). The active
+  output (`content/ActiveOutput`, one rule for the hero and the player) is Navi itself or a Connect device (the
+  service's volume, Spotify's Web API) or a speaker or group of the home (through the home; a group's quietest member,
+  every member set); nothing playing, or a device without volume: no slider. Nothing playing: „Zuletzt gehört · gestern“, the album or
   playlist, „Weiter bei „Lichtung“ · 2:14“, „▷ Weiterhören“ (the container at the track and position) · Zufallswiedergabe
   · Album öffnen. A new kind of hero puts the focus on its primary. **The rows:** Zuletzt gehört (`recentContexts`: square
   covers with two lines under them, `MediaCard.SQUARE`; an artist round), Deine Top-Künstler (round, 7 a row), Deine
@@ -544,9 +549,13 @@ a service with playlists but no albums shows its playlists as the library's row.
 - **Album and playlist** (`TrackListPage`): ▷, „Zufallswiedergabe“ when the service can shuffle, the tracks (paged);
   a playlist whose tracks the service hides plays as a whole. **Artist** (`ArtistMusicPage`): round picture, ▷, „Alle
   Titel“, the artist's albums (else further artists).
-- **The player** (`MusicPlayerPage`, full screen): cover, title, artist, the room line; ⏮ ⏯ ⏭ (⏯ flips at once);
-  the progress runs on locally and seeks with Left/Right (−10/+30 s, adding up) when the service can; Right from ⏭
-  opens „Als Nächstes“ (`QueuePanel`); a station shows „■ Radio beenden“ and „● LIVE“. The room line is a pill (owner
+- **The player** (`MusicPlayerPage`, full screen): cover, title, artist, the room line; ⏮ ⏯ ⏭ (⏯ flips at once)
+  and the volume (owner 2026-11-29, variant A, `VolumeButton`, draft vol-a-player-gruppe: a round 🔈 at the end that
+  grows into „🔈 ‹ 35 % ›“ on the veil with the rim when focused, Left/Right one step); it follows the active output
+  like the hero (a speaker of the home: its pushed state, controls and volume through the home, no seeking, the room
+  line „Lautsprecher Wohnung · 3 Lautsprecher ›“); the backdrop is the cover's colour field on the dark gradient
+  (`dark/cover:`, 45 % under a 35 % veil); the progress runs on locally and seeks with Left/Right (−10/+30 s, adding up)
+  when the service can; Right from the room line opens „Als Nächstes“ (`QueuePanel`; Right from ⏭ is the volume); a station shows „■ Radio beenden“ and „● LIVE“. The room line is a pill (owner
   2026-11-25, design 50): OK opens the choice of the service's devices („Navi · auf diesem Fernseher“ …), picking one
   moves the playback there (`MusicRepo.devices`/`transfer`); since 2026-11-29 that is the Audioausgabe page above.
 - **`MusicRepo`:** every ready `MusicService` merged (or the switched one), each a `MusicSource` for the pages; lists

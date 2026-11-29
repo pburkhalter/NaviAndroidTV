@@ -198,7 +198,7 @@ object DemoMusic : MusicService {
         val c = current() ?: return null
         val isLive = live != null
         return NowPlaying(c.title, c.subtitle, c.imageUrl, playing, if (isLive) 0 else posMs, if (isLive) 0 else c.durationMs,
-            devices().firstOrNull { it.id == device }?.name, device, 40, album = if (isLive) null else c.detail, trackUri = c.uri, contextUri = c.contextUri,
+            devices().firstOrNull { it.id == device }?.name, device, volume, album = if (isLive) null else c.detail, trackUri = c.uri, contextUri = c.contextUri,
             largeImageUrl = c.largeImageUrl, shuffle = shuffled)
     }
 
@@ -245,9 +245,12 @@ object DemoMusic : MusicService {
     @Synchronized
     override fun queue(): List<MusicItem> = if (live != null) emptyList() else queue.drop(index + 1)
 
-    override fun setVolume(percent: Int) {}
+    /** The volume of the device it plays on (kept, so Musik's volume shows what was set). */
+    @Volatile private var volume = 40
+
+    override fun setVolume(percent: Int) { volume = percent.coerceIn(0, 100) }
     /** Navi on this TV (where the demo plays) and a phone that is ready. */
-    override fun devices() = listOf(MusicDevice(NAVI, "Navi", "tv", device == NAVI, 40), MusicDevice(PHONE, t("demo.music.phone"), "smartphone", device == PHONE, 60))
+    override fun devices() = listOf(MusicDevice(NAVI, "Navi", "tv", device == NAVI, volume), MusicDevice(PHONE, t("demo.music.phone"), "smartphone", device == PHONE, 60))
 
     @Synchronized
     override fun transfer(deviceId: String) { device = deviceId }

@@ -12,6 +12,9 @@ drafts (docs/design.md → Musik). The speaker names are the drafts' examples.
 | `musik-a-weiter-unten.jpg` | scrolled to the lower rows: the place beside „‹ Zurück“ (the built page adds the „Jetzt läuft“ strip with ⏯ there) |
 | `musik-c-audioausgabe.jpg` | the Audioausgabe: the service's devices, the home's speakers with state and volume, „Lautsprecher gruppieren“ |
 | `musik-d-gaeste.jpg` | „Gäste“: the Wi-Fi as a QR code, three steps, „Läuft gerade bei Gästen“ |
+| `vol-b-hero-ruhig.jpg` | the active output's volume on Für dich (variant B): a slim slider beside the output chip, always shown |
+| `vol-b-hero-gruppe.jpg` | the same focused while the flat's group plays (its quietest member's volume) |
+| `vol-a-player-gruppe.jpg` | the full-screen player (variant A): the round 🔈 after ⏮ ⏯ ⏭ grown into „🔈 ‹ 20 % ›“, the room line „<Gruppe> · 3 Lautsprecher ›“, the cover's colour field behind it |
 
 ## The owner's decisions (2026-11-29)
 
@@ -24,3 +27,5 @@ drafts (docs/design.md → Musik). The speaker names are the drafts' examples.
   Assistant device's name), and the home's group of them as one row. Draft C's HomePod row is gone (owner: a home hub
   in a cupboard, never used for music); the Echo Dots are voice satellites without Spotify and are not listed.
 - Guests use the main Wi-Fi; no Spotify login on the TV.
+- The volume of the active output (owner: „perfekt, so einbauen“): variant B on the page, variant A in the player; steps
+  of 5 (from an odd value to the next multiple of 5); a group shows its quietest member and sets every member.

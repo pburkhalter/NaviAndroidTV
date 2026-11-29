@@ -9,6 +9,8 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
+import ch.pburkhalter.navitv.content.ActiveOutput
+import ch.pburkhalter.navitv.content.ActiveOutputs
 import ch.pburkhalter.navitv.content.HomeRepo
 import ch.pburkhalter.navitv.content.MusicEntry
 import ch.pburkhalter.navitv.content.MusicNow
@@ -31,7 +33,8 @@ import ch.pburkhalter.navitv.util.TimeText
  * Musik's start view, Für dich (owner 2026-11-29, variant A, drafts musik-a-*; docs/design.md → Musik): „Musik“ with
  * the tabs Für dich · Alben · Interpreten · Playlists (· Radio) and „Gäste“ left of them. The hero shows what plays —
  * on the music service, or on a speaker of the home (its state from Home Assistant, pushed; the controls go there) —
- * with its progress, ⏮ ⏯ ⏭ ⛶ and the output chip („🔈 Navi ›“ opens the Audioausgabe); with nothing playing what
+ * with its progress, ⏮ ⏯ ⏭ ⛶, the output chip („🔈 Navi ›“ opens the Audioausgabe) and beside it the output's volume
+ * (owner 2026-11-29, variant B: a slim slider, Left/Right in steps of 5; [ActiveOutputs]); with nothing playing what
  * played last, „Weiter bei …“ and „Weiterhören“. Then the rows Zuletzt gehört, Deine Top-Künstler, Deine Playlists.
  * With the focus in a lower row the view scrolls, the title and tabs give way to the place, and while something plays a
  * slim strip with its cover, title and ⏯ stays at the top (OK on it scrolls back up to the hero). The backdrop is the
@@ -41,8 +44,8 @@ import ch.pburkhalter.navitv.util.TimeText
 class MusicForYouPage(host: StackHost) : StackPage(host) {
     /** What the hero shows. */
     private sealed class Hero {
-        class Now(val n: MusicNow) : Hero()
-        class Spk(val speaker: Speaker, val st: EntityState) : Hero()
+        class Now(val n: MusicNow) : Hero() { val out = ActiveOutput.Service(n) }
+        class Spk(val out: ActiveOutput.Home) : Hero() { val speaker get() = out.speaker; val st get() = out.state }
         class Last(val src: MusicSource, val last: LastPlayed) : Hero()
         object None : Hero()
     }
@@ -67,6 +70,10 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
     private val title = layer.text(textPaint(th.title, th.ink, 700), hx, px(TITLE), right - hx)
     private val meta = layer.text(textPaint(th.bodyLarge, th.muted), hx, px(META), right - hx)
     private val chip = ToolPill(context, th, Glyphs.SPEAKER, segment = false)
+    private val volume = VolumeSlider(context, th)
+    /** A volume set here, shown until the answers carry it ([ActiveOutputs.HOLD_MS]). */
+    private var heldVolume = -1
+    private var heldAt = 0L
     private val progress = HeroProgress(context, th)
     private val elapsed = layer.text(textPaint(th.caption, th.muted), hx, px(TIMES), px(200f))
     private val total = layer.text(textPaint(th.caption, th.muted, 400, android.graphics.Paint.Align.RIGHT), hx + px(PROGRESS_W), px(TIMES), px(200f))
@@ -155,6 +162,9 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
         rows[1].title.text = t("music.top_artists")
         rows[2].title.text = t("music.your_playlists")
         chip.onClick = { openOutput() }
+        layer.item(volume, hx + px(176f), px(CHIP_Y), px(VOLUME_W), px(CHIP_H))
+        volume.onStep = { up -> stepVolume(up) }
+        keys(volume) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && bar.focus() || code == KeyEvent.KEYCODE_DPAD_UP && chosenTab()?.requestFocus() == true }
         keys(chip) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && bar.focus() || code == KeyEvent.KEYCODE_DPAD_UP && chosenTab()?.requestFocus() == true }
         bar.up = { chip.visibility == VISIBLE && chip.requestFocus() || chosenTab()?.requestFocus() == true }
         bar.down = { rows.firstOrNull { it.items.isNotEmpty() }?.row?.focusCurrent() == true }
@@ -311,25 +321,14 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
 
     // ---- the hero -----------------------------------------------------------------------------------------------
 
-    /** What plays on the service, else a speaker of the home that plays, else what is paused, else what played last. */
-    private fun pick(): Hero {
-        val n = now
-        if (n != null && n.np.playing) return Hero.Now(n)
-        playingSpeaker()?.let { return it }
-        if (n != null) return Hero.Now(n)
-        last?.let { (src, l) -> return Hero.Last(src, l) }
-        return Hero.None
-    }
-
     /**
-     * The speaker Navi sent music to when it plays, else the first one that plays (one alone before a group); a group
-     * plays when any member does and shows that member's state ([SpeakerVolume]).
+     * The active output ([ActiveOutputs.pick]: what the service plays, else a speaker of the home that plays, else what
+     * the service holds paused), else what played last.
      */
-    private fun playingSpeaker(): Hero.Spk? {
-        fun playing(s: Speaker) = SpeakerVolume.state(s, speakerStates)?.takeIf { SpeakerVolume.playing(s, speakerStates) && it.media != null }
-        HomeRepo.sentTo?.let { id -> speakers.firstOrNull { it.id == id }?.let { s -> playing(s)?.let { return Hero.Spk(s, it) } } }
-        for (s in speakers.sortedBy { it.group }) playing(s)?.let { return Hero.Spk(s, it) }
-        return null
+    private fun pick(): Hero = when (val o = ActiveOutputs.pick(now, speakers, speakerStates, HomeRepo.sentTo)) {
+        is ActiveOutput.Service -> Hero.Now(o.now)
+        is ActiveOutput.Home -> Hero.Spk(o)
+        null -> last?.let { (src, l) -> Hero.Last(src, l) } ?: Hero.None
     }
 
     private fun bindHero() {
@@ -344,29 +343,29 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
                 label.text = t(if (playing) "music.now_playing" else "music.paused")
                 title.text = np.title
                 meta.text = listOfNotNull(np.artist.ifEmpty { null }, np.album).joinToString(" · ")
-                chipLabel(np.device ?: NAVI)
+                chipLabel(ActiveOutputs.name(h.out, speakers))
                 line.text = ""
                 coverUrl = np.largeImageUrl ?: np.imageUrl
                 field = np.imageUrl ?: coverUrl
-                actions(playing, player = true)
+                actions(playing)
             }
             is Hero.Spk -> {
                 val md = h.st.media!!
                 label.text = t(if (playing) "music.now_playing" else "music.paused")
                 title.text = md.title.orEmpty()
                 meta.text = listOfNotNull(md.artist, md.album).joinToString(" · ")
-                chipLabel(speakerName(h.speaker, h.st))
+                chipLabel(ActiveOutputs.name(h.out, speakers))
                 line.text = ""
                 coverUrl = md.image
                 field = md.image
-                actions(playing, player = false)
+                actions(playing)
             }
             is Hero.Last -> {
                 val l = h.last
                 label.text = if (l.playedAt > 0) t("music.last_played", TimeText.ago(l.playedAt)) else t("music.recent")
                 title.text = l.context.title
                 meta.text = l.context.subtitle
-                chipLabel(NAVI)
+                chipLabel(ActiveOutputs.NAVI)
                 line.text = if (l.positionMs > 0) t("music.continue_at", l.track.title, TimeText.duration(l.positionMs)) else t("music.continue_with", l.track.title)
                 coverUrl = l.context.largeImageUrl ?: l.context.imageUrl
                 field = l.context.imageUrl ?: coverUrl
@@ -383,6 +382,7 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
         }
         val moving = h is Hero.Now || h is Hero.Spk
         chip.visibility = if (h is Hero.None) INVISIBLE else VISIBLE
+        bindVolume()
         cover.visibility = if (h is Hero.None) INVISIBLE else VISIBLE
         progress.visibility = if (moving) VISIBLE else INVISIBLE
         elapsed.visibility = progress.visibility
@@ -401,15 +401,36 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
         return o
     }
 
-    /** ⏮ ⏯ ⏭ (⛶ for the service's own player): ⏯ is the primary, the first focus. */
-    private fun actions(playing: Boolean, player: Boolean) {
+    /** ⏮ ⏯ ⏭ ⛶ (the player follows the active output too): ⏯ is the primary, the first focus. */
+    private fun actions(playing: Boolean) {
         val list = arrayListOf(
             ActionBar.Action(Glyphs.PREVIOUS, t("music.previous")) { control(MusicControl.PREVIOUS) },
             ActionBar.Action(if (playing) Glyphs.PAUSE else Glyphs.PLAY, t(if (playing) "music.pause" else "music.play"), primary = true) { toggle() },
             ActionBar.Action(Glyphs.NEXT, t("music.next")) { control(MusicControl.NEXT) },
+            ActionBar.Action(Glyphs.EXPAND, t("music.open_player")) { showPlayer(host) },
         )
-        if (player) list += ActionBar.Action(Glyphs.EXPAND, t("music.open_player")) { showPlayer(host) }
-        setActions("now:$playing:$player", list, first = 1)
+        setActions("now:$playing", list, first = 1)
+    }
+
+    /**
+     * The active output's volume beside the chip (variant B): shown while it is known (a Connect device without volume,
+     * or nothing playing: none); a value set here stays until the answers carry it.
+     */
+    private fun bindVolume() {
+        val o = when (val h = hero) { is Hero.Now -> h.out; is Hero.Spk -> h.out; else -> null }
+        val real = o?.let { ActiveOutputs.volume(it, speakerStates) }
+        val v = if (heldVolume >= 0 && ActiveOutputs.clock() - heldAt < ActiveOutputs.HOLD_MS) heldVolume else real
+        if (v == real) heldVolume = -1
+        val on = v != null
+        if (!on && volume.isFocused) bar.focus()
+        volume.visibility = if (on) VISIBLE else INVISIBLE
+        if (v != null) volume.value = v
+        layer.move(volume, hx + chip.widthFor() + px(16f), px(CHIP_Y))
+    }
+
+    private fun stepVolume(up: Boolean) {
+        val o = when (val h = hero) { is Hero.Now -> h.out; is Hero.Spk -> h.out; else -> return }
+        ActiveOutputs.step(act, o, volume.value, up) { e -> act.toast(e) }?.let { heldVolume = it; heldAt = ActiveOutputs.clock(); volume.value = it }
     }
 
     private fun setActions(key: String, list: List<ActionBar.Action>, first: Int) {
@@ -430,15 +451,6 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
         MusicKind.PLAYLIST -> t("music.open_playlist")
         MusicKind.ARTIST -> t("music.open_artist")
         else -> t("music.open_album")
-    }
-
-    /** The speaker's name; in a group of the home's, the group's („Ganze Wohnung“), else „Wohnzimmer + 2“. */
-    private fun speakerName(s: Speaker, st: EntityState): String {
-        val with = st.media?.grouped.orEmpty()
-        if (s.group || with.size < 2) return s.name
-        speakers.firstOrNull { it.group && it.members.toSet() == with.toSet() }?.let { return it.name }
-        val leader = speakers.firstOrNull { it.id == with.first() }?.name ?: s.name
-        return t("music.speaker_and", leader, with.size - 1)
     }
 
     private fun chipLabel(device: String) {
@@ -472,11 +484,7 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
     private fun position() {
         val (pos, dur) = when (val h = hero) {
             is Hero.Now -> h.n.positionMs() to h.n.np.durationMs
-            is Hero.Spk -> {
-                val md = h.st.media!!
-                val p = if (md.playing && md.at > 0) md.positionMs + (System.currentTimeMillis() - md.at) else md.positionMs
-                (if (md.durationMs > 0) p.coerceAtMost(md.durationMs) else p) to md.durationMs
-            }
+            is Hero.Spk -> ActiveOutputs.homePosition(h.out)
             else -> return
         }
         progress.set(pos, dur)
@@ -611,8 +619,8 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
         const val STRIP_Y = 42f
         const val STRIP_H = 64f
         const val OPTIMISTIC_MS = 4000L
-        /** The device the service plays on when nothing plays: Navi itself (the music service's own player on this TV). */
-        const val NAVI = "Navi"
+        /** The volume beside the chip (vol-b-hero-ruhig: 260 wide, as tall as the chip). */
+        const val VOLUME_W = 260f
 
         fun rowTitle(k: Int): Float = ROW0 + (if (k >= 1) PITCH_SQUARE else 0f) + (if (k >= 2) PITCH_ROUND else 0f)
     }
@@ -687,5 +695,57 @@ internal class NowStrip(ctx: Context, th: Theme) : FocusItem(ctx, th, seam = tru
         if (artist.isEmpty()) return
         val tw = titleFit.paint.measureText(t)
         canvas.drawText(artistFit.of(artist, w - tw), x + tw, base, artistFit.paint)
+    }
+}
+
+/**
+ * The output's volume on Musik's page (owner 2026-11-29, variant B, vol-b-hero-ruhig/-gruppe): a slim calm capsule as
+ * tall as the output chip, always shown: 🔈, the track with its fill and knob, „35 %“. Focused: light with the rim, a
+ * larger knob, the value bold; Left/Right ask [onStep] (the page steps by 5 and sets it).
+ */
+@SuppressLint("ViewConstructor")
+internal class VolumeSlider(ctx: Context, th: Theme) : FocusItem(ctx, th) {
+    var value = 0
+        set(v) { if (v == field) return; field = v; text = t("format.percent", v); contentDescription = t("music.volume") + " " + text; invalidate() }
+    var onStep: ((up: Boolean) -> Unit)? = null
+    private var text = t("format.percent", 0)
+    private val calm = fillPaint(th.calm)
+    private val light = fillPaint(th.primary)
+    private val track = fillPaint(th.track)
+    private val ink = fillPaint(th.ink)
+    private val icon = Glyphs.paint(th.px(20f), th.ink)
+    private val path = android.graphics.Path()
+    private val normal = textPaint(th.px(20f), th.ink, 400, android.graphics.Paint.Align.RIGHT)
+    private val bold = textPaint(th.px(20f), th.ink, 600, android.graphics.Paint.Align.RIGHT)
+    /** Room for the widest value („100 %“). */
+    private val valueW = bold.measureText(t("format.percent", 100))
+
+    init { fairyX = 0.9f; fairyY = 0.1f; fairyScale = 0.34f }
+
+    override fun sized() {
+        radius = box.height() / 2
+        path.rewind()
+        val s = th.px(20f)
+        Glyphs.add(path, Glyphs.SPEAKER, box.left + th.px(16f), box.centerY() - s / 2, s)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) { onStep?.invoke(keyCode == KeyEvent.KEYCODE_DPAD_RIGHT); return true }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {
+        canvas.drawRoundRect(r, radius, radius, if (focused) light else calm)
+        canvas.drawPath(path, icon)
+        val cy = r.centerY()
+        val tx = r.left + th.px(50f)
+        val tw = r.width() - th.px(50f) - valueW - th.px(30f)
+        val h = th.px(4f)
+        canvas.drawRoundRect(tx, cy - h / 2, tx + tw, cy + h / 2, h / 2, h / 2, track)
+        val x = tx + tw * value.coerceIn(0, 100) / 100f
+        canvas.drawRoundRect(tx, cy - h / 2, x, cy + h / 2, h / 2, h / 2, ink)
+        canvas.drawCircle(x, cy, th.px(if (focused) 9f else 6f), ink)
+        val p = if (focused) bold else normal
+        canvas.drawText(text, r.right - th.px(18f), cy + p.textSize * 0.36f, p)
     }
 }

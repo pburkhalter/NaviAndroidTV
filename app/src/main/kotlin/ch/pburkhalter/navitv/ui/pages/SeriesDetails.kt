@@ -38,6 +38,8 @@ class SeriesPage(host: StackHost) : StackPage(host) {
     private var tabKeys: List<Int> = emptyList()
     private var tab = SEASONS
     private val row: RecyclingRow<MediaCard>
+    /** The Besetzung tab's portraits (e2), in place of [row] while it is chosen. */
+    private val cast: RecyclingRow<PersonCell>
 
     private var series: MediaItem? = null
     private var details: MediaDetails? = null
@@ -69,6 +71,10 @@ class SeriesPage(host: StackHost) : StackPage(host) {
             }
         }) { c, i -> bindCard(c, i, w.toInt()) }
         lower.put(row, m - pad, px(ROW_Y) - pad, contentW + 2 * pad, px(200f) + 2 * pad)
+        cast = castRow(this, lower, { details?.people.orEmpty() }, ROW_Y, setup = { c ->
+            keys(c) { code -> code == KeyEvent.KEYCODE_DPAD_UP && focusTab() }
+        }, open = { p -> openPerson(host, p, series?.title.orEmpty()) }, all = { openCast(host, details?.people.orEmpty(), series?.title.orEmpty()) })
+        cast.visibility = GONE
         bar.down = { focusTab() }
         bar.right = { next.visibility == VISIBLE && next.requestFocus() }
         bar.onOpen = { open -> moveLower(open) }
@@ -124,6 +130,7 @@ class SeriesPage(host: StackHost) : StackPage(host) {
             overview.text = d.item.overview.orEmpty()
             facts(d)
             setTabs(listOfNotNull(SEASONS.takeIf { d.seasons.isNotEmpty() }, EPISODES.takeIf { d.seasons.any { it.episodeCount > 0 } },
+                CAST.takeIf { d.people.isNotEmpty() }, EXTRAS.takeIf { d.extras.isNotEmpty() },
                 SIMILAR.takeIf { d.similar.isNotEmpty() }).ifEmpty { listOf(SEASONS) })
             actions()
             showRow()
@@ -189,7 +196,7 @@ class SeriesPage(host: StackHost) : StackPage(host) {
             ActionBar.Action(Glyphs.BOOKMARK, t(if (saved) "action.unsave" else "action.save"), on = saved) { change { id, cb -> MediaRepo.setFavorite(act, id, !saved, cb) } },
             ActionBar.Action(Glyphs.TICK, t(if (played) "action.mark_unplayed" else "action.mark_played"), on = played) { change { id, cb -> MediaRepo.setPlayed(act, id, !played, cb) } },
         ), buildList {
-            d?.trailers?.firstOrNull()?.let { tr -> add(ActionBar.Action(Glyphs.TRAILER, t("action.trailer")) { act.playMedia(tr.id, bar.first(), 0L) }) }
+            trailerAction(act, bar.first(), d?.trailers.orEmpty(), d?.trailerUrls.orEmpty())?.let { add(it) }
             if (seasons.any { it.episodeCount > 0 }) add(ActionBar.Action(Glyphs.SHUFFLE, t("action.shuffle")) { playRandom() })
         })
     }
@@ -244,7 +251,7 @@ class SeriesPage(host: StackHost) : StackPage(host) {
             p.onClick = { choose(shown[i]) }
             keys(p) { code ->
                 code == KeyEvent.KEYCODE_DPAD_UP && (bar.focusLast()) ||
-                    code == KeyEvent.KEYCODE_DPAD_DOWN && row.count > 0 && row.focusCurrent()
+                    code == KeyEvent.KEYCODE_DPAD_DOWN && shownRow().let { r -> r.count > 0 && r.focusCurrent() }
             }
         }
         tabs = g
@@ -253,9 +260,14 @@ class SeriesPage(host: StackHost) : StackPage(host) {
 
     private fun label(k: Int) = when (k) {
         EPISODES -> t("series.tab.episodes")
+        CAST -> t("series.tab.cast")
+        EXTRAS -> t("series.tab.extras")
         SIMILAR -> t("series.tab.similar")
         else -> t("series.tab.seasons")
     }
+
+    /** The row the chosen tab shows: the portraits for Besetzung, else the cards. */
+    private fun shownRow(): Recycling = if (tab == CAST) cast else row
 
     private fun chosenTab(): View? = tabs?.pills?.getOrNull(tabKeys.indexOf(tab))
 
@@ -282,9 +294,13 @@ class SeriesPage(host: StackHost) : StackPage(host) {
     }
 
     private fun showRow() {
+        val castShows = tab == CAST
+        if (cast.visibility == VISIBLE != castShows) { cast.visibility = if (castShows) VISIBLE else GONE; row.visibility = if (castShows) GONE else VISIBLE }
+        if (castShows) { cast.setCount(castCount(details?.people.orEmpty())); cast.rebind(); return }
         val n = when (tab) {
             SEASONS -> details?.seasons?.size ?: 0
             EPISODES -> episodes.size
+            EXTRAS -> details?.extras?.size ?: 0
             else -> details?.similar?.size ?: 0
         }
         row.setCount(n)
@@ -295,6 +311,7 @@ class SeriesPage(host: StackHost) : StackPage(host) {
         c.watched = false
         c.progress = -1f
         c.subtitle = ""
+        c.playMark = false
         when (tab) {
             SEASONS -> {
                 val s = details?.seasons?.getOrNull(i)
@@ -308,12 +325,17 @@ class SeriesPage(host: StackHost) : StackPage(host) {
                 c.loadPicture(s.image ?: series?.image(ImageKind.CARD, w), w, th.px(200f).toInt()) { c.image = it }
             }
             else -> {
-                val item = (if (tab == EPISODES) episodes else details?.similar.orEmpty()).getOrNull(i)
+                val item = (when (tab) { EPISODES -> episodes; EXTRAS -> details?.extras.orEmpty(); else -> details?.similar.orEmpty() }).getOrNull(i)
                 c.payload = item
+                c.playMark = tab == EXTRAS
                 item ?: return
                 val episode = tab == EPISODES
-                c.title = if (episode) item.name else item.title
-                c.subtitle = if (episode) MediaText.join(MediaText.episodeCode(item), MediaText.left(item).ifEmpty { MediaText.runtime(item.runtimeMinutes) }) else ""
+                c.title = if (episode || tab == EXTRAS) item.name else item.title
+                c.subtitle = when (tab) {
+                    EPISODES -> MediaText.join(MediaText.episodeCode(item), MediaText.left(item).ifEmpty { MediaText.runtime(item.runtimeMinutes) })
+                    EXTRAS -> MediaText.runtime(item.runtimeMinutes)
+                    else -> ""
+                }
                 c.watched = item.played
                 c.progress = if (item.progress in 0.01f..0.95f && !item.played && episode) item.progress else -1f
                 c.loadPicture(item.image(ImageKind.CARD, w), w, th.px(200f).toInt()) { c.image = it }
@@ -325,7 +347,11 @@ class SeriesPage(host: StackHost) : StackPage(host) {
     private fun clicked(c: MediaCard) {
         when (val p = c.payload) {
             is Season -> series?.let { s -> host.push(host.page(EpisodesPage::class.java) { EpisodesPage(host) }.also { it.bind(s, seasonNumber = p.number) }) }
-            is MediaItem -> if (tab == EPISODES) act.playMedia(p.id, c) else openItem(host, p)
+            is MediaItem -> when (tab) {
+                EPISODES -> act.playMedia(p.id, c)
+                EXTRAS -> act.playMedia(p.id, c, 0L)
+                else -> openItem(host, p)
+            }
         }
     }
 
@@ -333,7 +359,7 @@ class SeriesPage(host: StackHost) : StackPage(host) {
     private fun longPressed(c: MediaCard) {
         when (val p = c.payload) {
             is Season -> confirmSeason(this, c, p, series?.title.orEmpty()) { reload() }
-            is MediaItem -> showOptions(this, c, p) { reload() }
+            is MediaItem -> if (tab != EXTRAS) showOptions(this, c, p) { reload() }
         }
     }
 
@@ -344,6 +370,8 @@ class SeriesPage(host: StackHost) : StackPage(host) {
         const val SEASONS = 0
         const val EPISODES = 1
         const val SIMILAR = 2
+        const val CAST = 3
+        const val EXTRAS = 4
         /** c1: the bar's top, the Weiterschauen card (its bottom on the bar's line), the hairline, the tabs, the cards. */
         const val BAR_Y = 540f
         const val CARD_W = 480f

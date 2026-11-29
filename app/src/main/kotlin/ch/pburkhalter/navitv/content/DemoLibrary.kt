@@ -289,7 +289,7 @@ object DemoLibrary : MediaLibrary {
         else -> movies + series
     }
 
-    private fun find(id: String): Item? = movies.firstOrNull { it.id == id } ?: series.firstOrNull { it.id == id }
+    private fun find(id: String): Item? = movies.firstOrNull { it.id == id } ?: series.firstOrNull { it.id == id } ?: orionSet.takeIf { id == it.id }
         ?: episodes.values.firstNotNullOfOrNull { list -> list.firstOrNull { it.id == id } } ?: trailer.takeIf { it.id == id }
         ?: extras.firstOrNull { it.id == id }
 
@@ -401,6 +401,10 @@ object DemoLibrary : MediaLibrary {
         ORION.indexOf(item).takeIf { it >= 0 }?.let { CollectionRef(ORION_ID, t("demo.media.orion_series"), it + 1, ORION.size) }
 
     private const val ORION_ID = "c:orion"
+    /** The collection as an item (its overview, „Merken“). */
+    private val orionSet: Item by lazy {
+        Item(ORION_ID, t("demo.media.orion_series"), MediaKind.COLLECTION, MOVIE_TITLES[1].second, 2021, 0, t("demo.media.orion_overview"))
+    }
 
     /** e6: Echoes' extras. */
     private val extras: List<Item> by lazy {

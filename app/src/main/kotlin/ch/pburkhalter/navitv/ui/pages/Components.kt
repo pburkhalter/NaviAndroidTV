@@ -274,6 +274,9 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
      */
     var barRoom = false
         set(v) { if (v == field) return; field = v; invalidate() }
+    /** A dark disc with ▷ at the top left: an extra that plays (e6). */
+    var playMark = false
+        set(v) { if (v == field) return; field = v; invalidate() }
     /** A dark chip at the top left with ▷ before it („Weiterschauen“ on the series details' card, c1); "" = none. */
     var chip = ""
         set(v) { if (v == field) return; field = v; chipW = if (v.isEmpty()) 0f else chipText.measureText(v); invalidate() }
@@ -383,7 +386,15 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
         }
         if (watched) marks.check(canvas, r.right - th.px(30), r.top + th.px(30), th.px(15))
         if (chip.isNotEmpty()) drawChip(canvas, r)
+        if (playMark) {
+            val cx = r.left + th.px(34f)
+            val cy = r.top + th.px(34f)
+            canvas.drawCircle(cx, cy, th.px(18f), chipFill)
+            if (markPath.isEmpty) { val sz = th.px(15f); Glyphs.add(markPath, Glyphs.PLAY, cx - sz / 2 + th.px(1f), cy - sz / 2, sz) }
+            canvas.drawPath(markPath, chipIcon)
+        }
     }
+    private val markPath = Path()
 
     /** c1's chip: dark glass (the player's panel colour), ▷ and the label, 16 px in from the top left. */
     private fun drawChip(canvas: Canvas, r: RectF) {

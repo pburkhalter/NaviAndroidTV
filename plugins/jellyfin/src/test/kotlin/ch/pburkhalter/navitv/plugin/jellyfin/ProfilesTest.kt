@@ -74,3 +74,25 @@ class ProfilesTest {
         assertNull(list[1].image)
     }
 }
+
+/** H2: Seerr's Quick Connect code approved with the active account, the TMDB number read. */
+class ApproveLoginTest {
+    @Test fun aCodeIsApprovedWithTheActiveLogin() {
+        val server = FakeServer().onBody("POST", "/QuickConnect/Authorize", "true")
+        val p = plugin(server)
+        assertTrue(p.approveLogin("123456"))
+        val r = server.only("POST", "/QuickConnect/Authorize")
+        assertEquals("123456", r.params["code"])
+        assertEquals(USER, r.params["userId"])
+        assertTrue(r.headers["Authorization"]!!.endsWith("Token=\"$TOKEN\""))
+        // Not a code: nothing is asked.
+        assertFalse(p.approveLogin("12 34&x=1"))
+        assertFalse(plugin(FakeServer().onBody("POST", "/QuickConnect/Authorize", "false")).approveLogin("123456"))
+    }
+
+    @Test fun theTmdbNumberComesFromTheProviderIds() {
+        val o = JSONObject().put("Id", "a".repeat(32)).put("Name", "X").put("Type", "Movie")
+            .put("ProviderIds", JSONObject().put("Tmdb", "603").put("Imdb", "tt0133093"))
+        assertEquals(603, JfParse.items(org.json.JSONObject().put("Items", org.json.JSONArray().put(o)).toString(), BASE).single().tmdbId)
+    }
+}

@@ -1,0 +1,266 @@
+package ch.pburkhalter.navitv.plugin.seerr
+
+import android.content.Context
+import ch.pburkhalter.navitv.core.Availability
+import ch.pburkhalter.navitv.core.DiscoverList
+import ch.pburkhalter.navitv.core.I18n
+import ch.pburkhalter.navitv.core.IssueKind
+import ch.pburkhalter.navitv.core.MediaKind
+import ch.pburkhalter.navitv.core.PluginHost
+import ch.pburkhalter.navitv.core.RequestState
+import ch.pburkhalter.navitv.core.net.AuthExpired
+import ch.pburkhalter.navitv.core.net.Http
+import ch.pburkhalter.navitv.core.t
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.util.Collections
+
+private const val BASE = "http://seerr.test:5055"
+private const val ACCOUNT = "11111111111111111111111111111111"
+private const val OTHER = "22222222222222222222222222222222"
+
+class FakeHost : PluginHost {
+    val config = JSONObject().put("url", BASE)
+    val secrets = HashMap<String, String>()
+    var account = ACCOUNT
+    val approved = ArrayList<String>()
+    var approve = true
+    override val context: Context get() = throw UnsupportedOperationException("no Android context in JVM tests")
+    override fun settings(pluginId: String) = config
+    override fun save() {}
+    override fun secret(name: String) = secrets[name].orEmpty()
+    override fun setSecret(name: String, value: String?) { if (value == null) secrets.remove(name) else secrets[name] = value }
+    override val shellReady = false
+    override fun shell(command: String, authWaitMs: Int) = ""
+    override val baseUrl = "https://navi.test"
+    override fun phoneSetupUrl(pluginId: String) = ""
+    override fun launchInBackground(pkg: String, returnAfterMs: Long) {}
+    override fun returnToNavi() {}
+    override val libraryAccount get() = account
+    override fun approveLibraryLogin(code: String): Boolean { approved += "$account:$code"; return approve }
+}
+
+class Req(val method: String, val url: String, val headers: Map<String, String>, val body: String?) {
+    val path: String get() = url.removePrefix("$BASE/api/v1").substringBefore('?')
+    val query: String get() = url.substringAfter('?', "")
+    val json: JSONObject get() = JSONObject(body ?: "{}")
+}
+
+/** Seerr as its v3.5.2 source answers: Quick Connect, sessions by cookie, a 403 without one. */
+class FakeSeerr {
+    val requests: MutableList<Req> = Collections.synchronizedList(ArrayList())
+    /** Valid session cookies → Seerr user id. */
+    val sessions = HashMap<String, Int>()
+    var quickConnect = true
+    var nextSession = 1
+    val routes = HashMap<String, Pair<Int, String>>()
+
+    fun on(method: String, path: String, body: Any, code: Int = 200) = apply { routes["$method $path"] = code to body.toString() }
+
+    fun handle(method: String, url: String, headers: Map<String, String>, body: ByteArray?): Http.Response {
+        val r = Req(method, url, headers, body?.let { String(it) })
+        requests += r
+        val cookie = headers["Cookie"]?.let { Regex("connect\\.sid=([^;]+)").find(it)?.groupValues?.get(1) }
+        when (r.path) {
+            "/settings/public" -> return Http.Response(200, JSONObject().put("movie4kEnabled", false).put("series4kEnabled", true)
+                .put("partialRequestsEnabled", true).put("cacheImages", true).toString().toByteArray())
+            "/auth/jellyfin/quickconnect/initiate" -> return if (!quickConnect) Http.Response(404, ByteArray(0))
+                else Http.Response(200, """{"code":"123456","secret":"${"s".repeat(32)}"}""".toByteArray())
+            "/auth/jellyfin/quickconnect/authenticate" -> {
+                val sid = "s%3Asession${nextSession++}.sig"
+                sessions[sid] = 7
+                return Http.Response(200, """{"id":7,"jellyfinUserId":"$ACCOUNT"}""".toByteArray(),
+                    mapOf("set-cookie" to "connect.sid=$sid; Path=/; Expires=Wed, 29 Dec 2026 10:00:00 GMT; HttpOnly; SameSite=Lax"))
+            }
+            "/auth/jellyfin" -> {
+                if (r.json.optString("password") != "geheim") return Http.Response(401, ByteArray(0))
+                val sid = "s%3Apw${nextSession++}.sig"
+                sessions[sid] = 9
+                return Http.Response(200, """{"id":9,"jellyfinUserId":"$OTHER"}""".toByteArray(), mapOf("set-cookie" to "connect.sid=$sid; Path=/"))
+            }
+        }
+        val user = sessions[cookie] ?: return Http.Response(403, """{"status":403,"error":"You do not have permission to access this endpoint"}""".toByteArray())
+        if (r.path == "/auth/me") return Http.Response(200, """{"id":$user}""".toByteArray())
+        val (code, text) = routes["$method ${r.path}"] ?: (404 to "{}")
+        return Http.Response(code, text.toByteArray())
+    }
+}
+
+class SeerrPluginTest {
+    private lateinit var host: FakeHost
+    private lateinit var seerr: FakeSeerr
+    private lateinit var p: SeerrPlugin
+
+    @Before fun setUp() {
+        english()
+        host = FakeHost()
+        seerr = FakeSeerr()
+        p = SeerrPlugin().apply {
+            init(host)
+            transport = seerr::handle
+            clock = { 1_790_000_000_000L }
+        }
+    }
+
+    private fun movie(id: Int, title: String, status: Int? = null) = JSONObject().put("id", id).put("mediaType", "movie").put("title", title)
+        .put("releaseDate", "2024-03-01").put("posterPath", "/p$id.jpg").apply { if (status != null) put("mediaInfo", JSONObject().put("id", id * 10).put("status", status)) }
+
+    @Test fun theFirstCallSignsInByQuickConnectAndKeepsTheSessionPerAccount() {
+        seerr.on("GET", "/search", JSONObject().put("results", JSONArray().put(movie(603, "Matrix", 5)).put(JSONObject().put("id", 1).put("mediaType", "person").put("name", "X"))))
+        assertFalse(p.status().ready)
+        val hits = p.search("die matrix")
+        assertEquals(listOf("Matrix"), hits.map { it.title })
+        assertEquals(Availability.AVAILABLE, hits[0].status)
+        // Seerr's own image cache, at a poster's size.
+        assertEquals("$BASE/imageproxy/tmdb/t/p/w342/p603.jpg", hits[0].poster)
+        assertEquals(listOf("$ACCOUNT:123456"), host.approved)
+        assertTrue(seerr.requests.first { it.path == "/search" }.query.startsWith("query=die%20matrix&"))
+        assertTrue(host.secrets["seerr.sessions"]!!.contains(ACCOUNT))
+        assertTrue(p.status().ready)
+        // Another profile signs in by itself, with its own session.
+        host.account = OTHER
+        assertTrue(p.status().ready)
+        p.search("x")
+        assertEquals(2, host.approved.size)
+        val all = JSONObject(host.secrets["seerr.sessions"]!!)
+        assertTrue(all.getJSONObject(ACCOUNT).getString("c") != all.getJSONObject(OTHER).getString("c"))
+    }
+
+    @Test fun anExpiredSessionIsRenewedOnce() {
+        seerr.on("GET", "/discover/trending", JSONObject().put("results", JSONArray().put(movie(1, "A"))))
+        p.discover(DiscoverList.TRENDING)
+        seerr.sessions.clear()
+        assertEquals(1, p.discover(DiscoverList.TRENDING).size)
+        assertEquals(2, host.approved.size)
+    }
+
+    @Test fun aRefusedQuickConnectIsNotReady() {
+        host.approve = false
+        try { p.search("x"); throw AssertionError("signed in") } catch (e: AuthExpired) {}
+        assertFalse(p.status().ready)
+        // An old Seerr (no Quick Connect): the phone page's login with user and password.
+        host.approve = true
+        seerr.quickConnect = false
+        try { p.search("x"); throw AssertionError("signed in") } catch (e: AuthExpired) {}
+        assertEquals(t("seerr.phone.user_first"), p.phoneInput(SeerrPlugin.LOGIN_PASSWORD, "geheim"))
+        p.phoneInput(SeerrPlugin.LOGIN_USER, "ben")
+        assertEquals(t("seerr.phone.refused"), p.phoneInput(SeerrPlugin.LOGIN_PASSWORD, "falsch"))
+        assertNull(p.phoneInput(SeerrPlugin.LOGIN_PASSWORD, "geheim"))
+        // The session is the Jellyfin user's who signed in; the password is nowhere.
+        assertTrue(JSONObject(host.secrets["seerr.sessions"]!!).has(OTHER))
+        assertFalse(host.secrets.values.any { it.contains("geheim") } || host.config.toString().contains("geheim"))
+        host.account = OTHER
+        assertTrue(p.status().ready)
+    }
+
+    @Test fun aSeriesIsRequestedWithItsSeasons() {
+        seerr.on("POST", "/request", "{}", 201)
+        assertNull(p.request(MediaKind.SERIES, 1399, listOf(3, 2, 3), true))
+        val body = seerr.requests.last { it.path == "/request" }.json
+        assertEquals("tv", body.getString("mediaType"))
+        assertEquals(1399, body.getInt("mediaId"))
+        assertEquals("[2,3]", body.getJSONArray("seasons").toString())
+        assertTrue(body.getBoolean("is4k"))
+        assertNull(p.request(MediaKind.SERIES, 1399, null, false))
+        assertEquals("all", seerr.requests.last { it.path == "/request" }.json.getString("seasons"))
+        assertNull(p.request(MediaKind.MOVIE, 603, null, false))
+        assertFalse(seerr.requests.last { it.path == "/request" }.json.has("seasons"))
+        seerr.on("POST", "/request", """{"message":"exists"}""", 409)
+        assertEquals(t("seerr.error.exists"), p.request(MediaKind.MOVIE, 603, null, false))
+        seerr.on("POST", "/request", """{"message":"No seasons available to request"}""", 202)
+        assertEquals(t("seerr.error.nothing_left"), p.request(MediaKind.SERIES, 1399, null, false))
+    }
+
+    @Test fun detailsNameTheSeasonsAndWhat4kAllows() {
+        seerr.on("GET", "/tv/1399", JSONObject().put("id", 1399).put("name", "Drachen").put("firstAirDate", "2011-04-17")
+            .put("seasons", JSONArray().put(season(0, 3)).put(season(1, 10)).put(season(2, 10)).put(season(3, 8)))
+            .put("mediaInfo", JSONObject().put("id", 44).put("status", 4)
+                .put("seasons", JSONArray().put(JSONObject().put("seasonNumber", 1).put("status", 5)).put(JSONObject().put("seasonNumber", 2).put("status", 3)))))
+        val d = p.details(MediaKind.SERIES, 1399)!!
+        assertEquals(Availability.PARTIAL, d.title.status)
+        assertEquals(listOf(1, 2, 3), d.seasons.map { it.number })
+        assertEquals(listOf(Availability.AVAILABLE, Availability.PROCESSING, Availability.UNKNOWN), d.seasons.map { it.status })
+        assertTrue(d.can4k)
+        assertEquals(44, d.mediaId)
+        assertEquals(2011, d.title.year)
+        // Not at Seerr.
+        assertNull(p.details(MediaKind.MOVIE, 5))
+    }
+
+    @Test fun myRequestsReadTheProgressAndNameTheirTitles() {
+        val media = JSONObject().put("id", 12).put("mediaType", "movie").put("tmdbId", 603).put("status", 3)
+            .put("downloadStatus", JSONArray().put(JSONObject().put("size", 1000).put("sizeLeft", 250).put("estimatedCompletionTime", "2026-09-21T14:33:20.000Z"))
+                .put(JSONObject().put("size", "?")))
+        val tv = JSONObject().put("id", 13).put("mediaType", "tv").put("tmdbId", 1399).put("status", 5).put("mediaAddedAt", "2026-09-01T10:00:00.000Z")
+        seerr.on("GET", "/request", JSONObject().put("results", JSONArray()
+            .put(JSONObject().put("id", 1).put("status", 2).put("is4k", false).put("createdAt", "2026-09-20T10:00:00.000Z").put("media", media))
+            .put(JSONObject().put("id", 2).put("status", 5).put("media", tv).put("seasons", JSONArray().put(JSONObject().put("seasonNumber", 2)).put(JSONObject().put("seasonNumber", 1))))
+            .put(JSONObject().put("id", 3).put("status", 2))))
+        seerr.on("GET", "/movie/603", movie(603, "Matrix"))
+        seerr.on("GET", "/tv/1399", JSONObject().put("id", 1399).put("name", "Drachen"))
+        val mine = p.myRequests()
+        assertEquals(listOf("Matrix", "Drachen"), mine.map { it.title.title })
+        assertEquals(0.75f, mine[0].progress, 0.001f)
+        assertEquals(RequestState.APPROVED, mine[0].state)
+        assertEquals(Availability.PROCESSING, mine[0].title.status)
+        // 1 790 000 000 000 → 1 790 001 200 000: 20 minutes.
+        assertEquals(20, mine[0].minutesLeft)
+        assertEquals(listOf(1, 2), mine[1].seasons)
+        assertTrue(mine[1].availableAt > 0)
+        assertEquals(-1f, mine[1].progress)
+        // The person's own: Seerr's user number from the login.
+        assertTrue(seerr.requests.last { it.path == "/request" }.query.contains("requestedBy=7"))
+    }
+
+    @Test fun anIssueNeedsSeerrsOwnNumberOfTheTitle() {
+        seerr.on("GET", "/movie/603", movie(603, "Matrix", 5))
+        seerr.on("POST", "/issue", "{}", 201)
+        assertNull(p.reportIssue(MediaKind.MOVIE, 603, IssueKind.SUBTITLES, 0, 0, ""))
+        val body = seerr.requests.last { it.path == "/issue" }.json
+        assertEquals(6030, body.getInt("mediaId"))
+        assertEquals(3, body.getInt("issueType"))
+        assertEquals(t("seerr.issue.no_note"), body.getString("message"))
+        assertFalse(body.has("problemSeason"))
+        seerr.on("GET", "/movie/604", movie(604, "Neu"))
+        assertEquals(t("seerr.error.unknown_title"), p.reportIssue(MediaKind.MOVIE, 604, IssueKind.VIDEO, 0, 0, "x"))
+    }
+
+    @Test fun aCsrfProtectedServerGetsItsToken() {
+        val inner = seerr::handle
+        p.transport = { m, u, h, b ->
+            if (m == "POST" && h["X-XSRF-TOKEN"] != "tok" ) Http.Response(403, """{"error":"invalid csrf token"}""".toByteArray())
+            else inner(m, u, h, b).let { r ->
+                if (u.endsWith("/settings/public")) Http.Response(r.code, r.body, mapOf("set-cookie" to "_csrf=sec; Path=/; HttpOnly, XSRF-TOKEN=tok; Path=/"))
+                else r
+            }
+        }
+        seerr.on("GET", "/search", JSONObject().put("results", JSONArray()))
+        p.search("x")
+        val init = seerr.requests.first { it.path == "/auth/jellyfin/quickconnect/initiate" }
+        assertTrue(init.headers["Cookie"]!!.contains("_csrf=sec"))
+    }
+
+    @Test fun downloadsWithoutSizesReadAsUnknown() {
+        assertEquals(-1f to -1, SeerrParse.download(JSONObject().put("downloadStatus", JSONArray().put(JSONObject().put("sizeLeft", 5))), false, 0))
+        assertEquals(-1f to -1, SeerrParse.download(null, false, 0))
+        assertEquals("s%3Aabc.def", SeerrParse.sessionCookie("x=1; Path=/, connect.sid=s%3Aabc.def; Path=/; Expires=Wed, 29 Dec 2026 10:00:00 GMT"))
+        // A picture path that leaves TMDB's tree is refused.
+        assertNull(SeerrParse.Images(BASE, false).poster("//evil.test/x.jpg"))
+        assertEquals("https://image.tmdb.org/t/p/w342/a.jpg", SeerrParse.Images(BASE, false).poster("/a.jpg"))
+    }
+
+    private fun season(n: Int, episodes: Int) = JSONObject().put("seasonNumber", n).put("episodeCount", episodes).put("airDate", "2012-04-01")
+
+    private fun english() {
+        val o = JSONObject(java.io.File("src/main/assets/i18n/seerr/en.json").readText())
+        val map = HashMap<String, String>()
+        for (k in o.keys()) map[k] = o.getString(k)
+        for (field in listOf("texts", "fallback")) I18n::class.java.getDeclaredField(field).apply { isAccessible = true }.set(null, map)
+    }
+}

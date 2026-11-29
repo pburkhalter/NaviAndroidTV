@@ -202,13 +202,16 @@ internal class JfApi(private val userId: String) {
 
     fun segments(id: String) = "/MediaSegments/$id"
 
+    /** Approves a Quick Connect [code] for this user (H2: Seerr's login). */
+    fun authorizeQuickConnect(code: String) = Q("/QuickConnect/Authorize").p("code", code).p("userId", userId).toString()
+
     companion object {
         const val IMAGE_TYPES = "Primary,Backdrop,Thumb,Logo"
         /** ISO 639-2/B → /T where they differ. */
         private val LANGUAGE_TWINS = mapOf("ger" to "deu", "fre" to "fra", "dut" to "nld", "chi" to "zho", "cze" to "ces",
             "gre" to "ell", "per" to "fas", "rum" to "ron", "slo" to "slk", "ice" to "isl")
         /** A details page: the text, the genres and whether there are trailers (rating, age, status, dates come anyway). */
-        const val DETAIL_FIELDS = "Overview,Genres,LocalTrailerCount,People,RemoteTrailers,SpecialFeatureCount"
+        const val DETAIL_FIELDS = "Overview,Genres,LocalTrailerCount,People,RemoteTrailers,SpecialFeatureCount,ProviderIds"
         const val GENRE_SAMPLE = 200
         /** A person's titles at most (their page's row). */
         const val PERSON_TITLES = 60

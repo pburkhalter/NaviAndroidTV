@@ -135,7 +135,7 @@ class JfApiTest {
         val i = req(api.item("a01"))
         assertEquals("/Items", i.path)
         assertEquals("a01", i.params["ids"])
-        assertEquals("Overview,Genres,LocalTrailerCount,People,RemoteTrailers,SpecialFeatureCount", i.params["fields"])
+        assertEquals("Overview,Genres,LocalTrailerCount,People,RemoteTrailers,SpecialFeatureCount,ProviderIds", i.params["fields"])
         assertNull(req(api.item("a01", fields = null)).params["fields"])
         assertEquals("/Items/a01/Similar", req(api.similar("a01")).path)
         val se = req(api.seasons("b01"))

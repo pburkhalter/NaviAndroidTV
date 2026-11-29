@@ -535,6 +535,15 @@ class JellyfinPlugin : MediaLibrary {
         return null
     }
 
+    /** Seerr's Quick Connect (H2): the code approved with the active account's login; true when Jellyfin agreed. */
+    override fun approveLogin(code: String): Boolean {
+        if (!status().ready || !Regex("^[A-Za-z0-9]{4,16}$").matches(code)) return false
+        val r = try { transport("POST", base + api.authorizeQuickConnect(code), auth(), ByteArray(0), 8000) }
+            catch (e: Exception) { Log.w(TAG, "approve login: ${e.message}"); return false }
+        // Jellyfin answers true (10.9+: a boolean body) or 204; "false" when the code is unknown or expired.
+        return r.ok && r.text().trim() != "false"
+    }
+
     override fun switchAccount(id: String): Boolean {
         adopt()
         val tok = tokens().optString(id).ifEmpty { return false }

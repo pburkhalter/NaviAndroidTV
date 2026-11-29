@@ -158,6 +158,12 @@ interface PluginHost {
      * False when no plugin could do it.
      */
     fun showBox(): Boolean = false
+
+    /** The media library's active account (profiles, I1), "" when none: a plugin keeps a login per account (H2). */
+    val libraryAccount: String get() = ""
+
+    /** Blocking. Approves another app's login [code] with the media library's active account ([MediaLibrary.approveLogin]). */
+    fun approveLibraryLogin(code: String): Boolean = false
 }
 
 /** A plugin that receives a browser redirect (OAuth) at `<baseUrl>/callback/<id>`; returns a short message. */
@@ -245,6 +251,12 @@ interface MediaLibrary : Plugin {
 
     /** Forgets [id]'s login on this box (the active one: another becomes active, else none). */
     fun signOutAccount(id: String) {}
+
+    /**
+     * Approves another app's login code with the active account (H2: Seerr's Jellyfin Quick Connect, so the request
+     * service signs the profile in without a click). Blocking; false when the library cannot or refused.
+     */
+    fun approveLogin(code: String): Boolean = false
 
     /**
      * The title of [kind] finished last („Weil du … geschaut hast“): a movie watched to its end; for series the series
@@ -344,6 +356,8 @@ interface MediaItem {
     val trailerCount: Int get() = 0
     /** How often the person watched it to the end; 0 = never or unknown. */
     val playCount: Int get() = 0
+    /** The title's TMDB number (H2: the request service's numbering), 0 = unknown (asked with the details). */
+    val tmdbId: Int get() = 0
 }
 
 /** A smart home (Home Assistant, …): status tiles and actions. */

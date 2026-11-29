@@ -73,6 +73,8 @@ internal class JfItem(
     override val premiereAt: Long = 0L,
     override val trailerCount: Int = 0,
     override val playCount: Int = 0,
+    /** `ProviderIds.Tmdb` (asked with the details: H2's requests). */
+    override val tmdbId: Int = 0,
     /** Only when asked for (`fields=People`): who is in it (a person's page reads their role). */
     val people: List<Person> = emptyList(),
 ) : MediaItem {
@@ -192,6 +194,7 @@ internal class JfItem(
                 premiereAt = isoMillis(o.str("PremiereDate")) ?: 0L,
                 trailerCount = o.optInt("LocalTrailerCount", 0),
                 playCount = ud?.optInt("PlayCount", 0) ?: 0,
+                tmdbId = o.optJSONObject("ProviderIds")?.let { p -> p.optString("Tmdb").ifEmpty { p.optString("tmdb") } }?.toIntOrNull() ?: 0,
                 people = JfParse.people(o, base),
             )
         }

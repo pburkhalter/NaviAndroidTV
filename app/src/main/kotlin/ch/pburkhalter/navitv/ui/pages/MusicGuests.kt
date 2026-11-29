@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.view.View
 import ch.pburkhalter.navitv.api.WebSetup
 import ch.pburkhalter.navitv.content.HomeRepo
+import ch.pburkhalter.navitv.content.SpeakerVolume
 import ch.pburkhalter.navitv.core.Bg
 import ch.pburkhalter.navitv.core.EntityState
 import ch.pburkhalter.navitv.core.MusicControl
@@ -26,7 +27,7 @@ import ch.pburkhalter.navitv.ui.QrView
  * login on the TV. The Wi-Fi as a QR code (its name and password set on the phone page; the password shows only inside
  * the code and as dots), three steps naming the real speakers (the home's) and the box (its Android name, under which
  * its Spotify app registers), and „Läuft gerade bei Gästen“: a speaker that plays, with ⏯ and its volume (pushed
- * states). Without Wi-Fi data the steps and „WLAN auf dem Handy einrichten ›“.
+ * states; a group's quietest member, every member set: [SpeakerVolume]). Without Wi-Fi data the steps and „WLAN auf dem Handy einrichten ›“.
  */
 @SuppressLint("ViewConstructor")
 class GuestSheet(page: StackPage, from: View?) : Sheet(page, from) {
@@ -120,8 +121,8 @@ class GuestSheet(page: StackPage, from: View?) : Sheet(page, from) {
         item(toggle, row.right - px(60f) - 2 * d - px(90f) - px(170f), by, px(170f), th.buttonHeight)
         item(close, row.right - close.widthFor(), by, close.widthFor(), th.buttonHeight)
         toggle.onClick = { playing?.let { s -> HomeRepo.speakerControl(act, s.id, MusicControl.TOGGLE) { e -> act.toast(e) } } }
-        minus.onClick = { volume(-STEP) }
-        plus.onClick = { volume(STEP) }
+        minus.onClick = { volume(up = false) }
+        plus.onClick = { volume(up = true) }
         close.onClick = { page.closeSheet() }
         bindSpeakers()
         HomeRepo.speakers(act) { list ->
@@ -173,18 +174,17 @@ class GuestSheet(page: StackPage, from: View?) : Sheet(page, from) {
         val p = md.playing
         toggle.label = t(if (p) "music.pause" else "music.play")
         toggle.glyph = if (p) Glyphs.PAUSE else Glyphs.PLAY
-        volumeText.text = st.level?.let { t("format.percent", it) } ?: ""
+        // A speaker that plays with others: the group's volume (its quietest member's).
+        volumeText.text = s?.let { SpeakerVolume.of(SpeakerVolume.members(it, states, together = true), states) }?.let { t("format.percent", it) } ?: ""
         if (thumb.payload != md.image) { thumb.payload = md.image; thumb.loadPicture(md.image, px(60f).toInt(), px(60f).toInt()) { thumb.image = it } }
         if (findFocus() == null && hasWindowFocus()) first()?.requestFocus()
     }
 
-    private fun volume(delta: Int) {
+    /** One step [up] or down, on the multiples of 5; a group's every member to the new value ([SpeakerVolume]). */
+    private fun volume(up: Boolean) {
         val s = playing ?: return
-        val cur = states[s.id]?.level ?: return
-        val to = (cur + delta).coerceIn(0, 100)
-        if (to == cur) return
-        HomeRepo.setLevel(act, s.id, to) { e -> act.toast(e) }
-        volumeText.text = t("format.percent", to)
+        HomeRepo.stepVolume(act, SpeakerVolume.members(s, states, together = true), up) { e -> act.toast(e) }
+            ?.let { volumeText.text = t("format.percent", it) }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -207,7 +207,6 @@ class GuestSheet(page: StackPage, from: View?) : Sheet(page, from) {
         const val STEPS_X = 384f
         /** Without the code: the line with „WLAN auf dem Handy einrichten ›“ under the steps. */
         const val LOW = 60f
-        const val STEP = 5
         val NUMBERS = arrayOf("1", "2", "3")
     }
 }

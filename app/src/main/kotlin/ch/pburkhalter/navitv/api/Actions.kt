@@ -11,6 +11,7 @@ import ch.pburkhalter.navitv.BuildConfig
 import ch.pburkhalter.navitv.MainActivity
 import ch.pburkhalter.navitv.content.GamesRepo
 import ch.pburkhalter.navitv.content.HomeRepo
+import ch.pburkhalter.navitv.content.SpeakerVolume
 import ch.pburkhalter.navitv.content.LiveTvRepo
 import ch.pburkhalter.navitv.content.MediaRepo
 import ch.pburkhalter.navitv.content.Profiles
@@ -621,13 +622,15 @@ class Actions(private val app: Context) {
         val states = HomeRepo.statesBlocking(app, list.map { it.id })
         return JSONObject().put("speakers", JSONArray().apply {
             for (s in list) {
-                val st = states[s.id]
+                // A group: playing when any member plays (that member's track), its volume the quietest member's.
+                val st = SpeakerVolume.state(s, states)
                 val md = st?.media
                 put(JSONObject().put("id", s.id).put("name", s.name).put("group", s.group)
                     .apply { if (s.group) put("members", JSONArray(s.members)) }
-                    .put("available", st?.available ?: false).put("playing", md?.playing ?: false)
+                    .put("available", st?.available ?: false).put("playing", SpeakerVolume.playing(s, states))
                     .put("title", md?.title ?: JSONObject.NULL).put("artist", md?.artist ?: JSONObject.NULL).put("album", md?.album ?: JSONObject.NULL)
-                    .put("volume", st?.level ?: JSONObject.NULL).put("grouped", JSONArray(md?.grouped.orEmpty())))
+                    .put("volume", SpeakerVolume.of(SpeakerVolume.members(s, states), states) ?: JSONObject.NULL)
+                    .put("grouped", JSONArray(if (s.group) emptyList() else md?.grouped.orEmpty())))
             }
         })
     }
@@ -650,7 +653,8 @@ class Actions(private val app: Context) {
                 if (now?.playing == true) m.control(MusicControl.PAUSE)
                 return "Playing on ${sp.name}"
             }
-            "volume" -> home.setLevel(sp.id, a.volume!!)
+            // A group: every member to the value (it stays aligned).
+            "volume" -> for (id in SpeakerVolume.members(sp, emptyMap())) home.setLevel(id, a.volume!!)
             "group" -> {
                 val unknown = a.members.filter { id -> speakers.none { it.id == id && !it.group } }
                 if (unknown.isNotEmpty()) throw ApiError(404, "unknown speakers: ${unknown.joinToString()}")

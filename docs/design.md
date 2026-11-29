@@ -518,10 +518,14 @@ a service with playlists but no albums shows its playlists as the library's row.
   Spotify“ (the service's Connect devices: „spielt“ / „bereit“ and ✓ on the active one; OK moves the playback there and
   stops a speaker Navi had sent music to), „Lautsprecher im Haus · über Home Assistant“ (every speaker of the home,
   always: state chip „spielt „Fokus““ / „bereit“ / „nicht erreichbar“, the volume „🔈 35 %“, focused „‹ 35 % ›“ with
-  Left/Right in steps of 5; OK sends what plays now — its album or playlist — there through the home and pauses Navi's
-  own playback; nothing playing: what played last), the home's group as one row („Ganze Wohnung“), „Lautsprecher
-  gruppieren ›“ (`MusicGroupPage`: the leader — where Navi sent music, else the group's leader that plays — with „spielt
-  vor“, the others with ✓ while they play with it; OK joins or lets one go). A speaker the service lists too (the same
+  Left/Right; OK sends what plays now — its album or playlist — there through the home and pauses Navi's own playback;
+  nothing playing: what played last), the home's group as one row („Ganze Wohnung“: it plays when any member plays,
+  showing that member's track), „Lautsprecher gruppieren ›“ (`MusicGroupPage`: the leader — where Navi sent music, else
+  the group's leader that plays — with „spielt vor“ and the group's volume, the others with ✓ while they play with it;
+  OK joins or lets one go). **Volume** (owner 2026-11-29, on the box; `content/SpeakerVolume`, JVM-tested): a step goes to
+  the next multiple of 5 (from 7: up 10, down 5; from 10: 15 and 5); a group — the home's group row, the leader row of
+  „Lautsprecher gruppieren“, the Gäste sheet while a group plays — shows its quietest member's volume and a step sets
+  every member to the new value, so the group stays aligned. A speaker the service lists too (the same
   name) shows once, as the home's. The lists show when both answered, so no row moves under the focus. The HomePod is
   not shown (owner 2026-11-29: a home hub, never used for music) and the Echo Dots are no speakers here (voice
   satellites without Spotify); a group with an Echo cannot exist (no Spotify, no Sonos sync).
@@ -530,7 +534,8 @@ a service with playlists but no albums shows its playlists as the library's row.
   config `guests.ssid`, the password the secret `guests.wifi`, shown only inside the code and as „••••••••“), the three
   steps — „Mit dem WLAN verbinden“, „Spotify öffnen“, „Lautsprecher wählen“ naming the home's speakers and the box's
   Android name (its Spotify app registers under it; „TV-Box“ until it is read) — and „Läuft gerade bei Gästen“: the
-  first speaker that plays with ⏯ „Pause“ and − 40 % + (pushed states). Without the Wi-Fi's data the steps take the width
+  first speaker that plays with ⏯ „Pause“ and − 40 % + (pushed states; playing with others: the group's volume, see
+  Volume above). Without the Wi-Fi's data the steps take the width
   and a line „Das Gäste-WLAN fehlt noch.“ with „WLAN auf dem Handy einrichten ›“ (the phone page's Gäste-WLAN) follows.
 - **The library:** tabs for what some service offers (Für dich · Alben · Interpreten · Playlists · Radio), a service switch
   „Alle · Spotify · …“ when several are ready, the hero (cover or the artist round, ▷; while something plays:

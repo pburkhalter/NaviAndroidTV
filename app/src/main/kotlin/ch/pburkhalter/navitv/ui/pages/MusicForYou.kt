@@ -14,6 +14,7 @@ import ch.pburkhalter.navitv.content.MusicEntry
 import ch.pburkhalter.navitv.content.MusicNow
 import ch.pburkhalter.navitv.content.MusicRepo
 import ch.pburkhalter.navitv.content.MusicSource
+import ch.pburkhalter.navitv.content.SpeakerVolume
 import ch.pburkhalter.navitv.core.EntityState
 import ch.pburkhalter.navitv.core.LastPlayed
 import ch.pburkhalter.navitv.core.MusicControl
@@ -320,12 +321,15 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
         return Hero.None
     }
 
-    /** The speaker Navi sent music to when it plays, else the first one that plays (one alone before a group). */
+    /**
+     * The speaker Navi sent music to when it plays, else the first one that plays (one alone before a group); a group
+     * plays when any member does and shows that member's state ([SpeakerVolume]).
+     */
     private fun playingSpeaker(): Hero.Spk? {
-        fun playing(s: Speaker) = speakerStates[s.id]?.takeIf { it.media?.playing == true }
+        fun playing(s: Speaker) = SpeakerVolume.state(s, speakerStates)?.takeIf { SpeakerVolume.playing(s, speakerStates) && it.media != null }
         HomeRepo.sentTo?.let { id -> speakers.firstOrNull { it.id == id }?.let { s -> playing(s)?.let { return Hero.Spk(s, it) } } }
-        val s = speakers.sortedBy { it.group }.firstOrNull { playing(it) != null } ?: return null
-        return Hero.Spk(s, speakerStates.getValue(s.id))
+        for (s in speakers.sortedBy { it.group }) playing(s)?.let { return Hero.Spk(s, it) }
+        return null
     }
 
     private fun bindHero() {

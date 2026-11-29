@@ -13,6 +13,7 @@ import ch.pburkhalter.navitv.content.HomeRepo
 import ch.pburkhalter.navitv.content.MusicNow
 import ch.pburkhalter.navitv.content.MusicRepo
 import ch.pburkhalter.navitv.content.MusicSource
+import ch.pburkhalter.navitv.content.SpeakerVolume
 import ch.pburkhalter.navitv.core.EntityState
 import ch.pburkhalter.navitv.core.MusicControl
 import ch.pburkhalter.navitv.core.MusicDevice
@@ -24,7 +25,8 @@ import ch.pburkhalter.navitv.theme.Theme
  * The Audioausgabe (owner 2026-11-29, draft musik-c-audioausgabe; Für dich's output chip and the player's room line):
  * the music service's devices („Geräte · über Spotify“: OK moves the playback there), then the home's speakers
  * („Lautsprecher im Haus · über Home Assistant“, always, not only when the service lists them): their state (spielt /
- * bereit), the volume ‹ x % › with Left/Right, OK plays what plays now (else what played last) there through the home
+ * bereit), the volume ‹ x % › with Left/Right (on the multiples of 5; the home's group shows its quietest member and
+ * sets every member: [SpeakerVolume]), OK plays what plays now (else what played last) there through the home
  * and pauses Navi's own playback; the home's group of them as one row, and „Lautsprecher gruppieren ›“. A speaker the
  * service also lists (the same name: Sonos registers under its room) shows once, as the home's. States are pushed.
  */
@@ -150,7 +152,7 @@ class MusicOutputPage(host: StackHost) : StackPage(host) {
         y += px(TITLE_TO_ROW)
         while (speakerRows.size < speakers.size) speakerRows += row().also { r ->
             r.onClick = { (r.payload as? Speaker)?.let(::playThere) }
-            keys(r) { code -> (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) && volume(r, if (code == KeyEvent.KEYCODE_DPAD_LEFT) -STEP else STEP) }
+            keys(r) { code -> (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) && volume(r, code == KeyEvent.KEYCODE_DPAD_RIGHT) }
         }
         speakerRows.forEachIndexed { i, r ->
             val s = speakers.getOrNull(i)
@@ -158,7 +160,8 @@ class MusicOutputPage(host: StackHost) : StackPage(host) {
             s ?: return@forEachIndexed
             r.payload = s
             r.title = s.name
-            val st = states[s.id]
+            // A group: its first member that plays stands for it, its volume is the quietest member's.
+            val st = SpeakerVolume.state(s, states)
             val md = st?.media
             r.faded = st != null && !st.available
             r.chip = when {
@@ -168,7 +171,7 @@ class MusicOutputPage(host: StackHost) : StackPage(host) {
                 else -> t("music.state.ready")
             }
             r.chipLit = md?.playing == true
-            r.volume = st?.level ?: -1
+            r.volume = SpeakerVolume.of(SpeakerVolume.members(s, states), states) ?: -1
             body.move(r, m, y)
             y += px(ROW_H + ROW_GAP)
         }
@@ -223,12 +226,10 @@ class MusicOutputPage(host: StackHost) : StackPage(host) {
         }
     }
 
-    private fun volume(r: OutputRow, delta: Int): Boolean {
+    /** One step [up] or down (a group: every member to the new value). */
+    private fun volume(r: OutputRow, up: Boolean): Boolean {
         val s = r.payload as? Speaker ?: return true
-        val cur = states[s.id]?.level ?: return true
-        val to = (cur + delta).coerceIn(0, 100)
-        if (to != cur) HomeRepo.setLevel(act, s.id, to) { e -> act.toast(e) }
-        r.volume = to
+        HomeRepo.stepVolume(act, SpeakerVolume.members(s, states), up) { e -> act.toast(e) }?.let { r.volume = it }
         return true
     }
 
@@ -240,7 +241,6 @@ class MusicOutputPage(host: StackHost) : StackPage(host) {
         const val ROW_H = 72f
         const val ROW_GAP = 12f
         const val SECTION_GAP = 52f
-        const val STEP = 5
         const val NAVI = "Navi"
         const val ANSWER_MS = 2000L
     }
@@ -248,7 +248,8 @@ class MusicOutputPage(host: StackHost) : StackPage(host) {
 
 /**
  * Lautsprecher gruppieren (owner 2026-11-29): the speaker that leads (the one Navi sent music to, else the one that
- * plays, else the first) and the others; OK on another one lets it play with the leader or alone again.
+ * plays, else the first) with the group's volume (its quietest member's; Left/Right set every member, [SpeakerVolume])
+ * and the others; OK on another one lets it play with the leader or alone again.
  */
 @SuppressLint("ViewConstructor")
 class MusicGroupPage(host: StackHost) : StackPage(host) {
@@ -294,6 +295,11 @@ class MusicGroupPage(host: StackHost) : StackPage(host) {
         val order = listOfNotNull(l) + speakers.filter { it !== l }
         while (rows.size < order.size) rows += item(OutputRow(context, th), m, px(300f), px(1000f), px(72f)).also { r ->
             r.onClick = { (r.payload as? Speaker)?.let { s -> toggle(r, s) } }
+            keys(r) { code ->
+                val side = (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) && r.payload === leader
+                if (side) HomeRepo.stepVolume(act, together(), code == KeyEvent.KEYCODE_DPAD_RIGHT) { e -> act.toast(e) }?.let { r.volume = it }
+                side
+            }
         }
         rows.forEachIndexed { i, r ->
             val s = order.getOrNull(i)
@@ -301,10 +307,10 @@ class MusicGroupPage(host: StackHost) : StackPage(host) {
             s ?: return@forEachIndexed
             r.payload = s
             r.title = s.name
-            r.isFocusable = s !== l
             r.chip = if (s === l) t("music.group.leads") else ""
             r.chipLit = s === l
             r.checked = s !== l && s.id in with
+            r.volume = if (s === l) SpeakerVolume.of(together(), states) ?: -1 else -1
             move(r, m, px(300f + i * 84f))
         }
     }
@@ -321,8 +327,12 @@ class MusicGroupPage(host: StackHost) : StackPage(host) {
         return speakers.firstOrNull { it.id == lead } ?: p
     }
 
+    /** The leader and who plays with it now. */
+    private fun together(): List<String> = leader?.let { l -> (listOf(l.id) + states[l.id]?.media?.grouped.orEmpty()).distinct() }.orEmpty()
+
     private fun toggle(r: OutputRow, s: Speaker) {
         val l = leader ?: return
+        if (s === l) return
         val on = !r.checked
         r.checked = on
         if (on) HomeRepo.group(act, l.id, listOf(s.id)) { e -> act.toast(e); r.checked = false }

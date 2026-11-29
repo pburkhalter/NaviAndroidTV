@@ -416,6 +416,20 @@ object HomeRepo {
         run(ctx, speaker, onError) { it.speakerControl(speaker, action) }
     }
 
+    /**
+     * The volume of [ids] together ([SpeakerVolume]: a group's members, a speaker alone) one step [up] or down from what
+     * they show (the quietest one's): every one of them to the new value. Returns it, or null when none is known.
+     */
+    fun stepVolume(ctx: Context, ids: List<String>, up: Boolean, onError: (String) -> Unit): Int? {
+        val cur = SpeakerVolume.of(ids, states) ?: return null
+        val to = SpeakerVolume.step(cur, up)
+        for (id in ids) if (states[id]?.level != to) setLevel(ctx, id, to, onError)
+        return to
+    }
+
+    /** Main thread: the states the pages know (pushed), for [SpeakerVolume]'s rules. */
+    fun statesNow(): Map<String, EntityState> = states
+
     /** [members] play with [leader] ([HomeControl.group]); the speakers' groups change by push. */
     fun group(ctx: Context, leader: String, members: List<String>, onError: (String) -> Unit) =
         run(ctx, leader, onError) { it.group(leader, members) }

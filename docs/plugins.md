@@ -24,7 +24,7 @@ app/                  UI, fairy, settings, API/MCP server, PluginRegistry
 
 | Interface | Used by | Methods |
 |---|---|---|
-| `MediaLibrary` | Ansehen, `navi_play_media`, Start's live card, Navi's player | one model: the full library `items()`, `genres()`, `details()` (genres, similar, seasons, the next unaired episode, trailers), `seasons()`, `episodes()`, `nextUp()`, `nextUpList()` („Als Nächstes“), `continueWatching()` (default none), `setFavorite()`, `setPlayed()`, `resetProgress()` („Aus Weiterschauen entfernen“), `hideNextUp()` („Aus „Als Nächstes“ entfernen“); phase 2 (owner 2026-11-29): `lastFinished()` and `similar()` („Weil du … geschaut hast“), `details()` with `people`, `trailerUrls`, `extras` and `collection`, `person()`, `collection()`, `studios()`, `ageRatings()`, `account` (Für dich's settings per account), `MediaQuery` filters `played`, `studio`, `uhd`, `subtitles`, `audioLanguage`, `ageRatings`; phase 3: `PlaybackSource.trickplay` (G3), profiles `accounts()`, `publicAccounts()`, `signIn()`, `switchAccount()`, `signOutAccount()` (I1); `search()`, `playIntent(itemId)`; native playback `playback()`, `report()` (see Jellyfin). |
+| `MediaLibrary` | Ansehen, `navi_play_media`, Start's live card, Navi's player | one model: the full library `items()`, `genres()`, `details()` (genres, similar, seasons, the next unaired episode, trailers), `seasons()`, `episodes()`, `nextUp()`, `nextUpList()` („Als Nächstes“), `continueWatching()` (default none), `setFavorite()`, `setPlayed()`, `resetProgress()` („Aus Weiterschauen entfernen“), `hideNextUp()` („Aus „Als Nächstes“ entfernen“); phase 2 (owner 2026-11-29): `lastFinished()` and `similar()` („Weil du … geschaut hast“), `details()` with `people`, `trailerUrls`, `extras` and `collection`, `person()`, `collection()`, `studios()`, `ageRatings()`, `account` (Für dich's settings per account), `MediaQuery` filters `played`, `studio`, `uhd`, `subtitles`, `audioLanguage`, `ageRatings`; phase 4 (H2): `MediaItem.tmdbId`, `approveLogin(code)` (another app's Quick Connect code approved with the active account); phase 3: `PlaybackSource.trickplay` (G3), profiles `accounts()`, `publicAccounts()`, `signIn()`, `switchAccount()`, `signOutAccount()` (I1); `search()`, `playIntent(itemId)`; native playback `playback()`, `report()` (see Jellyfin). |
 | `HomeControl` | Zuhause (rooms → devices → control pages, scenes), Start's live card, the API's home data and actions and the phone page's picker (all through `HomeRepo`) | `states()` (an `EntityState`, a data class, carries `kind` (`DeviceKind`: light, cover, climate, fan, media, switch, sensor, weather, scene, script, button, other; the launcher never parses ids), and may carry `value`, the short main value such as the temperature, `icon`, a Material Symbols name such as the weather condition, for a weather entity `weather` (the neutral
 `WeatherCondition` of Start's weather picture), `weatherNight` and `weatherText` (the condition in the UI language,
 „Bewölkt“, which Start's Zuhause card shows; the launcher never cuts it out of `display`), and for the control pages `name` (without the room in front), `level`, climate `target`/`current`/`min`/`max`/`step`/`unit`, `detail`, `controls`), `watch()` (push instead of polling), `rooms()` (each `Room` with the `kinds` of its entities), `scenes()`, `turn()` (default: `activate()` only when `states()` says the entity is not yet as asked; nothing while unknown), `setLevel()`, `setTarget()`, `canActivate()`, `activate()`, `runScene(action, target)` (a scene of config `home.scenes`: `action` is the plugin's own opaque word, stored as JSON `service`; "" = the natural activation; only what `sceneProblem(action, entity)` allows, the plugin's one rule that `PATCH /config` asks too), `entities()` (with `kind`), `fallbackName(id)` (a readable name while an entity's state is not known, e.g. a scene's member; default the id) |
@@ -33,6 +33,7 @@ app/                  UI, fairy, settings, API/MCP server, PluginRegistry
 | `MusicService` | Musik page, `music_*` tools, Start's live card | `accountId` (the signed-in account: cached lists belong to it), `shelves()` (a shelf that fails is left out; none answered = the first failure is thrown, so the page can say why), `nowPlaying()` (with `album` when known), `play()`, `control(MusicControl)` (TOGGLE, PLAY, PAUSE, NEXT, PREVIOUS; their ids "toggle" … are the API's and Start's card's), `devices()`, `transfer()`, `setVolume()`, `search()`, `recentlyPlayed()` (default none) |
 | `GameService` | Spielen "Zuletzt gespielt", Start's live card | `recent()`, `presence()`, `loginExpires()`, `sourceIds` |
 | `LiveTv` | Ansehen's Live-TV (the programme guide), Live-TV app tile, Menu long press, `navi_tv_*` tools, `/api/v1/tv/guide` | `channels()`, `logo()`, `play()`, `resumeLive()`, `nowNext()`, `guide()`, `appPackage` (a channel by number is the Swisscom plugin's own MCP tool) |
+| `MediaRequests` | Ansehen → Anfragen, the details' row 2 and missing seasons, Suche's „Nicht in der Bibliothek“, `GET`/`POST /requests`, `navi_request_media`, `navi_my_requests` (all through `RequestsRepo`; H2) | `search()` (also titles the library lacks), `discover(TRENDING, UPCOMING_MOVIES, UPCOMING_SERIES)`, `details(kind, tmdbId)` (seasons with their `Availability`, `can4k`, `partial`, the service's `mediaId`), `request(kind, tmdbId, seasons, is4k)` and `reportIssue(…)` (null = done, else why in the person's words), `myRequests()`, `myIssues()`; titles by TMDB number (`RequestTitle`, `MediaItem.tmdbId`) |
 | `HttpCallback` | `GET /callback/<id>` (OAuth redirect, no auth; the plugin checks its `state`) | `onCallback(query)` |
 | `Tunnel` | Einstellungen → Dienste & Zugänge → Fernzugang, the wizard's media library step (when its server gives no answer), Profil (in use only) | `enabled`, `inUse`, `mayCarry(address)`, `routedHosts()`, `routeAlso(hosts)` (the registry hands it the media library's server); signing in and out is the plugin's own setup and phone page; the plugin routes by itself while in use (ProxySelector, core `SocketProxy`) |
 
@@ -615,6 +616,54 @@ Rules:
 - Status texts are for people on the TV: user words, no file names or tokens („Nicht eingerichtet · am Handy
   einrichten“, „Nicht angemeldet · am Handy anmelden“, „Anmeldung abgelaufen · am Handy erneuern“), at most 40
   characters (Profil shows longer ones as „Einrichten“).
+
+## Seerr (requests, H2)
+
+Owner 2026-11-29 (Ansehen phase 4): `plugins/seerr` (`SeerrPlugin`, `SeerrParse`), github.com/seerr-team/seerr (the
+merged Overseerr/Jellyseerr), API `/api/v1`, built against the **v3.5.2 source** (the owner's server runs 3.3 and is
+upgraded to ≥ 3.5 before the live check; docs/device-checks.md). Optional: nothing of it shows on the TV unless it is
+ready (docs/design.md → Anfragen). The server approves requests by itself (its setting); friends request through the
+tailnet: the Seerr URL is routed through the tunnel like the media library's (`PluginRegistry.requestAddresses` →
+`Tunnel.routeAlso`).
+
+- **Setup:** one field, `plugins.seerr.url` (`Field.address`: protected, a new address drops the sessions). The wizard
+  offers Seerr after the media library only when the address is set (no discovery); its flow signs the active profile in
+  and falls back to the phone page.
+- **Login per profile, zero-click** (I1's accounts; Quick Connect exists in Seerr since **v3.4.0**, not in 3.3):
+  1. `POST /api/v1/auth/jellyfin/quickconnect/initiate` → `{code, secret}` (Seerr asks its Jellyfin);
+  2. Navi approves the code at Jellyfin with the **active profile's own login**: `PluginHost.approveLibraryLogin` →
+     `MediaLibrary.approveLogin` → `POST /QuickConnect/Authorize?code=…&userId=…`;
+  3. `POST /api/v1/auth/jellyfin/quickconnect/authenticate {secret}` → Seerr's session cookie `connect.sid` (30 days)
+     and the user (`id`, `jellyfinUserId`); `403` when Seerr does not import new users (`newPlexLogin` off) and does
+     not know this one.
+  Only the cookie is kept, per account: secret `seerr.sessions` = `{account: {c: cookie, u: Seerr user id}}`. Config
+  `plugins.seerr.quickConnect` = true once it worked, so every profile is ready and signs in on first use. A `401`, or
+  a `403` while `/auth/me` no longer knows the session, renews it the same way once (one renewal per account at a time,
+  core `Renewal`); a `403` with a valid session is a missing permission.
+- **Fallback** (Seerr before 3.4, Quick Connect off at Jellyfin, an account Seerr refused): the phone page's Jellyfin
+  user and password, sent once to `POST /api/v1/auth/jellyfin {username, password}` (the password is never stored); the
+  session belongs to the Jellyfin user who signed in (`jellyfinUserId`), else to the active profile. The phone page also
+  has „Automatisch anmelden“ (the Quick Connect login again).
+- **CSRF** (Seerr's optional `network.csrfProtection`): the `_csrf` and `XSRF-TOKEN` cookies are kept from any answer
+  (`GET /settings/public` first), POSTs send `X-XSRF-TOKEN`.
+- **Endpoints:** `GET /settings/public` (`movie4kEnabled`, `series4kEnabled`, `partialRequestsEnabled`, `cacheImages`;
+  10 min), `GET /search?query=&page=1&language=` (a space as `%20`), `GET /discover/trending`,
+  `/discover/movies/upcoming`, `/discover/tv/upcoming`, `GET /movie/{tmdb}`, `GET /tv/{tmdb}` (seasons; the library's
+  per season in `mediaInfo.seasons`), `POST /request {mediaType, mediaId (tmdb), seasons: [n] | "all", is4k}` (`201`;
+  `202` nothing left to request, `409` requested already, `403` quota or permission), `GET /request?take=20&skip=0&sort=added&filter=all&requestedBy=<me>`,
+  `POST /issue {mediaId (Seerr's mediaInfo.id), issueType 1 video · 2 audio · 3 subtitles · 4 other, message,
+  problemSeason, problemEpisode}`, `GET /issue?…&createdBy=<me>`, `GET /auth/me`.
+- **States:** MediaStatus 1 unknown, 2 pending → `REQUESTED`, 3 processing, 4 partially available, 5 available, 6
+  blocklisted → `BLOCKED`, 7 deleted → `UNKNOWN`; MediaRequestStatus 1 pending, 2 approved, 3 declined, 4 failed, 5
+  completed. Download progress from `mediaInfo.downloadStatus` / `downloadStatus4k` (`size`, `sizeLeft`,
+  `estimatedCompletionTime`; in the source, not the API docs): 1 − left / size over every item, minutes to the latest
+  end; parsed defensively (missing sizes: none).
+- **Pictures:** `<seerr>/imageproxy/tmdb/t/p/w342<posterPath>` when the server caches images (no login needed), else
+  `https://image.tmdb.org/t/p/w342…`; a path that leaves TMDB's tree is refused.
+- **A request names only its media's TMDB number:** the titles are read once (`/movie|tv/{id}`) and kept in memory
+  (≤ 500).
+- Tests: `SeerrPluginTest` (a fake Seerr: Quick Connect per account, renewal, the phone login, requests with seasons,
+  details, progress, issues, CSRF). Demo: `content/DemoRequests`.
 
 ## Tailscale (remote access)
 

@@ -84,3 +84,24 @@ not a measurement of the PNGs (docs/design.md → Ansehen).
   (owner: no hints that state the obvious).
 - H1 without a recognizer or microphone on the box: „Sprechen“ opens the phone page's search field (QR code).
 - I1's picker is a page of its own without the header's tools and clock.
+
+## Phase 4 (Seerr, H2)
+
+| Draft | Shows |
+|---|---|
+| `s1-anfrage-dialog.jpg` | „Serie anfragen“: Alle Staffeln, the seasons the library has (✓ vorhanden) and those to tick (5 Folgen, ab 14. Jan.), „In 4K anfragen“ |
+| `s2-entdecken.jpg` | Ansehen → Anfragen → Entdecken: the field, „Treffer für „Nord““ and „Beliebt“ as posters with their state's chips |
+| `s3-meine-anfragen.jpg` | Meine Anfragen: Alle · Laufend · Verfügbar · Probleme and the list with the download's bar, „Wartet auf Freigabe“, „Verfügbar seit gestern“, a problem |
+| `s4-problem-melden.jpg` | „Problem melden“: Betrifft ‹ Staffel 2, Folge 4 ›, Bild · Ton · Untertitel · Anderes, the note on the phone |
+
+Plus c1-serie-kompakt-mehr's Seerr parts: row 2's „+ Fehlende Staffeln anfragen“ and „⚠ Problem melden“, the chip
+„◐ Teilweise verfügbar“, the season cards „Fehlt“ and „Demnächst“.
+
+### Built differently from the drafts (phase 4)
+
+- Typing happens on Suche's keyboard page (Entdecken's field opens it for Seerr alone; Back brings the query and its
+  hits back as „Treffer für …“).
+- „Demnächst“ is a row of its own under „Beliebt“ instead of a link beside it.
+- No tab „Anfragen“ in the series details (c1-mehr): row 2's actions, the chip and the season cards carry it.
+- The request and problem sheets dim the whole page, also the button they came from.
+- A film's request sheet has the 4K choice only (when the server offers 4K) and „Anfrage senden“ has the focus.

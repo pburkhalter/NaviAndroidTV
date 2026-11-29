@@ -56,6 +56,15 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   `ProfilesScreen`): „Wer sieht gerade fern?“ with the library's accounts (`MediaLibrary.accounts/switchAccount`, Jellyfin
   one login per account), Navi-local PINs (secret `profiles.pins`), the guest, asking at a cold start and after standby
   (`profiles.ask`), `GET/POST /api/v1/profiles…` (switching: admin token).
+- **Ansehen, phase 4: Seerr (owner 2026-11-29, H2; drafts s1–s4, same in the Tizen app):** the optional plugin
+  `plugins/seerr` (`MediaRequests` in core `Requests.kt`; Seerr API v1 built against its v3.5.2 source, the owner's
+  server still runs 3.3 — no live call until the owner says), nothing of it shows unless ready. Login per profile without
+  a click: Seerr's Jellyfin Quick Connect (≥ 3.4), the code approved at Jellyfin with the profile's own login
+  (`approveLibraryLogin`), only Seerr's cookie kept per account (secret `seerr.sessions`); fallback the phone page's
+  user + password, sent once. The Seerr URL goes through the tunnel like the library's. Ansehen's section „Anfragen“
+  (Entdecken, Meine Anfragen), the details' row 2 („Fehlende Staffeln anfragen“, „Problem melden“) and missing seasons,
+  Suche's „Nicht in der Bibliothek“, `GET/POST /api/v1/requests`, MCP `navi_request_media`/`navi_my_requests`
+  (docs/design.md → Anfragen, docs/plugins.md → Seerr). The server approves; the fairy announces nothing.
 - **Spotify plays in Navi itself (owner, 2026-11-25: „Navi direkt der Audioplayer, Spotify eines der Backends“):**
   Spotify's Web Playback SDK in a hidden system WebView in its own process `:spotify` (`WebPlayerService`, bound by
   `WebPlayer`; on Navi's UI thread it made the Musik page lag) is the Connect device „Navi“;
@@ -376,6 +385,7 @@ Gradle modules: `:core` (plugin API), `:plugins:*` (one per service), `:app` (UI
 
 ```
 core/                      Plugin.kt (capabilities: MediaLibrary, MusicService, HomeControl, LiveTv, GameService,
+                           MediaRequests in Requests.kt,
                            SourceControl, TvRemote, SetupFlow, Field (+ address), protectedKeys, hasSetup; the "none"
                            convention), Media.kt (library + playback models), Library.kt (MusicKind/Feature/Control,
                            Room, DeviceKind, HomeFeature), I18n + t(), Bg, net/ (Http: headers, maxBytes, deadline,
@@ -389,6 +399,7 @@ plugins/homeassistant      states pushed over one WebSocket (subscribe_entities)
 plugins/samsungtv          inputs via IP Control (IpControl.kt, :1515) + remote keys via wss :8002; pairs both
 plugins/cec                "box" source: HDMI-CEC One Touch Play through the box shell
 plugins/swisscomtv         live TV: channels, companion-path intents to the Swisscom UI, now/next from the public guide
+plugins/seerr              requests (H2): search beyond the library, request, my requests, problems; Quick Connect login
 plugins/psn, nintendo      consoles' presence and recently played
 plugins/tailscale          Tunnel (idle unless signed in): go/ (tsnet node, JNI, build.sh, licenses.sh),
                            TailnetService (:tailnet), TailnetLink, TunnelRouter + TunnelRules, TailscalePlugin
@@ -405,9 +416,9 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
                            keys, Routes.setup / setupOrNull, parse)
   theme/                   Theme (the design's tokens, Theme.get), ThemeArt (the baked page backgrounds)
   content/                 MediaRepo, MusicRepo, GamesRepo, HomeRepo (rooms, pushed states, optimistic actions, blocking
-                           variants for the API), LiveTvRepo, SearchRepo, AsyncCache (the one cache), AreaStatus,
-                           HomeText (device wording by DeviceKind); demo stand-ins DemoLibrary, DemoLiveTv, DemoMusic,
-                           DemoGames, DemoHome (handed out by PluginRegistry)
+                           variants for the API), LiveTvRepo, RequestsRepo (Seerr, H2), SearchRepo, AsyncCache (the
+                           one cache), AreaStatus, HomeText (device wording by DeviceKind); demo stand-ins DemoLibrary,
+                           DemoLiveTv, DemoMusic, DemoGames, DemoHome, DemoRequests (handed out by PluginRegistry)
   summary/                 Summary.kt (DestinationSummary, SummaryAction), Summaries (one SummarySource per destination
                            on the repositories), SummaryPoller (Start)
   settings/                the settings model (SettingItem kinds, SettingsCategory, SettingsModel: every row)
@@ -433,7 +444,8 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
                            BackButton, HeaderTool, HeaderClock, MediaCard), Controls (room/device cards, Slider,
                            KeyButton, ListRow, ScrollList), RecyclingGrid, RecyclingRow, CoverGrid, RoundImage,
                            StackScreen + StackPage (stack-of-views screen; StatusBlock, LoadingBlock), SplitPage, Start
-                           (+ LiveCard), Watch (library, details, episodes, Live-TV), Overview + LibraryView +
+                           (+ LiveCard), Watch (library, details, episodes, Live-TV), Requests + RequestSheets
+                           (Anfragen, H2), Overview + LibraryView +
                            OverviewCells (Alle/Genres/Liste: Breitbild, Poster, Liste, Kompakt, the Darstellung panel,
                            A–Z), Music, Play, Home + HomeViews (Übersicht with favourites, Alle Geräte, edit page),
                            Settings, Search, ProfilesPage (the profile picker, PIN sheet)

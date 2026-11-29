@@ -177,6 +177,8 @@ curl -s $B/api/v1/state -H "Authorization: Bearer $T"
 | POST | `/api/v1/tv/keys` | `{"keys":["KEY_VOLUP"]}` | Samsung remote keys: 1–20 of `KEY_…` or `WAIT:<ms>` (pauses), else `400` (the Tizen app's rule) |
 | GET / POST | `/api/v1/clients` | – / `{"name":"Home Assistant"}` | admin token only: the paired clients / a new client token without the TV prompt (see Authentication) |
 | DELETE | `/api/v1/clients/<id>` | – | admin token only: removes a client (its token stops working at once) |
+| GET | `/api/v1/requests` | – | the active profile's requests and reported problems at the request service (H2, Seerr): `{requests, issues}` (see Requests) |
+| POST | `/api/v1/requests` | `{"query":"Dune"}`, `{"tmdbId":1399,"kind":"series","seasons":[3]}` | requests a title the library lacks (see Requests) |
 | GET | `/api/v1/profiles` | – | the profiles (I1): `id`, `name`, `active`, `pin`, `guest`; `ask` (Navi asks after switching on) |
 | POST | `/api/v1/profiles/active` | `{"id":"…"}` | makes a profile active (admin token only: it passes the PIN; `403` else, `404` unknown) |
 | POST | `/api/v1/fairy/say` | `{"text":"Die Wäsche ist fertig","seconds":8}` | fairy speech bubble (text ≤ 200 characters, `seconds` 1–60, default 6, else `400`); over other apps as an overlay |
@@ -201,10 +203,10 @@ curl -s $B/api/v1/state -H "Authorization: Bearer $T"
 ### Navigation (`POST /api/v1/navigate`)
 
 `screen` is a destination of the navigation model (docs/navigation.md): the pages `start`, `watch`, `music`, `play`,
-`home`, `settings` and Ansehen's sections `for_you`, `live`, `movies`, `series`, `apps`. A section opens Ansehen at that
+`home`, `settings` and Ansehen's sections `for_you`, `live`, `movies`, `series`, `requests`, `apps`. A section opens Ansehen at that
 section; `for_you` opens it at its first one (Für dich is the first tab of Filme and Serien), `watch` as it was left. A
 destination that does not exist on this box (`live` without a ready live TV plugin, `movies`/`series` without a media
-library, anything listed in `ui.navHide` or Ansehen with all of its sections hidden; Start and Einstellungen cannot be
+library, `requests` without a ready request service (Seerr), anything listed in `ui.navHide` or Ansehen with all of its sections hidden; Start and Einstellungen cannot be
 hidden) answers `400`. The subpages `phone`, `share` and `setup:<plugin>` are not destinations; they open with a Back
 chip. The same keys work for the Menu key mapping (`keys.map`, action `navi:<key>`, e.g.
 `{"code":3,"short":"navi:for_you","long":"live"}` opens Für dich instead of Start).
@@ -365,6 +367,43 @@ curl -s "$B/api/v1/library?kind=series&sort=played&limit=3" -H "Authorization: B
 curl -s "$B/api/v1/library?kind=series&query=Aurora" -H "Authorization: Bearer $T"
 curl -s "$B/api/v1/library/item/0f3c…" -H "Authorization: Bearer $T"
 curl -s -X POST "$B/api/v1/library/item/0f3c…/played" -H "Authorization: Bearer $T" -d '{"played":true}'
+```
+
+### Requests (`GET` / `POST /api/v1/requests`)
+
+Owner 2026-11-29 (Ansehen phase 4, H2): films and series the library lacks, through the request service (the `seerr`
+plugin; with `ui.demo` the demo's), as the **active profile** (each profile has its own Seerr login). Without a ready
+service both answer `409` (`api.requests.unavailable`, in the box's UI language).
+
+`GET /api/v1/requests` answers the person's requests and reported problems, the newest first:
+
+```json
+{"requests": [{"id": 1, "title": {"kind": "series", "tmdbId": 1399, "title": "Nordstern", "year": 2023,
+   "status": "processing", "progressPercent": 62, "itemId": null}, "seasons": [2], "is4k": false, "state": "approved",
+   "running": true, "progressPercent": 62, "minutesLeft": 14, "requestedAt": "2026-11-24T13:35:11+01:00",
+   "availableAt": null}],
+ "issues": [{"id": 3, "title": {"kind": "series", "tmdbId": 20000, "title": "Aurora", "year": 2023, "status": "available",
+   "progressPercent": null, "itemId": "…"}, "kind": "audio", "season": 2, "episode": 4, "open": true,
+   "createdAt": "2026-11-29T13:28:00+01:00"}]}
+```
+
+A title's `status`: `available`, `partial` (some seasons), `requested`, `processing` (approved, downloading or being
+searched), `blocked`, `unknown` (nobody asked for it); `itemId` is the library's item when it has the title (play or
+show it with the library's tools). A request's `state`: `pending`, `approved`, `declined`, `failed`, `completed`;
+`running` is what Meine Anfragen counts as „Laufend“; `progressPercent` and `minutesLeft` only while it downloads.
+
+`POST /api/v1/requests` asks for a title: `query` (its name: the service's best hit, a title of exactly that name first;
+`kind` narrows it) or `tmdbId` with `kind` (`movie` or `series`); a series' `seasons` (numbers; left out: every missing
+season), `is4k` (only when the server offers it). It answers `{"ok": true, "message": "„Dune“ ist angefragt.", "title":
+{…}}`; `404` when nothing is found, `409` when the service says no (in the library already, requested already, nothing
+left to request, not allowed for the account) — the messages in the box's UI language, as `/play`'s, since a voice
+assistant says them. Arguments are checked in `ApiArgs.request` (`400`: neither or both of `query` and `tmdbId`,
+`tmdbId` without `kind`, `seasons` for a film or out of 1–999, unknown keys).
+
+```sh
+curl -s "$B/api/v1/requests" -H "Authorization: Bearer $T"
+curl -s -X POST "$B/api/v1/requests" -H "Authorization: Bearer $T" -d '{"query":"Dune","kind":"movie"}'
+curl -s -X POST "$B/api/v1/requests" -H "Authorization: Bearer $T" -d '{"tmdbId":1399,"kind":"series","seasons":[3,4]}'
 ```
 
 ### Player (`GET` / `POST /api/v1/player`)
@@ -586,6 +625,8 @@ Admin-only routes (clients, secrets) have no tool.
 | `navi_item_details` | `GET /library/item/<itemId>` | `itemId` |
 | `navi_set_played` | `POST /library/item/<itemId>/played` | `itemId`, `played` (both required) |
 | `navi_set_favorite` | `POST /library/item/<itemId>/favorite` | `itemId`, `favorite` (both required) |
+| `navi_request_media` | `POST /requests` | one of `query` or `tmdbId` (+ `kind`); `seasons`, `is4k` (see Requests) |
+| `navi_my_requests` | `GET /requests` | – |
 | `navi_player_state` | `GET /player` | – |
 | `navi_player_control` | `POST /player` | one of `action` (+ `seconds`), `seekMs`, `seekPercent`, `audio`, `subtitle`, `speed`, `quality`, `fit` |
 | `navi_keys` | `POST /keys` | `keys`: a list of key names |

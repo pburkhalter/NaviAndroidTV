@@ -263,7 +263,7 @@ overviews, the episodes and seasons and the genres show the page's `LoadingBlock
 `StatusBlock` on a failure (`error.hero`, `MediaRepo.lastError` in plain words, „Erneut versuchen“ asks again).
 
 - **The library** (`LibraryPage`): the section switch on the title line, centred however many show (owner 2026-11-27;
-  `StackPage.centred`): Filme · Serien · Live-TV · Apps, those that exist (`Nav.watchSections`, docs/navigation.md →
+  `StackPage.centred`): Filme · Serien · Anfragen · Live-TV · Apps, those that exist (`Nav.watchSections`, docs/navigation.md →
   Areas; followed on every show), title and subtitle the section's. Filme and Serien have the tabs Für dich · Alle ·
   Genres · Studios (series: „Sender“) · Liste. Für dich (drafts a1/a2, a5, a6) = the hero (the item to continue, else
   the newest; ▷ „Weiterschauen“ / „Film ansehen“ / „Folge ansehen“ and „Details“ / „Folgen“) and its rows (`Shelf`),
@@ -321,7 +321,8 @@ overviews, the episodes and seasons and the genres show the page's `LoadingBlock
   aside (translationX: a focus step lays out nothing). Row 1: ▷ Abspielen / Weiterschauen (S2 · F4) /
   Erneut abspielen (resumes without the question) · |◁ Von vorne beginnen · Merken (bookmark, filled when on the list)
   · ✓ Als gesehen / ungesehen markieren (an ink disc when watched) · ⌄ Mehr. Row 2 (⌄ Mehr / ⌃ Weniger): Trailer (E4)
-  · Zufällige Folge (series). No row 2, no „Mehr“.
+  · Zufällige Folge (series) · „+ Anfragen“ / „+ Fehlende Staffeln anfragen“ · „⚠ Problem melden“ (H2, below). No
+  row 2, no „Mehr“.
 - **Series details** (`SeriesPage`, `SeriesDetails.kt`, E1, drafts c1/c1-mehr; built ahead with Ansehen): a series
   card, the hero's series, the API's item and „Zur Serie ›“ open it first. „Seriendetails“, the title (330), the meta
   line „2023– · ab 12 · 3 Staffeln · [Fortlaufend] · Drama · Science-Fiction“ (374; „Beendet“ and „2019–2023“ when it
@@ -332,7 +333,7 @@ overviews, the episodes and seasons and the genres show the page's `LoadingBlock
   capsule) and their cards (28 under the tabs): Staffeln („5 Folgen · gesehen“ ✓ / „5 Folgen · 2 ungesehen“ with the
   share watched as a bar; OK opens the season's episodes, a long OK marks the whole season after a question) · Folgen
   (from the next episode on, up to 20; OK plays) · Besetzung (the portraits, E2) · Extras (E6; OK plays) · Ähnlich.
-  Tabs without content are left out; Anfragen comes with Seerr. Focus: the bar's ▷ first; bar Down → the chosen tab,
+  Tabs without content are left out. Focus: the bar's ▷ first; bar Down → the chosen tab,
   Right past its end → the card; tabs Up → the bar's lowest row, Down → the cards; cards Up → the tab; Back from the
   cards → the tab.
 - **Episodes** (`EpisodesPage`, 12/58/59, draft b): season pills of their own widths (`SeasonPill` in a `PillRow`:
@@ -347,8 +348,56 @@ overviews, the episodes and seasons and the genres show the page's `LoadingBlock
   hero titles keep the library's case (as 9 of the design's 12 hero views do). Phase 1 against its drafts:
   a1's hero shows the film to continue like a2's (the hero's rule stays: the item to continue, else the newest); „Alle
   ansehen“ only on „Neu hinzugefügt“ (the row to continue already has every title); the options sheet leaves the header
-  tools undimmed (they lie above the pages); „Teilweise verfügbar“, „Fehlt“ and „Demnächst“ on seasons wait for Seerr
-  (only seasons the library has are shown); the episodes' and seasons' long OK asks before it marks a season (B3).
+  tools undimmed (they lie above the pages); the episodes' and seasons' long OK asks before it marks a season (B3).
+
+### Anfragen
+
+Owner 2026-11-29 (Ansehen phase 4, H2; drafts `docs/design/ansehen/s1`–`s4`, c1-mehr's row 2): films and series the
+library lacks, through the request service (the optional plugin `seerr`, docs/plugins.md → Seerr). **Nothing of it
+shows unless the service is ready** (`RequestsRepo.ready`): the section, row 2's actions, the seasons' chips and
+Suche's „Nicht in der Bibliothek“. Data only through `content/RequestsRepo` (one `AsyncCache`, 2 min; per profile: a
+profile switch drops it with the library's answers); `DemoRequests` with `ui.demo`. The server approves by itself; the
+fairy announces nothing.
+
+- **The section** (`RequestsSection` in `LibraryPage`; `Requests.kt`): Ansehen's section „Anfragen“ (destination
+  `requests`), its tabs Entdecken · Meine Anfragen where Filme/Serien have theirs. **Entdecken** (s2): the light field
+  (920 × 72 at 250, „Titel suchen“; „Bibliothek und Seerr“ beside it) — OK opens Suche's keyboard for the service alone
+  (`SearchPage.forRequests`: every title it finds with its chip), Back brings the query back as the row „Treffer für
+  „Nord““ with „6 Titel“; then „Beliebt“ (trending) and „Demnächst“ (the films and series to come, alternating). Rows
+  of six posters (2:3, title 375, cards 30 below, 474 apart; a lower row scrolls like Für dich), each with its state's
+  chip: ✓ Verfügbar, ◐ Teilweise verfügbar, 🕓 Angefragt, ⤓ Wird geladen · 45 % (and the card's bar), the light
+  „+ Anfragen ›“. OK: a title the library has opens its details, any other its page at the service. **Meine Anfragen**
+  (s3): the pills Alle · Laufend · Verfügbar · Probleme with their counts (Laufend: not declined, failed or available;
+  Probleme: open problems and declined or failed requests), then the list (`RequestRow`, 105 high, 118 apart): the
+  poster, the title, „Serie · Staffel 2 · angefragt am 24. Nov.“ / „Problem · Staffel 2, Folge 4 · gemeldet vor 2 Min.“,
+  at the right the state with its icon and under it the hint or the download's bar („⤓ Wird heruntergeladen · 62 % ·
+  noch 14 Min.“, „🕓 Wartet auf Freigabe“, „✓ Verfügbar seit gestern ›“ + „In der Bibliothek“, „⚠ Problem gemeldet“ +
+  „Ton · offen“, „🔍 Freigegeben · wird gesucht“ + „Noch keine Quelle gefunden“); downloads first, then the newest. It
+  is asked anew each time it opens.
+- **A title at the service** (`RequestTitlePage`): „Filmdetails“/„Seriendetails“, „Noch nicht in der Bibliothek.“, the
+  title, „Film · 2024“ with its chip, the overview, the poster at the right; the bar's primary „+ Anfragen“ (a series
+  with seasons missing: „Fehlende Staffeln anfragen“), else „Meine Anfragen ›“.
+- **The request sheet** (s1, `RequestSheet`): „Serie anfragen“ / „Film anfragen“, „Aurora · Fehlendes wird über Seerr
+  in die Bibliothek geladen.“, a hairline, „Alle Staffeln“ and every season (`CheckRow`: the library's with a muted ✓
+  and „vorhanden“, asked ones „angefragt“, the others ticked with „5 Folgen“ or „ab 14. Jan.“; up to seven, more scroll),
+  „In 4K anfragen · zusätzlich“ only when the server offers 4K, „Den Stand siehst du unter Ansehen → Anfragen.“,
+  Abbrechen · Anfrage senden. A server without season choice takes the series whole. Every missing season ticked asks
+  for the whole series (seasons still to come follow by themselves). A season card's OK opens it with only that season.
+  The fairy says „Angefragt: Aurora“ or why not.
+- **The problem sheet** (s4, `IssueSheet`): „Problem melden“, „Geht an die Verwaltung der Bibliothek (Seerr).“,
+  „Betrifft ‹ Staffel 2, Folge 4 ›“ (Left/Right: the whole title or an episode; it starts on the next episode), Bild ·
+  Ton · Untertitel · Anderes with what each means, „Notiz hinzufügen · optional, am Handy ›“ (the phone page's note
+  field, `WebSetup.ANCHOR_NOTE`; its words come back to the sheet like H1's dictation), Abbrechen · Melden. Both sheets
+  dim the whole page (`Sheet.lit = false`: the button they came from has shrunk back to its circle).
+- **Details** (c1-mehr): the series' badges start with „◐ Teilweise verfügbar“ while seasons are missing; its season
+  cards add the seasons the library lacks: „○ Fehlt“ with „5 Folgen · nicht vorhanden“, „📅 Demnächst“ with „ab 14.
+  Jan.“, an asked one „🕓 Angefragt“. Row 2 adds „+ Fehlende Staffeln anfragen“ (a series with a missing season) or
+  „+ Anfragen“ (a film the service has not yet, or its 4K) and „⚠ Problem melden“ (a title the service knows). The
+  service is asked by the title's TMDB number (`MediaItem.tmdbId`, Jellyfin's ProviderIds) after the details.
+- **Built differently from the drafts:** typing happens on Suche's keyboard page (the TV has no keyboard of its own on
+  Entdecken); „Demnächst“ is a row of its own instead of a link beside „Beliebt“; no tab „Anfragen“ in the series
+  details (c1-mehr drew one: row 2's actions and the season cards say it); a film's request sheet has only the 4K
+  choice (s1 drew a series).
 
 ### Overview views
 
@@ -608,6 +657,8 @@ led somewhere, kept on the box). While typing, the hits show there instead: `con
 last key the library, every ready music service and the home's rooms and devices by name, each on a worker, and drops
 answers to an older query. „Alle Treffer zeigen“ opens them as cards (`SearchResultsPage`); no hits: „Keine Treffer“;
 a source that failed says why (its reason in plain words), so a library that is down does not read as a spelling error.
+With a ready request service (H2), the titles the library lacks follow its own hits under „Nicht in der Bibliothek“,
+each with its state's chip at the right (the row's own › gives way to it); OK opens their page at the service.
 OK on a hit opens it in the search's own stack (details, episodes, an album or artist, the player, a room, a device).
 Deviation: the hits and „Keine Treffer“ stand beside the keyboard (16 shows only the recent searches, 42 replaces the
 keyboard).

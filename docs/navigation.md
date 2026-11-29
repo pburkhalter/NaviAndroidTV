@@ -14,7 +14,7 @@ A **destination** is a place the user can go to: a page, or a section of a page 
 |---|---|
 | `key` | stable id, used by the API (`navigate`), the Menu key (`navi:<key>`) and the config |
 | `screen` | the page that shows it (`start`, `watch`, `music`, `play`, `home`, `settings`) |
-| `section` | the section of that page (Ansehen: `for_you`, `live`, `movies`, `series`, `apps`), none for a page |
+| `section` | the section of that page (Ansehen: `for_you`, `live`, `movies`, `series`, `requests`, `apps`), none for a page |
 | `title`, `subtitle` | i18n texts (getters, read where they are shown) |
 | `startSubtitle` | one short line for Start's cards (pages only) |
 | `parent` | the destination it belongs to (`watch` for its sections) |
@@ -29,14 +29,15 @@ A **destination** is a place the user can go to: a page, or a section of a page 
 | `live` | watch / `live` | `watch.tab.live` / `nav.live.subtitle` | watch | a live TV plugin is ready (its app installed); missing: „Keine Live-TV-Quelle eingerichtet“ |
 | `movies` | watch / `movies` | `watch.tab.movies` / `nav.movies.subtitle` | watch | a media library plugin exists; missing: „Keine Mediathek verbunden“ |
 | `series` | watch / `series` | `watch.tab.series` / `nav.series.subtitle` | watch | as Filme |
+| `requests` | watch / `requests` | `watch.tab.requests` / `nav.requests.subtitle` | watch | a request service (Seerr, H2) is set up and ready (`RequestsRepo.ready`); missing: „Ohne Seerr“ |
 | `apps` | watch / `apps` | `watch.tab.apps` / `nav.apps.subtitle` | watch | always |
 | `music` | music | `nav.music` / `music.subtitle` | – | always |
 | `play` | play | `nav.play` / `play.subtitle` | – | always |
 | `home` | home | `nav.home` / `home.subtitle` | – | always |
 | `settings` | settings | `settings.title` / `settings.subtitle` | – | always (cannot be hidden) |
 
-- **Ansehen's own sections** are `Nav.WATCH_SECTIONS` = `movies`, `series`, `live`, `apps`, in the order of its switch
-  (Filme · Serien · Live-TV · Apps; `Nav.watchSections(cfg)`: those that exist now). **Für dich** (`Nav.WATCH_DEFAULT`)
+- **Ansehen's own sections** are `Nav.WATCH_SECTIONS` = `movies`, `series`, `requests`, `live`, `apps`, in the order
+  of its switch (Filme · Serien · Anfragen · Live-TV · Apps; `Nav.watchSections(cfg)`: those that exist now). **Für dich** (`Nav.WATCH_DEFAULT`)
   is the first tab of Filme and Serien, not a section: the destination `for_you` opens Ansehen at its first section
   (Filme's Für dich when there is a library); `watch` opens Ansehen as it was left.
 - **Start subtitles** (`nav.<key>.start`, de / en): Ansehen „Filme, Serien und Live-TV“ / "Movies, series and live
@@ -126,9 +127,10 @@ same `SummaryPoller` ([Live data](#live-data)); the cards' look is docs/design.m
 ## Ansehen's section switch
 
 Ansehen (`ui/pages/Watch.kt`) is one page with a section switch on its title line, centred however many sections show:
-Filme · Serien · Live-TV · Apps, those that exist (`Nav.watchSections`). Navigating to a section (API, Menu key) opens
+Filme · Serien · Anfragen · Live-TV · Apps, those that exist (`Nav.watchSections`). Navigating to a section (API, Menu key) opens
 Ansehen at that section with its default focus; `for_you` opens its first section, `watch` Ansehen as it was left. Filme
-and Serien have their own tabs at the right (Für dich · Alle · Genres · Liste). From the content, Back goes to the
+and Serien have their own tabs at the right (Für dich · Alle · Genres · Studios · Liste), Anfragen its own (Entdecken ·
+Meine Anfragen; `RequestsSection.nextTab` opens Meine Anfragen from a title's „Meine Anfragen ›“). From the content, Back goes to the
 switch first; Back on the switch or the tabs leaves Ansehen (a view pushed over the library is popped first). The switch
 follows the plugins and `ui.navHide` whenever Ansehen shows, and at once when the config changes while it shows (the
 section shown gone: the first one).
@@ -155,7 +157,7 @@ Bedienung, switches Navi's areas on and off. Both apps; the model is `Nav` (Andr
 `Nav.withHidden`; Tizen the same names in `Navi.Core.Navigation.Nav`), the rows are the settings model's.
 
 - **Rows:** a note („Ausgeschaltete Bereiche verschwinden aus Navi, Ansehen mit seinem letzten.“), then one toggle per
-  destination but Start and Einstellungen, in the list's order: Ansehen's own sections (Live-TV, Filme, Serien, Apps;
+  destination but Start and Einstellungen, in the list's order: Ansehen's own sections (Live-TV, Filme, Serien, Anfragen, Apps;
   Für dich has no switch, it stands for Ansehen), then Musik, Spielen, Zuhause. A section's second line is „In
   Ansehen“; one that does not exist anyway (its plugin or source is missing) says why instead („Keine Live-TV-Quelle
   eingerichtet“, „Keine Mediathek verbunden“) and keeps its switch for when it comes. Ansehen has no row of its own: it

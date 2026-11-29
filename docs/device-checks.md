@@ -78,3 +78,23 @@ What the emulator cannot show and still needs the real box (the Swisscom IP1800)
 - **Profile:** a second Jellyfin account added on the phone page, the picker after a cold start and after standby
   (screen off and on with the remote), a PIN, switching and Weiterschauen/Liste following the account, Für dich's
   settings per account, signing an account out.
+
+## Ansehen phase 4 (2026-11-29, Seerr)
+
+Built against Seerr's v3.5.2 source and the demo only; nothing has talked to a real Seerr yet. Once the owner's server
+runs Seerr ≥ 3.5 (it ran 3.3.0 on 2026-11-29, which has no Quick Connect login):
+
+- **Login:** the Seerr address on the phone page; the wizard's or Einstellungen' Seerr step signs the active profile
+  in without a click (Jellyfin's Quick Connect must be on; Seerr must know the user or import new ones). Switch to a
+  second profile: Anfragen shows that person's requests (each profile its own session). A Seerr that refuses (an unknown
+  user): the phone page's user and password.
+- **Through the tunnel:** a friend's TV on the tailnet (the Seerr address only the tunnel knows) signs in and requests.
+- **Entdecken and the search:** real posters from Seerr's image cache (`cacheImages`) or TMDB, the states' chips
+  against Seerr's web page, „Nicht in der Bibliothek“ in Suche.
+- **A request:** a film and a series' missing season from the details' row 2 and from Entdecken; the request in
+  Meine Anfragen, approved by the server, the download's percentage and „noch n Min.“ against Seerr's own page
+  (downloadStatus is parsed defensively), then „Verfügbar seit …“ and OK opening the library's title.
+- **A problem:** „Problem melden“ on an episode with a note from the phone; the issue in Seerr with season, episode
+  and the note; „Problem gemeldet · Ton · offen“ in Meine Anfragen.
+- **CSRF protection on** (Seerr → Settings → Network): login and a request still work.
+- **Performance:** Entdecken's rows of posters (`gfxinfo` while moving along a row and down), PSS on Anfragen.

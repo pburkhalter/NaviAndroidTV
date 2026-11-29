@@ -9,6 +9,8 @@ import ch.pburkhalter.navitv.core.MusicControl
 import ch.pburkhalter.navitv.core.MusicDevice
 import ch.pburkhalter.navitv.core.MusicFeature
 import ch.pburkhalter.navitv.core.MusicItem
+import ch.pburkhalter.navitv.core.net.isoMillis
+import ch.pburkhalter.navitv.core.LastPlayed
 import ch.pburkhalter.navitv.core.MusicKind
 import ch.pburkhalter.navitv.core.MusicService
 import ch.pburkhalter.navitv.core.MusicShelf
@@ -403,6 +405,91 @@ class SpotifyPlugin internal constructor(
         items(o.optJSONObject("artists")).forEachObject { out += artist(it) }
         return out
     }
+
+    // ---- Für dich (owner 2026-11-29, Musik variant A; Development Mode endpoints only) -----------------------------
+
+    /**
+     * The containers of what was played lately, newest first, each once: an album (from the track itself), a playlist
+     * (`GET /playlists/{id}`) or an artist (`GET /artists/{id}`); a track played without one counts as its album. A
+     * container that cannot be read is left out; the lookups are kept ([contexts]).
+     */
+    override fun recentContexts(limit: Int): List<MusicItem> {
+        val out = ArrayList<MusicItem>()
+        val seen = HashSet<String>()
+        items(api("GET", "/me/player/recently-played?limit=50")).forEachObject { o ->
+            if (out.size >= limit) return@forEachObject
+            val tr = o.optJSONObject("track") ?: return@forEachObject
+            val key = o.optJSONObject("context").str("uri") ?: tr.optJSONObject("album").str("uri") ?: return@forEachObject
+            if (!seen.add(key)) return@forEachObject
+            context(key, tr)?.let { out += it }
+        }
+        return out
+    }
+
+    /** The container [uri] as a row's item ([track] gives an album without a request). */
+    private fun context(uri: String, track: JSONObject?): MusicItem? {
+        synchronized(contexts) { contexts[uri] }?.let { return it }
+        val item = try {
+            when {
+                uri.startsWith("spotify:album:") -> track?.optJSONObject("album")?.takeIf { it.str("uri") == uri }?.let { al ->
+                    val a = album(al)
+                    MusicItem(a.id, a.title, t("spotify.album_by", a.subtitle), a.imageUrl, a.uri, kind = MusicKind.ALBUM,
+                        artistUri = a.artistUri, largeImageUrl = a.largeImageUrl)
+                } ?: api("GET", "/albums/${uri.substringAfterLast(':')}?market=from_token")?.let { al ->
+                    val a = album(al)
+                    MusicItem(a.id, a.title, t("spotify.album_by", a.subtitle), a.imageUrl, a.uri, kind = MusicKind.ALBUM,
+                        artistUri = a.artistUri, largeImageUrl = a.largeImageUrl)
+                }
+                uri.startsWith("spotify:playlist:") || uri.contains(":playlist:") ->
+                    api("GET", "/playlists/${uri.substringAfterLast(':')}")?.let { p ->
+                        val pl = playlist(p, foreign(p, s.optString("userId").ifEmpty { null }))
+                        val n = (p.optJSONObject("items") ?: p.optJSONObject("tracks"))?.optInt("total", -1) ?: -1
+                        MusicItem(pl.id, pl.title, if (n >= 0) t("spotify.playlist_count", n) else t("spotify.playlist"), pl.imageUrl, pl.uri,
+                            kind = MusicKind.PLAYLIST, detail = pl.detail, largeImageUrl = pl.largeImageUrl, tracksHidden = pl.tracksHidden)
+                    }
+                uri.startsWith("spotify:artist:") -> api("GET", "/artists/${uri.substringAfterLast(':')}")?.let { artist(it) }
+                else -> null
+            }
+        } catch (e: IOException) { Log.d(TAG, "context $uri: ${e.message}"); null }
+        if (item != null) synchronized(contexts) { contexts[uri] = item }
+        return item
+    }
+
+    /** Containers read before ([context]); a few dozen at most. */
+    private val contexts = object : LinkedHashMap<String, MusicItem>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, MusicItem>?) = size > 64
+    }
+
+    override fun topArtists(limit: Int): List<MusicItem> =
+        items(api("GET", "/me/top/artists?limit=${limit.coerceIn(1, 50)}&time_range=medium_term")).objects().map { artist(it) }
+
+    /**
+     * The last track played, its container and when; where it stopped from the player when it holds that track paused
+     * (`GET /me/player`; nothing there: 0).
+     */
+    override fun lastPlayed(): LastPlayed? {
+        val o = items(api("GET", "/me/player/recently-played?limit=1")).objects().firstOrNull() ?: return null
+        val tr = o.optJSONObject("track") ?: return null
+        val ctxUri = o.optJSONObject("context").str("uri") ?: tr.optJSONObject("album").str("uri") ?: return null
+        val ctx = context(ctxUri, tr) ?: return null
+        val at = isoMillis(o.str("played_at")) ?: 0L
+        val player = try { api("GET", "/me/player") } catch (e: IOException) { null }
+        val pos = player?.takeIf { !it.optBoolean("is_playing") && it.optJSONObject("item").str("uri") == tr.str("uri") }?.optLong("progress_ms") ?: 0L
+        return LastPlayed(ctx, track(tr, ctxUri), at, pos)
+    }
+
+    /** The track in its album or playlist at its position (an artist: from its start), on Navi's device. */
+    override fun resume(last: LastPlayed, deviceId: String?) {
+        val path = "/me/player/play?device_id=${enc(deviceId ?: target())}"
+        val ctx = offsetContext(last.context.uri)
+        val body = if (ctx != null) JSONObject().put("context_uri", ctx).put("offset", JSONObject().put("uri", last.track.uri))
+            .put("position_ms", last.positionMs.coerceAtLeast(0))
+            else JSONObject().put("context_uri", last.context.uri)
+        api("PUT", path, body)
+    }
+
+    /** spotify:album:ID → https://open.spotify.com/album/ID (a Sonos plays these through its own Spotify). */
+    override fun shareLink(uri: String): String? = shareLinkOf(uri)
 
     override fun recentlyPlayed(limit: Int): List<MusicItem> {
         val items = items(api("GET", "/me/player/recently-played?limit=${limit.coerceIn(1, 50)}"))

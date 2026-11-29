@@ -65,6 +65,16 @@ internal fun foreign(p: JSONObject, me: String?): Boolean {
     return !p.optBoolean("collaborative") && me != null && owner != null && owner != me
 }
 
+/** A Spotify uri as its open.spotify.com link (`spotify:user:x:playlist:ID` too); null for anything else. */
+internal fun shareLinkOf(uri: String): String? {
+    val parts = uri.split(':')
+    if (parts.size < 3 || parts[0] != "spotify") return null
+    val type = parts[parts.size - 2]
+    val id = parts.last()
+    if (type !in setOf("album", "playlist", "artist", "track", "episode", "show") || !id.matches(Regex("^[A-Za-z0-9]{1,64}$"))) return null
+    return "https://open.spotify.com/$type/$id"
+}
+
 internal fun tracksText(n: Int) = if (n == 1) t("spotify.tracks_one") else t("spotify.tracks", n)
 
 internal fun artists(o: JSONObject): String {

@@ -2,12 +2,10 @@
   "spotify.description": "Playlists, Alben, Interpreten und Wiedergabe über Spotify Connect.",
   "spotify.field.client_id": "Spotify Client-ID",
   "spotify.field.client_id_hint": "developer.spotify.com → Dashboard → eigene App (Web API); Redirect-URI: …/callback/spotify",
-
   "spotify.status.no_client_id": "Nicht eingerichtet · am Handy einrichten",
   "spotify.status.signed_out": "Nicht angemeldet · am Handy anmelden",
   "spotify.status.signed_in": "Angemeldet",
   "spotify.status.login_expired": "Anmeldung abgelaufen · am Handy erneuern",
-
   "spotify.phone.intro": "Spotify braucht einmalig eine eigene, kostenlose Entwickler-App. Nötig ist Spotify Premium. Die App bleibt im „Development Mode“ und gilt für das Spotify-Konto, mit dem du sie anlegst: Nimm das Konto, das auf dem Fernseher Musik hören soll.",
   "spotify.phone.open_dashboard": "Spotify-Entwicklerportal öffnen",
   "spotify.phone.create_app": "Dort mit dem Spotify-Konto anmelden und „Create app“ tippen. App name: „Navi“, App description: frei (z. B. „Navi auf dem Fernseher“). Bei „Redirect URIs“ genau diese Adresse eintragen und „Add“ tippen:",
@@ -34,7 +32,6 @@
   "spotify.phone.valid_until": "Die Anmeldung gilt bis {0}; danach fragt Spotify erneut.",
   "spotify.phone.follow_scope": "Einmal neu anmelden, damit Navi die Interpreten zeigt, denen du folgst (bis dahin deine meistgehörten).",
   "spotify.step": "{0}. {1}",
-
   "spotify.setup.title": "Spotify am Handy einrichten",
   "spotify.setup.title_login": "Client-ID gespeichert – jetzt am Handy anmelden",
   "spotify.setup.step.app": "Spotify-App anlegen",
@@ -46,14 +43,12 @@
   "spotify.setup.connected": "Spotify ist verbunden",
   "spotify.setup.connected_hint": "Neu anmelden, eine andere Client-ID oder die Spotify-App der Box: mit dem Handy scannen.",
   "spotify.setup.manage": "Spotify am Handy verwalten",
-
   "spotify.callback.expired": "Diese Anmeldung ist abgelaufen oder gehört zu einem früheren Versuch. Bitte die Anmeldung neu starten: auf der Einrichtungsseite nochmals „Mit Spotify anmelden“ tippen.",
   "spotify.callback.cancelled": "Die Anmeldung wurde bei Spotify abgebrochen. Nochmals „Mit Spotify anmelden“ tippen und dann „Zustimmen“.",
   "spotify.callback.code_used": "Spotify nimmt diesen Anmeldecode nicht mehr an (abgelaufen oder schon benutzt). Bitte die Anmeldung neu starten: nochmals „Mit Spotify anmelden“ tippen.",
   "spotify.callback.denied": "Spotify hat die Anmeldung abgelehnt ({0}).",
   "spotify.callback.failed": "Spotify-Anmeldung fehlgeschlagen (HTTP {0}). Ist die Redirect-URI in der App eingetragen?",
   "spotify.callback.done": "Spotify ist verbunden. Weiter am Fernseher oder zurück zur Einrichtung.",
-
   "spotify.error.signed_out": "Spotify ist nicht angemeldet.",
   "spotify.error.unauthorized": "Spotify: nicht angemeldet",
   "spotify.error.login_expired": "Spotify-Anmeldung abgelaufen, bitte neu anmelden.",
@@ -66,7 +61,6 @@
   "spotify.error.wrong_address": "Das ist nicht die Adresse, auf der der Browser nach der Anmeldung gelandet ist. Sie beginnt mit {0} und enthält „code=“.",
   "spotify.error.no_code": "In dieser Adresse fehlt der Anmeldecode („code=…“). Kopiere die ganze Adresse aus der Adresszeile.",
   "spotify.error.spotify_page": "Das ist noch eine Seite von Spotify. Melde dich dort an und tippe auf „Zustimmen“. Zeigt Spotify einen Fehler wie „redirect_uri: Not matching configuration“ oder „INVALID_CLIENT“, stimmt die Redirect-URI oder die Client-ID in der Spotify-App nicht: beide prüfen und neu anmelden.",
-
   "spotify.shelf.recent": "Zuletzt gehört",
   "spotify.shelf.playlists": "Deine Playlists",
   "spotify.shelf.top": "Deine Top-Titel",
@@ -74,5 +68,7 @@
   "spotify.tracks": "{0} Titel",
   "spotify.tracks_one": "1 Titel",
   "spotify.playlist": "Playlist",
-  "spotify.artist": "Interpret"
+  "spotify.artist": "Interpret",
+  "spotify.album_by": "Album · {0}",
+  "spotify.playlist_count": "Playlist · {0} Titel"
 }

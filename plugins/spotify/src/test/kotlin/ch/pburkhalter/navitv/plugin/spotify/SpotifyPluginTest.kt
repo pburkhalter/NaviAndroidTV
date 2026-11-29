@@ -614,6 +614,92 @@ class SpotifyPluginTest {
         assertEquals(245_000L, r[0].durationMs)
     }
 
+    // ---- Für dich (owner 2026-11-29) --------------------------------------------------------------------------------
+
+    private fun played(at: String, track: String, album: String?, context: String?) = JSONObject().put("played_at", at)
+        .put("track", JSONObject().put("id", track).put("name", "Titel $track").put("uri", "spotify:track:$track").put("duration_ms", 200_000)
+            .put("artists", org.json.JSONArray().put(JSONObject().put("name", "Lena Merten").put("uri", "spotify:artist:art9")))
+            .apply { if (album != null) put("album", JSONObject().put("id", album).put("name", "Album $album").put("uri", "spotify:album:$album")
+                .put("artists", org.json.JSONArray().put(JSONObject().put("name", "Lena Merten").put("uri", "spotify:artist:art9")))) })
+        .apply { if (context != null) put("context", JSONObject().put("uri", context)) }
+
+    private fun recent(vararg items: JSONObject) = ok(JSONObject().put("items", org.json.JSONArray(items.toList())))
+
+    @Test
+    fun recentContextsAreTheContainersEachOnce() {
+        net.on("GET", "/v1/me/player/recently-played", recent(
+            played("2026-11-29T10:05:00Z", "t1", "alb1", "spotify:album:alb1"),
+            played("2026-11-29T10:00:00Z", "t2", "alb1", "spotify:album:alb1"),
+            played("2026-11-29T09:00:00Z", "t3", "alb2", "spotify:playlist:pl1"),
+            played("2026-11-29T08:00:00Z", "t4", "alb3", "spotify:artist:art9"),
+            played("2026-11-29T07:00:00Z", "t5", "alb4", null),
+        ))
+        net.on("GET", "/v1/playlists/pl1", ok(JSONObject().put("id", "pl1").put("name", "Abendruhe").put("uri", "spotify:playlist:pl1")
+            .put("owner", JSONObject().put("id", "navi-test-user").put("display_name", "Navi")).put("items", JSONObject().put("total", 24))))
+        net.on("GET", "/v1/artists/art9", ok(JSONObject().put("id", "art9").put("name", "Lena Merten").put("uri", "spotify:artist:art9")))
+        val r = spotify.recentContexts(10)
+        assertEquals(listOf("spotify:album:alb1", "spotify:playlist:pl1", "spotify:artist:art9", "spotify:album:alb4"), r.map { it.uri })
+        assertEquals(listOf(MusicKind.ALBUM, MusicKind.PLAYLIST, MusicKind.ARTIST, MusicKind.ALBUM), r.map { it.kind })
+        assertEquals(t("spotify.playlist_count", 24), r[1].subtitle)
+        assertEquals("the album comes from the track itself", 0, net.calls("GET", "/v1/albums/alb1").size)
+        assertEquals("50", net.calls("GET", "/v1/me/player/recently-played").single().query["limit"])
+        // The lookups are kept: a second round reads only the history.
+        spotify.recentContexts(10)
+        assertEquals(1, net.calls("GET", "/v1/playlists/pl1").size)
+        assertEquals(2, spotify.recentContexts(2).size)
+    }
+
+    @Test
+    fun aContainerThatCannotBeReadIsLeftOut() {
+        net.on("GET", "/v1/me/player/recently-played", recent(
+            played("2026-11-29T10:00:00Z", "t1", "alb1", "spotify:playlist:gone"),
+            played("2026-11-29T09:00:00Z", "t2", "alb2", "spotify:album:alb2"),
+        ))
+        net.on("GET", "/v1/playlists/gone", status(404))
+        assertEquals(listOf("spotify:album:alb2"), spotify.recentContexts(10).map { it.uri })
+    }
+
+    @Test
+    fun topArtistsFromTheirEndpoint() {
+        net.on("GET", "/v1/me/top/artists", ok("top_artists.json"))
+        val a = spotify.topArtists(12)
+        assertTrue(a.isNotEmpty())
+        assertTrue(a.all { it.kind == MusicKind.ARTIST })
+        assertEquals("12", net.calls("GET", "/v1/me/top/artists").single().query["limit"])
+    }
+
+    @Test
+    fun lastPlayedWithWhereItStopped() {
+        net.on("GET", "/v1/me/player/recently-played", recent(played("2026-11-28T20:00:00Z", "t1", "alb1", "spotify:album:alb1")))
+        net.on("GET", "/v1/me/player", ok(JSONObject().put("is_playing", false).put("progress_ms", 134_000)
+            .put("item", JSONObject().put("uri", "spotify:track:t1"))))
+        val last = spotify.lastPlayed()!!
+        assertEquals("spotify:album:alb1", last.context.uri)
+        assertEquals("spotify:track:t1", last.track.uri)
+        assertEquals(134_000L, last.positionMs)
+        assertEquals(java.time.Instant.parse("2026-11-28T20:00:00Z").toEpochMilli(), last.playedAt)
+        // Another track in the player: from the start.
+        net.on("GET", "/v1/me/player", ok(JSONObject().put("is_playing", false).put("progress_ms", 5_000)
+            .put("item", JSONObject().put("uri", "spotify:track:other"))))
+        assertEquals(0L, spotify.lastPlayed()!!.positionMs)
+        // Resume: the album at the track and its position.
+        net.on("PUT", "/v1/me/player/play", NO_CONTENT)
+        spotify.resume(last, "dev-box")
+        val body = net.calls("PUT", "/v1/me/player/play").last().json()
+        assertEquals("spotify:album:alb1", body.getString("context_uri"))
+        assertEquals("spotify:track:t1", body.getJSONObject("offset").getString("uri"))
+        assertEquals(134_000, body.getInt("position_ms"))
+    }
+
+    @Test
+    fun shareLinks() {
+        assertEquals("https://open.spotify.com/album/abc123", spotify.shareLink("spotify:album:abc123"))
+        assertEquals("https://open.spotify.com/playlist/P1", spotify.shareLink("spotify:user:someone:playlist:P1"))
+        assertNull(spotify.shareLink("spotify:album:../x"))
+        assertNull(spotify.shareLink("https://example.com"))
+        assertNull(spotify.shareLink("spotify:collection:tracks"))
+    }
+
     @Test
     fun searchHasKinds() {
         net.on("GET", "/v1/search", ok("search.json"))

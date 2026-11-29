@@ -2,12 +2,10 @@
   "spotify.description": "Playlists, albums, artists and playback through Spotify Connect.",
   "spotify.field.client_id": "Spotify client ID",
   "spotify.field.client_id_hint": "developer.spotify.com → Dashboard → your own app (Web API); redirect URI: …/callback/spotify",
-
   "spotify.status.no_client_id": "Not set up · set it up on the phone",
   "spotify.status.signed_out": "Not signed in · sign in on the phone",
   "spotify.status.signed_in": "Signed in",
   "spotify.status.login_expired": "Sign-in expired · renew it on the phone",
-
   "spotify.phone.intro": "Spotify needs your own free developer app once. Spotify Premium is required. The app stays in “Development Mode” and works for the Spotify account you create it with: use the account that will play music on the TV.",
   "spotify.phone.open_dashboard": "Open the Spotify developer portal",
   "spotify.phone.create_app": "Sign in there with your Spotify account and tap “Create app”. App name: “Navi”, App description: anything (e.g. “Navi on the TV”). Under “Redirect URIs” enter exactly this address and tap “Add”:",
@@ -34,7 +32,6 @@
   "spotify.phone.valid_until": "The sign-in is valid until {0}; then Spotify asks for it again.",
   "spotify.phone.follow_scope": "Sign in again once so Navi can show the artists you follow (until then it shows your most played artists).",
   "spotify.step": "{0}. {1}",
-
   "spotify.setup.title": "Set up Spotify on your phone",
   "spotify.setup.title_login": "Client ID saved – now sign in on your phone",
   "spotify.setup.step.app": "Create a Spotify app",
@@ -46,14 +43,12 @@
   "spotify.setup.connected": "Spotify is connected",
   "spotify.setup.connected_hint": "To sign in again, use another Client ID or open the box’s Spotify app: scan with your phone.",
   "spotify.setup.manage": "Manage Spotify on your phone",
-
   "spotify.callback.expired": "This sign-in has expired or belongs to an earlier attempt. Please start the sign-in again: tap “Sign in with Spotify” on the setup page once more.",
   "spotify.callback.cancelled": "The sign-in was cancelled at Spotify. Tap “Sign in with Spotify” again and then “Agree”.",
   "spotify.callback.code_used": "Spotify no longer accepts this sign-in code (expired or already used). Please start the sign-in again: tap “Sign in with Spotify” once more.",
   "spotify.callback.denied": "Spotify declined the sign-in ({0}).",
   "spotify.callback.failed": "Spotify sign-in failed (HTTP {0}). Is the redirect URI entered in the app?",
   "spotify.callback.done": "Spotify is connected. Continue on the TV or go back to the setup.",
-
   "spotify.error.signed_out": "Spotify is not signed in.",
   "spotify.error.unauthorized": "Spotify: not signed in",
   "spotify.error.login_expired": "Spotify sign-in expired, please sign in again.",
@@ -66,7 +61,6 @@
   "spotify.error.wrong_address": "That is not the address the browser ended on after signing in. It starts with {0} and contains “code=”.",
   "spotify.error.no_code": "This address lacks the sign-in code (“code=…”). Copy the whole address from the address bar.",
   "spotify.error.spotify_page": "That is still one of Spotify’s pages. Sign in there and tap “Agree”. If Spotify shows an error such as “redirect_uri: Not matching configuration” or “INVALID_CLIENT”, the redirect URI or the Client ID in the Spotify app is wrong: check both and sign in again.",
-
   "spotify.shelf.recent": "Recently played",
   "spotify.shelf.playlists": "Your playlists",
   "spotify.shelf.top": "Your top tracks",
@@ -74,5 +68,7 @@
   "spotify.tracks": "{0} tracks",
   "spotify.tracks_one": "1 track",
   "spotify.playlist": "Playlist",
-  "spotify.artist": "Artist"
+  "spotify.artist": "Artist",
+  "spotify.album_by": "Album · {0}",
+  "spotify.playlist_count": "Playlist · {0} tracks"
 }

@@ -703,8 +703,8 @@ interface MusicService : Plugin {
     /** What played last, to continue when nothing plays (Musik's hero); null = nothing known. */
     fun lastPlayed(): LastPlayed? = null
 
-    /** Continues [last] where it stopped (its context from its track and position). */
-    fun resume(last: LastPlayed) = play(last.track)
+    /** Continues [last] where it stopped (its context from its track and position), on [deviceId] like [play]. */
+    fun resume(last: LastPlayed, deviceId: String? = null) = play(last.track, deviceId)
 
     /**
      * A link another player understands for [uri] (a speaker's own app: Spotify's open.spotify.com/…), null when there

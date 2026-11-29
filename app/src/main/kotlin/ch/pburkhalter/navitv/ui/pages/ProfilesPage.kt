@@ -19,9 +19,12 @@ import ch.pburkhalter.navitv.theme.Theme
  * the profiles' circles; a PIN where one is set; the choice switches the library's account and opens Start.
  */
 
-/** The picker as a page of its own (no header tools: the choice comes first). */
+/**
+ * The picker as a page of its own (no header tools: the choice comes first); it replaced the accounts page „Profil“
+ * (owner 2026-11-29), whose accounts live on in Einstellungen → Dienste & Zugänge („Konten und Dienste ›“).
+ */
 class ProfilesScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
-    override val key = "profiles"
+    override val key = "profile"
     override val fullscreen: Boolean get() = true
 
     init { begin(ProfilePickerPage(this)) }
@@ -74,7 +77,7 @@ class ProfileAvatar(ctx: Context, th: Theme) : FocusItem(ctx, th) {
         val f = isFocused
         if (f) rimOuter(canvas, circle, radius)
         val bmp = image
-        if (bmp != null) round.draw(canvas, bmp, circle, radius)
+        if (bmp != null) { round.draw(canvas, bmp, circle, radius); letter.color = th.light }
         else {
             fill.color = TONES[tone % TONES.size]
             canvas.drawOval(circle, fill)
@@ -122,10 +125,14 @@ class ProfilePickerPage(host: StackHost) : StackPage(host) {
     private val cells = ArrayList<ProfileAvatar>()
     private var shown: List<Profiles.Profile> = emptyList()
     private val status = StatusBlock(this, th)
+    /** The accounts and services (Einstellungen → Dienste & Zugänge), under the profiles. */
+    private val accounts = item(ListRow(context, th, th.calm).apply { title = t("profiles.accounts"); link = true },
+        px(960f - 260f), px(780f), px(520f), px(76f))
 
     init {
         addView(status, LayoutParams(-1, -1))
         status.visibility = GONE
+        accounts.onClick = { host.main.kit.openServices(host.main) }
     }
 
     override val art: String? get() = th.pages["profile"] ?: th.pages["settings"]
@@ -133,7 +140,7 @@ class ProfilePickerPage(host: StackHost) : StackPage(host) {
     override fun defaultFocus(): View? {
         val active = Profiles.active(act)
         return cells.getOrNull(shown.indexOfFirst { it.id == active }.coerceAtLeast(0))?.takeIf { it.visibility == VISIBLE }
-            ?: status.primary.takeIf { status.visibility == VISIBLE }
+            ?: status.primary.takeIf { status.visibility == VISIBLE } ?: accounts
     }
 
     override fun onShown() {

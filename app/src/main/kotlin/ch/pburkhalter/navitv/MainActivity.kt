@@ -432,7 +432,7 @@ class MainActivity : PageActivity() {
             kit.profileInitial()
             if (!Profiles.askDue || list == null) return@list
             Profiles.askDue = false
-            if (list.size >= 2 && isVisible && current?.key != "profiles") open("profiles")
+            if (list.size >= 2 && isVisible && current?.key != "profile") open("profile")
         }
     }
 

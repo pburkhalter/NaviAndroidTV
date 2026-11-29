@@ -103,7 +103,7 @@ the main thread. A plugin never knows a page. A new service is a plugin module.
 ## Pages
 
 - **The kit** (`ui/pages/PageKit.kt`, one per activity): `start` → `StartScreen`; `screen(key)` → `WatchScreen`,
-  `MusicScreen`, `PlayScreen`, `HomeScreen`, `SettingsScreen`, `SearchScreen`, `ProfileScreen`; any other key is a
+  `MusicScreen`, `PlayScreen`, `HomeScreen`, `SettingsScreen`, `SearchScreen`, `ProfilesScreen` (key `profile`); any other key is a
   subpage (`host/Subpages`; an unknown key, e.g. an old Menu-key mapping or an API typo, goes to Start and the fairy
   says „Diese Seite gibt es nicht mehr.“, a toast with the fairy off: `GoneScreen`). It also gives the background key, the header
   (`decorate`), `onShow` (the tools hide over full-screen views and subpages), a subpage's glass (`onBackground`) and
@@ -632,18 +632,12 @@ on #7899BD, #34466A or light), the name under each with a lock when it has a PIN
 „Falsche PIN“ clears), drops every cached answer (`MediaRepo.accountChanged`) and opens Start: continue watching, the
 list and Für dich follow the account; Spotify, Zuhause and the consoles stay shared. It asks at a cold start and after
 standby (the screen-on receiver) while „Beim Start fragen“ is on and there are two or more profiles, never on the Menu
-key; the header's profile tool shows the active profile's initial and opens it. PINs are Navi's own (four digits, set
+key; the header's profile tool shows the active profile's initial and opens it (without a media library: Einstellungen →
+Dienste & Zugänge). The picker replaced the accounts page „Profil“ (owner 2026-11-29): the accounts are in Dienste &
+Zugänge, one row „Konten und Dienste ›“ under the profiles leads there. PINs are Navi's own (four digits, set
 on the phone page, kept as SHA-256 in the secrets); accounts are added and signed out on the phone page (section
 Profile; the password is not stored). Einstellungen → Allgemein → Profile: „Beim Start fragen“, Gast, „Profile auf dem
 Telefon“. Left out: the draft's hint line under the circles.
-
-## Profil
-
-`ui/pages/Profile.kt` (`ProfileScreen`, the header's profile tool; design 51): Navi has one user, so instead of viewer
-profiles the page lists its accounts (`SettingsModel.accounts()`, the rows of Einstellungen → Dienste too) — every
-plugin with a short state, ✓ when ready: the login's end, else „Verbunden“; not ready its `PluginStatus.short`
-(„Nicht eingerichtet“, „Nicht gekoppelt“, „Anmeldung abgelaufen“ …), else „Nicht eingerichtet“ where it can be set up,
-else „Nicht bereit“ (the long text stays in Dienste); OK sets one up by `Routes.setupOrNull`; „Am Handy einrichten“ last.
 
 ## The player
 

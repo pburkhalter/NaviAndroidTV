@@ -50,7 +50,7 @@ A **destination** is a place the user can go to: a page, or a section of a page 
   subpages have their own Back chip. Subpage keys are built only by `nav/Routes.kt` (`wizard`, `phone`,
   `phone:<section>`, `share`, `setup:<plugin>`, `pair:<id>`; `Routes.parse` reads them). Where a plugin is set up is
   one rule, `Routes.setup(plugin)`: its guided flow when it has one (`Plugin.hasSetup`), else its section of the phone
-  page; lists of services (Einstellungen → Dienste & Zugänge, Profil) offer OK only where there is something to set up
+  page; lists of services (Einstellungen → Dienste & Zugänge) offer OK only where there is something to set up
   (`Routes.setupOrNull`).
 
 ## Moving between pages
@@ -119,7 +119,7 @@ same `SummaryPoller` ([Live data](#live-data)); the cards' look is docs/design.m
   | Card | Back | nothing selected |
 
 - **The header** on every page but the full-screen views and the subpages: search (opens Suche), settings (goes to
-  Einstellungen), profile (opens Profil) and the clock. Up from a page's top row reaches the tools; Down from a tool
+  Einstellungen), profile (the profile picker „Wer sieht gerade fern?“; without a media library Einstellungen → Dienste & Zugänge) and the clock. Up from a page's top row reaches the tools; Down from a tool
   goes to the page's chosen pill under it (`Screen.headerDown`), else the nearest view below. Suche opened from its tool
   starts on the keyboard.
 

@@ -58,9 +58,6 @@ object Profiles {
     /** The account playing now (the library's active one), or null. Cheap. */
     fun active(ctx: Context): String? = MediaRepo.library(ctx)?.account
 
-    /** The profiles to ask for: two or more. */
-    fun several(): Boolean = known.size >= 2
-
     /** Makes [id] the active profile; [cb] true when it is (every page then asks anew). */
     fun use(ctx: Context, id: String, cb: (Boolean) -> Unit) {
         val app = ctx.applicationContext

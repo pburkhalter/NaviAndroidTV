@@ -278,7 +278,7 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   controls with „☆ Zu Favoriten“, the favourites' edit page (adds through „Alle Geräte“ and „Szenen“), scenes with
   „☆ Zu Favoriten“ and their confirmation; owner 2026-11-24, renderings 06–08: OK on a device always opens its control
   page, never toggles), Einstellungen, Suche (keyboard, live
-  hits, recent searches) and Profil (the accounts), each a `StackScreen` of views. Subpages (wizard, phone, setup,
+  hits, recent searches) and the profile picker (I1; the accounts are in Dienste & Zugänge), each a `StackScreen` of views. Subpages (wizard, phone, setup,
   share, pair: `host/Subpages`, `ui/subpages/SubpageScreen`) are on the dark gradient at the design's 112 px margin,
   without the header tools, with their own glass buttons. Focus = the element's own rim (light 4 px + dark edge) on
   cards, pictures and rows; controls (buttons, pills, tabs, „‹ Zurück“, header tools) show the „Lichtsaum“ (owner
@@ -436,7 +436,7 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
                            (+ LiveCard), Watch (library, details, episodes, Live-TV), Overview + LibraryView +
                            OverviewCells (Alle/Genres/Liste: Breitbild, Poster, Liste, Kompakt, the Darstellung panel,
                            A–Z), Music, Play, Home + HomeViews (Übersicht with favourites, Alle Geräte, edit page),
-                           Settings, Search, Profile
+                           Settings, Search, ProfilesPage (the profile picker, PIN sheet)
   ui/subpages/             SubpageScreen (dark gradient, glass, SubHeader), WizardScreen, SetupScreen, PairScreen
   fairy/                   FairyLayer (motion, particles, bubble, adaptive frame rate), FairySprites, OverlayFairy
   player/                  Player.play/warm (the one entry), Resolution + Reports (own thread), PlaybackSession (+ Engine,

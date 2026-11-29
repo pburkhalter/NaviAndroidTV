@@ -5,6 +5,7 @@ import android.content.Context
 import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
+import ch.pburkhalter.navitv.content.MediaRepo
 import ch.pburkhalter.navitv.content.Profiles
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.Backgrounds
@@ -39,8 +40,7 @@ class PageKit(val theme: Theme) {
         "music" -> MusicScreen(act, theme)
         "play" -> PlayScreen(act, theme)
         "search" -> SearchScreen(act, theme)
-        "profile" -> ProfileScreen(act, theme)
-        "profiles" -> ProfilesScreen(act, theme)
+        "profile" -> ProfilesScreen(act, theme)
         else -> null
     }
 
@@ -58,10 +58,10 @@ class PageKit(val theme: Theme) {
         // Search (16) and the accounts (51) are pages of their own; Back returns to the page they were opened on.
         t.search.onClick = { if (act.current?.key != "search") act.open("search") }
         t.settings.onClick = { act.navigate("settings") }
-        // Several profiles (I1): the picker; else the accounts page.
+        // The profiles (I1, owner 2026-11-29): the picker; without a media library the accounts in Dienste & Zugänge.
         t.profile.onClick = {
-            val key = if (Profiles.several()) "profiles" else "profile"
-            if (act.current?.key != key) act.open(key)
+            if (!MediaRepo.ready(act)) openServices(act)
+            else if (act.current?.key != "profile") act.open("profile")
         }
         // Down goes to the page's chosen pill under the tools, not whichever pill the geometry finds (V6).
         for (tool in listOf(t.search, t.settings, t.profile)) keys(tool) { code ->
@@ -82,6 +82,11 @@ class PageKit(val theme: Theme) {
         val v = if (s.fullscreen) View.INVISIBLE else View.VISIBLE
         if (t.visibility != v) t.visibility = v
         profileInitial()
+    }
+
+    /** Einstellungen at Dienste & Zugänge: the accounts (the picker's „Konten und Dienste“, the tool without a library). */
+    fun openServices(act: PageActivity) {
+        if (act.navigate("settings")) act.current?.showSection("services")
     }
 
     /** The profile tool: the active profile's initial while there are several (I1), else the person glyph. */

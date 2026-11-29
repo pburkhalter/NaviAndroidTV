@@ -303,9 +303,9 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
     private val shade = Paint(Paint.ANTI_ALIAS_FLAG)
     private val surface = fillPaint(th.surface)
     // render.py: an artist's label in the caption size (21 → 20), every other title in the body size (22 → 24).
-    private val titleFit = Fitted(textPaint(if (shape == ROUND) th.caption else th.body, if (shape == ROUND || shape == PLAIN) th.ink else th.light, 600,
+    private val titleFit = Fitted(textPaint(if (shape == ROUND) th.caption else th.body, if (shape == ROUND || shape == PLAIN || shape == SQUARE) th.ink else th.light, 600,
         if (shape == ROUND) Paint.Align.CENTER else Paint.Align.LEFT))
-    private val subFit = Fitted(textPaint(th.caption, th.light))
+    private val subFit = Fitted(textPaint(th.caption, if (shape == SQUARE) th.muted else th.light))
     private val track = fillPaint(th.calm)
     private val bar = fillPaint(th.light)
     private val pic = RectF()
@@ -329,13 +329,14 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
     override fun sized() {
         if (shape == ROUND) radius = (box.width().coerceAtMost(box.height() - th.px(ROUND_LABEL))) / 2
         val top = box.top
-        val bottom = if (shape == ROUND) box.top + 2 * radius else box.bottom
+        val bottom = when (shape) { ROUND -> box.top + 2 * radius; SQUARE -> box.top + box.width(); else -> box.bottom }
         placeholder.shader = LinearGradient(box.left, top, box.right, bottom, th.placeholderTop, th.placeholderBottom, Shader.TileMode.CLAMP)
         shade.shader = LinearGradient(0f, top, 0f, bottom, th.shadeTop, th.shadeBottom, Shader.TileMode.CLAMP)
     }
 
     /** The picture's rectangle (the round shape's circle sits on top, its label below). */
     private fun picture(r: RectF): RectF {
+        if (shape == SQUARE) { pic.set(r.left, r.top, r.right, r.top + r.width()); return pic }
         if (shape != ROUND) return r
         val d = 2 * radius
         pic.set(r.centerX() - radius, r.top, r.centerX() + radius, r.top + d)
@@ -348,8 +349,8 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (shape != ROUND) return super.onDraw(canvas)
-        // Round: the rim goes around the circle only, the label stays below it.
+        if (shape != ROUND && shape != SQUARE) return super.onDraw(canvas)
+        // Round and square: the rim goes around the picture only, the label stays below it.
         val f = isFocused
         val p = picture(box)
         if (f) rimOuter(canvas, p, radius)
@@ -379,6 +380,13 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
             }
             ROUND -> {
                 canvas.drawText(titleFit.of(title, width - th.px(16)), width / 2f, box.top + 2 * radius + th.px(ROUND_LABEL - 4), titlePaint)
+                return
+            }
+            SQUARE -> {
+                // Musik's Für dich (variant A): the title 34 below the cover, its second line 28 under it, in ink.
+                val y = box.top + box.width()
+                canvas.drawText(titleFit.of(title, box.width()), box.left, y + th.px(34f), titlePaint)
+                if (subtitle.isNotEmpty()) canvas.drawText(subFit.of(subtitle, box.width()), box.left, y + th.px(62f), subFit.paint)
                 return
             }
         }
@@ -450,6 +458,10 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
         const val PICTURE = 1
         const val ROUND = 2
         const val PLAIN = 3
+        /** A square cover with its title and second line below it, in ink (Musik's Für dich, owner 2026-11-29). */
+        const val SQUARE = 4
+        /** Room under a square cover for its two lines. */
+        const val SQUARE_LABEL = 76f
         /** Room under a round picture for its label (render.py: label baseline 35 px below the circle). */
         const val ROUND_LABEL = 39f
     }

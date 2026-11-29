@@ -18,19 +18,20 @@ import ch.pburkhalter.navitv.theme.ThemeArt
 
 /**
  * Musik (docs/design.md → Musik; design views 03 Alben, 04 Interpreten, 25 Playlists, 26 Radio, 27/28 all,
- * 13 album, 52 playlist, 14 artist, 08/38/44/53 player): the library (tabs for what some service offers, a service
- * switch when more than one is ready), grids, track lists, the artist page and the full-screen player. Data only
- * through [MusicRepo]; ▷ plays on the service's device and opens the player.
+ * 13 album, 52 playlist, 14 artist, 08/38/44/53 player; owner 2026-11-29 variant A: Für dich first): Für dich
+ * ([MusicForYouPage]), the library (tabs for what some service offers, a service switch when more than one is ready),
+ * grids, track lists, the artist page, the Audioausgabe and the full-screen player. Data only through [MusicRepo]
+ * (and [ch.pburkhalter.navitv.content.HomeRepo] for the home's speakers); ▷ plays on the service's device.
  */
 class MusicScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
     override val key = "music"
-    private val library = MusicLibraryPage(this)
+    private val forYou = MusicForYouPage(this)
 
-    init { begin(library) }
+    init { begin(forYou) }
 
     override fun prepare() {
         MusicRepo.checkAccounts(act)
-        library.load()
+        forYou.load()
     }
 
     override fun onShow() {
@@ -39,7 +40,7 @@ class MusicScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
         MusicRepo.checkAccounts(act)
         MusicRepo.warmUp(act)
         super.onShow()
-        library.load()
+        forYou.load()
     }
 
     override fun showSection(section: String) { popToFirst() }
@@ -88,8 +89,8 @@ internal fun kindOf(f: MusicFeature): MusicKind? = when (f) {
 }
 
 /**
- * The library (03 Alben, 04 Interpreten): tabs at the right (Alben · Interpreten · Playlists · Radio, those some
- * service offers; Playlists and Radio open their grids 25/26), a service switch in the centre when several services
+ * The library (03 Alben, 04 Interpreten): tabs at the right (Für dich · Alben · Interpreten · Playlists · Radio, those
+ * some service offers; Für dich goes back to it, Playlists and Radio open their grids 25/26), a service switch in the centre when several services
  * are ready, the hero (an album's cover or an artist's round picture, its title, ▷), and the row "Deine Alben" /
  * "Deine Interpreten" (scrolls sideways beyond five) with "Alle ansehen ›" (27/28).
  */
@@ -195,6 +196,13 @@ class MusicLibraryPage(host: StackHost) : StackPage(host) {
 
     override fun onHidden() = MusicRepo.unwatch(this)
 
+    /** Opened from Für dich's tab [f] (Alben or Interpreten). */
+    fun open(f: MusicFeature) {
+        tab = Tab.values().firstOrNull { it.feature == f } ?: Tab.ALBUMS
+        tabPills.forEach { (k, p) -> p.chosen = k == tab }
+        load()
+    }
+
     /** Tabs and switch for the services now, then the data of the chosen tab. */
     fun load() {
         val svcs = MusicRepo.sources(act)
@@ -248,11 +256,13 @@ class MusicLibraryPage(host: StackHost) : StackPage(host) {
         tabKey = k
         tabGroup?.remove(this)
         tabPills.clear()
-        // In their capsule up to the content edge.
-        val g = tabGroup(tabs.map { label(it) })
+        // In their capsule up to the content edge; „Für dich“ first (it goes back to Musik's start view).
+        val g = tabGroup(listOf(t("music.for_you")) + tabs.map { label(it) })
         tabGroup = g
+        g.pills[0].onClick = { (host as? StackScreen)?.popTo(MusicForYouPage::class.java) }
+        keys(g.pills[0]) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && down() }
         tabs.forEachIndexed { i, tb ->
-            tabPills[tb] = g.pills[i].apply {
+            tabPills[tb] = g.pills[i + 1].apply {
                 onClick = { if (tb == Tab.PLAYLISTS || tb == Tab.STATIONS) openGrid(tb.feature) else show(tb) }
                 chosen = tb == tab
                 keys(this) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && down() }
@@ -456,6 +466,26 @@ class MusicGridPage(host: StackHost) : StackPage(host) {
     override val content: Recycling get() = grid
 
     override fun defaultFocus(): View? = grid.cellFor(grid.focusIndex)?.takeIf { grid.ready() } ?: backItem
+
+    /**
+     * A list as it is (Für dich's „Zuletzt gehört“ and „Deine Top-Künstler“, owner 2026-11-29): [title] over it, no
+     * further pages.
+     */
+    fun showList(title: String, list: List<MusicEntry>) {
+        req++
+        items = ArrayList(list)
+        more = false
+        loading = false
+        total = list.size
+        head.first.text = title
+        head.second.text = t("path", t("music.title"), t("music.for_you"))
+        rowTitle.text = withCount(title, list.size)
+        rowText = title
+        note.text = if (list.isEmpty()) t("music.empty") else ""
+        grid.setCount(items.size, keepFocus = false)
+        grid.rebind()
+        if (isShown && items.isNotEmpty() && unchosen()) grid.focusCurrent(0)
+    }
 
     fun show(f: MusicFeature) {
         feature = f
@@ -793,7 +823,7 @@ class MusicPlayerPage(host: StackHost) : StackPage(host) {
         item(cover, dx(200f), px(260f), px(500f), px(500f))
         // The body line at baseline 478 as before, the pill around it (48 px, text 16 px in).
         item(output, dx(800f) - px(16f), px(478f) - th.body * 0.36f - px(24f), px(200f), px(48f))
-        output.onClick = { chooseOutput() }
+        output.onClick = { host.push(host.page(MusicOutputPage::class.java) { MusicOutputPage(host) }.also { it.bind() }) }
         // The design's glyphs "◀◀   ❚❚   ▶▶" at y 605 as three round buttons centred on them.
         val d = px(76f)
         item(prev, dx(830f) - d / 2, px(592f) - d / 2, d, d)
@@ -871,33 +901,6 @@ class MusicPlayerPage(host: StackHost) : StackPage(host) {
         val t = android.os.SystemClock.uptimeMillis()
         if (seekAt == 0L || t - seekAt >= SEEK_HOLD_MS) return n.positionMs(t)
         return if (n.np.playing) (seekTo + (t - seekAt)).coerceAtMost(maxOf(n.np.durationMs, seekTo)) else seekTo
-    }
-
-    /** The Audioausgabe (design 50): the service's devices as a choice; picking one moves the playback there. */
-    private fun chooseOutput() {
-        val n = now ?: return
-        MusicRepo.devices(n.service) { list ->
-            if (!isShown) return@devices
-            if (list.isNullOrEmpty()) { act.toast(t("music.no_devices")); return@devices }
-            var current = list.firstOrNull { it.active }?.id ?: n.np.deviceId.orEmpty()
-            val choice = ch.pburkhalter.navitv.settings.SettingItem.Choice(t("music.output"), list.map { it.id to deviceLabel(it) },
-                { current }, { id -> current = id; MusicRepo.transfer(n.service, id) { err -> if (err != null) act.toast(err) } },
-                describe = { t("music.output_text") })
-            host.push(host.page(ChoicePage::class.java) { ChoicePage(host) }.also { it.bindChoice(choice, t("music.output_path")) })
-        }
-    }
-
-    /** "Navi · auf diesem Fernseher", "TV-Box 1 · Fernseher", "Lautsprecher Büro · Lautsprecher". */
-    private fun deviceLabel(d: ch.pburkhalter.navitv.core.MusicDevice): String {
-        if (d.name == "Navi") return t("music.output_navi")
-        val kind = when (d.type.lowercase()) {
-            "tv" -> t("music.device_tv")
-            "speaker", "avr", "stb" -> t("music.device_speaker")
-            "smartphone", "tablet" -> t("music.device_phone")
-            "computer" -> t("music.device_computer")
-            else -> ""
-        }
-        return if (kind.isEmpty()) d.name else "${d.name} · $kind"
     }
 
     private fun bind(n: MusicNow?) {

@@ -144,11 +144,14 @@ class ActionBar(private val layer: FixedLayer, private val th: Theme, private va
     /** Focuses row 1's current button (the primary at first). */
     fun focus(): Boolean = rows[0].getOrNull(current[0])?.takeIf { it.visibility == View.VISIBLE }?.requestFocus() == true
 
+    /** Row 1's current button (a page's [StackPage.defaultFocus]: a query), null when it has none. */
+    fun current(): View? = rows[0].getOrNull(current[0])?.takeIf { current[0] < actions[0].size }
+
     /** Focuses the lowest row's current button (Up from under the bar). */
     fun focusLast(): Boolean = if (open && actions[1].isNotEmpty()) focusRow(1) else focus()
 
-    /** The bar's first focus again (a new item). */
-    fun reset() { current[0] = 0; current[1] = 0 }
+    /** The bar's first focus again (a new item); [at] row 1's button that takes it (Musik's hero: ⏯ after ⏮). */
+    fun reset(at: Int = 0) { current[0] = at; current[1] = 0 }
 
     /** Row 1's first button (the page's first focus), once [set] made it. */
     fun first(): View? = rows[0].firstOrNull()

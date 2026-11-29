@@ -13,6 +13,7 @@ import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.content.Profiles
 import ch.pburkhalter.navitv.content.MediaRepo
 import ch.pburkhalter.navitv.data.Config
+import ch.pburkhalter.navitv.data.GuestWifi
 import ch.pburkhalter.navitv.data.HomeScene
 import ch.pburkhalter.navitv.data.WeatherArt
 import ch.pburkhalter.navitv.data.moveInto
@@ -54,6 +55,8 @@ object WebSetup {
     const val ANCHOR_NOTE = "note"
     /** Profiles (I1): accounts added, PINs, signing out. */
     const val ANCHOR_PROFILES = "profiles"
+    /** Musik's „Gäste“: the Wi-Fi guests join (owner 2026-11-29). */
+    const val ANCHOR_GUESTS = "guests"
     private const val SEARCH_MAX = 100
     private const val NOTE_MAX = 2000
     private const val NAME_MAX = 200
@@ -251,6 +254,29 @@ object WebSetup {
                 saves++
                 Response.json(200, JSONObject().put("ok", true))
             }
+            path == "/setup/guests" && req.method == "POST" -> {
+                val f = parseForm(req.text())
+                val ssid = f["ssid"].orEmpty().trim()
+                // An empty password keeps the stored one (the field never shows it); „open“ is a network without one.
+                val open = f["open"] == "1"
+                val pw = if (open) "" else f["password"].orEmpty().ifEmpty { ch.pburkhalter.navitv.data.Secrets.get(app, GuestWifi.SECRET) }
+                when (GuestWifi.problem(ssid, pw)) {
+                    "ssid" -> back(t("web.guests.ssid_format", GuestWifi.SSID_MAX), false, ANCHOR_GUESTS)
+                    "password" -> back(t("web.guests.password_format", GuestWifi.PASSWORD_MIN, GuestWifi.PASSWORD_MAX), false, ANCHOR_GUESTS)
+                    else -> {
+                        ch.pburkhalter.navitv.data.Secrets.set(app, GuestWifi.SECRET, pw)
+                        Config.get(app).guestSsid = ssid
+                        saves++
+                        back(t("web.guests.saved"), true, ANCHOR_GUESTS)
+                    }
+                }
+            }
+            path == "/setup/guests/remove" && req.method == "POST" -> {
+                ch.pburkhalter.navitv.data.Secrets.set(app, GuestWifi.SECRET, null)
+                Config.get(app).guestSsid = ""
+                saves++
+                back(t("web.guests.removed"), true, ANCHOR_GUESTS)
+            }
             path == "/setup/music/remove" && req.method == "POST" -> { MusicFile.remove(app); saves++; back(t("web.music.removed"), true, ANCHOR_MUSIC) }
             path == "/setup/weather/remove" && req.method == "POST" -> { WeatherArt.remove(app); saves++; back(t("web.weather.reset_done"), true, ANCHOR_WEATHER) }
             // One picture of the section's picker, scaled on the phone (a 960 × 540 JPEG); its id from the file's name.
@@ -392,6 +418,7 @@ small{color:#9aa5c8;display:block;margin-top:4px}.copy{display:flex;align-items:
         homeSection(app, sb, note)?.let { (all, offered) -> wakeSection(app, sb, note, all, offered) }
         weatherSection(sb, note)
         musicSection(app, sb, note)
+        guestsSection(app, sb, note)
         profilesSection(app, sb, note)
         // Suche's field (H1): the phone's keyboard types or dictates, the TV searches.
         sb.append("<section id=\"").append(ANCHOR_SEARCH).append("\"><h2>").append(esc(t("web.search.title"))).append("</h2>")
@@ -618,6 +645,30 @@ next()}
             .append(" (").append(f.length() / 1024).append(" KB)</p>")
         sb.append("<label>").append(esc(t("web.music.choose"))).append("</label><input type=\"file\" accept=\"audio/*\" onchange=\"up(this)\"><small id=\"upst\"></small>")
         if (f != null) sb.append("<form method=\"post\" action=\"/setup/music/remove\"><button>").append(esc(t("web.music.remove"))).append("</button></form>")
+        sb.append("</section>")
+    }
+
+    // ---- guests' Wi-Fi (Musik's „Gäste“) ----------------------------------------------------------------------------
+
+    /** The Wi-Fi's name (shown) and password (never shown: the field stays empty, empty keeps the stored one). */
+    private fun guestsSection(app: Context, sb: StringBuilder, note: Note) {
+        val ssid = Config.get(app).guestSsid
+        val hasPw = ch.pburkhalter.navitv.data.Secrets.has(app, GuestWifi.SECRET)
+        sb.append("<section id=\"$ANCHOR_GUESTS\"><h2>").append(esc(t("web.guests.title")))
+        if (ssid.isNotEmpty()) sb.append("<span class=\"badge ok\">").append(esc(ssid)).append("</span>")
+        sb.append("</h2>")
+        note.put(sb, ANCHOR_GUESTS)
+        sb.append("<p>").append(esc(t("web.guests.intro"))).append("</p><form method=\"post\" action=\"/setup/guests\">")
+            .append("<label for=\"gs\">").append(esc(t("web.guests.ssid"))).append("</label>")
+            .append("<input id=\"gs\" name=\"ssid\" type=\"text\" autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\" maxlength=\"")
+            .append(GuestWifi.SSID_MAX).append("\" value=\"").append(esc(ssid)).append("\" required>")
+            .append("<label for=\"gp\">").append(esc(t("web.guests.password"))).append("</label>")
+            .append("<input id=\"gp\" name=\"password\" type=\"password\" autocomplete=\"off\" maxlength=\"").append(GuestWifi.PASSWORD_MAX)
+            .append("\" placeholder=\"").append(esc(if (hasPw) t("web.guests.password_kept") else "")).append("\">")
+            .append("<label class=\"check\"><input type=\"checkbox\" name=\"open\" value=\"1\"").append(if (ssid.isNotEmpty() && !hasPw) " checked" else "")
+            .append("> ").append(esc(t("web.guests.open"))).append("</label>")
+            .append("<button>").append(esc(t("web.save"))).append("</button></form>")
+        if (ssid.isNotEmpty()) sb.append("<form method=\"post\" action=\"/setup/guests/remove\"><button>").append(esc(t("web.guests.remove"))).append("</button></form>")
         sb.append("</section>")
     }
 

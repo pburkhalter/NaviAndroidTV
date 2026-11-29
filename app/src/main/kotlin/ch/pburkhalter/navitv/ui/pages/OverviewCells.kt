@@ -56,6 +56,18 @@ internal object Glyphs {
     const val DOWNLOAD = 26
     const val SEARCH = 27
     const val PHONE = 28
+    // Musik (owner 2026-11-29, variant A + C + D).
+    const val PREVIOUS = 29
+    const val NEXT = 30
+    const val PAUSE = 31
+    /** ⛶ „Player öffnen“: two diagonal arrows apart. */
+    const val EXPAND = 32
+    const val SPEAKER = 33
+    const val PEOPLE = 34
+    const val WIFI = 35
+    /** ≡ with dots: a container's tracks („Album öffnen“). */
+    const val LINES = 36
+    const val MINUS = 37
 
     /** The icon of a view (in the order of [LibraryView.Look]). */
     fun of(look: LibraryView.Look): Int = look.ordinal
@@ -118,6 +130,31 @@ internal object Glyphs {
             DOWNLOAD -> { poly(12f, 3f, 12f, 15f); poly(6.5f, 10f, 12f, 15.5f, 17.5f, 10f); poly(4f, 20.5f, 20f, 20.5f) }
             SEARCH -> { out.addCircle(x + 10.5f * s, y + 10.5f * s, 6.5f * s, Path.Direction.CW); poly(15.5f, 15.5f, 20.5f, 20.5f) }
             PHONE -> { rr(6f, 2.5f, 12f, 19f, 2.5f); poly(10.5f, 18f, 13.5f, 18f) }
+            PREVIOUS -> { poly(5f, 5f, 5f, 19f); poly(19f, 5f, 9f, 12f, 19f, 19f); out.close() }
+            NEXT -> { poly(19f, 5f, 19f, 19f); poly(5f, 5f, 15f, 12f, 5f, 19f); out.close() }
+            PAUSE -> { poly(8f, 5f, 8f, 19f); poly(16f, 5f, 16f, 19f) }
+            EXPAND -> { poly(14f, 3.5f, 20.5f, 3.5f, 20.5f, 10f); poly(20.5f, 3.5f, 14f, 10f); poly(10f, 20.5f, 3.5f, 20.5f, 3.5f, 14f); poly(3.5f, 20.5f, 10f, 14f) }
+            SPEAKER -> {
+                poly(3.5f, 9f, 7.5f, 9f, 12.5f, 4.5f, 12.5f, 19.5f, 7.5f, 15f, 3.5f, 15f); out.close()
+                out.addArc(x + 9f * s, y + 8f * s, x + 17f * s, y + 16f * s, -50f, 100f)
+                out.addArc(x + 8f * s, y + 4.5f * s, x + 21f * s, y + 19.5f * s, -50f, 100f)
+            }
+            PEOPLE -> {
+                out.addCircle(x + 9f * s, y + 8f * s, 3.5f * s, Path.Direction.CW)
+                poly(2.5f, 20f); curve(2.5f, 15.5f, 5.5f, 13.5f, 9f, 13.5f); curve(12.5f, 13.5f, 15.5f, 15.5f, 15.5f, 20f)
+                out.addArc(x + 13.5f * s, y + 4.5f * s, x + 20.5f * s, y + 11.5f * s, -100f, 200f)
+                poly(17f, 13.6f); curve(19.8f, 14.2f, 21.5f, 16.2f, 21.5f, 20f)
+            }
+            WIFI -> {
+                out.addArc(x + 2f * s, y + 5f * s, x + 22f * s, y + 25f * s, -135f, 90f)
+                out.addArc(x + 5.5f * s, y + 8.5f * s, x + 18.5f * s, y + 21.5f * s, -135f, 90f)
+                out.addArc(x + 9f * s, y + 12f * s, x + 15f * s, y + 18f * s, -135f, 90f)
+                out.addCircle(x + 12f * s, y + 19.5f * s, 0.6f * s, Path.Direction.CW)
+            }
+            MINUS -> poly(5f, 12f, 19f, 12f)
+            LINES -> {
+                for (ly in floatArrayOf(6f, 12f, 18f)) { out.addCircle(x + 4f * s, y + ly * s, 0.5f * s, Path.Direction.CW); poly(8.5f, ly, 20.5f, ly) }
+            }
         }
     }
 

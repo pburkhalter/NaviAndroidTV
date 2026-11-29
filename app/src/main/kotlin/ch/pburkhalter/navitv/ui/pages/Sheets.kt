@@ -36,6 +36,8 @@ abstract class Sheet(protected val page: StackPage, private val from: View?) : F
 
     /** [from] stays lit in the dimmed page (d1); false: all of the page is dimmed (s1, s4: a button whose label went). */
     protected open val lit: Boolean get() = true
+    /** In the middle of the page whatever [from] is (Musik's „Gäste“, draft D); the focus still goes back to [from]. */
+    protected open val centred: Boolean get() = false
     /** [from]'s shape on the page (page px); empty without one. */
     protected val hole = RectF()
     private var holeRadius = 0f
@@ -69,20 +71,20 @@ abstract class Sheet(protected val page: StackPage, private val from: View?) : F
         val right = th.canvasW * th.scale - m
         val gap = th.cardGap
         val x = when {
-            hole.isEmpty -> (m + right - w) / 2
+            hole.isEmpty || centred -> (m + right - w) / 2
             hole.right + gap + w <= right -> hole.right + gap
             hole.left - gap - w >= m -> hole.left - gap - w
             hole.centerX() > (m + right) / 2 -> m
             else -> right - w
         }
-        val bottom = if (hole.isEmpty) (px(1080f) + h) / 2 else hole.bottom
+        val bottom = if (hole.isEmpty || centred) (px(1080f) + h) / 2 else hole.bottom
         val y = (bottom - h).coerceIn(px(120f), px(CONTENT_BOTTOM) - h)
         box.set(x, y, x + w, y + h)
         dimPath.rewind()
         // After the rewind: it forgets the fill type (Skia's), and the item's hole needs even-odd.
         dimPath.fillType = Path.FillType.EVEN_ODD
         dimPath.addRect(0f, 0f, px(1920f), px(1080f), Path.Direction.CW)
-        if (!hole.isEmpty && lit) dimPath.addRoundRect(hole, holeRadius, holeRadius, Path.Direction.CW)
+        if (!hole.isEmpty && lit && !centred) dimPath.addRoundRect(hole, holeRadius, holeRadius, Path.Direction.CW)
     }
 
     override fun onDraw(canvas: Canvas) {

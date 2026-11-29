@@ -23,7 +23,12 @@ internal class HaRegistry private constructor(
     val scenes: List<Pair<String, String?>>,
     /** When it was loaded (ms of the caller's clock). */
     val loadedAt: Long,
+    /** The media players: entity → its integration (`sonos`, `group` …) and its device's name, in the home's room order. */
+    val players: List<Player> = emptyList(),
 ) {
+    /** A media player as the registries know it: [platform] its integration, [device] its device's name (null: none). */
+    class Player(val id: String, val platform: String, val device: String?)
+
     fun area(entityId: String): String? = areaOf[entityId]
 
     /** The name of the room of [entityId], null when it has none. */
@@ -86,6 +91,8 @@ internal class HaRegistry private constructor(
                 val id = d.str("id") ?: return@forEachObject
                 devs[id] = Device(d.str("area_id"), d.str("name_by_user") ?: d.str("name") ?: "")
             }
+            // Media players for the speakers (hidden ones too: a Sonos may be hidden from the dashboards, not from Navi).
+            val players = ArrayList<Pair<Player, String?>>()
 
             val areaOf = HashMap<String, String>()
             val members = HashMap<String, MutableList<Pair<String, String>>>()  // area → (entity, sort name)
@@ -93,6 +100,10 @@ internal class HaRegistry private constructor(
             val list = display.optJSONArray("entities") ?: JSONArray()
             list.forEachObject { e ->
                 val id = e.str("ei") ?: return@forEachObject
+                if (id.startsWith("media_player.") && e.isNull("ec")) {
+                    val dev = e.str("di")?.let { devs[it] }
+                    players += Player(id, e.str("pl").orEmpty(), dev?.name?.ifEmpty { null }) to (e.str("ai") ?: dev?.area)
+                }
                 if (e.optBoolean("hb") || !e.isNull("ec")) return@forEachObject
                 val domain = id.substringBefore('.')
                 if (domain !in ROOM_DOMAINS && domain !in SCENE_DOMAINS) return@forEachObject
@@ -115,7 +126,8 @@ internal class HaRegistry private constructor(
             val roomRank = order.withIndex().associate { it.value to it.index }
             val sortedScenes = scenes.sortedWith(compareBy<Triple<String, String?, String>> { it.second?.let { a -> roomRank[a] } ?: Int.MAX_VALUE }
                 .thenComparator { a, b -> collator.compare(a.third, b.third) }).map { it.first to it.second }
-            return HaRegistry(rooms, areaOf, names, sortedScenes, loadedAt)
+            val sortedPlayers = players.sortedBy { (_, area) -> area?.let { a -> roomRank[a] } ?: Int.MAX_VALUE }.map { it.first }
+            return HaRegistry(rooms, areaOf, names, sortedScenes, loadedAt, sortedPlayers)
         }
 
         /**

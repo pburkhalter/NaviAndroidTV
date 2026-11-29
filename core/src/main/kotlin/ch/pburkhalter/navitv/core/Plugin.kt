@@ -360,6 +360,29 @@ interface MediaItem {
     val tmdbId: Int get() = 0
 }
 
+/**
+ * A speaker of the home ([HomeControl.speakers]): [name] as the music service names it (Sonos: its room); a [group] of
+ * [members] (the home's own group of speakers) plays on all of them.
+ */
+class Speaker(val id: String, val name: String, val group: Boolean = false, val members: List<String> = emptyList())
+
+/**
+ * What a speaker plays ([EntityState.media]): [playing] or not, the track's words and picture (an address the launcher
+ * loads as it is), the position at [at] (ms since 1970; 0 unknown), the speakers it plays together with ([grouped],
+ * its group's leader first; empty = alone).
+ */
+data class SpeakerMedia(
+    val playing: Boolean,
+    val title: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
+    val image: String? = null,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val at: Long = 0L,
+    val grouped: List<String> = emptyList(),
+)
+
 /** A smart home (Home Assistant, …): status tiles and actions. */
 interface HomeControl : Plugin {
     /** Blocking. */
@@ -426,6 +449,30 @@ interface HomeControl : Plugin {
      * plugin (post to the main thread).
      */
     fun watch(ids: List<String>, onChange: (EntityState) -> Unit): AutoCloseable? = null
+
+    // ---- speakers (owner 2026-11-29: Musik's Audioausgabe and Gäste; blocking, defaults = "none") ----
+
+    /**
+     * The home's speakers a music service can play on (Home Assistant: the Sonos players, named as their device: the
+     * name Spotify shows), and the groups of them the home has. Their states come through [watch] ([EntityState.media],
+     * [EntityState.level] the volume).
+     */
+    fun speakers(): List<Speaker> = emptyList()
+
+    /**
+     * Plays a music service's share link ([MusicService.shareLink]: open.spotify.com/…) on [speaker]; a group's members
+     * are joined first (its first one leads).
+     */
+    fun playLink(speaker: String, link: String) {}
+
+    /** Play, pause, toggle, next, previous on [speaker]. */
+    fun speakerControl(speaker: String, action: MusicControl) {}
+
+    /** [members] play together with [leader] (their own music stops). */
+    fun group(leader: String, members: List<String>) {}
+
+    /** [speaker] leaves its group and plays alone. */
+    fun ungroup(speaker: String) {}
 }
 
 /**
@@ -460,6 +507,8 @@ data class EntityState(
     val weatherNight: Boolean = false,
     /** A weather entity's condition in words, in the UI language („Bewölkt“, without the temperature); null = none. */
     val weatherText: String? = null,
+    /** A speaker's media (owner 2026-11-29: the Musik page's speakers): what it plays; null = no speaker or nothing known. */
+    val media: SpeakerMedia? = null,
 )
 
 /**
@@ -639,7 +688,33 @@ interface MusicService : Plugin {
 
     /** How many items of [kind] (ALBUM, ARTIST, PLAYLIST) the library has, for "42 Alben" and grid sizes; -1 = unknown. */
     fun count(kind: MusicKind): Int = -1
+
+    // ---- Für dich (owner 2026-11-29, Musik variant A) ----
+
+    /**
+     * What was listened to lately as its containers, newest first, each once: albums, playlists, artists ([MusicItem.kind];
+     * Musik's „Zuletzt gehört“).
+     */
+    fun recentContexts(limit: Int = 20): List<MusicItem> = emptyList()
+
+    /** The person's most listened artists (Musik's „Deine Top-Künstler“). */
+    fun topArtists(limit: Int = 20): List<MusicItem> = emptyList()
+
+    /** What played last, to continue when nothing plays (Musik's hero); null = nothing known. */
+    fun lastPlayed(): LastPlayed? = null
+
+    /** Continues [last] where it stopped (its context from its track and position). */
+    fun resume(last: LastPlayed) = play(last.track)
+
+    /**
+     * A link another player understands for [uri] (a speaker's own app: Spotify's open.spotify.com/…), null when there
+     * is none.
+     */
+    fun shareLink(uri: String): String? = null
 }
+
+/** What played last: its [context] (album, playlist, artist), the [track], when, and where it stopped (0 = unknown). */
+class LastPlayed(val context: MusicItem, val track: MusicItem, val playedAt: Long, val positionMs: Long = 0L)
 
 /** [uri] what to play; [contextUri] the playlist/album it came from (playback continues there). */
 class MusicItem(

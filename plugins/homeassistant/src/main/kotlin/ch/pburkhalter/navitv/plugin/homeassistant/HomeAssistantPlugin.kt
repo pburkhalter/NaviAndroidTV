@@ -122,7 +122,7 @@ class HomeAssistantPlugin : HomeControl {
 
     private fun toState(eid: String, raws: Map<String, RawState>): EntityState? {
         val raw = raws[eid] ?: return null
-        return HaStates.map(eid, raw, HaStates.membersOn(eid, raw, raws), socket.unit, registry?.areaName(eid))
+        return HaStates.map(eid, raw, HaStates.membersOn(eid, raw, raws), socket.unit, registry?.areaName(eid), base)
     }
 
     private fun restStates(ids: List<String>): Map<String, EntityState> {
@@ -249,6 +249,42 @@ class HomeAssistantPlugin : HomeControl {
     private fun rest(call: () -> Http.Response): Http.Response = login.watch(token) {
         call().also { if (it.code == 401) throw AuthExpired(t("homeassistant.error.token_invalid")) }
     }
+
+    // ---- speakers (owner 2026-11-29: Musik's Audioausgabe and Gäste) -------------------------------------------------
+
+    /**
+     * The Sonos players (they play Spotify through their own account), named as their device (the Sonos room: the name
+     * Spotify shows), in the home's room order; then the home's media player groups whose members are all of them (one
+     * row for the flat, named as the group). Other players (TVs, voice satellites, the HomePod) are none.
+     */
+    override fun speakers(): List<ch.pburkhalter.navitv.core.Speaker> {
+        val reg = registry()
+        val groups = reg.players.filter { it.platform == HaStates.GROUP_PLATFORM }.map { it.id }
+        val raws = if (groups.isEmpty()) emptyMap() else try { socket.snapshot(groups, TIMEOUT_MS) } catch (e: IOException) { emptyMap() }
+        return HaStates.speakers(reg.players, raws, ::fallbackName)
+    }
+
+    /** A group: its members join its first one, then the first plays (Sonos plays for the whole group). */
+    override fun playLink(speaker: String, link: String) {
+        val members = HaStates.playerMembers(speaker, raw(speaker))
+        if (speaker.startsWith("media_player.") && members.size > 1) {
+            perform(HaServices.join(members[0], members.drop(1)))
+            perform(HaServices.playLink(members[0], link))
+        } else perform(HaServices.playLink(speaker, link))
+    }
+
+    override fun speakerControl(speaker: String, action: ch.pburkhalter.navitv.core.MusicControl) {
+        // A group's transport goes to its leader (Sonos takes it for the group).
+        val members = HaStates.playerMembers(speaker, raw(speaker))
+        perform(HaServices.transport(members.firstOrNull() ?: speaker, action))
+    }
+
+    override fun group(leader: String, members: List<String>) {
+        if (members.isEmpty()) return
+        perform(HaServices.join(leader, members))
+    }
+
+    override fun ungroup(speaker: String) = perform(HaServices.unjoin(speaker))
 
     // ---- settings picker, tools -------------------------------------------------------------------------------------
 

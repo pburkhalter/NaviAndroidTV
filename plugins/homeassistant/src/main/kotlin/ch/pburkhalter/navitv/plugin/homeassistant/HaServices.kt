@@ -60,6 +60,26 @@ internal object HaServices {
         "switch" to listOf("toggle", "turn_on", "turn_off"),
     )
 
+    /**
+     * A speaker's actions (owner 2026-11-29): a share link to play (Sonos plays open.spotify.com links through its own
+     * Spotify account; the queue is replaced), transport, joining and leaving a group.
+     */
+    fun playLink(id: String, link: String) = call(id, "play_media").also {
+        it.data.put("media_content_id", link).put("media_content_type", "music").put("enqueue", "replace")
+    }
+
+    fun transport(id: String, action: ch.pburkhalter.navitv.core.MusicControl) = call(id, when (action) {
+        ch.pburkhalter.navitv.core.MusicControl.TOGGLE -> "media_play_pause"
+        ch.pburkhalter.navitv.core.MusicControl.PLAY -> "media_play"
+        ch.pburkhalter.navitv.core.MusicControl.PAUSE -> "media_pause"
+        ch.pburkhalter.navitv.core.MusicControl.NEXT -> "media_next_track"
+        ch.pburkhalter.navitv.core.MusicControl.PREVIOUS -> "media_previous_track"
+    })
+
+    fun join(leader: String, members: List<String>) = call(leader, "join").also { it.data.put("group_members", org.json.JSONArray(members)) }
+
+    fun unjoin(id: String) = call(id, "unjoin")
+
     /** A target temperature. */
     fun target(id: String, value: Double): ServiceCall? = when (id.substringBefore('.')) {
         "climate", "water_heater" -> call(id, "set_temperature").also { it.data.put("temperature", value) }

@@ -48,7 +48,7 @@ internal object HaStates {
      * home's temperature unit; [area] the name of the entity's room, cut from the front of its name
      * ("Wohnzimmer Deckenlicht" → "Deckenlicht").
      */
-    fun map(id: String, raw: RawState, membersOn: Int? = null, unit: String = "°C", area: String? = null): EntityState {
+    fun map(id: String, raw: RawState, membersOn: Int? = null, unit: String = "°C", area: String? = null, base: String = ""): EntityState {
         val domain = id.substringBefore('.')
         val state = raw.state
         val a = raw.attrs
@@ -81,7 +81,58 @@ internal object HaStates {
             weather = if (domain == "weather" && available) condition(state) else null,
             weatherNight = domain == "weather" && state == "clear-night",
             weatherText = if (domain == "weather" && available) weather(state) else null,
+            media = if (domain == "media_player" && available) media(state, a, base) else null,
         )
+    }
+
+    /**
+     * A media player's media (owner 2026-11-29: the Musik page's speakers): its track, the picture (Home Assistant's
+     * proxy address with its own access token, made absolute with [base]), the position, the speakers it plays with
+     * (`group_members`: Sonos, the leader first).
+     */
+    fun media(state: String, a: JSONObject, base: String): ch.pburkhalter.navitv.core.SpeakerMedia {
+        val pic = a.str("entity_picture")?.let { if (it.startsWith("/")) base + it else it }?.takeIf { it.startsWith("http") }
+        val grouped = a.optJSONArray("group_members")?.strings().orEmpty()
+        return ch.pburkhalter.navitv.core.SpeakerMedia(
+            playing = state == "playing",
+            title = a.str("media_title"),
+            artist = a.str("media_artist"),
+            album = a.str("media_album_name"),
+            image = pic,
+            positionMs = ((a.num("media_position") ?: 0.0) * 1000).toLong(),
+            durationMs = ((a.num("media_duration") ?: 0.0) * 1000).toLong(),
+            at = ch.pburkhalter.navitv.core.net.isoMillis(a.str("media_position_updated_at")) ?: 0L,
+            grouped = if (grouped.size > 1) grouped else emptyList(),
+        )
+    }
+
+    /** The integrations of the speakers: Sonos (Spotify through its own account) and Home Assistant's groups. */
+    const val SONOS_PLATFORM = "sonos"
+    const val GROUP_PLATFORM = "group"
+
+    /**
+     * The speakers of [players] (the registries' media players, in room order): the Sonos ones named as their device,
+     * then the groups (their states in [raws]) whose members are all Sonos, named as the group. Anything else (a TV, a
+     * voice satellite, the HomePod) is none.
+     */
+    fun speakers(players: List<HaRegistry.Player>, raws: Map<String, RawState>, fallback: (String) -> String): List<ch.pburkhalter.navitv.core.Speaker> {
+        val sonos = players.filter { it.platform == SONOS_PLATFORM }
+        val ids = sonos.map { it.id }.toSet()
+        val out = ArrayList<ch.pburkhalter.navitv.core.Speaker>()
+        for (p in sonos) out += ch.pburkhalter.navitv.core.Speaker(p.id, p.device ?: fallback(p.id))
+        for (g in players.filter { it.platform == GROUP_PLATFORM }) {
+            val raw = raws[g.id] ?: continue
+            val members = playerMembers(g.id, raw)
+            if (members.size < 2 || !members.all { it in ids }) continue
+            out += ch.pburkhalter.navitv.core.Speaker(g.id, raw.attrs.str("friendly_name") ?: fallback(g.id), group = true, members = members)
+        }
+        return out
+    }
+
+    /** A media player group's speakers (its `entity_id` attribute). */
+    fun playerMembers(id: String, raw: RawState?): List<String> {
+        if (raw == null || !id.startsWith("media_player.")) return emptyList()
+        return raw.attrs.optJSONArray("entity_id")?.strings()?.filter { it != id }.orEmpty()
     }
 
     /** What the entity [id] is, by its domain (the launcher never parses entity ids). */

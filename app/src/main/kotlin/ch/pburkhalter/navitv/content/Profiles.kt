@@ -83,7 +83,18 @@ object Profiles {
     }
 
     /** The active profile (its name for the greeting), when the profiles were read; null without one. Cheap. */
-    fun activeProfile(ctx: Context): Profile? = active(ctx)?.let { a -> known.firstOrNull { it.id == a } }
+    fun activeProfile(ctx: Context): Profile? = active(ctx)?.let { a -> refreshNames(ctx).firstOrNull { it.id == a } }
+
+    /**
+     * [known] with the names the config has now (`profiles.names` also changes over the API's config patch); the list
+     * itself is kept when nothing changed. Cheap (a few profiles), any thread.
+     */
+    fun refreshNames(ctx: Context): List<Profile> {
+        val cfg = Config.get(ctx)
+        val now = known
+        if (now.all { it.name == displayName(cfg, it.account) }) return now
+        return now.map { p -> Profile(p.account, p.pin, p.guest, displayName(cfg, p.account)) }.also { known = it }
+    }
 
 
     /** The account playing now (the library's active one), or null. Cheap. */

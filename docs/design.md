@@ -210,8 +210,11 @@ devices, four scenes; `sampleTiles/sampleScenes` while none are chosen), `DemoGa
 
 ## Start
 
-`ui/pages/Start.kt` (`StartScreen`, design 00-start): the greeting („Guten Abend“, without the period, following the
-hour), „Willkommen zu Hause.“ (hero, bold) and „Was möchtest du heute erleben?“, then Start's entries (config `start`,
+`ui/pages/Start.kt` (`StartScreen`, design 00-start): the title is the greeting with the active profile's first name
+(owner 2026-11-29: „Guten Morgen, Patrik.“ 5–10 h, „Guten Tag, …“ 11–16 h, „Guten Abend, …“ from 17 h and at night;
+without a media library and for the guest just „Guten Abend.“; hero, bold; it follows the hour, a profile chosen and a name changed; the
+design's small greeting at the top left and „Willkommen zu Hause.“ are gone; the fairy's spot without a focus stays
+right of it: 1330, or 150 after the title's end, at most 1480) and „Was möchtest du heute erleben?“, then Start's entries (config `start`,
 `Nav.startEntries`) across the content width in one of two looks (`ui.startStyle`, Einstellungen → Allgemein →
 Bedienung → Startseite, applied at once; the focused entry keeps the focus): live cards (`cards`, the default) or the
 design's art cards (`design`). Fewer entries make the cards wider. Both ask the same `SummaryPoller`

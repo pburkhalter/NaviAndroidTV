@@ -94,7 +94,7 @@ class PageKit(val theme: Theme) {
     /** The profile tool: the active profile's initial while there are several (I1), else the person glyph. */
     fun profileInitial() {
         val t = tools ?: return
-        val p = Profiles.known
+        val p = Profiles.refreshNames(t.context)
         val active = Profiles.active(t.context)
         t.profile.initial = if (p.size < 2) "" else p.firstOrNull { it.id == active }?.let { initialOf(it) }.orEmpty()
     }

@@ -28,7 +28,8 @@ import ch.pburkhalter.navitv.util.Greeting
 import java.util.Calendar
 
 /**
- * Start (design 00-start): the greeting at the top left ("Guten Abend"), "Willkommen zu Hause.", the subtitle, and
+ * Start (design 00-start): the greeting as the title („Guten Abend, Patrik.“: the hour and the active profile's first
+ * name; owner 2026-11-29, it replaced „Willkommen zu Hause.“ and the small greeting at the top left), the subtitle, and
  * Start's entries (config `start`, [Nav.startEntries]) across the content width in one of two looks (config
  * `ui.startStyle`, Einstellungen → Allgemein → Bedienung → Startseite; applies at once): live cards (`cards`, the
  * default, [LiveCard]: the owner's card system, one layout for every card, with an action row) or the design's
@@ -45,7 +46,10 @@ class StartScreen(act: PageActivity, private val th: Theme) : Screen(act) {
     override val root: View = layer
     private val m = th.margin
     private val contentW = th.canvasW * th.scale - 2 * m
-    private val greeting = layer.text(textPaint(th.body, th.ink), m, th.px(80f), th.px(900f))
+    private val title = layer.text(textPaint(th.hero, th.ink, 700), m, th.px(195f), contentW)
+    private var hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    /** The profiles were asked once for the greeting's name (they are read by the picker otherwise). */
+    private var askedProfiles = false
     /** The design's art cards, or the live cards (one list is empty). */
     private var cards: List<StartCard> = emptyList()
     private var live: List<LiveCard> = emptyList()
@@ -63,11 +67,11 @@ class StartScreen(act: PageActivity, private val th: Theme) : Screen(act) {
     private var checkPosted = false
 
     init {
-        layer.text(textPaint(th.hero, th.ink, 700), m, th.px(195f), contentW, text = t("start.title"))
         layer.text(textPaint(th.section, th.muted), m, th.px(245f), contentW, text = t("start.subtitle"))
-        onHour(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+        greet()
         build()
-        Config.get(act).onChange(act) { build() }
+        // The entries and look (`start`, `ui.startStyle`) and a profile's name (`profiles.names`) follow at once.
+        Config.get(act).onChange(act) { build(); greet() }
         poller.onAnswer = ::loadChanged
     }
 
@@ -93,8 +97,29 @@ class StartScreen(act: PageActivity, private val th: Theme) : Screen(act) {
         }
     }
 
-    /** "Guten Abend" (the design writes the greeting without the period). */
-    override fun onHour(hour: Int) { greeting.text = Greeting.title(hour).trimEnd('.') }
+    override fun onHour(hour: Int) {
+        this.hour = hour
+        greet()
+    }
+
+    /**
+     * The title: the hour's greeting with the active profile's first name (none without a media library). The profiles
+     * are asked once when nobody read them yet (the picker reads them otherwise). The fairy's spot without a focus
+     * stays right of the title, however long the name.
+     */
+    fun greet() {
+        val lib = ch.pburkhalter.navitv.content.MediaRepo.library(act)
+        // The guest („Gast“) is greeted without a name.
+        val name = if (lib == null) null else ch.pburkhalter.navitv.content.Profiles.activeProfile(act)?.takeIf { !it.guest }?.firstName
+        if (lib != null && name == null && !askedProfiles && lib.status().ready) {
+            askedProfiles = true
+            ch.pburkhalter.navitv.content.Profiles.list(act) { greet() }
+        }
+        title.text = Greeting.title(hour, name)
+        val end = m + title.paint.measureText(title.text)
+        // PageKit's spot (1330), moved right when the greeting's name reaches it.
+        act.fairy.homeX = maxOf(th.px(1330f), end + th.px(150f)).coerceAtMost(th.px(1480f))
+    }
 
     /** The cards for Start's entries; rebuilt only when the look, the entries or the data source changed. */
     private fun build() {
@@ -181,6 +206,7 @@ class StartScreen(act: PageActivity, private val th: Theme) : Screen(act) {
     }
 
     override fun onShow() {
+        // Back from the picker or another profile chosen over the API: its name.
         onHour(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
         build()
         poller.onShow()

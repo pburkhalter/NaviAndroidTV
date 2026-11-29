@@ -467,7 +467,6 @@
   "player.converting": "Converting …",
   "player.error.stalled": "The video stopped loading.",
   "profile": "Profile",
-  "start.title": "Welcome home.",
   "start.now_playing": "Now playing · {0}",
   "tab.for_you": "For you",
   "tab.all": "All",
@@ -1255,5 +1254,9 @@
   "web.profiles.name_save": "Save name",
   "web.profiles.name_saved": "Name saved.",
   "web.profiles.name_reset": "The name comes from the user name again.",
-  "web.profiles.name_format": "The name has at most {0} characters."
+  "web.profiles.name_format": "The name has at most {0} characters.",
+  "start.greeting.morning_name": "Good morning, {0}.",
+  "start.greeting.day_name": "Hello, {0}.",
+  "start.greeting.evening_name": "Good evening, {0}.",
+  "start.greeting.night_name": "Good evening, {0}."
 }

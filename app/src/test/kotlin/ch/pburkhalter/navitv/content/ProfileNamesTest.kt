@@ -23,3 +23,21 @@ class ProfileNamesTest {
         assertEquals("Mia", Profiles.Profile(LibraryAccount("2", "x"), pin = false, guest = false, name = "Mia Sophie").firstName)
     }
 }
+
+/** Start's title (owner 2026-11-29): the hour's greeting with the first name, without one when there is no profile. */
+class GreetingTest {
+    @Test fun theHourAndTheName() {
+        // English, like the other tests (texts stay loaded for the classes after this one).
+        val o = org.json.JSONObject(java.io.File("src/main/assets/i18n/en.json").readText())
+        val texts = HashMap<String, String>()
+        for (k in o.keys()) texts[k] = o.getString(k)
+        for (field in listOf("texts", "fallback")) ch.pburkhalter.navitv.core.I18n::class.java.getDeclaredField(field).apply { isAccessible = true }.set(null, texts)
+        val g = ch.pburkhalter.navitv.util.Greeting
+        assertEquals("Good morning, Patrik.", g.title(7, "Patrik"))
+        assertEquals("Hello, Patrik.", g.title(12, "Patrik"))
+        assertEquals("Good evening, Patrik.", g.title(20, "Patrik"))
+        assertEquals("Good evening, Patrik.", g.title(2, "Patrik"))
+        assertEquals("Good evening.", g.title(21, null))
+        assertEquals("Good morning.", g.title(6, " "))
+    }
+}

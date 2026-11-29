@@ -106,7 +106,9 @@ class CheckRow(ctx: Context, th: Theme, private val mode: Int, var label: String
  * seasons (a season card's OK); without it every missing one is ticked.
  */
 @SuppressLint("ViewConstructor")
-class RequestSheet(page: StackPage, from: View?, private val d: RequestDetails, preset: Set<Int>? = null, private val done: () -> Unit = {}) :
+class RequestSheet(page: StackPage, from: View?, private val d: RequestDetails, preset: Set<Int>? = null,
+                   /** A film the library has, asked for in 4K only („4K anfragen“). */
+                   private val only4k: Boolean = false, private val done: () -> Unit = {}) :
     Sheet(page, from) {
     /** s1: the whole page dimmed (the button it came from has shrunk back to its circle). */
     override val lit = false
@@ -127,12 +129,12 @@ class RequestSheet(page: StackPage, from: View?, private val d: RequestDetails, 
         val rowH = px(64f)
         val visible = if (series) minOf(d.seasons.size, MAX_ROWS) else 0
         val listH = if (series) rowH * (visible + 1) else 0f
-        val h = pad + px(78f) + px(18f) + listH + (if (d.can4k) px(18f) + rowH else 0f) + px(70f) + th.buttonHeight + pad
+        val h = pad + px(78f) + px(18f) + listH + (if (d.can4k && !only4k) px(18f) + rowH else 0f) + px(70f) + th.buttonHeight + pad
         place(w, h)
         val x = box.left + pad
         val iw = w - 2 * pad
         text(textPaint(px(32f), th.ink, 700), x, box.top + pad + px(30f), iw,
-            text = t(if (series) "requests.dialog.series" else "requests.dialog.movie"))
+            text = t(if (series) "requests.dialog.series" else if (only4k) "requests.dialog.movie_4k" else "requests.dialog.movie"))
         text(textPaint(th.caption, th.muted), x, box.top + pad + px(66f), iw, text = t("requests.dialog.meta", d.title.title))
         var y = box.top + pad + px(78f)
         lines += RectF(x, y, x + iw, y + 1)
@@ -172,7 +174,7 @@ class RequestSheet(page: StackPage, from: View?, private val d: RequestDetails, 
             y += listH
             syncAll()
         } else all = null
-        k4 = if (d.can4k) {
+        k4 = if (d.can4k && !only4k) {
             y += px(18f)
             if (series) lines += RectF(x, y - px(9f), x + iw, y - px(9f) + 1)
             item(CheckRow(context, th, CheckRow.CHECK, t("requests.k4_ask"), t("requests.k4_extra")).also { r -> r.onClick = { r.on = !r.on } },
@@ -218,7 +220,7 @@ class RequestSheet(page: StackPage, from: View?, private val d: RequestDetails, 
         if (series && chosen.isEmpty()) { page.host.main.say(t("requests.choose_season"), 4); return }
         // Every missing season ticked: the whole series ("all"), so seasons still to come are fetched too.
         val seasons = if (!series || chosen.size == open.size) null else chosen
-        val k = k4?.on == true
+        val k = only4k || k4?.on == true
         page.closeSheet()
         val act = page.host.main
         RequestsRepo.request(act, d.title.kind, d.title.tmdbId, seasons, k) { err ->
@@ -483,8 +485,9 @@ internal fun openMine(act: ch.pburkhalter.navitv.host.PageActivity) {
 
 /**
  * The request parts of a library title's details (owner 2026-11-29, H2, draft c1-mehr): row 2's „+ Anfragen“ (a film
- * the service has not yet) or „Fehlende Staffeln anfragen“ (a series with seasons missing) and „⚠ Problem melden“
- * (a title the service knows). Empty without a ready service or a TMDB number.
+ * the service does not have), „4K anfragen“ (an available film without its 4K version, when the server offers 4K) or
+ * „Fehlende Staffeln anfragen“ (a series with seasons missing), and „⚠ Problem melden“ (a title that is there, a series
+ * partly). Empty without a ready service or a TMDB number.
  */
 internal fun requestActions(page: StackPage, item: MediaItem, d: RequestDetails?, from: () -> View?, done: () -> Unit,
                             episodes: () -> List<MediaItem> = { emptyList() }, current: () -> MediaItem? = { null }): List<ActionBar.Action> {
@@ -492,12 +495,25 @@ internal fun requestActions(page: StackPage, item: MediaItem, d: RequestDetails?
     val out = ArrayList<ActionBar.Action>()
     val series = item.kind == MediaKind.SERIES
     val missing = d.seasons.any { it.status == Availability.UNKNOWN }
-    if (series && missing) out += ActionBar.Action(Glyphs.PLUS, t("requests.action.ask_missing")) {
-        page.openSheet(RequestSheet(page, from(), d, done = done))
-    } else if (!series && (d.title.status == Availability.UNKNOWN || d.can4k && d.title.status4k == Availability.UNKNOWN)) {
-        out += ActionBar.Action(Glyphs.PLUS, t("requests.action.request")) { page.openSheet(RequestSheet(page, from(), d, done = done)) }
+    val status = d.title.status
+    when {
+        // A series: only while seasons are missing (aired or to come).
+        series -> if (missing) out += ActionBar.Action(Glyphs.PLUS, t("requests.action.ask_missing")) {
+            page.openSheet(RequestSheet(page, from(), d, done = done))
+        }
+        // A film the service does not have: „+ Anfragen“.
+        status == Availability.UNKNOWN -> out += ActionBar.Action(Glyphs.PLUS, t("requests.action.request")) {
+            page.openSheet(RequestSheet(page, from(), d, done = done))
+        }
+        // An available film: only its 4K version, when the server offers 4K and has none yet.
+        status == Availability.AVAILABLE && d.can4k && d.title.status4k == Availability.UNKNOWN ->
+            out += ActionBar.Action(Glyphs.PLUS, t("requests.action.request_4k")) {
+                page.openSheet(RequestSheet(page, from(), d, only4k = true, done = done))
+            }
     }
-    if (d.mediaId > 0) out += ActionBar.Action(Glyphs.WARN, t("requests.action.report")) {
+    // A problem only with what is there (a series partly).
+    val there = status == Availability.AVAILABLE || status == Availability.PARTIAL
+    if (d.mediaId > 0 && there) out += ActionBar.Action(Glyphs.WARN, t("requests.action.report")) {
         page.openSheet(IssueSheet(page, from(), d.title, episodes(), current()))
     }
     return out

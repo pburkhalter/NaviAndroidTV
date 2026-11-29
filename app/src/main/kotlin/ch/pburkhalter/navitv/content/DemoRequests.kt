@@ -54,8 +54,14 @@ object DemoRequests : MediaRequests {
     /** The person's own requests and reports (new ones first); s3's to begin with. */
     private val requests = ArrayList<MediaRequest>()
     private val issues = ArrayList<MediaIssue>()
-    /** Seasons asked for per title key (their cards then say so). */
+    /** Seasons asked for per title key (their cards then say so); a film: {0}. */
     private val asked = HashMap<String, MutableSet<Int>>()
+    /** Films asked for in 4K. */
+    private val asked4k = HashSet<String>()
+    /** The library's 4K films: the service has their 4K version. */
+    private val uhd: Set<String> by lazy {
+        DemoLibrary.items(ch.pburkhalter.navitv.core.MediaQuery(MediaKind.MOVIE, uhd = true, limit = 200)).items.map { it.id }.toSet()
+    }
     private var nextId = 100
 
     init {
@@ -72,13 +78,26 @@ object DemoRequests : MediaRequests {
         DemoLibrary.items(ch.pburkhalter.navitv.core.MediaQuery(MediaKind.MOVIE, limit = 200)).items +
             DemoLibrary.items(ch.pburkhalter.navitv.core.MediaQuery(MediaKind.SERIES, limit = 200)).items
 
+    /**
+     * A library title as the service sees it: Aurora and Nordlicht partly there, Morgenrot missing (the service has no
+     * file of it: „+ Anfragen“ on its details), every other one available; a film's 4K version only for the library's
+     * 4K films („4K anfragen“ on the others).
+     */
     private fun fromLibrary(i: MediaItem): RequestTitle {
+        val key = RequestTitle.keyOf(i.kind, i.tmdbId)
         val status = when (i.tmdbId) {
             AURORA, NORDLICHT -> Availability.PARTIAL
+            MORGENROT -> if (asked.containsKey(key)) Availability.PROCESSING else Availability.UNKNOWN
             else -> Availability.AVAILABLE
         }
+        val status4k = when {
+            i.kind != MediaKind.MOVIE -> Availability.UNKNOWN
+            i.id in uhd -> Availability.AVAILABLE
+            key in asked4k -> Availability.PROCESSING
+            else -> Availability.UNKNOWN
+        }
         return RequestTitle(i.kind, i.tmdbId, i.title, i.year, i.overview, i.image(ImageKind.POSTER, 400), i.image(ImageKind.BACKDROP, 1280),
-            status = status, libraryId = i.id)
+            status = status, status4k = status4k, libraryId = i.id)
     }
 
     private fun extra(tmdb: Int): RequestTitle {
@@ -137,8 +156,13 @@ object DemoRequests : MediaRequests {
         val open = d.seasons.filter { it.status == Availability.UNKNOWN }.map { it.number }
         val want = if (kind == MediaKind.SERIES) (seasons ?: open).filter { it in open } else emptyList()
         if (kind == MediaKind.SERIES && want.isEmpty()) return t("demo.requests.nothing_left")
-        if (kind == MediaKind.MOVIE && d.title.status != Availability.UNKNOWN && !is4k) return t("demo.requests.exists")
-        asked.getOrPut(key) { HashSet() } += want.ifEmpty { listOf(0) }
+        if (kind == MediaKind.MOVIE && is4k) {
+            if (d.title.status4k != Availability.UNKNOWN) return t("demo.requests.exists")
+            asked4k += key
+        } else {
+            if (kind == MediaKind.MOVIE && d.title.status != Availability.UNKNOWN) return t("demo.requests.exists")
+            asked.getOrPut(key) { HashSet() } += want.ifEmpty { listOf(0) }
+        }
         requests.add(0, MediaRequest(nextId++, details(kind, tmdbId)!!.title, want, is4k, System.currentTimeMillis(), RequestState.APPROVED))
         null
     }
@@ -170,4 +194,6 @@ object DemoRequests : MediaRequests {
 
     private const val AURORA = 20_000
     private const val NORDLICHT = 20_001
+    /** Morgenrot (m3): in the library, but the service has no file of it. */
+    private const val MORGENROT = 10_003
 }

@@ -1248,5 +1248,7 @@
   "api.requests.none": "Ich finde keinen Film und keine Serie „{0}“.",
   "api.requests.unknown": "Diesen Titel kennt Seerr nicht.",
   "api.requests.available": "„{0}“ ist schon in der Bibliothek.",
-  "api.requests.done": "„{0}“ ist angefragt."
+  "api.requests.done": "„{0}“ ist angefragt.",
+  "requests.action.request_4k": "4K anfragen",
+  "requests.dialog.movie_4k": "Film in 4K anfragen"
 }

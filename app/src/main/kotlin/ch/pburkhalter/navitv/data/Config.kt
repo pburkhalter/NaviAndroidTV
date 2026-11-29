@@ -133,6 +133,62 @@ class Config private constructor(private val file: File, src: JSONObject) {
         save()
     }
 
+    /**
+     * Für dich's rows of [kind] ("movies" or "series") for the library account [account] (owner 2026-11-29, A7: per
+     * account until there are profiles): their ids in order, each on or off (`watch.forYou.<account>.<kind>` =
+     * [{row, on}]). Unknown ids are left out, missing ones added (on) at the end; default [FOR_YOU_ROWS], all on.
+     */
+    fun forYouRows(account: String, kind: String): List<Pair<String, Boolean>> = synchronized(lock) {
+        val a = obj("watch").optJSONObject("forYou")?.optJSONObject(account)?.optJSONArray(kind)
+        val out = ArrayList<Pair<String, Boolean>>()
+        if (a != null) for (i in 0 until a.length()) {
+            val o = a.optJSONObject(i) ?: continue
+            val id = o.optString("row")
+            if (id in FOR_YOU_ROWS && out.none { it.first == id }) out += id to o.optBoolean("on", true)
+        }
+        for (id in FOR_YOU_ROWS) if (out.none { it.first == id }) out += id to true
+        out
+    }
+
+    /** Keeps Für dich's rows of [kind] for [account] (null: back to the standard); the pages follow at their next show. */
+    fun setForYouRows(account: String, kind: String, rows: List<Pair<String, Boolean>>?) {
+        synchronized(lock) {
+            val acc = child(child(obj("watch"), "forYou"), account)
+            if (rows == null) acc.remove(kind)
+            else acc.put(kind, org.json.JSONArray().apply { for ((id, on) in rows) put(JSONObject().put("row", id).put("on", on)) })
+        }
+        changed()
+    }
+
+    /** What the player does at a skippable part ([SKIP_TYPES]): `watch.skip.<type>` = ask (default) | auto | never. */
+    fun skipMode(type: String): String = obj("watch").optJSONObject("skip")?.optString(type)?.takeIf { it in SKIP_MODES } ?: "ask"
+
+    fun setSkipMode(type: String, mode: String) {
+        synchronized(lock) { child(obj("watch"), "skip").put(type, mode.takeIf { it in SKIP_MODES } ?: "ask") }
+        changed()
+    }
+
+    /** The skippable parts the player has met (`watch.skipSeen`): the settings offer rows only for these. */
+    val skipSeen: Set<String> get() = synchronized(lock) {
+        obj("watch").optJSONArray("skipSeen")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in SKIP_TYPES }.toSet() }.orEmpty()
+    }
+
+    /** The player met [types] (kept once each; written shortly after). */
+    fun sawSkips(types: Collection<String>) {
+        val add = types.filter { it in SKIP_TYPES && it !in skipSeen }
+        if (add.isEmpty()) return
+        synchronized(lock) {
+            val all = (skipSeen + add).sortedBy { SKIP_TYPES.indexOf(it) }
+            obj("watch").put("skipSeen", org.json.JSONArray(all))
+        }
+        save()
+    }
+
+    /** „Schaust du noch?“ after this many episodes in a row without a key (`watch.stillWatching`, 0 = off, default 3). */
+    var stillWatching: Int
+        get() = obj("watch").optInt("stillWatching", 3).takeIf { it == 0 || it in 2..5 } ?: 3
+        set(v) { obj("watch").put("stillWatching", if (v == 0 || v in 2..5) v else 3); changed() }
+
     /** The emulator's demo media server (`ui.demoMedia`, adb/API only; default tools/demo_media on the host), ending in "/". */
     val demoMedia: String get() = obj("ui").optString("demoMedia").ifEmpty { "http://10.0.2.2:8642/" }.let { if (it.endsWith("/")) it else "$it/" }
 
@@ -478,6 +534,11 @@ class Config private constructor(private val file: File, src: JSONObject) {
     }
 
     companion object {
+        /** Für dich's rows (A7): the one to continue, „Neu hinzugefügt“, „Weil du … geschaut hast“, „Nochmals ansehen“. */
+        val FOR_YOU_ROWS = listOf("continue", "new", "because", "again")
+        /** The parts the player can skip (G1) and what it does there. */
+        val SKIP_TYPES = listOf("intro", "recap", "outro", "preview")
+        val SKIP_MODES = listOf("ask", "auto", "never")
         const val TAG = "NaviConfig"
         @Volatile private var instance: Config? = null
 

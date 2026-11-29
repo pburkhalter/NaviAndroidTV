@@ -135,7 +135,7 @@ class JfApiTest {
         val i = req(api.item("a01"))
         assertEquals("/Items", i.path)
         assertEquals("a01", i.params["ids"])
-        assertEquals("Overview,Genres,LocalTrailerCount", i.params["fields"])
+        assertEquals("Overview,Genres,LocalTrailerCount,People,RemoteTrailers,SpecialFeatureCount", i.params["fields"])
         assertNull(req(api.item("a01", fields = null)).params["fields"])
         assertEquals("/Items/a01/Similar", req(api.similar("a01")).path)
         val se = req(api.seasons("b01"))
@@ -223,5 +223,46 @@ class JfApiTest {
     @Test fun newSeriesAreThoseWithNewEpisodes() {
         assertEquals("DateLastContentAdded,SortName" to "Descending,Ascending", JfApi.sort(MediaSort.ADDED, MediaKind.SERIES))
         assertEquals("DateCreated,SortName" to "Descending,Ascending", JfApi.sort(MediaSort.ADDED, MediaKind.MOVIE))
+    }
+
+    @Test fun phaseTwoFilters() {
+        val p = req(api.items(MediaQuery(MediaKind.MOVIE, played = true, studio = "f01", uhd = true, subtitles = true,
+            audioLanguage = "ger", ageRatings = listOf("CH-12", "CH-6")))).params
+        assertEquals("IsPlayed", p["filters"])
+        assertEquals("f01", p["studioIds"])
+        assertEquals("true", p["is4K"])
+        assertEquals("true", p["hasSubtitles"])
+        assertEquals("ger", p["audioLanguages"])
+        assertEquals("CH-12|CH-6", p["officialRatings"])
+        val none = req(api.items(MediaQuery(MediaKind.MOVIE))).params
+        for (k in listOf("studioIds", "is4K", "hasSubtitles", "audioLanguages", "officialRatings")) assertNull(k, none[k])
+    }
+
+    @Test fun phaseTwoPaths() {
+        val last = req(api.lastFinished("Episode"))
+        assertEquals("/Items", last.path)
+        assertEquals("IsPlayed", last.params["filters"])
+        assertEquals("DatePlayed", last.params["sortBy"])
+        assertEquals("Descending", last.params["sortOrder"])
+        assertEquals("1", last.params["limit"])
+        val sim = req(api.similarCards("a01", 20))
+        assertEquals("/Items/a01/Similar", sim.path)
+        assertEquals("ChildCount,Genres", sim.params["fields"])
+        assertEquals(USER, sim.params["userId"])
+        assertEquals("/Items/p01", req(api.person("p01")).path)
+        val titles = req(api.personTitles("p01"))
+        assertEquals("p01", titles.params["personIds"])
+        assertEquals("Movie,Series", titles.params["includeItemTypes"])
+        assertEquals("People", titles.params["fields"])
+        val c = req(api.collectionItems("b01"))
+        assertEquals("b01", c.params["parentId"])
+        assertEquals("PremiereDate,ProductionYear,SortName", c.params["sortBy"])
+        assertEquals("BoxSet", req(api.boxSets()).params["includeItemTypes"])
+        assertEquals("/Items/a01/SpecialFeatures", req(api.specialFeatures("a01")).path)
+        val st = req(api.studios(MediaKind.SERIES))
+        assertEquals("/Studios", st.path)
+        assertEquals("Series", st.params["includeItemTypes"])
+        assertEquals("ItemCounts", st.params["fields"])
+        assertEquals("Studios", req(api.studioSample(MediaKind.MOVIE)).params["fields"])
     }
 }

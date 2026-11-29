@@ -51,12 +51,15 @@ internal class JfApi(private val userId: String) {
      */
     fun items(query: MediaQuery, ids: List<String>? = null): String {
         val (sortBy, order) = sort(query.sort, query.kind, query.reversed)
-        val filters = listOfNotNull("IsUnplayed".takeIf { query.unplayed }, "IsResumable".takeIf { query.resumable && ids == null },
-            "IsFavorite".takeIf { query.favorites }).joinToString(",").ifEmpty { null }
+        val filters = listOfNotNull("IsUnplayed".takeIf { query.unplayed }, "IsPlayed".takeIf { query.played },
+            "IsResumable".takeIf { query.resumable && ids == null }, "IsFavorite".takeIf { query.favorites }).joinToString(",").ifEmpty { null }
         return q("/Items").p("ids", ids?.joinToString(",")).p("includeItemTypes", typeOf(query.kind)).p("recursive", true)
             .p("sortBy", sortBy).p("sortOrder", order)
             .p("genreIds", query.genre).p("years", query.year.takeIf { it > 0 }).p("filters", filters)
             .p("nameLessThan", query.nameLessThan).p("searchTerm", query.search)
+            // Phase 2's filters (F1, F5); studios and ratings pipe-delimited, languages comma-delimited (the server's own).
+            .p("studioIds", query.studio).p("is4K", true.takeIf { query.uhd }).p("hasSubtitles", true.takeIf { query.subtitles })
+            .p("audioLanguages", query.audioLanguage).p("officialRatings", query.ageRatings?.joinToString("|"))
             .p("isMissing", if (query.kind == MediaKind.EPISODE) false else null)
             .p("collapseBoxSetItems", false)
             .p("startIndex", query.start).p("limit", query.limit).p("enableTotalRecordCount", true)
@@ -147,6 +150,46 @@ internal class JfApi(private val userId: String) {
     /** [id]'s own trailers (items of their own, played like any other). */
     fun localTrailers(id: String) = q("/Items/$id/LocalTrailers").toString()
 
+    // ---- Ansehen phase 2 ----
+
+    /** The title of [type] ("Movie", "Episode") played to its end last (one, the cards' fields). */
+    fun lastFinished(type: String) = q("/Items").p("includeItemTypes", type).p("recursive", true).p("filters", "IsPlayed")
+        .p("sortBy", "DatePlayed").p("sortOrder", "Descending").p("limit", 1).p("enableTotalRecordCount", false)
+        .cards().toString()
+
+    /** Titles like [id] as a row's cards (their genres and seasons for the cards' line). */
+    fun similarCards(id: String, limit: Int) = Q("/Items/$id/Similar").p("userId", userId).p("limit", limit)
+        .cards("ChildCount,Genres").toString()
+
+    /** A person (biography, birth date and place). */
+    fun person(id: String) = q("/Items/$id").toString()
+
+    /** The library's movies and series with [personId], the newest first, each with its people (the person's role). */
+    fun personTitles(personId: String, limit: Int = PERSON_TITLES) = q("/Items").p("personIds", personId).p("recursive", true)
+        .p("includeItemTypes", "Movie,Series").p("sortBy", "PremiereDate,SortName").p("sortOrder", "Descending,Ascending")
+        .p("limit", limit).p("enableTotalRecordCount", false).cards("People").toString()
+
+    /** The movies of a collection in their order (release; the name breaks ties). */
+    fun collectionItems(boxSetId: String) = q("/Items").p("parentId", boxSetId).p("sortBy", "PremiereDate,ProductionYear,SortName")
+        .p("sortOrder", "Ascending,Ascending,Ascending").p("enableTotalRecordCount", false).cards("DateCreated,Overview").toString()
+
+    /** Every collection (ids and names only). */
+    fun boxSets() = q("/Items").p("includeItemTypes", "BoxSet").p("recursive", true).p("limit", BOX_SETS).p("enableImages", false)
+        .p("enableUserData", false).p("enableTotalRecordCount", false).toString()
+
+    /** [id]'s extras (making-of, interviews …), played like any item. */
+    fun specialFeatures(id: String) = q("/Items/$id/SpecialFeatures").toString()
+
+    /** The studios (networks) of [kind] with their counts. */
+    fun studios(kind: MediaKind) = q("/Studios").p("includeItemTypes", typeOf(kind)).p("fields", "ItemCounts")
+        .p("enableImages", false).p("enableTotalRecordCount", false).toString()
+
+    /** Titles of [kind] with their studios and a backdrop: one request gives the studios their stills. */
+    fun studioSample(kind: MediaKind, limit: Int = STUDIO_SAMPLE) = q("/Items").p("includeItemTypes", typeOf(kind))
+        .p("recursive", true).p("imageTypes", "Backdrop").p("sortBy", "DateCreated,SortName").p("sortOrder", "Descending,Ascending")
+        .p("limit", limit).p("fields", "Studios").p("enableImageTypes", "Backdrop").p("imageTypeLimit", 1)
+        .p("enableUserData", false).p("enableTotalRecordCount", false).toString()
+
     // ---- playback ----
 
     fun playbackInfo(id: String) = q("/Items/$id/PlaybackInfo").toString()
@@ -156,8 +199,14 @@ internal class JfApi(private val userId: String) {
     companion object {
         const val IMAGE_TYPES = "Primary,Backdrop,Thumb,Logo"
         /** A details page: the text, the genres and whether there are trailers (rating, age, status, dates come anyway). */
-        const val DETAIL_FIELDS = "Overview,Genres,LocalTrailerCount"
+        const val DETAIL_FIELDS = "Overview,Genres,LocalTrailerCount,People,RemoteTrailers,SpecialFeatureCount"
         const val GENRE_SAMPLE = 200
+        /** A person's titles at most (their page's row). */
+        const val PERSON_TITLES = 60
+        /** Collections at most (the movie → collection map asks each one's children). */
+        const val BOX_SETS = 200
+        /** Titles asked for the studios' stills (≈ 0.4 KB each). */
+        const val STUDIO_SAMPLE = 400
         /** Series being watched at most (their ids go into one URL: ≈ 3.3 KB). */
         const val WATCHING = 100
         /** Episodes asked for the series' last played dates (≈ 0.6 KB each without pictures): weeks of watching. */

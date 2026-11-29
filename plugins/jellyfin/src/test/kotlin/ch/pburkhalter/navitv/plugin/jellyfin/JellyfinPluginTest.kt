@@ -65,11 +65,13 @@ class JellyfinPluginTest {
         assertTrue(g.all { it.image == null })
     }
 
-    @Test fun movieDetailsAskItemAndSimilar() {
+    @Test fun movieDetailsAskItemSimilarAndTheCollections() {
         val server = FakeServer().on("GET", "/Items", "details_movie.json").on("GET", "/Items/$movie/Similar", "similar.json")
+            .onParam("GET", "/Items", "includeItemTypes", "BoxSet", "empty.json")
         val d = plugin(server).details(movie)!!
-        assertEquals(2, server.requests.size)
-        assertEquals(movie, server.only("GET", "/Items").params["ids"])
+        assertEquals(3, server.requests.size)
+        assertEquals(movie, server.requests.single { it.path == "/Items" && it.params["ids"] != null }.params["ids"])
+        assertNull(d.collection)
         assertEquals(listOf("Drama", "Abenteuer"), d.genres)
         assertEquals(2, d.similar.size)
         assertTrue(d.seasons.isEmpty())
@@ -152,6 +154,7 @@ class JellyfinPluginTest {
 
     @Test fun detailsSurviveAFailedSimilar() {
         val server = FakeServer().on("GET", "/Items", "details_movie.json").on("GET", "/Items/$movie/Similar", null, code = 500)
+            .onParam("GET", "/Items", "includeItemTypes", "BoxSet", "empty.json")
         val d = plugin(server).details(movie)!!
         assertTrue(d.similar.isEmpty())
     }
@@ -446,5 +449,33 @@ class JellyfinPluginTest {
         assertEquals(1, server.requests.size)
         playedCode = 500
         assertEquals(0L, p.items(MediaQuery(MediaKind.SERIES, facts = setOf(MediaFact.LAST_PLAYED))).items[0].lastPlayedAt)
+    }
+
+    @Test fun lastFinishedSeriesIsTheSeriesOfTheEpisodeFinishedLast() {
+        val server = FakeServer().onParam("GET", "/Items", "includeItemTypes", "Episode", "next_episode.json")
+            .onParam("GET", "/Items", "ids", series, "details_series.json")
+        val s = plugin(server).lastFinished(MediaKind.SERIES)!!
+        assertEquals(series, s.id)
+        assertEquals(2, server.requests.size)
+        assertEquals("IsPlayed", server.requests[0].params["filters"])
+    }
+
+    @Test fun aMoviesCollectionFromTheCollectionsChildren() {
+        val boxSets = JSONObject().put("Items", JSONArray().put(JSONObject().put("Id", "e0000000000000000000000000000099").put("Name", "Die Reihe").put("Type", "BoxSet")))
+        val children = JSONObject().put("Items", JSONArray()
+            .put(JSONObject().put("Id", "a0000000000000000000000000000007").put("Name", "Teil 1").put("Type", "Movie"))
+            .put(JSONObject().put("Id", movie).put("Name", "Teil 2").put("Type", "Movie")))
+        val server = FakeServer().on("GET", "/Items", "details_movie.json").on("GET", "/Items/$movie/Similar", "similar.json")
+            .onParam("GET", "/Items", "includeItemTypes", "BoxSet", null).also { it.onBodyParam("GET", "/Items", "includeItemTypes", "BoxSet", boxSets.toString()) }
+            .also { it.onBodyParam("GET", "/Items", "parentId", "e0000000000000000000000000000099", children.toString()) }
+        val p = plugin(server)
+        val c = p.details(movie)!!.collection!!
+        assertEquals("Die Reihe", c.name)
+        assertEquals(2, c.index)
+        assertEquals(2, c.count)
+        // Kept: the next details ask no collection again.
+        val before = server.requests.count { it.params["includeItemTypes"] == "BoxSet" }
+        p.details(movie)
+        assertEquals(before, server.requests.count { it.params["includeItemTypes"] == "BoxSet" })
     }
 }

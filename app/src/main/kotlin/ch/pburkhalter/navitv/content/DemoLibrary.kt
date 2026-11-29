@@ -2,6 +2,7 @@ package ch.pburkhalter.navitv.content
 
 import android.content.Intent
 import android.net.Uri
+import ch.pburkhalter.navitv.core.CollectionRef
 import ch.pburkhalter.navitv.core.Genre
 import ch.pburkhalter.navitv.core.ImageKind
 import ch.pburkhalter.navitv.core.MediaDetails
@@ -11,9 +12,13 @@ import ch.pburkhalter.navitv.core.MediaLibrary
 import ch.pburkhalter.navitv.core.MediaPage
 import ch.pburkhalter.navitv.core.MediaQuery
 import ch.pburkhalter.navitv.core.MediaSort
+import ch.pburkhalter.navitv.core.Person
+import ch.pburkhalter.navitv.core.PersonDetails
+import ch.pburkhalter.navitv.core.PersonKind
 import ch.pburkhalter.navitv.core.PluginStatus
 import ch.pburkhalter.navitv.core.Season
 import ch.pburkhalter.navitv.core.SeriesStatus
+import ch.pburkhalter.navitv.core.Studio
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.Images
 
@@ -59,6 +64,12 @@ object DemoLibrary : MediaLibrary {
         override val endYear: Int = 0,
         override val premiereAt: Long = 0L,
         override val trailerCount: Int = 0,
+        /** Phase 2's facts: a studio or network (index), 4K, subtitles, sound tracks (ISO 639-2). */
+        val studio: Int = -1,
+        val uhd: Boolean = false,
+        val subs: Boolean = false,
+        val langs: List<String> = emptyList(),
+        private val basePlayCount: Int = 0,
     ) : MediaItem {
         private val series get() = kind == MediaKind.SERIES
         /** A series' episodes (made up once; empty while they are being made). */
@@ -76,6 +87,7 @@ object DemoLibrary : MediaLibrary {
         override val remainingMinutes: Int get() = (runtimeMinutes * (1f - progress)).toInt()
         override val positionMs: Long get() = if (series) 0L else (runtimeMinutes * 60_000L * progress).toLong()
         override val favorite: Boolean get() = id in favorites
+        override val playCount: Int get() = if (played) maxOf(1, basePlayCount) else 0
         override fun image(kind: ImageKind, maxWidth: Int): String? = when (kind) {
             ImageKind.LOGO -> null
             ImageKind.POSTER -> Images.ART + poster
@@ -109,8 +121,12 @@ object DemoLibrary : MediaLibrary {
         "Horizont" to "lake", "Die Brücke" to "landscape", "Eiswind" to "aurora", "Lichtfall" to "lake", "Das Archiv" to "landscape",
     ) + listOf("Polarnacht", "Gezeiten", "Silberwald", "Nordwind", "Glutrot", "Mondsee", "Sternfall", "Weitblick", "Bergruf",
         "Kaltfront", "Seewind", "Talgrund", "Frühlicht", "Firnfeld", "Grenzland", "Hochmoor", "Inselzeit", "Lawinenwinter",
-        "Nachtzug", "Ostwind", "Quellgrund", "Randzone", "Schneeblind", "Uferlos", "Wolkenbruch", "Zwielicht")
+        "Nachtzug", "Ostwind", "Quellgrund", "Randzone", "Schneeblind", "Uferlos", "Wolkenbruch", "Zwielicht",
+        // e5's collection „Die Orion-Reihe“: Orion and its two sequels.
+        "Orion – Das Echo", "Orion – Heimkehr")
         .mapIndexed { i, n -> n to tile(i) }
+    /** The years the catalog's rule would give the Orion films differently (e5: 2021, 2023, 2025). */
+    private val YEARS = mapOf(1 to 2021, 36 to 2023, 37 to 2025)
     private val SERIES_TITLES = listOf(
         "Aurora" to "lake", "Nordlicht" to "aurora", "Still Water" to "lake", "Monolith" to "landscape", "Valley" to "lake",
         "Der Aufbruch" to "lake", "Zwischenwelten" to "landscape", "Hafenstadt" to "aurora", "Farnland" to "lake", "Rotfels" to "landscape",
@@ -159,11 +175,12 @@ object DemoLibrary : MediaLibrary {
             // a few made-up ones; watched: every fourth of the others.
             val progress = STARTED[i] ?: if (i >= 10 && i % 11 == 3) 0.33f else 0f
             val played = progress == 0f && i % 4 == 2
-            Item("m$i", title, MediaKind.MOVIE, art, if (i == 0) 2025 else 2025 - i % 8, if (i == 0) 156 else 88 + (i * 13) % 60,
+            Item("m$i", title, MediaKind.MOVIE, art, YEARS[i] ?: if (i == 0) 2025 else 2025 - i % 8, if (i == 0) 156 else 88 + (i * 13) % 60,
                 if (i == 0) t("demo.media.echoes") else overview(i), genres = genresOf(i, MediaKind.MOVIE), baseProgress = progress,
                 rating = rating(i), addedAt = added(i, 3), basePlayed = played, poster = POSTER_ART[i % POSTER_ART.size],
                 lastPlayedAt = lastPlayed(i, 9, progress > 0f || played), ageRating = AGES[i % AGES.size],
-                trailerCount = if (i == 0) 1 else 0)
+                trailerCount = if (i == 0) 1 else 0, studio = (i * 7) % STUDIOS.size, uhd = i % 6 == 0, subs = i % 3 != 1,
+                langs = if (i % 2 == 0) listOf("ger", "eng") else listOf("ger"), basePlayCount = if (i % 8 == 2) 2 else 1)
         }
     }
     private val STARTED = mapOf(1 to 0.62f, 4 to 0.25f, 7 to 0.86f, 8 to 0.41f, 9 to 0.58f)
@@ -197,7 +214,8 @@ object DemoLibrary : MediaLibrary {
                 // The design's order of "Als Nächstes": Aurora, Nordlicht, Still Water, Monolith, Hafenstadt.
                 lastPlayedAt = lastPlayed(i, 7, watching || watchedOf(i) > 0), ageRating = AGES[(i + 4) % AGES.size],
                 status = if (i % 3 == 2) SeriesStatus.ENDED else SeriesStatus.CONTINUING,
-                endYear = if (i % 3 == 2) 2025 - i % 3 else 0)
+                endYear = if (i % 3 == 2) 2025 - i % 3 else 0, studio = i % NETWORKS.size, uhd = i % 5 == 0, subs = i % 3 != 2,
+                langs = if (i % 2 == 1) listOf("ger", "eng") else listOf("ger"))
         }
     }
 
@@ -273,6 +291,7 @@ object DemoLibrary : MediaLibrary {
 
     private fun find(id: String): Item? = movies.firstOrNull { it.id == id } ?: series.firstOrNull { it.id == id }
         ?: episodes.values.firstNotNullOfOrNull { list -> list.firstOrNull { it.id == id } } ?: trailer.takeIf { it.id == id }
+        ?: extras.firstOrNull { it.id == id }
 
     // ---- MediaLibrary ----------------------------------------------------------------------------------------------
 
@@ -293,6 +312,12 @@ object DemoLibrary : MediaLibrary {
         if (query.genre != null) list = list.filter { query.genre in it.genres }
         if (query.favorites) list = list.filter { it.favorite }
         if (query.unplayed) list = list.filter { !it.played }
+        if (query.played) list = list.filter { it.played }
+        query.studio?.let { st -> list = list.filter { studioId(it) == st } }
+        if (query.uhd) list = list.filter { it.uhd }
+        if (query.subtitles) list = list.filter { it.subs }
+        query.audioLanguage?.let { l -> list = list.filter { l in it.langs } }
+        query.ageRatings?.let { r -> list = list.filter { it.ageRating in r } }
         if (query.resumable) list = list.filter { it.progress in 0.01f..0.99f && !it.played }
         if (query.year > 0) list = list.filter { it.year == query.year }
         query.search?.let { s -> list = list.filter { it.title.contains(s, ignoreCase = true) } }
@@ -321,8 +346,87 @@ object DemoLibrary : MediaLibrary {
         val similar = if (i < 0) emptyList() else (1..5).map { list[(i + it) % list.size] }
         val isSeries = item.kind == MediaKind.SERIES
         return MediaDetails(item, item.genres, similar, if (isSeries) seasons(id) else emptyList(),
-            upcoming = auroraNext.takeIf { id == series[0].id }, trailers = if (item.trailerCount > 0) listOf(trailer) else emptyList())
+            upcoming = auroraNext.takeIf { id == series[0].id }, trailers = if (item.trailerCount > 0) listOf(trailer) else emptyList(),
+            people = castOf(item), extras = if (item.id == movies[0].id) extras else emptyList(), collection = collectionRef(item))
     }
+
+    // ---- phase 2: similar, the last finished, people, collections, studios, ratings -------------------------------------
+
+    override val account: String get() = "demo"
+
+    override fun lastFinished(kind: MediaKind): MediaItem? = if (kind == MediaKind.MOVIE)
+        movies.filter { it.played }.maxByOrNull { it.lastPlayedAt }
+    else episodes.values.flatten().filter { it.played }.maxByOrNull { it.lastPlayedAt }?.seriesId?.let { sid -> series.firstOrNull { it.id == sid } }
+
+    override fun similar(id: String, limit: Int): List<MediaItem> {
+        val item = find(id) ?: return emptyList()
+        val list = all(item.kind)
+        val i = list.indexOf(item)
+        return if (i < 0) emptyList() else (1..minOf(limit, list.size - 1)).map { list[(i + it * 3) % list.size] }.distinct()
+    }
+
+    /** e2's cast (Aurora's and, from a pool, every other title's): six people each, Aurora twelve more. */
+    private val PEOPLE = listOf("Lena Varga", "Jon Aellig", "Mira Solano", "Theo Brandt", "Ida Kessler", "Elias Moor",
+        "Noa Frei", "Sami Keller", "Lou Berger", "Rafi Odermatt", "Tessa Lind", "Jakob Imhof")
+    private val ROLES = listOf("Mara Venn", "Ilan Brook", "Dr. Ada Kern", "Kapitän Roe", "Juno", "Tavi", "Pilotin Sera", "Funker Ode",
+        "Lotsin Ivy", "Arzt Neel", "Kartografin Una", "Wächter Bo")
+    private val PORTRAITS = listOf("lake", "aurora", "landscape")
+
+    private fun person(i: Int, role: String?, kind: PersonKind = PersonKind.ACTOR) =
+        Person("p$i", PEOPLE[i], role, kind, Images.ART + PORTRAITS[i % PORTRAITS.size])
+
+    private fun castOf(item: Item): List<Person> {
+        if (item.kind != MediaKind.MOVIE && item.kind != MediaKind.SERIES) return emptyList()
+        if (item.id == series[0].id) return (0 until 6).map { person(it, ROLES[it]) } +
+            (0 until 12).map { person((it + 6) % PEOPLE.size, ROLES[(it + 6) % ROLES.size]) } + person(4, null, PersonKind.DIRECTOR)
+        val n = item.id.drop(1).toIntOrNull() ?: 0
+        return (0 until 6).map { k -> ((n + k * 5) % PEOPLE.size).let { person(it, ROLES[(it + n) % ROLES.size]) } }
+    }
+
+    override fun person(id: String): PersonDetails? {
+        val i = id.removePrefix("p").toIntOrNull()?.takeIf { it in PEOPLE.indices } ?: return null
+        val titles = (movies + series).filter { t -> castOf(t).any { it.id == id } }.sortedByDescending { it.year }
+        val roles = titles.associate { t -> t.id to castOf(t).first { it.id == id }.role.orEmpty() }.filterValues { it.isNotEmpty() }
+        return PersonDetails(person(i, null), t("demo.person.bio", PEOPLE[i]), NOW - (37L + i * 3) * 365 * DAY_MS,
+            CITIES[i % CITIES.size], titles, roles)
+    }
+    private val CITIES = listOf("Bern", "Luzern", "Chur", "Sitten")
+
+    /** e5: „Die Orion-Reihe“ (Orion and its two sequels). */
+    private val ORION get() = listOf(movies[1], movies[36], movies[37])
+
+    override fun collection(id: String): List<MediaItem> = if (id == ORION_ID) ORION else emptyList()
+
+    private fun collectionRef(item: Item): CollectionRef? =
+        ORION.indexOf(item).takeIf { it >= 0 }?.let { CollectionRef(ORION_ID, t("demo.media.orion_series"), it + 1, ORION.size) }
+
+    private const val ORION_ID = "c:orion"
+
+    /** e6: Echoes' extras. */
+    private val extras: List<Item> by lazy {
+        listOf(t("demo.media.extra_making_of") to 24, t("demo.media.extra_behind") to 12, t("demo.media.extra_deleted") to 9,
+            t("demo.media.extra_talk") to 8).mapIndexed { k, (name, min) ->
+            Item("m0:extra$k", name, MediaKind.OTHER, PORTRAITS[k % PORTRAITS.size], 2025, min, null)
+        }
+    }
+
+    /** f5's studios (movies) and made-up networks (series). */
+    private val STUDIOS = listOf("Studio Seeland", "Alpenfilm", "Lumen & Co.", "Föhn Studios", "Bergwerk Film", "Glarner Filmhaus",
+        "Weitblick Media", "Silberfaden", "Kino Aare", "Nordwand Film")
+    private val NETWORKS = listOf("Kanal Seeland", "Alpen TV", "Nordwelle", "Talfunk")
+
+    private fun studioId(item: Item) = if (item.studio < 0) null else (if (item.kind == MediaKind.SERIES) "nw" else "st") + item.studio
+
+    override fun studios(kind: MediaKind): List<Studio> {
+        val names = if (kind == MediaKind.SERIES) NETWORKS else STUDIOS
+        val list = all(kind)
+        return names.indices.mapNotNull { k ->
+            val of = list.filter { it.studio == k }
+            if (of.isEmpty()) null else Studio(studioId(of[0])!!, names[k], of.size, of.take(3).map { Images.ART + it.art })
+        }.sortedWith(compareByDescending<Studio> { it.count }.thenBy { it.name })
+    }
+
+    override fun ageRatings(kind: MediaKind): List<String> = all(kind).mapNotNull { it.ageRating }.distinct()
 
     override fun seasons(seriesId: String): List<Season> {
         val s = series.firstOrNull { it.id == seriesId } ?: return emptyList()

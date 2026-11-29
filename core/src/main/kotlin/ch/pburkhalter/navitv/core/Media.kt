@@ -31,7 +31,10 @@ enum class MediaFact {
  * watching), [year] released in that year (0 = any). [nameLessThan]: only the titles whose sort name comes before it
  * (lowercase); asked with limit 0, its total is the index of the first title from there in the name order (the A–Z
  * jump). [search]: only the titles that match this text (the server's own search; null = all). [facts] what the view
- * shows beyond the title; [image] the picture it shows (null = any).
+ * shows beyond the title; [image] the picture it shows (null = any). Ansehen phase 2 (owner 2026-11-29): [played] only
+ * what was watched („Nochmals ansehen“), [studio] a [Studio.id], [uhd] 4K only, [subtitles] only with subtitles,
+ * [audioLanguage] a sound track in this language (ISO 639-2 as the library names it: "ger", "eng"), [ageRatings] only
+ * these age ratings (null = any; the overview's „bis 12“).
  */
 data class MediaQuery(
     val kind: MediaKind,
@@ -48,6 +51,12 @@ data class MediaQuery(
     val search: String? = null,
     val facts: Set<MediaFact> = setOf(MediaFact.OVERVIEW),
     val image: ImageKind? = null,
+    val played: Boolean = false,
+    val studio: String? = null,
+    val uhd: Boolean = false,
+    val subtitles: Boolean = false,
+    val audioLanguage: String? = null,
+    val ageRatings: List<String>? = null,
 )
 
 /** [total] the size of the whole slice (for paging and "42 Filme"). */
@@ -68,7 +77,34 @@ class MediaDetails(
     val seasons: List<Season> = emptyList(),
     val upcoming: MediaItem? = null,
     val trailers: List<MediaItem> = emptyList(),
+    /** Phase 2: the cast and crew in the library's order (E2), trailers on the web (E4: https), the extras (E6), the collection it is part of (E5). */
+    val people: List<Person> = emptyList(),
+    val trailerUrls: List<String> = emptyList(),
+    val extras: List<MediaItem> = emptyList(),
+    val collection: CollectionRef? = null,
 )
+
+/** What a person did on a title. */
+enum class PersonKind { ACTOR, DIRECTOR, WRITER, PRODUCER, GUEST_STAR, OTHER }
+
+/** A person of a title's cast or crew: [role] the character or job on it (null = none), [image] a portrait URL. */
+class Person(val id: String, val name: String, val role: String?, val kind: PersonKind, val image: String? = null)
+
+/**
+ * A person's page (E2): [person] (its role is the one on the title it was opened from, if any), [overview] the biography,
+ * [born] ms since 1970 (0 = unknown), [birthPlace], [titles] the movies and series of the library they are in, the
+ * newest first, each with the role in [roles] (item id → role, absent = none).
+ */
+class PersonDetails(
+    val person: Person, val overview: String?, val born: Long, val birthPlace: String?, val titles: List<MediaItem>,
+    val roles: Map<String, String> = emptyMap(),
+)
+
+/** A studio or network (F5): its [count] of titles of the kind asked and up to three stills of them ([images]). */
+class Studio(val id: String, val name: String, val count: Int, val images: List<String> = emptyList())
+
+/** The collection a movie is part of (E5): its [name], the movie's place ([index], 1-based) among its [count] movies. */
+class CollectionRef(val id: String, val name: String, val index: Int, val count: Int)
 
 /**
  * [episodeCount] its episodes (0 = unknown), [unplayedCount] those not watched yet (meaningful with [episodeCount]);

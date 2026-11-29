@@ -84,6 +84,12 @@ class FakeServer {
         return this
     }
 
+    /** Answers requests of [path] with the query parameter [name] = [value] with [body] itself. */
+    fun onBodyParam(method: String, path: String, name: String, value: String, body: String): FakeServer {
+        routes["$method $path $name=$value"] = 200 to body
+        return this
+    }
+
     /** Answers with [body] itself (a fixture changed in the test). */
     fun onBody(method: String, path: String, body: String): FakeServer {
         routes["$method $path"] = 200 to body

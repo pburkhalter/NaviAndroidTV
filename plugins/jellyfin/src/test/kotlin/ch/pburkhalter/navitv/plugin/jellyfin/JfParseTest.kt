@@ -2,6 +2,7 @@ package ch.pburkhalter.navitv.plugin.jellyfin
 
 import ch.pburkhalter.navitv.core.ImageKind
 import ch.pburkhalter.navitv.core.MediaKind
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -184,5 +185,61 @@ class JfParseTest {
         assertEquals(91_200L, s[0].endMs)
         assertEquals(2_900_000L, s[1].startMs)
         assertEquals(3_060_000L, s[1].endMs)
+    }
+
+    @Test fun peopleTrailersAndPlayCount() {
+        val o = JSONObject().put("Id", "a01").put("Name", "Film").put("Type", "Movie")
+            .put("UserData", JSONObject().put("PlayCount", 2).put("Played", true))
+            .put("People", JSONArray()
+                .put(JSONObject().put("Id", "p01").put("Name", "Lena Varga").put("Role", "Mara Venn").put("Type", "Actor").put("PrimaryImageTag", "pt"))
+                .put(JSONObject().put("Id", "p02").put("Name", "Ida Kessler").put("Type", "Director"))
+                .put(JSONObject().put("Name", "Ohne Id").put("Type", "Actor")))
+            .put("RemoteTrailers", JSONArray().put(JSONObject().put("Url", "https://www.youtube.com/watch?v=x"))
+                .put(JSONObject().put("Url", "http://insecure.test/t")))
+        val d = JfParse.details(o, emptyList(), emptyList(), BASE)
+        assertEquals(2, d.item.playCount)
+        assertEquals(listOf("Lena Varga", "Ida Kessler"), d.people.map { it.name })
+        assertEquals("Mara Venn", d.people[0].role)
+        assertEquals(ch.pburkhalter.navitv.core.PersonKind.ACTOR, d.people[0].kind)
+        assertEquals(ch.pburkhalter.navitv.core.PersonKind.DIRECTOR, d.people[1].kind)
+        assertEquals("$BASE/Items/p01/Images/Primary?maxWidth=320&quality=85&tag=pt", d.people[0].image)
+        assertNull(d.people[1].image)
+        assertEquals(listOf("https://www.youtube.com/watch?v=x"), d.trailerUrls)
+    }
+
+    @Test fun aPersonsPage() {
+        val o = JSONObject().put("Id", "p01").put("Name", "Lena Varga").put("Overview", "Vom Theater.")
+            .put("PremiereDate", "1988-03-02T00:00:00.0000000Z").put("ProductionLocations", JSONArray().put("Bern"))
+            .put("ImageTags", JSONObject().put("Primary", "pt"))
+        val title = JfItem.from(JSONObject().put("Id", "s01").put("Name", "Aurora").put("Type", "Series")
+            .put("People", JSONArray().put(JSONObject().put("Id", "p01").put("Name", "Lena Varga").put("Role", "Mara Venn").put("Type", "Actor"))), BASE)
+        val p = JfParse.person(o, listOf(title), BASE, null)
+        assertEquals("Lena Varga", p.person.name)
+        assertEquals("Vom Theater.", p.overview)
+        assertEquals(java.time.Instant.parse("1988-03-02T00:00:00Z").toEpochMilli(), p.born)
+        assertEquals("Bern", p.birthPlace)
+        assertEquals(mapOf("s01" to "Mara Venn"), p.roles)
+        assertTrue(p.person.image!!.contains("/Items/p01/Images/Primary"))
+    }
+
+    @Test fun studiosByCountWithStills() {
+        val list = JSONObject().put("Items", JSONArray()
+            .put(JSONObject().put("Id", "f01").put("Name", "Alpenfilm").put("MovieCount", 2))
+            .put(JSONObject().put("Id", "f02").put("Name", "Studio Seeland").put("MovieCount", 5))
+            .put(JSONObject().put("Id", "f03").put("Name", "Leer").put("MovieCount", 0)))
+        val sample = JSONObject().put("Items", JSONArray()
+            .put(JSONObject().put("Id", "a01").put("BackdropImageTags", JSONArray().put("b1")).put("Studios", JSONArray().put(JSONObject().put("Id", "f02"))))
+            .put(JSONObject().put("Id", "a02").put("BackdropImageTags", JSONArray()).put("Studios", JSONArray().put(JSONObject().put("Id", "f01")))))
+        val s = JfParse.studios(list, sample, MediaKind.MOVIE, BASE, 160)
+        assertEquals(listOf("Studio Seeland", "Alpenfilm"), s.map { it.name })
+        assertEquals(5, s[0].count)
+        assertEquals(listOf("$BASE/Items/a01/Images/Backdrop?maxWidth=160&quality=80&tag=b1"), s[0].images)
+        assertTrue(s[1].images.isEmpty())
+    }
+
+    @Test fun ratingsMergedPerLibrary() {
+        val a = JSONObject().put("OfficialRatings", JSONArray().put("CH-12").put("NR"))
+        val b = JSONObject().put("OfficialRatings", JSONArray().put("CH-12").put("TV-MA"))
+        assertEquals(listOf("CH-12", "NR", "TV-MA"), JfParse.ratings(a, b))
     }
 }

@@ -160,4 +160,40 @@ class DemoLibraryTest {
         assertEquals(1, echoes.trailers.size)
         assertTrue(DemoLibrary.details("m1")!!.trailers.isEmpty())
     }
+
+    @Test fun phaseTwoRowsPeopleCollectionsStudiosAndFilters() {
+        DemoLibrary.forget()
+        // a5: the title finished last and titles like it; a6: what was watched, the last first.
+        assertEquals("Aurora", DemoLibrary.lastFinished(MediaKind.SERIES)!!.title)
+        val film = DemoLibrary.lastFinished(MediaKind.MOVIE)!!
+        assertTrue(film.played)
+        val like = DemoLibrary.similar(film.id, 20)
+        assertTrue(like.isNotEmpty() && like.none { it.id == film.id })
+        val again = DemoLibrary.items(MediaQuery(MediaKind.MOVIE, MediaSort.PLAYED, played = true)).items
+        assertTrue(again.isNotEmpty() && again.all { it.played })
+        assertTrue(again.zipWithNext().all { (a, b) -> a.lastPlayedAt >= b.lastPlayedAt })
+        // e2: Aurora's cast, a person's page with the titles they are in.
+        val cast = DemoLibrary.details("s0")!!.people
+        assertEquals("Lena Varga", cast[0].name)
+        assertEquals("Mara Venn", cast[0].role)
+        val person = DemoLibrary.person(cast[0].id)!!
+        assertTrue(person.titles.any { it.id == "s0" })
+        assertEquals("Mara Venn", person.roles["s0"])
+        // e5: Orion and its sequels in order.
+        val orion = DemoLibrary.details("m1")!!.collection!!
+        assertEquals(1 to 3, orion.index to orion.count)
+        assertEquals(listOf(2021, 2023, 2025), DemoLibrary.collection(orion.id).map { it.year })
+        // e6: Echoes' extras play like any item.
+        assertEquals(4, DemoLibrary.details("m0")!!.extras.size)
+        // f5: studios by count, a studio's titles.
+        val studios = DemoLibrary.studios(MediaKind.MOVIE)
+        assertTrue(studios.zipWithNext().all { (a, b) -> a.count >= b.count })
+        assertEquals(studios[0].count, DemoLibrary.items(MediaQuery(MediaKind.MOVIE, studio = studios[0].id)).total)
+        // f1: the new filters.
+        assertTrue(DemoLibrary.items(MediaQuery(MediaKind.MOVIE, uhd = true)).total in 1 until 38)
+        assertTrue(DemoLibrary.items(MediaQuery(MediaKind.MOVIE, audioLanguage = "eng")).items.isNotEmpty())
+        val ages = DemoLibrary.ageRatings(MediaKind.MOVIE)
+        assertTrue("CH-12" in ages)
+        assertTrue(DemoLibrary.items(MediaQuery(MediaKind.MOVIE, ageRatings = listOf("CH-12"), limit = 100)).items.all { it.ageRating == "CH-12" })
+    }
 }

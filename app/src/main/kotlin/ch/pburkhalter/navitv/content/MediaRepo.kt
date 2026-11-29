@@ -5,13 +5,16 @@ import android.util.Log
 import ch.pburkhalter.navitv.core.Bg
 import ch.pburkhalter.navitv.core.Genre
 import ch.pburkhalter.navitv.core.MediaDetails
+import ch.pburkhalter.navitv.core.MediaFact
 import ch.pburkhalter.navitv.core.MediaItem
 import ch.pburkhalter.navitv.core.MediaKind
 import ch.pburkhalter.navitv.core.MediaLibrary
 import ch.pburkhalter.navitv.core.MediaPage
 import ch.pburkhalter.navitv.core.MediaQuery
 import ch.pburkhalter.navitv.core.MediaSort
+import ch.pburkhalter.navitv.core.PersonDetails
 import ch.pburkhalter.navitv.core.Season
+import ch.pburkhalter.navitv.core.Studio
 import ch.pburkhalter.navitv.plugins.PluginRegistry
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
@@ -41,7 +44,10 @@ object MediaRepo {
      * watched, "Als Nächstes"), [row] ("Neu hinzugefügt"), and for an episode as hero its series (title, overview, picture).
      */
     class ForYou(val hero: MediaItem?, val resume: Boolean, val continueRow: List<MediaItem>, val row: List<MediaItem>,
-                 val series: MediaItem? = null)
+                 val series: MediaItem? = null, val because: Because? = null, val again: List<MediaItem> = emptyList())
+
+    /** „Weil du <[source]> geschaut hast“ (A5): the title finished last and titles like it. */
+    class Because(val source: MediaItem, val items: List<MediaItem>)
 
     private val cache = AsyncCache(TAG, TTL_MS, MAX_ENTRIES)
 
@@ -119,7 +125,8 @@ object MediaRepo {
     }
 
     /** The answers that playback (or a mark, [change]) makes stale. */
-    private val STALE = listOf("resume", "continue:", "new:", "nextup:", "details:", "items:", "episodes:", "seasons:")
+    private val STALE = listOf("resume", "continue:", "new:", "because:", "again:", "nextup:", "details:", "items:", "episodes:",
+        "seasons:", "person:", "collection:")
 
     /** What to continue watching, most recent first (one request for the library's "Für dich" and Start's card). */
     fun continueWatching(ctx: Context, cb: (List<MediaItem>?) -> Unit) = fetch(ctx, "resume", cb) { it.continueWatching(CONTINUE) }
@@ -130,22 +137,51 @@ object MediaRepo {
      * hinzugefügt" did not answer (the library is down: the page says so and offers to try again); a row to continue
      * that failed is empty.
      */
-    fun forYou(ctx: Context, kind: MediaKind, cb: (ForYou?) -> Unit) {
+    fun forYou(ctx: Context, kind: MediaKind, rows: Set<String> = ALL_ROWS, cb: (ForYou?) -> Unit) {
         var cont: List<MediaItem>? = null
         var news: List<MediaItem>? = null
-        var left = 2
-        fun both() {
+        var because: Because? = null
+        var again: List<MediaItem>? = null
+        // Rows switched off (A7) are not asked; „Neu hinzugefügt“ always is (the hero falls back to it).
+        var left = 2 + (if ("because" in rows) 1 else 0) + (if ("again" in rows) 1 else 0)
+        fun all() {
             val row = news ?: return cb(null)
             val c = cont.orEmpty()
             val hero = c.firstOrNull() ?: row.firstOrNull()
             val resume = hero != null && hero === c.firstOrNull()
-            val sid = hero?.takeIf { it.kind == MediaKind.EPISODE }?.seriesId ?: return cb(ForYou(hero, resume, c, row))
-            row.firstOrNull { it.id == sid }?.let { return cb(ForYou(hero, resume, c, row, it)) }
-            details(ctx, sid) { d -> cb(ForYou(hero, resume, c, row, d?.item)) }
+            val a = again.orEmpty()
+            val sid = hero?.takeIf { it.kind == MediaKind.EPISODE }?.seriesId ?: return cb(ForYou(hero, resume, c, row, null, because, a))
+            row.firstOrNull { it.id == sid }?.let { return cb(ForYou(hero, resume, c, row, it, because, a)) }
+            details(ctx, sid) { d -> cb(ForYou(hero, resume, c, row, d?.item, because, a)) }
         }
-        continueRow(ctx, kind) { cont = it; if (--left == 0) both() }
-        fetch(ctx, "new:$kind", { news = it; if (--left == 0) both() }) { it.items(MediaQuery(kind, sort = MediaSort.ADDED, limit = ROW)).items }
+        continueRow(ctx, kind) { cont = it; if (--left == 0) all() }
+        fetch(ctx, "new:$kind", { news = it; if (--left == 0) all() }) { it.items(MediaQuery(kind, sort = MediaSort.ADDED, limit = ROW)).items }
+        if ("because" in rows) fetch(ctx, "because:$kind", { b: Because? -> because = b; if (--left == 0) all() }) { lib ->
+            lib.lastFinished(kind)?.let { src -> Because(src, lib.similar(src.id, ROW).filter { it.id != src.id }) }?.takeIf { it.items.isNotEmpty() }
+        }
+        if ("again" in rows) fetch(ctx, "again:$kind", { a -> again = a; if (--left == 0) all() }) { lib ->
+            lib.items(MediaQuery(kind, sort = MediaSort.PLAYED, played = true, limit = ROW,
+                facts = setOf(MediaFact.SEASONS, MediaFact.LAST_PLAYED))).items
+        }
     }
+
+    /** Titles like [id] (a details page's „Ähnlich“ beyond its row, A5's row). */
+    fun similar(ctx: Context, id: String, cb: (List<MediaItem>?) -> Unit) = fetch(ctx, "similar:$id", cb) { it.similar(id, ROW) }
+
+    /** A person's page (E2). */
+    fun person(ctx: Context, id: String, cb: (PersonDetails?) -> Unit) = fetch(ctx, "person:$id", cb) { it.person(id) }
+
+    /** A collection's movies in order (E5). */
+    fun collection(ctx: Context, id: String, cb: (List<MediaItem>?) -> Unit) = fetch(ctx, "collection:$id", cb) { it.collection(id) }
+
+    /** The studios (movies) or networks (series) of [kind] (F5). */
+    fun studios(ctx: Context, kind: MediaKind, cb: (List<Studio>?) -> Unit) = fetch(ctx, "studios:$kind", cb) { it.studios(kind) }
+
+    /** The age ratings [kind]'s titles have (F1's „Altersfreigabe“). */
+    fun ageRatings(ctx: Context, kind: MediaKind, cb: (List<String>?) -> Unit) = fetch(ctx, "ratings:$kind", cb) { it.ageRatings(kind) }
+
+    /** Whose library this is (A7's settings per account); "" without a library or account. Cheap, any thread. */
+    fun account(ctx: Context): String = library(ctx)?.account.orEmpty()
 
     /** Movies: every started one, the last watched first ("Weiterschauen"); series: "Als Nächstes" ([MediaLibrary.nextUpList]). */
     fun continueRow(ctx: Context, kind: MediaKind, cb: (List<MediaItem>?) -> Unit) = fetch(ctx, "continue:$kind", cb) { lib ->
@@ -273,6 +309,9 @@ object MediaRepo {
 
     /** Cards in a row ("Neu hinzugefügt"): five on screen, the rest scroll sideways. */
     const val ROW = 20
+
+    /** Für dich's rows (A7: every one asked unless switched off). */
+    val ALL_ROWS = setOf("continue", "new", "because", "again")
 
     /** "Weiterschauen" and "Als Nächstes" show every title to continue (owner 2026-11-29: „alle, nicht nur 6“), up to this. */
     const val CONTINUE_ROW = 100

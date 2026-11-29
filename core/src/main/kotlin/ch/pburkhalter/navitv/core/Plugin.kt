@@ -224,6 +224,32 @@ interface MediaLibrary : Plugin {
      */
     fun hideNextUp(seriesId: String, episodeId: String) {}
 
+    // ---- Ansehen phase 2 (owner 2026-11-29) ----
+
+    /** Whose library this is (Jellyfin: the user's id), for settings kept per account (Für dich's rows); null = none. */
+    val account: String? get() = null
+
+    /**
+     * The title of [kind] finished last („Weil du … geschaut hast“): a movie watched to its end; for series the series
+     * of the episode finished last. Null when none.
+     */
+    fun lastFinished(kind: MediaKind): MediaItem? = null
+
+    /** Titles like [id] with their genres and seasons (a row's cards). */
+    fun similar(id: String, limit: Int = 20): List<MediaItem> = emptyList()
+
+    /** A person's page (E2): biography, birth, the library's titles with them. Null when unknown. */
+    fun person(id: String): PersonDetails? = null
+
+    /** The movies of the collection [id] (E5), in their order (release). */
+    fun collection(id: String): List<MediaItem> = emptyList()
+
+    /** The studios (movies) or networks (series) of [kind] with their counts and a few stills (F5); empty = not offered. */
+    fun studios(kind: MediaKind): List<Studio> = emptyList()
+
+    /** The age ratings [kind]'s titles have, as the library writes them (the overview's „Altersfreigabe“). */
+    fun ageRatings(kind: MediaKind): List<String> = emptyList()
+
     /** Whether [playback] can stream to Navi's player at all (cheap; decides whether the player opens). */
     val canStream: Boolean get() = false
 
@@ -299,6 +325,8 @@ interface MediaItem {
     val premiereAt: Long get() = 0L
     /** Its own trailers in the library ([MediaDetails.trailers]); 0 = none or unknown. */
     val trailerCount: Int get() = 0
+    /** How often the person watched it to the end; 0 = never or unknown. */
+    val playCount: Int get() = 0
 }
 
 /** A smart home (Home Assistant, …): status tiles and actions. */

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Process
 import android.util.Log
+import ch.pburkhalter.navitv.core.CollectionRef
 import ch.pburkhalter.navitv.core.Field
 import ch.pburkhalter.navitv.core.Genre
 import ch.pburkhalter.navitv.core.MediaDetails
@@ -21,8 +22,10 @@ import ch.pburkhalter.navitv.core.PlaybackFallback
 import ch.pburkhalter.navitv.core.PlaybackReport
 import ch.pburkhalter.navitv.core.PlaybackSource
 import ch.pburkhalter.navitv.core.PluginHost
+import ch.pburkhalter.navitv.core.PersonDetails
 import ch.pburkhalter.navitv.core.PluginStatus
 import ch.pburkhalter.navitv.core.Season
+import ch.pburkhalter.navitv.core.Studio
 import ch.pburkhalter.navitv.core.SetupFlow
 import ch.pburkhalter.navitv.core.net.LoginState
 import ch.pburkhalter.navitv.core.net.objects
@@ -196,10 +199,74 @@ class JellyfinPlugin : MediaLibrary {
         val type = o.optString("Type")
         val upcoming = if (type == "Series") async { items(api.upcoming(id)).firstOrNull() } else null
         val trailers = if (o.optInt("LocalTrailerCount", 0) > 0) async { items(api.localTrailers(id)) } else null
+        val extras = if (o.optInt("SpecialFeatureCount", 0) > 0) async { items(api.specialFeatures(id)) } else null
+        val collection = if (type == "Movie") async { collectionOf(id) } else null
         val seasons = if (type == "Series") seasons(id) else emptyList()
         val like = if (type == "Movie" || type == "Series" || type == "BoxSet") nicety("similar", emptyList()) { similar.await() } else emptyList()
         return JfParse.details(o, like, seasons, base, upcoming?.let { u -> nicety("upcoming", null) { u.await() } },
-            trailers?.let { tr -> nicety("trailers", emptyList()) { tr.await() } }.orEmpty())
+            trailers?.let { tr -> nicety("trailers", emptyList()) { tr.await() } }.orEmpty(),
+            extras?.let { ex -> nicety("extras", emptyList()) { ex.await() } }.orEmpty(),
+            collection?.let { c -> nicety("collection", null) { c.await() } })
+    }
+
+    // ---- Ansehen phase 2 (owner 2026-11-29) ----
+
+    override val account: String? get() = userId.ifEmpty { null }
+
+    /** A movie: the one watched to its end last; series: the series of the episode watched to its end last (two requests). */
+    override fun lastFinished(kind: MediaKind): MediaItem? {
+        if (kind == MediaKind.MOVIE) return items(api.lastFinished("Movie")).firstOrNull()
+        val episode = items(api.lastFinished("Episode")).firstOrNull() ?: return null
+        val sid = episode.seriesId?.takeIf { ID.matches(it) } ?: return null
+        return items(api.item(sid, fields = "Overview,Genres,ChildCount")).firstOrNull()
+    }
+
+    override fun similar(id: String, limit: Int): List<MediaItem> = items(api.similarCards(checkId(id), limit))
+
+    /** The person and their titles side by side; the role comes from the titles' people. */
+    override fun person(id: String): PersonDetails? {
+        checkId(id)
+        val titles = async { items(api.personTitles(id)) }
+        val o = try { json(api.person(id)) } catch (e: Http.StatusError) { return null }
+        if (o.optString("Id").isEmpty()) return null
+        return JfParse.person(o, nicety("person titles", emptyList()) { titles.await() }, base, null)
+    }
+
+    override fun collection(id: String): List<MediaItem> = items(api.collectionItems(checkId(id)))
+
+    /** Movie id → its collection, made from every collection's children (one request each), kept [BOX_SETS_MS]. */
+    @Volatile private var boxSets: Pair<Long, Map<String, CollectionRef>>? = null
+    private val boxSetLock = Any()
+
+    /** The collection [movieId] is part of, null = none (a library without collections asks one request per 10 min). */
+    private fun collectionOf(movieId: String): CollectionRef? {
+        val now = System.currentTimeMillis()
+        boxSets?.takeIf { now - it.first < BOX_SETS_MS }?.let { return it.second[movieId] }
+        synchronized(boxSetLock) {
+            boxSets?.takeIf { now - it.first < BOX_SETS_MS }?.let { return it.second[movieId] }
+            val map = HashMap<String, CollectionRef>()
+            for (b in items(api.boxSets())) {
+                if (!ID.matches(b.id)) continue
+                val children = JfParse.items(call("GET", api.collectionItems(b.id)).text(), base).filter { it.type == "Movie" }
+                children.forEachIndexed { i, c -> map.putIfAbsent(c.id, CollectionRef(b.id, b.name, i + 1, children.size)) }
+            }
+            boxSets = now to map
+            return map[movieId]
+        }
+    }
+
+    /** The studios with their counts and the stills from one sample request (a nicety: without it, no stills). */
+    override fun studios(kind: MediaKind): List<Studio> {
+        val sample = async { json(api.studioSample(kind)) }
+        val list = json(api.studios(kind))
+        return JfParse.studios(list, nicety("studio stills", JSONObject()) { sample.await() }, kind, base, STUDIO_IMAGE_WIDTH)
+    }
+
+    /** Per library like [years] (12.4's filters answer no ratings without one). */
+    override fun ageRatings(kind: MediaKind): List<String> {
+        val libraries = JfParse.libraries(json(api.views()), JfApi.collectionTypes(kind))
+        if (libraries.isEmpty()) return JfParse.ratings(json(api.filters(kind)))
+        return JfParse.ratings(*libraries.map { id -> async { json(api.filters(kind, id)) } }.map { it.await() }.toTypedArray())
     }
 
     /** [block]'s answer, or [fallback] when it failed (logged as [what]). */
@@ -412,5 +479,9 @@ class JellyfinPlugin : MediaLibrary {
         /** The settings key of the series hidden from Next Up ([nextUpList]). */
         const val HIDDEN = "nextUpHidden"
         const val MAX_HIDDEN = 200
+        /** How long the movie → collection map is kept. */
+        const val BOX_SETS_MS = 10 * 60_000L
+        /** A studio tile's stills are 64 px; twice that stays sharp. */
+        const val STUDIO_IMAGE_WIDTH = 160
     }
 }

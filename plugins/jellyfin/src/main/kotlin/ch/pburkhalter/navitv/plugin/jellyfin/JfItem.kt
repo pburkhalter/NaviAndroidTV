@@ -1,5 +1,6 @@
 package ch.pburkhalter.navitv.plugin.jellyfin
 
+import ch.pburkhalter.navitv.core.CollectionRef
 import ch.pburkhalter.navitv.core.Genre
 import ch.pburkhalter.navitv.core.ImageKind
 import ch.pburkhalter.navitv.core.MediaChapter
@@ -8,7 +9,11 @@ import ch.pburkhalter.navitv.core.MediaItem
 import ch.pburkhalter.navitv.core.MediaKind
 import ch.pburkhalter.navitv.core.MediaPage
 import ch.pburkhalter.navitv.core.MediaSegment
+import ch.pburkhalter.navitv.core.Person
+import ch.pburkhalter.navitv.core.PersonDetails
+import ch.pburkhalter.navitv.core.PersonKind
 import ch.pburkhalter.navitv.core.Season
+import ch.pburkhalter.navitv.core.Studio
 import ch.pburkhalter.navitv.core.SeriesStatus
 import ch.pburkhalter.navitv.core.net.isoMillis
 import ch.pburkhalter.navitv.core.net.objects
@@ -65,6 +70,9 @@ internal class JfItem(
     private val endDateYear: Int = 0,
     override val premiereAt: Long = 0L,
     override val trailerCount: Int = 0,
+    override val playCount: Int = 0,
+    /** Only when asked for (`fields=People`): who is in it (a person's page reads their role). */
+    val people: List<Person> = emptyList(),
 ) : MediaItem {
     override val title get() = if (type == "Episode") seriesName ?: name else name
 
@@ -180,6 +188,8 @@ internal class JfItem(
                 endDateYear = o.str("EndDate")?.take(4)?.toIntOrNull() ?: 0,
                 premiereAt = isoMillis(o.str("PremiereDate")) ?: 0L,
                 trailerCount = o.optInt("LocalTrailerCount", 0),
+                playCount = ud?.optInt("PlayCount", 0) ?: 0,
+                people = JfParse.people(o, base),
             )
         }
 
@@ -249,9 +259,79 @@ internal object JfParse {
 
     fun details(
         item: JSONObject, similar: List<JfItem>, seasons: List<Season>, base: String, upcoming: JfItem? = null,
-        trailers: List<JfItem> = emptyList(),
-    ): MediaDetails = MediaDetails(JfItem.from(item, base), item.optJSONArray("Genres")?.strings().orEmpty(), similar, seasons,
-        upcoming, trailers)
+        trailers: List<JfItem> = emptyList(), extras: List<JfItem> = emptyList(), collection: CollectionRef? = null,
+    ): MediaDetails {
+        val i = JfItem.from(item, base)
+        return MediaDetails(i, item.optJSONArray("Genres")?.strings().orEmpty(), similar, seasons, upcoming, trailers,
+            people = i.people, trailerUrls = trailerUrls(item), extras = extras, collection = collection)
+    }
+
+    /** `People` (fields=People): cast first as the server orders them; a portrait when the person has one. */
+    fun people(o: JSONObject, base: String): List<Person> = (o.optJSONArray("People") ?: JSONArray()).objects().mapNotNull { p ->
+        val id = p.str("Id") ?: return@mapNotNull null
+        val name = p.str("Name") ?: return@mapNotNull null
+        Person(id, name, p.str("Role"), personKind(p.str("Type")),
+            p.str("PrimaryImageTag")?.let { "$base/Items/$id/Images/Primary?maxWidth=$PERSON_IMAGE_WIDTH&quality=85&tag=$it" })
+    }
+
+    fun personKind(type: String?): PersonKind = when (type) {
+        "Actor" -> PersonKind.ACTOR
+        "Director" -> PersonKind.DIRECTOR
+        "Writer" -> PersonKind.WRITER
+        "Producer" -> PersonKind.PRODUCER
+        "GuestStar" -> PersonKind.GUEST_STAR
+        else -> PersonKind.OTHER
+    }
+
+    /** `RemoteTrailers`: web trailers (https only: a player app opens them). */
+    fun trailerUrls(o: JSONObject): List<String> = (o.optJSONArray("RemoteTrailers") ?: JSONArray()).objects()
+        .mapNotNull { it.str("Url")?.takeIf { u -> u.startsWith("https://") } }.distinct()
+
+    /**
+     * A person's page: the person item ([o]: biography, `PremiereDate` = born, `ProductionLocations` = where) and the
+     * titles with them; [personRole] the role on the title the page was opened from.
+     */
+    fun person(o: JSONObject, titles: List<JfItem>, base: String, personRole: Person?): PersonDetails {
+        val id = o.optString("Id")
+        val image = o.optJSONObject("ImageTags")?.str("Primary")?.let { "$base/Items/$id/Images/Primary?maxWidth=$PERSON_PAGE_WIDTH&quality=85&tag=$it" }
+        val person = Person(id, o.optString("Name"), personRole?.role, personRole?.kind ?: PersonKind.OTHER, image ?: personRole?.image)
+        val roles = HashMap<String, String>()
+        for (t in titles) t.people.firstOrNull { it.id == id }?.role?.takeIf { it.isNotBlank() }?.let { roles[t.id] = it }
+        return PersonDetails(person, o.str("Overview"), isoMillis(o.str("PremiereDate")) ?: 0L,
+            o.optJSONArray("ProductionLocations")?.strings()?.firstOrNull(), titles, roles)
+    }
+
+    /**
+     * Studios with their counts ([kind]'s: `MovieCount` or `SeriesCount`, else `ChildCount`) and up to three stills each
+     * from [sample] (titles with their studios and a backdrop, the newest first); those without titles are left out,
+     * the most titles first.
+     */
+    fun studios(o: JSONObject, sample: JSONObject, kind: MediaKind, base: String, width: Int): List<Studio> {
+        val stills = HashMap<String, MutableList<String>>()
+        for (t in (sample.optJSONArray("Items") ?: JSONArray()).objects()) {
+            val tag = t.optJSONArray("BackdropImageTags")?.optString(0)?.ifEmpty { null } ?: continue
+            val url = "$base/Items/${t.optString("Id")}/Images/Backdrop?maxWidth=$width&quality=80&tag=$tag"
+            for (st in (t.optJSONArray("Studios") ?: JSONArray()).objects()) {
+                val sid = st.str("Id") ?: continue
+                val l = stills.getOrPut(sid) { ArrayList() }
+                if (l.size < 3) l += url
+            }
+        }
+        val countKey = if (kind == MediaKind.SERIES) "SeriesCount" else "MovieCount"
+        return (o.optJSONArray("Items") ?: JSONArray()).objects().mapNotNull { st ->
+            val id = st.str("Id") ?: return@mapNotNull null
+            val n = st.optInt(countKey, st.optInt("ChildCount", 0))
+            if (n <= 0) null else Studio(id, st.optString("Name"), n, stills[id].orEmpty())
+        }.sortedWith(compareByDescending<Studio> { it.count }.thenBy { it.name.lowercase() })
+    }
+
+    /** The ratings in filters answers (`OfficialRatings`, one per library), merged. */
+    fun ratings(vararg answers: JSONObject): List<String> =
+        answers.flatMap { it.optJSONArray("OfficialRatings")?.strings().orEmpty() }.filter { it.isNotBlank() }.distinct()
+
+    /** A portrait in a cast row is 160 px; a person's page 350. */
+    private const val PERSON_IMAGE_WIDTH = 320
+    private const val PERSON_PAGE_WIDTH = 700
 
     /**
      * The seasons with their counts and a card picture each ([SEASON_IMAGE_WIDTH]): the season's own thumb or backdrop

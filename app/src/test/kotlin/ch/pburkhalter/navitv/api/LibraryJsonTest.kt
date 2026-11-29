@@ -91,6 +91,25 @@ class LibraryJsonTest {
         assertEquals(long, d.getString("overview"))
     }
 
+    @Test fun detailsNameCastCollectionExtrasAndTrailer() {
+        val people = (0 until 12).map { ch.pburkhalter.navitv.core.Person("p$it", "Name $it", if (it == 0) "Mara Venn" else null,
+            if (it == 11) ch.pburkhalter.navitv.core.PersonKind.DIRECTOR else ch.pburkhalter.navitv.core.PersonKind.ACTOR) }
+        val o = LibraryJson.details(MediaDetails(movie, people = people, trailerUrls = listOf("https://example.com/t"),
+            extras = listOf(movie), collection = ch.pburkhalter.navitv.core.CollectionRef("c1", "Die Reihe", 2, 3)), null, zurich)
+        val cast = o.getJSONArray("cast")
+        assertEquals(LibraryJson.CAST, cast.length())
+        assertEquals(setOf("personId", "name", "role", "kind"), cast.getJSONObject(0).keySet())
+        assertEquals("Mara Venn", cast.getJSONObject(0).getString("role"))
+        assertEquals("actor", cast.getJSONObject(0).getString("kind"))
+        assertTrue(cast.getJSONObject(1).isNull("role"))
+        val c = o.getJSONObject("collection")
+        assertEquals("Die Reihe", c.getString("name"))
+        assertEquals(2, c.getInt("part"))
+        assertEquals(3, c.getInt("of"))
+        assertEquals(1, o.getInt("extras"))
+        assertEquals("web", o.getString("trailer"))
+    }
+
     @Test fun continueWatching() {
         val a: JSONArray = LibraryJson.continueList(listOf(episode, movie), zurich)
         val e = a.getJSONObject(0)
@@ -114,8 +133,11 @@ class LibraryJsonTest {
         ))
         val o = LibraryJson.details(d, episode, zurich)
         assertEquals(setOf("itemId", "kind", "title", "year", "genres", "rating", "ageRating", "runtimeMinutes", "overview", "played",
-            "favorite", "progressPercent", "remainingMinutes", "unplayedEpisodes", "seasons", "status", "endYear", "nextUp", "upcoming"),
-            o.keySet())
+            "favorite", "progressPercent", "remainingMinutes", "unplayedEpisodes", "seasons", "status", "endYear", "nextUp", "upcoming",
+            "cast", "collection", "extras", "trailer"), o.keySet())
+        assertEquals(0, o.getJSONArray("cast").length())
+        assertTrue(o.isNull("collection") && o.isNull("trailer"))
+        assertEquals(0, o.getInt("extras"))
         assertEquals(2, o.getJSONArray("genres").length())
         val seasons = o.getJSONArray("seasons")
         assertEquals(3, seasons.length())

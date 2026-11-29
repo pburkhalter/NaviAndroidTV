@@ -72,8 +72,24 @@ internal object LibraryJson {
         o.put("endYear", i.endYear.takeIf { series && it > 0 } ?: JSONObject.NULL)
         o.put("nextUp", nextUp?.takeIf { series }?.let { n -> episodeRef(n) } ?: JSONObject.NULL)
         o.put("upcoming", d.upcoming?.takeIf { series }?.let { u -> episodeRef(u).put("date", date(u.premiereAt, zone)) } ?: JSONObject.NULL)
+        // Phase 2 (E2, E4, E5, E6): the first of the cast, the collection it is part of, its extras and trailers.
+        o.put("cast", JSONArray().apply {
+            for (p in d.people.take(CAST)) put(JSONObject().put("personId", p.id).put("name", p.name)
+                .put("role", p.role?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL).put("kind", p.kind.name.lowercase()))
+        })
+        o.put("collection", d.collection?.let { c -> JSONObject().put("id", c.id).put("name", c.name).put("part", c.index).put("of", c.count) }
+            ?: JSONObject.NULL)
+        o.put("extras", d.extras.size)
+        o.put("trailer", when {
+            d.trailers.isNotEmpty() -> "local"
+            d.trailerUrls.isNotEmpty() -> "web"
+            else -> JSONObject.NULL
+        })
         return o
     }
+
+    /** The cast a details answer names (the rest is on the person's and the title's pages). */
+    const val CAST = 10
 
     /** An episode named by its id, numbers and title (a series' next-up or upcoming episode). */
     private fun episodeRef(n: MediaItem): JSONObject = JSONObject().put("itemId", n.id)

@@ -96,6 +96,8 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     private val tabLabels = listOf(t("tab.for_you"), t("tab.all"), t("tab.genres"), t("tab.studios"), t("tab.list"))
     private val tabGroup: TabGroup
     private val tabs: List<ChoicePill>
+    /** Anfragen's tabs (H2, s2/s3): Entdecken · Meine Anfragen, where Filme/Serien have theirs. */
+    private val rqTabs: TabGroup
 
     // Für dich (render.py "library"; owner 2026-11-29, drafts a1/a2, a5/a6, a7): the hero, its two actions, then the
     // rows in the order Einstellungen → Ansehen → Für dich keeps (those switched on and with titles): the one to continue
@@ -139,6 +141,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     private var appsGrid: CoverGrid<AppCard>? = null
     private var apps: List<AppEntry> = emptyList()
     private var live: LiveSection? = null
+    private var requests: RequestsSection? = null
     /** Between [onShown] and [onHidden]: only then the guide runs (a view built ahead asks nothing behind other apps). */
     private var showing = false
 
@@ -160,6 +163,13 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         tabs.forEachIndexed { i, p -> p.onClick = { openTab(i) } }
         tabs[0].chosen = true
         tabs.forEach { keys(it) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && down() } }
+        rqTabs = tabGroup(listOf(t("requests.tab.discover"), t("requests.tab.mine")))
+        rqTabs.pills.forEachIndexed { i, p ->
+            p.onClick = { requestTab(i) }
+            keys(p) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && down() }
+        }
+        rqTabs.pills[0].chosen = true
+        rqTabs.show(false)
         addView(forYou, FrameLayout.LayoutParams(-1, -1))
         forYou.item(play, m, px(490f), px(160f), th.buttonHeight)
         forYou.item(more, m + px(180f), px(490f), px(160f), th.buttonHeight)
@@ -210,6 +220,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
             c != null && c.count > 0 && c.ready() -> c.cellFor(c.focusIndex)
             media && forYou.visibility == VISIBLE && play.visibility == VISIBLE -> play
             section == "live" -> live?.guide ?: chosenPill()
+            section == "requests" -> requests?.first() ?: chosenPill()
             else -> chosenPill() ?: backItem
         }
     }
@@ -221,7 +232,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     override fun chooser(): View? = chosenPill()
 
     /** Down from the header's tools: the chosen tab under them (Für dich), else (no tabs) the chosen section. */
-    override fun headerDown(): View? = tabs.firstOrNull { it.chosen && it.visibility == VISIBLE } ?: chosenPill()
+    override fun headerDown(): View? = (tabs + rqTabs.pills).firstOrNull { it.chosen && it.visibility == VISIBLE } ?: chosenPill()
 
     /** Down from the section switch or a tab: ▷ of the hero, else the section's content. */
     private fun down(): Boolean = when {
@@ -229,6 +240,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         media && forYou.visibility == VISIBLE -> play.visibility == VISIBLE && play.requestFocus() || firstRow()?.focusCurrent() == true
         section == "apps" -> appsGrid?.grid?.let { it.count > 0 && it.focusCurrent() } == true
         section == "live" -> live?.guide?.requestFocus() == true
+        section == "requests" -> requests?.first()?.requestFocus() == true
         else -> false
     }
 
@@ -285,8 +297,14 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         }
         tabGroup.show(media)
         tabGroup.relabel(3, if (k == "series") t("tab.networks") else t("tab.studios"))
+        rqTabs.show(k == "requests")
         appsBox.visibility = if (k == "apps") VISIBLE else GONE
         live?.visibility = if (k == "live") VISIBLE else GONE
+        if (k == "requests") requestsSection().let { r ->
+            RequestsSection.nextTab.takeIf { it >= 0 }?.let { tab -> RequestsSection.nextTab = -1; r.show(tab) }
+            rqTabs.pills.forEachIndexed { i, p -> p.chosen = i == r.tab }
+            r.visibility = VISIBLE
+        } else requests?.visibility = GONE
         if (changed) { hero = null; heroArt = null; shelves.values.forEach { it.items = emptyList() }; scroll(0) }
         // The section's content again when its data is there (a cached answer arrives before the next frame).
         forYou.visibility = if (media && hero != null) VISIBLE else GONE
@@ -303,6 +321,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
             "movies", "series" -> loadForYou()
             "apps" -> loadApps()
             "live" -> liveSection().let { if (showing) it.start() }
+            "requests" -> requestsSection().load(force = requests?.tab == RequestsSection.MINE)
         }
         loadedAt = SystemClock.uptimeMillis()
         loadedChanges = MediaRepo.changes
@@ -313,6 +332,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
      * was played meanwhile (progress, "Weiterschauen").
      */
     fun refresh() {
+        if (section == "requests") return requests?.refresh() ?: Unit
         if (SystemClock.uptimeMillis() - loadedAt > 60_000 || media && hero == null || loadedChanges != MediaRepo.changes) load()
     }
 
@@ -550,6 +570,24 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         }
     }
 
+    // ---- Anfragen (H2) ------------------------------------------------------------------------------------------------
+
+    private fun requestsSection(): RequestsSection = requests ?: RequestsSection(this).also {
+        requests = it
+        addView(it, FrameLayout.LayoutParams(-1, -1))
+        it.visibility = if (section == "requests") VISIBLE else GONE
+        it.onUp = { rqTabs.pills.firstOrNull { p -> p.chosen }?.requestFocus() == true }
+    }
+
+    /** Entdecken (0) or Meine Anfragen (1); Meine Anfragen is asked anew each time it opens. */
+    private fun requestTab(i: Int) {
+        val r = requestsSection()
+        rqTabs.pills.forEachIndexed { j, p -> p.chosen = j == i }
+        if (r.tab == i) return
+        r.show(i)
+        r.load(force = i == RequestsSection.MINE)
+    }
+
     // ---- Live-TV ----------------------------------------------------------------------------------------------------
 
     private fun liveSection(): LiveSection = live ?: LiveSection(this).also {
@@ -749,6 +787,8 @@ class DetailsPage(host: StackHost) : StackPage(host) {
     private var trailerUrls: List<String> = emptyList()
     private var collection: ch.pburkhalter.navitv.core.CollectionRef? = null
     private var genres: List<String> = emptyList()
+    /** The request service's view of the film (H2: row 2's „+ Anfragen“, „⚠ Problem melden“), null without one. */
+    private var rq: ch.pburkhalter.navitv.core.RequestDetails? = null
     private var req = 0
     private var itemArt: String? = null
     /** [MediaRepo.changes] when the details were asked (back from playback: "Weiterschauen" again). */
@@ -808,6 +848,7 @@ class DetailsPage(host: StackHost) : StackPage(host) {
         trailers = emptyList()
         trailerUrls = emptyList()
         collection = null
+        rq = null
         heroText.text = it.overview.orEmpty()
         bar.reset()
         facts(it)
@@ -848,6 +889,7 @@ class DetailsPage(host: StackHost) : StackPage(host) {
             (extrasRow.content as RecyclingRow<*>).let { row -> row.setCount(extras.size); row.rebind() }
             (castRow.content as RecyclingRow<*>).let { row -> row.setCount(castCount(people)); row.rebind() }
             shelves.place(rows, rows.filter { (it.content as Recycling).count > 0 }, if (d.collection != null) FIRST_ROW + PILL_SHIFT else FIRST_ROW)
+            requestDetails(this, d.item) { rd -> if (r == req && rd != null) { rq = rd; item?.let { i -> facts(i) } } }
         }
     }
 
@@ -865,7 +907,8 @@ class DetailsPage(host: StackHost) : StackPage(host) {
             ActionBar.Action(Glyphs.START, t("action.from_start_long")) { act.playMedia(movie.id, bar.first(), 0L) },
             ActionBar.Action(Glyphs.BOOKMARK, t(if (movie.favorite) "action.unsave" else "action.save"), on = movie.favorite) { toggleFavorite(movie) },
             ActionBar.Action(Glyphs.TICK, t(if (movie.played) "action.mark_unplayed" else "action.mark_played"), on = movie.played) { togglePlayed(movie) },
-        ), listOfNotNull(trailerAction(act, bar.first(), trailers, trailerUrls)))
+        ), listOfNotNull(trailerAction(act, bar.first(), trailers, trailerUrls)) +
+            requestActions(this, movie, rq, { findFocus() }, { reload() }))
     }
 
     private fun toggleFavorite(it: MediaItem) =

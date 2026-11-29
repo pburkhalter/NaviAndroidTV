@@ -21,6 +21,8 @@ object Subpages {
         is Routes.Route.PairRequest -> PairScreen(act, r.id)
         is Routes.Route.Phone -> if (r.anchor == WebSetup.ANCHOR_SEARCH)
             SetupScreen(act, key, t("phone.search.title"), t("phone.search.subtitle"), R.drawable.ic_link) { WebSetup.searchFlow(act) }
+        else if (r.anchor == WebSetup.ANCHOR_NOTE)
+            SetupScreen(act, key, t("phone.note.title"), t("phone.note.subtitle"), R.drawable.ic_link) { WebSetup.noteFlow(act) }
         else SetupScreen(act, key, t("phone.title"), t("phone.subtitle"), R.drawable.ic_link) {
             WebSetup.flow(act, r.anchor)
         }

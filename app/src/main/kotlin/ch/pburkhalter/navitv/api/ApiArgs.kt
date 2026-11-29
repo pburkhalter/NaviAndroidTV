@@ -513,6 +513,35 @@ internal object ApiArgs {
     }
     private val PROFILE_ID = Regex("^[A-Za-z0-9_-]+$")
 
+    // ---- requests (H2) -------------------------------------------------------------------------------------------------
+
+    /** `POST /requests`, MCP `navi_request_media`: a title by [query] or by [tmdbId] with [kind]; a series' [seasons] (null: every missing one). */
+    class RequestArgs(val query: String?, val kind: MediaKind?, val tmdbId: Int, val seasons: List<Int>?, val is4k: Boolean)
+
+    const val MAX_SEASONS = 100
+
+    fun request(o: JSONObject): RequestArgs {
+        known(o, "query", "kind", "tmdbId", "seasons", "is4k")
+        val query = text(o, "query")
+        val kind = kind(o)
+        val tmdb = int(o, "tmdbId")
+        if ((query == null) == (tmdb == null)) bad("give one of query or tmdbId (with kind)")
+        if (tmdb != null && tmdb <= 0) bad("tmdbId: a positive number (from GET /api/v1/requests or the title's page)")
+        if (tmdb != null && kind == null) bad("tmdbId needs kind (movie or series)")
+        val seasons = if (!o.has("seasons") || o.isNull("seasons")) null else {
+            val a = o.opt("seasons") as? org.json.JSONArray ?: bad("seasons: a list of season numbers")
+            if (a.length() == 0 || a.length() > MAX_SEASONS) bad("seasons: 1 to $MAX_SEASONS season numbers (leave it out for every missing one)")
+            (0 until a.length()).map { i ->
+                val v = a.opt(i)
+                val n = (v as? Number)?.toDouble()?.takeIf { it == Math.floor(it) }?.toInt() ?: (v as? String)?.trim()?.toIntOrNull()
+                if (n == null || n !in 1..999) bad("seasons: season numbers from 1")
+                n
+            }.distinct().sorted()
+        }
+        if (seasons != null && kind == MediaKind.MOVIE) bad("seasons: only for a series")
+        return RequestArgs(query, kind, tmdb ?: 0, seasons, bool(o, "is4k") ?: false)
+    }
+
     // ---- values -----------------------------------------------------------------------------------------------------
 
     /** Unknown keys are refused (a typo must not pass as "nothing to change"). */

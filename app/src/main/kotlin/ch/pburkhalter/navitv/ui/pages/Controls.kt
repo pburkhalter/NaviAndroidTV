@@ -330,6 +330,10 @@ class ListRow(
     /** The value in ink and semibold („noch 12 Min.“ of a started episode). */
     var strong = false
         set(v) { if (v == field) return; field = v; valuePaint.color = if (v) th.ink else th.muted; valuePaint.typeface = weight(if (v) 600 else 400); invalidate() }
+    /** A request's state at the right (H2: the search's „Nicht in der Bibliothek“), drawn as s2's chips; null none. */
+    var chip: RequestText.Chip? = null
+        set(v) { field = v; invalidate() }
+    private val chips by lazy { ChipPainter(th) }
     /** "Title · Value" (made when one of them changes, not per draw). */
     private var label: String? = null
     private val idle = fillPaint(idleFill)
@@ -394,6 +398,7 @@ class ListRow(
             canvas.drawCircle(right - w + w * level / 100f, cy, th.px(if (focused) 11f else 8f), bar)
             right -= w + th.px(28f)
         }
+        chip?.let { c -> right = chips.draw(canvas, right, r.centerY(), c) - th.px(20f) }
         if (valueRight && value.isNotEmpty()) {
             canvas.drawText(value, right, base, valuePaint)
             right -= valuePaint.measureText(value) + th.px(24f)

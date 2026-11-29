@@ -693,6 +693,7 @@ class MainActivity : PageActivity() {
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND || !isVisible && level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             trimPictures(hiddenOnly = false)
             MediaRepo.trim()
+            ch.pburkhalter.navitv.content.RequestsRepo.trim()
             MusicRepo.trim()
             LiveTvRepo.trim()
         } else if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) Images.trim()

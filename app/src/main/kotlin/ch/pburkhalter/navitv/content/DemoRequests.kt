@@ -1,0 +1,173 @@
+package ch.pburkhalter.navitv.content
+
+import ch.pburkhalter.navitv.core.Availability
+import ch.pburkhalter.navitv.core.DiscoverList
+import ch.pburkhalter.navitv.core.ImageKind
+import ch.pburkhalter.navitv.core.IssueKind
+import ch.pburkhalter.navitv.core.MediaIssue
+import ch.pburkhalter.navitv.core.MediaItem
+import ch.pburkhalter.navitv.core.MediaKind
+import ch.pburkhalter.navitv.core.MediaRequest
+import ch.pburkhalter.navitv.core.MediaRequests
+import ch.pburkhalter.navitv.core.PluginStatus
+import ch.pburkhalter.navitv.core.RequestDetails
+import ch.pburkhalter.navitv.core.RequestSeason
+import ch.pburkhalter.navitv.core.RequestState
+import ch.pburkhalter.navitv.core.RequestTitle
+import ch.pburkhalter.navitv.core.t
+import ch.pburkhalter.navitv.data.Images
+
+/**
+ * Made-up requests (config `ui.demo`, H2 drafts s1–s4): the demo library's titles as the service sees them (available;
+ * Aurora's season 4 still to come, Nordlicht's season 3 missing and 4 to come), titles only the service knows
+ * („Nordkap“, „Nordstern“ …), the requests of s3 and the person's own new ones, approved at once like the owner's
+ * server. Steady while the process runs.
+ */
+object DemoRequests : MediaRequests {
+    override val id = "demo-requests"
+    override val name: String get() = t("demo.requests.name")
+    override val description: String get() = t("demo.requests.name")
+
+    override fun status() = PluginStatus(true, t("common.ready"))
+
+    private const val DAY_MS = 24 * 3600_000L
+    private const val MIN_MS = 60_000L
+    private val NOW = System.currentTimeMillis()
+
+    /** Titles only the service knows: name, kind, year, art of the card cycle, availability, download. */
+    private class Extra(val tmdb: Int, val title: String, val kind: MediaKind, val year: Int, val art: Int,
+                        val status: Availability, val progress: Float = -1f, val seasons: Int = 0)
+
+    private val EXTRAS = listOf(
+        Extra(30001, "Nordkap", MediaKind.MOVIE, 2025, 3, Availability.PROCESSING),
+        Extra(30002, "Nordstern", MediaKind.SERIES, 2023, 1, Availability.PROCESSING, 0.45f, seasons = 2),
+        Extra(30003, "Nordwärts", MediaKind.MOVIE, 2024, 4, Availability.UNKNOWN),
+        Extra(30004, "Der Nordpfad", MediaKind.MOVIE, 2021, 5, Availability.UNKNOWN),
+        Extra(30005, "Weissgrat", MediaKind.SERIES, 2022, 6, Availability.REQUESTED, seasons = 4),
+        Extra(30006, "Gletscherzeit", MediaKind.MOVIE, 2026, 7, Availability.UNKNOWN),
+        Extra(30007, "Talwärts", MediaKind.SERIES, 2026, 8, Availability.UNKNOWN, seasons = 1),
+        Extra(30008, "Polarlicht", MediaKind.MOVIE, 2026, 9, Availability.UNKNOWN),
+        Extra(30009, "Seeblick", MediaKind.SERIES, 2024, 2, Availability.UNKNOWN, seasons = 3),
+        Extra(30010, "Bergfeuer", MediaKind.MOVIE, 2026, 0, Availability.UNKNOWN),
+    )
+
+    /** The person's own requests and reports (new ones first); s3's to begin with. */
+    private val requests = ArrayList<MediaRequest>()
+    private val issues = ArrayList<MediaIssue>()
+    /** Seasons asked for per title key (their cards then say so). */
+    private val asked = HashMap<String, MutableSet<Int>>()
+    private var nextId = 100
+
+    init {
+        requests += MediaRequest(1, extra(30002), listOf(2), requestedAt = NOW - 5 * DAY_MS, state = RequestState.APPROVED,
+            progress = 0.62f, minutesLeft = 14)
+        requests += MediaRequest(2, extra(30005), listOf(3, 4), requestedAt = NOW - 5 * MIN_MS, state = RequestState.PENDING)
+        requests += MediaRequest(4, extra(30001), is4k = true, requestedAt = NOW - 11 * DAY_MS, state = RequestState.APPROVED)
+        asked["tv:30002"] = mutableSetOf(2)
+        asked["tv:30005"] = mutableSetOf(3, 4)
+    }
+
+    /** The library's own titles as the service sees them (Lichtfall's request of s3 among them). */
+    private fun libraryTitles(): List<MediaItem> =
+        DemoLibrary.items(ch.pburkhalter.navitv.core.MediaQuery(MediaKind.MOVIE, limit = 200)).items +
+            DemoLibrary.items(ch.pburkhalter.navitv.core.MediaQuery(MediaKind.SERIES, limit = 200)).items
+
+    private fun fromLibrary(i: MediaItem): RequestTitle {
+        val status = when (i.tmdbId) {
+            AURORA, NORDLICHT -> Availability.PARTIAL
+            else -> Availability.AVAILABLE
+        }
+        return RequestTitle(i.kind, i.tmdbId, i.title, i.year, i.overview, i.image(ImageKind.POSTER, 400), i.image(ImageKind.BACKDROP, 1280),
+            status = status, libraryId = i.id)
+    }
+
+    private fun extra(tmdb: Int): RequestTitle {
+        val e = EXTRAS.first { it.tmdb == tmdb }
+        val art = Images.ART + Images.ART_TILE + e.art
+        val key = RequestTitle.keyOf(e.kind, e.tmdb)
+        val status = if (e.status == Availability.UNKNOWN && asked.containsKey(key)) Availability.PROCESSING else e.status
+        return RequestTitle(e.kind, e.tmdb, e.title, e.year, t("demo.requests.overview"), art, art, status,
+            progress = if (status == Availability.PROCESSING) e.progress else -1f)
+    }
+
+    private fun all(): List<RequestTitle> = EXTRAS.map { extra(it.tmdb) } + libraryTitles().filter { it.tmdbId > 0 }.map(::fromLibrary)
+
+    override fun search(query: String): List<RequestTitle> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        return all().filter { it.title.contains(q, ignoreCase = true) }.sortedBy { !it.title.startsWith(q, ignoreCase = true) }.take(20)
+    }
+
+    override fun discover(list: DiscoverList): List<RequestTitle> {
+        val lib = libraryTitles().filter { it.tmdbId > 0 }.map(::fromLibrary)
+        val extras = EXTRAS.map { extra(it.tmdb) }
+        return when (list) {
+            DiscoverList.TRENDING -> listOf(lib[2], extras[3], extras[0], extras[2], lib.first { it.kind == MediaKind.SERIES }, lib[5], extras[8], lib[9])
+            DiscoverList.UPCOMING_MOVIES -> extras.filter { it.kind == MediaKind.MOVIE && it.year >= 2026 }
+            DiscoverList.UPCOMING_SERIES -> extras.filter { it.kind == MediaKind.SERIES && it.status == Availability.UNKNOWN }
+        }
+    }
+
+    override fun details(kind: MediaKind, tmdbId: Int): RequestDetails? {
+        val t = all().firstOrNull { it.kind == kind && it.tmdbId == tmdbId } ?: return null
+        val key = t.key
+        val seasons = if (kind != MediaKind.SERIES) emptyList() else seasonsOf(t, asked[key].orEmpty())
+        return RequestDetails(t, seasons, can4k = true, partial = true, mediaId = tmdbId)
+    }
+
+    /**
+     * A series' seasons: the library's (available), Aurora's season 4 from the date of its next episode, Nordlicht's
+     * missing season 3 and coming season 4; titles only the service knows have theirs.
+     */
+    private fun seasonsOf(t: RequestTitle, asked: Set<Int>): List<RequestSeason> {
+        fun s(n: Int, episodes: Int, have: Boolean, air: Long = NOW - 400 * DAY_MS) = RequestSeason(n, episodes,
+            when { have -> Availability.AVAILABLE; n in asked -> Availability.PROCESSING; else -> Availability.UNKNOWN }, air)
+        val own = t.libraryId?.let { id -> DemoLibrary.seasons(id) }.orEmpty()
+        return when (t.tmdbId) {
+            AURORA -> own.map { s(it.number, it.episodeCount, true) } + s(own.size + 1, 8, false, NOW + 46 * DAY_MS)
+            NORDLICHT -> own.map { s(it.number, it.episodeCount, true) } + s(own.size + 1, 5, false) + s(own.size + 2, 6, false, NOW + 60 * DAY_MS)
+            else -> if (own.isNotEmpty()) own.map { s(it.number, it.episodeCount, true) }
+                else (1..(EXTRAS.firstOrNull { it.tmdb == t.tmdbId }?.seasons ?: 1)).map { s(it, 6 + it, false) }
+        }
+    }
+
+    override fun request(kind: MediaKind, tmdbId: Int, seasons: List<Int>?, is4k: Boolean): String? = synchronized(this) {
+        val d = details(kind, tmdbId) ?: return t("demo.requests.unknown")
+        val key = d.title.key
+        val open = d.seasons.filter { it.status == Availability.UNKNOWN }.map { it.number }
+        val want = if (kind == MediaKind.SERIES) (seasons ?: open).filter { it in open } else emptyList()
+        if (kind == MediaKind.SERIES && want.isEmpty()) return t("demo.requests.nothing_left")
+        if (kind == MediaKind.MOVIE && d.title.status != Availability.UNKNOWN && !is4k) return t("demo.requests.exists")
+        asked.getOrPut(key) { HashSet() } += want.ifEmpty { listOf(0) }
+        requests.add(0, MediaRequest(nextId++, details(kind, tmdbId)!!.title, want, is4k, System.currentTimeMillis(), RequestState.APPROVED))
+        null
+    }
+
+    override fun myRequests(): List<MediaRequest> = synchronized(this) {
+        // Lichtfall (s3): available since yesterday, in the library.
+        val lichtfall = libraryTitles().firstOrNull { it.title == "Lichtfall" }?.let(::fromLibrary)
+        val list = requests.map { r ->
+            val now = if (r.title.libraryId == null && EXTRAS.any { it.tmdb == r.title.tmdbId }) extra(r.title.tmdbId) else r.title
+            MediaRequest(r.id, RequestTitle(now.kind, now.tmdbId, now.title, now.year, now.overview, now.poster, now.backdrop,
+                if (r.progress >= 0f) Availability.PROCESSING else now.status, progress = r.progress), r.seasons, r.is4k, r.requestedAt, r.state,
+                r.progress, r.minutesLeft)
+        }
+        val avail = lichtfall?.let { listOf(MediaRequest(3, it, requestedAt = NOW - 9 * DAY_MS, state = RequestState.COMPLETED, availableAt = NOW - DAY_MS)) }.orEmpty()
+        // s3's order: what downloads first, then the newest.
+        (list + avail).sortedWith(compareByDescending<MediaRequest> { it.progress >= 0f }.thenByDescending { it.requestedAt })
+    }
+
+    override fun myIssues(): List<MediaIssue> = synchronized(this) {
+        val aurora = libraryTitles().firstOrNull { it.tmdbId == AURORA }?.let(::fromLibrary)
+        issues + listOfNotNull(aurora?.let { MediaIssue(1, it, IssueKind.AUDIO, 2, 4, NOW - 2 * MIN_MS) })
+    }
+
+    override fun reportIssue(kind: MediaKind, tmdbId: Int, issue: IssueKind, season: Int, episode: Int, message: String): String? = synchronized(this) {
+        val d = details(kind, tmdbId) ?: return t("demo.requests.unknown")
+        issues.add(0, MediaIssue(nextId++, d.title, issue, season, episode, System.currentTimeMillis()))
+        null
+    }
+
+    private const val AURORA = 20_000
+    private const val NORDLICHT = 20_001
+}

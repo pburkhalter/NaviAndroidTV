@@ -215,6 +215,11 @@ class WizardScreen(act: PageActivity) : SubpageScreen(act) {
         PluginRegistry.media()?.let { lib ->
             lib.setup()?.let { flow -> list += Step(lib.name, lib.description, t("wizard.media.action"), { lib.status().ready }) { libraryFlow(flow) } }
         }
+        // Seerr (H2, owner 2026-11-29): after the media library, only when its address is given (no discovery); it signs
+        // the active profile in by itself (Quick Connect), else the phone page's login.
+        PluginRegistry.realRequests()?.takeIf { it.hasSetup }?.let { rq ->
+            rq.setup()?.let { flow -> list += Step(rq.name, rq.description, t("wizard.media.action"), { rq.status().ready }) { flow } }
+        }
         // Spotify (owner 2026-11-27: the wizard leads through it): the QR code to its part of the phone page and its steps
         // in short, which follow the phone.
         for (m in PluginRegistry.musicServices()) {

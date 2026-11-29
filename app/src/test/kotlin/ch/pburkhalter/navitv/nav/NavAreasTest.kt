@@ -14,7 +14,7 @@ class NavAreasTest {
 
     @Test fun listsSectionsThenPagesButNeverStartOrSettings() {
         // No Für dich: it is a tab of Filme and Serien, so it has no switch of its own.
-        assertEquals(listOf("live", "movies", "series", "apps", "music", "play", "home"), Nav.switchable().map { it.key })
+        assertEquals(listOf("live", "movies", "series", "requests", "apps", "music", "play", "home"), Nav.switchable().map { it.key })
     }
 
     @Test fun switchesWriteNavHide() {

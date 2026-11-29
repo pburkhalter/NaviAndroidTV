@@ -197,6 +197,8 @@ class Api(private val app: Context) {
             p == "/api/v1/clients" && m == "POST" -> Response.json(200, actions.mintClient(ApiArgs.clientName(body(req))))
             p.startsWith("/api/v1/clients/") && m == "DELETE" -> ok(actions.removeClient(ApiArgs.clientId(p.removePrefix("/api/v1/clients/"))))
             // Profiles (I1): who is watching; switching passes the PIN, so only with the admin token.
+            p == "/api/v1/requests" && m == "GET" -> Response.json(200, actions.requests())
+            p == "/api/v1/requests" && m == "POST" -> Response.json(200, actions.requestMedia(ApiArgs.request(body(req))))
             p == "/api/v1/profiles" && m == "GET" -> Response.json(200, actions.profiles())
             p == "/api/v1/profiles/active" && m == "POST" -> if (who != Principal.ADMIN)
                 Response.json(403, JSONObject().put("ok", false).put("error", "profiles are switched only with the admin token (a PIN may guard them)"))

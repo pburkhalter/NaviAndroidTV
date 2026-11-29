@@ -45,6 +45,12 @@ class SeriesPage(host: StackHost) : StackPage(host) {
     private var details: MediaDetails? = null
     private var nextUp: MediaItem? = null
     private var episodes: List<MediaItem> = emptyList()
+    /** The request service's view of the series (H2): its missing seasons' cards, row 2's actions, the chip. */
+    private var rq: ch.pburkhalter.navitv.core.RequestDetails? = null
+    /** The seasons the request service adds (missing, coming, asked: c1's „Fehlt“, „Demnächst“). */
+    private var extraSeasons: List<ch.pburkhalter.navitv.core.RequestSeason> = emptyList()
+    /** Every episode (the problem sheet's „Betrifft“), asked with the request service's view. */
+    private var allEpisodes: List<MediaItem> = emptyList()
     private var req = 0
     private var itemArt: String? = null
     private var askedChanges = 0
@@ -99,6 +105,9 @@ class SeriesPage(host: StackHost) : StackPage(host) {
         details = null
         nextUp = null
         episodes = emptyList()
+        rq = null
+        extraSeasons = emptyList()
+        allEpisodes = emptyList()
         tab = SEASONS
         heroTitle.text = item.seriesName ?: item.title
         meta.set(emptyList())
@@ -136,6 +145,15 @@ class SeriesPage(host: StackHost) : StackPage(host) {
             showRow()
             itemArt = PageKit.artOf(th, d.item.image(ImageKind.BACKDROP, 1280))
             host.artChanged(this)
+            requestDetails(this, d.item) { rd ->
+                if (r != req || rd == null) return@requestDetails
+                rq = rd
+                extraSeasons = missingSeasons(rd, d.seasons.map { it.number }.toSet())
+                facts(d)
+                actions()
+                if (tab == SEASONS) showRow()
+                if (rd.mediaId > 0) MediaRepo.episodes(act, sid, null) { all -> if (r == req && all != null) allEpisodes = all }
+            }
         }
         MediaRepo.nextUp(act, sid) { n ->
             if (r != req) return@nextUp
@@ -162,6 +180,10 @@ class SeriesPage(host: StackHost) : StackPage(host) {
             if (genres.isNotEmpty()) add(MetaPart.Text(if (status.isNotEmpty() || first.isNotEmpty()) "· $genres" else genres))
         })
         badges.set(buildList {
+            // H2 (c1): „◐ Teilweise verfügbar“ while the request service says seasons are missing.
+            if (rq?.title?.status == ch.pburkhalter.navitv.core.Availability.PARTIAL) {
+                add(MetaPart.Chip(t("requests.status.partial"), Glyphs.HALF))
+            }
             d.upcoming?.takeIf { it.premiereAt > 0 }?.let { u ->
                 val code = MediaText.episodeCode(u)
                 add(MetaPart.Icon(Glyphs.CALENDAR, if (code.isEmpty()) t("series.next_episode_day", MediaText.day(u.premiereAt))
@@ -198,6 +220,7 @@ class SeriesPage(host: StackHost) : StackPage(host) {
         ), buildList {
             trailerAction(act, bar.first(), d?.trailers.orEmpty(), d?.trailerUrls.orEmpty())?.let { add(it) }
             if (seasons.any { it.episodeCount > 0 }) add(ActionBar.Action(Glyphs.SHUFFLE, t("action.shuffle")) { playRandom() })
+            addAll(requestActions(this@SeriesPage, s, rq, { findFocus() }, { reload() }, { allEpisodes }, { nextUp }))
         })
     }
 
@@ -298,7 +321,7 @@ class SeriesPage(host: StackHost) : StackPage(host) {
         if (cast.visibility == VISIBLE != castShows) { cast.visibility = if (castShows) VISIBLE else GONE; row.visibility = if (castShows) GONE else VISIBLE }
         if (castShows) { cast.setCount(castCount(details?.people.orEmpty())); cast.rebind(); return }
         val n = when (tab) {
-            SEASONS -> details?.seasons?.size ?: 0
+            SEASONS -> (details?.seasons?.size ?: 0) + extraSeasons.size
             EPISODES -> episodes.size
             EXTRAS -> details?.extras?.size ?: 0
             else -> details?.similar?.size ?: 0
@@ -312,6 +335,9 @@ class SeriesPage(host: StackHost) : StackPage(host) {
         c.progress = -1f
         c.subtitle = ""
         c.playMark = false
+        c.chip = ""
+        val own = details?.seasons?.size ?: 0
+        if (tab == SEASONS && i >= own) return bindMissing(c, extraSeasons.getOrNull(i - own), w)
         when (tab) {
             SEASONS -> {
                 val s = details?.seasons?.getOrNull(i)
@@ -343,9 +369,35 @@ class SeriesPage(host: StackHost) : StackPage(host) {
         }
     }
 
+    /**
+     * A season the library lacks (H2, c1): „○ Fehlt“ with „5 Folgen · nicht vorhanden“, „📅 Demnächst“ with „ab 14.
+     * Jan.“, an asked one „🕓 Angefragt“; the series' picture.
+     */
+    private fun bindMissing(c: MediaCard, s: ch.pburkhalter.navitv.core.RequestSeason?, w: Int) {
+        c.payload = s
+        s ?: return
+        c.title = t("media.season", s.number)
+        val coming = s.airDate > System.currentTimeMillis()
+        val asked = s.status != ch.pburkhalter.navitv.core.Availability.UNKNOWN
+        val episodes = if (s.episodes == 1) t("requests.one_episode") else if (s.episodes > 1) t("requests.episodes", s.episodes) else ""
+        c.subtitle = when {
+            asked -> MediaText.join(episodes, t("requests.season_asked"))
+            coming -> t("requests.season_from", MediaText.day(s.airDate))
+            else -> MediaText.join(episodes, t("requests.season.not_here"))
+        }
+        c.chip = t(when { asked -> "requests.status.requested"; coming -> "requests.season.soon"; else -> "requests.season.missing" })
+        c.chipKind = when { asked -> Glyphs.CLOCK; coming -> Glyphs.CALENDAR; else -> Glyphs.RING }
+        c.chipAction = false
+        c.loadPicture(series?.image(ImageKind.CARD, w), w, th.px(200f).toInt()) { c.image = it }
+    }
+
     /** A season opens its episodes (12); an episode plays; a similar series opens its details. */
     private fun clicked(c: MediaCard) {
         when (val p = c.payload) {
+            is ch.pburkhalter.navitv.core.RequestSeason -> rq?.let { d ->
+                if (p.status == ch.pburkhalter.navitv.core.Availability.UNKNOWN) openSheet(RequestSheet(this, c, d, setOf(p.number)) { reload() })
+                else act.say(t("requests.season_asked_say", p.number), 4)
+            }
             is Season -> series?.let { s -> host.push(host.page(EpisodesPage::class.java) { EpisodesPage(host) }.also { it.bind(s, seasonNumber = p.number) }) }
             is MediaItem -> when (tab) {
                 EPISODES -> act.playMedia(p.id, c)

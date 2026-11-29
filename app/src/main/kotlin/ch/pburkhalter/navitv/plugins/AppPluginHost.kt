@@ -64,6 +64,13 @@ class AppPluginHost(
         true
     } catch (e: Exception) { Log.d(TAG, "show box: ${e.message}"); false }
 
+    /** The media library's active account (I1's profiles); never the demo's. */
+    override val libraryAccount: String
+        get() = PluginRegistry.realMedia()?.account.orEmpty()
+
+    override fun approveLibraryLogin(code: String): Boolean =
+        try { PluginRegistry.realMedia()?.approveLogin(code) == true } catch (e: Exception) { Log.w(TAG, "approve login: ${e.message}"); false }
+
     private companion object {
         const val TAG = "NaviPlugins"
     }

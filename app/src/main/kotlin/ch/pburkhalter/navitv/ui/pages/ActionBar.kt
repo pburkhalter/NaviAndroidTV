@@ -209,7 +209,8 @@ class ActionBar(private val layer: FixedLayer, private val th: Theme, private va
 /** A part of a [MetaLine]: plain text (the line's colour), a chip, or a line icon with its label (ink; [bold] the rating). */
 sealed class MetaPart {
     class Text(val s: String) : MetaPart()
-    class Chip(val s: String) : MetaPart()
+    /** A light chip; [icon] ([Glyphs], -1 none) before its text (◐ „Teilweise verfügbar“, H2). */
+    class Chip(val s: String, val icon: Int = -1) : MetaPart()
     class Icon(val kind: Int, val s: String, val bold: Boolean = false, val fill: Boolean = false) : MetaPart()
     /** Room between two groups (c1: 28 px between the next episode and the rating). */
     class Gap(val px: Float) : MetaPart()
@@ -256,9 +257,15 @@ class MetaLine(ctx: Context, private val th: Theme, size: Float, color: Int) : V
             is MetaPart.Text -> { texts += Triple(p.s, x, plain); x += plain.measureText(p.s) }
             is MetaPart.Chip -> {
                 val h = th.px(34f)
-                val w = th.px(28f) + chipText.measureText(p.s)
+                val icon = if (p.icon >= 0) th.px(24f) else 0f
+                val w = th.px(28f) + icon + chipText.measureText(p.s)
                 chips += RectF(x + th.px(10f), mid - h / 2, x + th.px(10f) + w, mid + h / 2)
-                texts += Triple(p.s, x + th.px(24f), chipText)
+                if (p.icon >= 0) {
+                    val s = th.px(18f)
+                    Glyphs.add(strokes, p.icon, x + th.px(22f), mid - s / 2, s)
+                    Glyphs.addFill(fills, p.icon, x + th.px(22f), mid - s / 2, s)
+                }
+                texts += Triple(p.s, x + th.px(24f) + icon, chipText)
                 x += w + th.px(20f)
             }
             is MetaPart.Icon -> {

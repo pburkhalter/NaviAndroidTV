@@ -139,6 +139,9 @@ object PhoneDictation {
 
     fun stop() { taker = null }
 
+    /** Someone waits for words (the phone page shows a problem's note field only then). */
+    val waiting: Boolean get() = taker != null
+
     /** The phone sent [text]: false when nobody waits for it. */
     fun deliver(text: String): Boolean {
         val cb = taker ?: return false

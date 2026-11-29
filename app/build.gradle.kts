@@ -83,6 +83,7 @@ dependencies {
     implementation(project(":plugins:cec"))
     implementation(project(":plugins:spotify"))
     implementation(project(":plugins:psn"))
+    implementation(project(":plugins:seerr"))
     implementation(project(":plugins:nintendo"))
     implementation(project(":plugins:swisscomtv"))
     implementation(project(":plugins:tailscale"))

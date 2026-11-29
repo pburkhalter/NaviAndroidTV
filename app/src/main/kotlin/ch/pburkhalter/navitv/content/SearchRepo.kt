@@ -29,12 +29,14 @@ object SearchRepo {
     private const val PER_SOURCE = 20
     private const val PREFS = "navi_search"
 
-    enum class Kind { MEDIA, MUSIC, ROOM, DEVICE }
+    enum class Kind { MEDIA, MUSIC, ROOM, DEVICE, REQUEST }
 
     /** One hit: [title], a kind word ("Film", "Album", "Raum"), an image URL, and what it is ([media], [music] …). */
     class Hit(
         val kind: Kind, val title: String, val what: String, val image: String?,
         val media: MediaItem? = null, val music: MusicEntry? = null, val room: Room? = null, val device: String? = null,
+        /** A title the library does not have, as the request service knows it (H2: „Nicht in der Bibliothek“). */
+        val request: ch.pburkhalter.navitv.core.RequestTitle? = null,
     )
 
     /**
@@ -44,13 +46,17 @@ object SearchRepo {
      */
     class Results(val query: String, val hits: List<Hit>, val done: Boolean, val failures: List<String> = emptyList())
 
-    /** One search page's typing: [query] on every change, [onResults] with every partial answer. */
+    /**
+     * One search page's typing: [query] on every change, [onResults] with every partial answer. [requestsOnly]: the
+     * request service alone, every title it finds (Anfragen's search, H2); else its titles the library lacks come last.
+     */
     class Session(private val ctx: Context, private val onResults: (Results) -> Unit) {
         @Volatile private var gen = 0
         private var q = ""
-        private val parts = arrayOfNulls<List<Hit>>(3)
+        var requestsOnly = false
+        private val parts = arrayOfNulls<List<Hit>>(4)
         /** Per source: why it failed (UI language), null = it answered. */
-        private val errors = arrayOfNulls<String>(3)
+        private val errors = arrayOfNulls<String>(4)
         private var waiting = 0
         /** Devices the home was asked for in this session and did not know: not asked again at every keystroke. */
         private val unknown = HashSet<String>()
@@ -74,13 +80,20 @@ object SearchRepo {
             val query = q
             parts.fill(null)
             errors.fill(null)
-            waiting = 3
             // The sources are picked here, on the main thread; the workers only ask them.
+            val rq = RequestsRepo.service(ctx)
+            if (requestsOnly) {
+                waiting = 1
+                ask(g, 3) { requests(rq, query, all = true) }
+                return
+            }
+            waiting = 4
             val lib = MediaRepo.library(ctx)?.takeIf { it.status().ready }
             val services = MusicRepo.services(ctx)
             ask(g, 0) { media(lib, query) }
             ask(g, 1) { music(services, query) }
             home(ctx, query, unknown) { hits, error -> deliver(g, 2, hits, error) }
+            ask(g, 3) { requests(rq, query, all = false) }
         }
 
         private fun ask(g: Int, i: Int, block: () -> List<Hit>) {
@@ -112,6 +125,19 @@ object SearchRepo {
                 else -> t("search.kind.video")
             }
             Hit(Kind.MEDIA, m.seriesName?.takeIf { m.kind == MediaKind.EPISODE }?.let { "$it · ${m.name}" } ?: m.title, what, m.image(ImageKind.CARD, 320), media = m)
+        }
+    }
+
+    /**
+     * The request service's titles (H2): [all] of them (Anfragen's own search), else only those the library lacks
+     * („Nicht in der Bibliothek“; its own titles are the media hits already).
+     */
+    private fun requests(rq: ch.pburkhalter.navitv.core.MediaRequests?, q: String, all: Boolean): List<Hit> {
+        rq ?: return emptyList()
+        return rq.search(q).filter { all || it.libraryId == null && it.status != ch.pburkhalter.navitv.core.Availability.AVAILABLE }.map { r ->
+            val kind = t(if (r.kind == MediaKind.SERIES) "search.kind.series" else "search.kind.movie")
+            // Beside the library's hits the kind alone (the state's chip needs the room); Anfragen's own search the year too.
+            Hit(Kind.REQUEST, r.title, if (all && r.year > 0) "$kind · ${r.year}" else kind, r.poster, request = r)
         }
     }
 

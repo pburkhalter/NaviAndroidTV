@@ -88,6 +88,12 @@ object DemoLibrary : MediaLibrary {
         override val positionMs: Long get() = if (series) 0L else (runtimeMinutes * 60_000L * progress).toLong()
         override val favorite: Boolean get() = id in favorites
         override val playCount: Int get() = if (played) maxOf(1, basePlayCount) else 0
+        /** Made-up TMDB numbers (H2's requests, [DemoRequests]): films 10000 + n, series 20000 + n. */
+        override val tmdbId: Int get() = when (kind) {
+            MediaKind.MOVIE -> id.removePrefix("m").toIntOrNull()?.plus(10_000) ?: 0
+            MediaKind.SERIES -> id.removePrefix("s").toIntOrNull()?.plus(20_000) ?: 0
+            else -> 0
+        }
         override fun image(kind: ImageKind, maxWidth: Int): String? = when (kind) {
             ImageKind.LOGO -> null
             ImageKind.POSTER -> Images.ART + poster

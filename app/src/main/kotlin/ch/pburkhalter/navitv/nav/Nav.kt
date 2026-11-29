@@ -38,7 +38,7 @@ object Nav {
     const val WATCH_DEFAULT = "for_you"
 
     /** Ansehen's own sections in the order its switch shows them (the design's): Für dich is none of them. */
-    val WATCH_SECTIONS = listOf("movies", "series", "live", "apps")
+    val WATCH_SECTIONS = listOf("movies", "series", "requests", "live", "apps")
 
     /** The pages that are always there (`ui.navHide` cannot hide them, Einstellungen → Bereiche does not list them). */
     val FIXED = setOf(START, "settings")
@@ -60,6 +60,10 @@ object Nav {
                 parent = WATCH, available = hasLibrary, missing = noLibrary),
             Destination("series", "watch", "series", { t("watch.tab.series") }, { t("nav.series.subtitle") },
                 parent = WATCH, available = hasLibrary, missing = noLibrary),
+            // H2 (owner 2026-11-29): only while the request service (Seerr) is set up and ready.
+            Destination("requests", "watch", "requests", { t("watch.tab.requests") }, { t("nav.requests.subtitle") },
+                parent = WATCH, available = { ch.pburkhalter.navitv.content.RequestsRepo.ready() },
+                missing = { t("settings.areas.no_requests") }),
             Destination("apps", "watch", "apps", { t("watch.tab.apps") }, { t("nav.apps.subtitle") }, parent = WATCH),
             Destination("music", "music", null, { t("nav.music") }, { t("music.subtitle") },
                 startSubtitle = { t("nav.music.start") }),

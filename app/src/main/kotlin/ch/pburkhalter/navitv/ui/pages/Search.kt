@@ -148,6 +148,10 @@ class SearchPage(host: StackHost) : StackPage(host) {
     private var query = ""
     private var results: SearchRepo.Results? = null
     private val session = SearchRepo.Session(act) { r -> show(r) }
+    /** Anfragen's search (H2, s2): the request service's titles only; Back hands the query to Entdecken. */
+    private var forRequests: ((String) -> Unit)? = null
+    /** „Nicht in der Bibliothek“ above the titles the library lacks (H2). */
+    private val missingHead = SlotText(context, textPaint(th.body, th.muted, 600), px(62f), rimPad(th).toFloat())
     /** What the list shows now (recent searches or hits), so it is rebuilt only when that changes. */
     private var shownKey = ""
 
@@ -179,6 +183,20 @@ class SearchPage(host: StackHost) : StackPage(host) {
     override fun onHidden() {
         session.cancel()
         voice.cancel()
+        forRequests?.invoke(query)
+    }
+
+    /**
+     * This keyboard for Anfragen (H2, s2): only the request service is asked (every title it finds, with its state);
+     * [done] gets the query when the page goes (Entdecken shows its hits).
+     */
+    fun forRequests(q: String, done: (String) -> Unit) {
+        forRequests = done
+        session.requestsOnly = true
+        head.first.text = t("requests.search.title")
+        head.second.text = t("requests.search.subtitle")
+        query = q
+        if (q.isEmpty()) { field.query = ""; listRecent() } else changed()
     }
 
     /** Back while listening: nothing is searched, the query before comes back. */
@@ -305,21 +323,33 @@ class SearchPage(host: StackHost) : StackPage(host) {
         }
         hideEmpty()
         listTitle.text = if (res.hits.size == 1) t("search.one_hit") else t("search.n_hits", res.hits.size)
-        val shown = res.hits.take(MAX_ROWS)
-        val key = res.query + ":" + shown.joinToString("\u0000") { it.title + it.what }
+        // The library's own hits first; the titles it lacks after „Nicht in der Bibliothek“ (H2).
+        val own = res.hits.filter { it.request == null }.take(MAX_ROWS)
+        val missing = res.hits.filter { it.request != null }.take(MAX_REQUEST_ROWS)
+        val shown = own + missing
+        val key = res.query + ":" + shown.joinToString("\u0000") { it.title + it.what + (it.request?.status ?: "") }
         if (key == shownKey) return
         shownKey = key
-        val rows = shown.mapIndexed { i, h ->
+        val rows = ArrayList<Pair<View, Int>>()
+        shown.forEachIndexed { i, h ->
+            if (h.request != null && i == own.size && forRequests == null) {
+                missingHead.text = t("search.not_in_library")
+                missingHead.layoutParams = android.view.ViewGroup.LayoutParams(px(648f).toInt() + 2 * pad, px(80f).toInt())
+                rows += missingHead to px(80f).toInt()
+            }
             val r = hitRows.getOrNull(i) ?: row(px(134f)).also { hitRows += it }
             r.title = h.title
             r.value = h.what
             r.payload = h
+            r.chip = h.request?.let { RequestText.chip(it) }
+            // A request's chip says where OK leads („Anfragen ›“); the row's own › would say it twice.
+            r.link = h.request == null
             r.loadPicture(h.image, px(134f).toInt(), px(76f).toInt()) { r.image = it }
-            r to px(105f).toInt()
+            rows += r to px(105f).toInt()
         }
         allRow.title = t("search.show_all")
         allRow.layoutParams = android.view.ViewGroup.LayoutParams(px(648f).toInt() + 2 * pad, px(84f).toInt() + 2 * pad)
-        list.set(rows + (allRow to px(105f).toInt()))
+        list.set(if (own.isEmpty() || forRequests != null) rows else rows + (allRow to px(105f).toInt()))
         // A focused row that stays keeps the focus (the list keeps it in place); one that went hands it to the first hit.
         if (listFocused && f?.parent !== list) list.first()?.requestFocus()
     }
@@ -346,6 +376,8 @@ class SearchPage(host: StackHost) : StackPage(host) {
     companion object {
         /** Hits listed beside the keyboard; "Alle Treffer" shows every one as a card. */
         private const val MAX_ROWS = 12
+        /** Titles the library lacks, after them (H2); Anfragen's own search lists this many. */
+        private const val MAX_REQUEST_ROWS = 12
         /** The keys while listening (h1: faded behind the field). */
         private const val DIM = 0.4f
     }
@@ -353,6 +385,7 @@ class SearchPage(host: StackHost) : StackPage(host) {
 
 /** A hit opens where it lives: a movie's details, a series' episodes, an album or artist, a room or a device. */
 internal fun openHit(host: StackHost, h: SearchRepo.Hit) {
+    h.request?.let { return openRequestTitle(host, it) }
     h.media?.let { return openItem(host, it) }
     h.music?.let { return openMusic(host, it) }
     val room = h.room ?: return

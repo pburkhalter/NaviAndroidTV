@@ -25,6 +25,8 @@ abstract class Sheet(protected val page: StackPage, private val from: View?) : F
     private val dimPath = Path()
     /** The sheet's rectangle (page px), set by [place]. */
     protected val box = RectF()
+    /** [from] stays lit in the dimmed page (d1); false: all of the page is dimmed (s1, s4: a button whose label went). */
+    protected open val lit: Boolean get() = true
     /** [from]'s shape on the page (page px); empty without one. */
     protected val hole = RectF()
     private var holeRadius = 0f
@@ -71,7 +73,7 @@ abstract class Sheet(protected val page: StackPage, private val from: View?) : F
         // After the rewind: it forgets the fill type (Skia's), and the item's hole needs even-odd.
         dimPath.fillType = Path.FillType.EVEN_ODD
         dimPath.addRect(0f, 0f, px(1920f), px(1080f), Path.Direction.CW)
-        if (!hole.isEmpty) dimPath.addRoundRect(hole, holeRadius, holeRadius, Path.Direction.CW)
+        if (!hole.isEmpty && lit) dimPath.addRoundRect(hole, holeRadius, holeRadius, Path.Direction.CW)
     }
 
     override fun onDraw(canvas: Canvas) {

@@ -16,7 +16,7 @@ class AreasRowsTest {
         assertTrue((rows[0] as SettingItem.Heading).text == t("settings.section.areas"))
         assertTrue(rows[1] is SettingItem.Note)
         // No Für dich: it is a tab of Filme and Serien.
-        assertEquals(listOf("watch.tab.live", "watch.tab.movies", "watch.tab.series", "watch.tab.apps",
+        assertEquals(listOf("watch.tab.live", "watch.tab.movies", "watch.tab.series", "watch.tab.requests", "watch.tab.apps",
             "nav.music", "nav.play", "nav.home").map { t(it) }, rows.filterIsInstance<SettingItem.Toggle>().map { it.label })
     }
 

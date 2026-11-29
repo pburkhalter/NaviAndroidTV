@@ -47,6 +47,15 @@ internal object Glyphs {
     const val RING = 19
     const val UPDOWN = 20
     const val STACK = 21
+    // Requests (owner 2026-11-29, H2, drafts s1–s4).
+    const val PLUS = 22
+    const val WARN = 23
+    /** A circle whose left half [addFill] fills (◐ „Teilweise verfügbar“). */
+    const val HALF = 24
+    const val CLOCK = 25
+    const val DOWNLOAD = 26
+    const val SEARCH = 27
+    const val PHONE = 28
 
     /** The icon of a view (in the order of [LibraryView.Look]). */
     fun of(look: LibraryView.Look): Int = look.ordinal
@@ -99,7 +108,25 @@ internal object Glyphs {
             RING -> out.addCircle(x + 12f * s, y + 12f * s, 9.5f * s, Path.Direction.CW)
             UPDOWN -> { poly(6.5f, 9f, 12f, 3.5f, 17.5f, 9f); poly(6.5f, 15f, 12f, 20.5f, 17.5f, 15f) }
             STACK -> { poly(2.5f, 7.5f, 16.5f, 7.5f, 16.5f, 20.5f, 2.5f, 20.5f); out.close(); poly(7f, 3f, 21.5f, 3f, 21.5f, 16.5f) }
+            PLUS -> { poly(12f, 4.5f, 12f, 19.5f); poly(4.5f, 12f, 19.5f, 12f) }
+            WARN -> {
+                poly(12f, 3f, 22f, 20.5f, 2f, 20.5f); out.close()
+                poly(12f, 9.5f, 12f, 14f); out.addCircle(x + 12f * s, y + 17.2f * s, 0.4f * s, Path.Direction.CW)
+            }
+            HALF -> out.addCircle(x + 12f * s, y + 12f * s, 9f * s, Path.Direction.CW)
+            CLOCK -> { out.addCircle(x + 12f * s, y + 12f * s, 9.5f * s, Path.Direction.CW); poly(12f, 6.5f, 12f, 12f, 15.5f, 14.5f) }
+            DOWNLOAD -> { poly(12f, 3f, 12f, 15f); poly(6.5f, 10f, 12f, 15.5f, 17.5f, 10f); poly(4f, 20.5f, 20f, 20.5f) }
+            SEARCH -> { out.addCircle(x + 10.5f * s, y + 10.5f * s, 6.5f * s, Path.Direction.CW); poly(15.5f, 15.5f, 20.5f, 20.5f) }
+            PHONE -> { rr(6f, 2.5f, 12f, 19f, 2.5f); poly(10.5f, 18f, 13.5f, 18f) }
         }
+    }
+
+    /** The filled part of [kind] (only [HALF]: its left half), for a paint that fills; nothing for the others. */
+    fun addFill(out: Path, kind: Int, x: Float, y: Float, size: Float) {
+        if (kind != HALF) return
+        val s = size / 24f
+        out.arcTo(x + 3f * s, y + 3f * s, x + 21f * s, y + 21f * s, 90f, 180f, true)
+        out.close()
     }
 
     /** One cubic from the path's current point (24-unit coordinates, see [add]). */

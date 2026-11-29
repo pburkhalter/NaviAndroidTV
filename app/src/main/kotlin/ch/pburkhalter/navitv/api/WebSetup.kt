@@ -50,9 +50,12 @@ object WebSetup {
     const val ANCHOR_WEATHER = "weather"
     /** The search's dictation field (H1: Suche's „Sprechen“ without a microphone on the box). */
     const val ANCHOR_SEARCH = "search"
+    /** A reported problem's note (H2, s4): the phone's keyboard writes it, the TV's sheet takes it. */
+    const val ANCHOR_NOTE = "note"
     /** Profiles (I1): accounts added, PINs, signing out. */
     const val ANCHOR_PROFILES = "profiles"
     private const val SEARCH_MAX = 100
+    private const val NOTE_MAX = 2000
     private const val NAME_MAX = 200
 
     fun open(): String {
@@ -123,6 +126,14 @@ object WebSetup {
         }
     }
 
+    /** The TV side of a problem's note (H2, s4): the QR code to the page's note field; the sheet takes the words. */
+    fun noteFlow(app: Context) = SetupFlow { ui ->
+        val url = urlFor(app, ANCHOR_NOTE)
+        ui.show(t("web.tv.pin"), pin, t("web.tv.note"))
+        ui.link(url, t("web.tv.scan_note"))
+        while (!ui.cancelled) Thread.sleep(500)
+    }
+
     /** The TV side of Suche's dictation (H1): the QR code to the page's search field; Suche takes the words. */
     fun searchFlow(app: Context) = SetupFlow { ui ->
         val url = urlFor(app, ANCHOR_SEARCH)
@@ -177,6 +188,12 @@ object WebSetup {
                 if (q.isEmpty()) back(t("web.search.empty"), false, ANCHOR_SEARCH)
                 else if (ch.pburkhalter.navitv.ui.pages.PhoneDictation.deliver(q)) back(t("web.search.sent"), true, ANCHOR_SEARCH)
                 else back(t("web.search.nobody"), false, ANCHOR_SEARCH)
+            }
+            path == "/setup/note" && req.method == "POST" -> {
+                val q = parseForm(req.text())["note"].orEmpty().trim().take(NOTE_MAX)
+                if (q.isEmpty()) back(t("web.note.empty"), false, ANCHOR_NOTE)
+                else if (ch.pburkhalter.navitv.ui.pages.PhoneDictation.deliver(q)) back(t("web.note.sent"), true, ANCHOR_NOTE)
+                else back(t("web.note.nobody"), false, ANCHOR_NOTE)
             }
             path == "/setup/profiles/add" && req.method == "POST" -> {
                 val f = parseForm(req.text())
@@ -371,6 +388,14 @@ small{color:#9aa5c8;display:block;margin-top:4px}.copy{display:flex;align-items:
         sb.append("<p>").append(esc(t("web.search.intro"))).append("</p><form method=\"post\" action=\"/setup/search\">")
             .append("<input name=\"q\" type=\"search\" enterkeyhint=\"search\" autocomplete=\"off\" maxlength=\"").append(SEARCH_MAX)
             .append("\" required><button>").append(esc(t("web.search.send"))).append("</button></form></section>")
+        // A reported problem's note (H2, s4): only while the TV's sheet waits for it.
+        if (ch.pburkhalter.navitv.ui.pages.PhoneDictation.waiting) {
+            sb.append("<section id=\"").append(ANCHOR_NOTE).append("\"><h2>").append(esc(t("web.note.title"))).append("</h2>")
+            note.put(sb, ANCHOR_NOTE)
+            sb.append("<p>").append(esc(t("web.note.intro"))).append("</p><form method=\"post\" action=\"/setup/note\">")
+                .append("<textarea name=\"note\" rows=\"4\" maxlength=\"").append(NOTE_MAX)
+                .append("\" required></textarea><button>").append(esc(t("web.note.send"))).append("</button></form></section>")
+        }
         note.rest(sb, top)
         // Texts for the script as a JSON object (org.json escapes "/", so a text can never close the script tag).
         val js = JSONObject().put("copied", t("web.copied")).put("uploading", t("web.uploading")).put("saved", t("web.saved"))

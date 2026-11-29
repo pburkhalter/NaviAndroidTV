@@ -291,6 +291,12 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
     /** A dark chip at the top left with ▷ before it („Weiterschauen“ on the series details' card, c1); "" = none. */
     var chip = ""
         set(v) { if (v == field) return; field = v; chipW = if (v.isEmpty()) 0f else chipText.measureText(v); invalidate() }
+    /** The chip's icon ([Glyphs]; requests' states, H2: ✓ ◐ 🕓 ⤓, + of „Anfragen“). */
+    var chipKind = Glyphs.PLAY
+        set(v) { if (v == field) return; field = v; invalidate() }
+    /** A light chip with ink and a › after it: an action („+ Anfragen ›“, s2), not a state. */
+    var chipAction = false
+        set(v) { if (v == field) return; field = v; invalidate() }
 
     private val round = RoundImage()
     private val placeholder = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -308,6 +314,11 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
     private val chipText = textPaint(th.px(18f), th.light, 600)
     private val chipIcon = Glyphs.paint(th.px(17f), th.light)
     private val chipPath = Path()
+    private val chipFillPath = Path()
+    private val chipLight = fillPaint(th.primary)
+    private val chipInk = textPaint(th.px(18f), th.ink, 600)
+    private val chipInkIcon = Glyphs.paint(th.px(17f), th.ink)
+    private val chipSolid = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = th.light }
     private var chipW = 0f
 
     init {
@@ -407,18 +418,31 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
     }
     private val markPath = Path()
 
-    /** c1's chip: dark glass (the player's panel colour), ▷ and the label, 16 px in from the top left. */
+    /**
+     * c1's chip: dark glass (the player's panel colour), its icon (▷) and the label, 16 px in from the top left; an
+     * action chip ([chipAction], s2) light with ink and a › after the label.
+     */
     private fun drawChip(canvas: Canvas, r: RectF) {
         val h = th.px(34f)
         val l = r.left + th.px(16f)
         val t = r.top + th.px(16f)
         val iconW = th.px(22f)
-        canvas.drawRoundRect(l, t, l + th.px(28f) + iconW + chipW, t + h, h / 2, h / 2, chipFill)
+        val tail = if (chipAction) th.px(18f) else 0f
+        canvas.drawRoundRect(l, t, l + th.px(28f) + iconW + chipW + tail, t + h, h / 2, h / 2, if (chipAction) chipLight else chipFill)
         chipPath.rewind()
+        chipFillPath.rewind()
         val size = th.px(17f)
-        Glyphs.add(chipPath, Glyphs.PLAY, l + th.px(14f), t + (h - size) / 2, size)
-        canvas.drawPath(chipPath, chipIcon)
-        canvas.drawText(chip, l + th.px(14f) + iconW, t + h / 2 + chipText.textSize * 0.36f, chipText)
+        val ix = l + th.px(14f) - (if (chipKind == Glyphs.PLAY) 0f else th.px(2f))
+        Glyphs.add(chipPath, chipKind, ix, t + (h - size) / 2, size)
+        Glyphs.addFill(chipFillPath, chipKind, ix, t + (h - size) / 2, size)
+        val ink = if (chipAction) chipInk else chipText
+        chipSolid.color = ink.color
+        canvas.drawPath(chipPath, if (chipAction) chipInkIcon else chipIcon)
+        if (!chipFillPath.isEmpty) canvas.drawPath(chipFillPath, chipSolid)
+        val x = l + th.px(14f) + iconW
+        val base = t + h / 2 + chipText.textSize * 0.36f
+        canvas.drawText(chip, x, base, ink)
+        if (chipAction) canvas.drawText("›", x + chipW + th.px(6f), base, ink)
     }
 
     companion object {

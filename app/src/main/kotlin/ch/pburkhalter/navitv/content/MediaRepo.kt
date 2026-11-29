@@ -255,6 +255,7 @@ object MediaRepo {
     /** Another profile's account is active (I1): every answer belonged to the one before. Main thread. */
     fun accountChanged() {
         cache.drop()
+        RequestsRepo.accountChanged()
         changes++
         listeners.toList().forEach { it() }
     }

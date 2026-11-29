@@ -29,6 +29,7 @@ import ch.pburkhalter.navitv.plugin.spotify.SpotifyPlugin
 import ch.pburkhalter.navitv.plugin.psn.PsnPlugin
 import ch.pburkhalter.navitv.plugin.nintendo.NintendoPlugin
 import ch.pburkhalter.navitv.plugin.swisscomtv.SwisscomTvPlugin
+import ch.pburkhalter.navitv.plugin.seerr.SeerrPlugin
 import ch.pburkhalter.navitv.plugin.tailscale.TailscalePlugin
 
 /**
@@ -49,6 +50,7 @@ object PluginRegistry {
         PsnPlugin(),
         NintendoPlugin(),
         SwisscomTvPlugin(),
+        SeerrPlugin(),
         TailscalePlugin(),
     )
 
@@ -68,7 +70,7 @@ object PluginRegistry {
             try { it.init(host) } catch (e: Exception) { Log.w(TAG, "init ${it.id} failed", e) }
         }
         // The tunnel (remote access) carries the media library's server too, also before its login (that needs it).
-        tunnel()?.routeAlso(::libraryAddresses)
+        tunnel()?.routeAlso { libraryAddresses() + requestAddresses() }
     }
 
     fun all(): List<Plugin> = plugins
@@ -98,6 +100,20 @@ object PluginRegistry {
         return orDemo(libs.firstOrNull { it.id == want } ?: libs.firstOrNull(), DemoLibrary)
     }
 
+    /** The configured media library itself (never the demo's stand-in): logins, profiles. */
+    fun realMedia(): MediaLibrary? {
+        val want = config?.watchLibrary.orEmpty()
+        val libs = plugins.filterIsInstance<MediaLibrary>()
+        return libs.firstOrNull { it.id == want } ?: libs.firstOrNull()
+    }
+
+    /** The request service's own plugin (Seerr, H2; never the demo's): the wizard sets it up. */
+    fun realRequests(): ch.pburkhalter.navitv.core.MediaRequests? = plugins.filterIsInstance<ch.pburkhalter.navitv.core.MediaRequests>().firstOrNull()
+
+    /** The request service (Seerr, H2), or the demo's while none is ready ([demo]). */
+    fun requests(): ch.pburkhalter.navitv.core.MediaRequests? =
+        orDemo(plugins.filterIsInstance<ch.pburkhalter.navitv.core.MediaRequests>().firstOrNull(), ch.pburkhalter.navitv.content.DemoRequests)
+
     /** The network tunnel (Tailscale: remote access), or null. */
     fun tunnel(): Tunnel? = plugins.filterIsInstance<Tunnel>().firstOrNull()
 
@@ -108,6 +124,13 @@ object PluginRegistry {
         val libs = plugins.filterIsInstance<MediaLibrary>()
         val lib = libs.firstOrNull { it.id == want } ?: libs.firstOrNull() ?: return emptyList()
         return lib.fields.filter { it.address }.mapNotNull { f -> h.settings(lib.id).optString(f.key).takeIf { it.isNotEmpty() } }
+    }
+
+    /** The request service's addresses (Seerr's URL: routed through the tunnel like the library's, H2). */
+    fun requestAddresses(): List<String> {
+        val h = host ?: return emptyList()
+        val p = plugins.filterIsInstance<ch.pburkhalter.navitv.core.MediaRequests>().firstOrNull() ?: return emptyList()
+        return p.fields.filter { it.address }.mapNotNull { f -> h.settings(p.id).optString(f.key).takeIf { it.isNotEmpty() } }
     }
 
     fun home(): HomeControl? = orDemo(plugins.filterIsInstance<HomeControl>().firstOrNull(), DemoHome)

@@ -33,6 +33,8 @@ class Mcp(private val actions: Actions) {
         "navi_item_details" to { a, _ -> actions.libraryItem(ApiArgs.libraryItem(a)) },
         "navi_set_played" to { a, _ -> ApiArgs.itemFlag(a, "played").let { (id, v) -> actions.setPlayed(id, v) } },
         "navi_set_favorite" to { a, _ -> ApiArgs.itemFlag(a, "favorite").let { (id, v) -> actions.setFavorite(id, v) } },
+        "navi_request_media" to { a, _ -> actions.requestMedia(ApiArgs.request(a)) },
+        "navi_my_requests" to { _, _ -> actions.requests() },
         "navi_profiles" to { _, _ -> actions.profiles() },
         "navi_switch_profile" to { a, admin ->
             if (!admin) throw ApiError(403, "profiles are switched only with the admin token (a PIN may guard them)")

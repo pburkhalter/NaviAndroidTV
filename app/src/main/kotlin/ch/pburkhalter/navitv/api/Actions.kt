@@ -361,6 +361,38 @@ class Actions(private val app: Context) {
 
     private fun noAnswer() = IOException("The media library did not answer.")
 
+    // ---- requests (H2, docs/api.md → Requests) ----------------------------------------------------------------------
+
+    private fun readyRequests() {
+        if (!ch.pburkhalter.navitv.content.RequestsRepo.ready()) throw ApiError(409, t("api.requests.unavailable"))
+    }
+
+    /** `GET /requests`: the active profile's requests and reported problems. */
+    internal fun requests(): JSONObject {
+        readyRequests()
+        val m = ch.pburkhalter.navitv.content.RequestsRepo.mineBlocking(app) ?: throw IOException("The request service did not answer.")
+        return RequestJson.mine(m)
+    }
+
+    /**
+     * `POST /requests`: asks for a title (by name: the best hit of the request service's search, a title of the name
+     * first); the answer's message is in the box's UI language (a voice assistant says it). 404 nothing found, 409 the
+     * service said no (it is there already, asked already …).
+     */
+    internal fun requestMedia(a: ApiArgs.RequestArgs): JSONObject {
+        readyRequests()
+        val title = if (a.query != null) {
+            val hits = ch.pburkhalter.navitv.content.RequestsRepo.searchBlocking(app, a.query).orEmpty().filter { a.kind == null || it.kind == a.kind }
+            hits.firstOrNull { it.title.equals(a.query, ignoreCase = true) } ?: hits.firstOrNull()
+                ?: throw ApiError(404, t("api.requests.none", a.query))
+        } else ch.pburkhalter.navitv.content.RequestsRepo.detailsBlocking(app, a.kind!!, a.tmdbId)?.title
+            ?: throw ApiError(404, t("api.requests.unknown"))
+        if (title.status == ch.pburkhalter.navitv.core.Availability.AVAILABLE && !a.is4k) throw ApiError(409, t("api.requests.available", title.title))
+        val err = ch.pburkhalter.navitv.content.RequestsRepo.requestBlocking(app, title.kind, title.tmdbId, a.seasons, a.is4k)
+        if (err != null) throw ApiError(409, err)
+        return JSONObject().put("ok", true).put("message", t("api.requests.done", title.title)).put("title", RequestJson.title(title))
+    }
+
     /**
      * [id]'s details through the pages' cache; null when the library has no such item. A library refuses an id that is
      * not one of its own before it asks (Jellyfin: 32 hex digits), which is "unknown" too (play, navigate and the

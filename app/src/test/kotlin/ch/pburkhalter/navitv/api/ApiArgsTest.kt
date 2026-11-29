@@ -344,4 +344,26 @@ class ApiArgsTest {
         refused("key missing") { ApiArgs.setupInput(j("""{"plugin":"jellyfin"}""")) }
         refused("value: a text") { ApiArgs.setupInput(j("""{"plugin":"jellyfin","key":"url","value":5}""")) }
     }
+
+    // ---- requests (H2) --------------------------------------------------------------------------------------------------
+
+    @Test fun requestTitles() {
+        val q = ApiArgs.request(j("""{"query":" Dune ","kind":"movie"}"""))
+        assertEquals("Dune", q.query)
+        assertEquals(MediaKind.MOVIE, q.kind)
+        assertNull(q.seasons)
+        assertFalse(q.is4k)
+        val s = ApiArgs.request(j("""{"tmdbId":1399,"kind":"series","seasons":[3,"2",3],"is4k":"true"}"""))
+        assertEquals(1399, s.tmdbId)
+        assertEquals(listOf(2, 3), s.seasons)
+        assertTrue(s.is4k)
+        refused("query or tmdbId") { ApiArgs.request(j("{}")) }
+        refused("query or tmdbId") { ApiArgs.request(j("""{"query":"x","tmdbId":1,"kind":"movie"}""")) }
+        refused("needs kind") { ApiArgs.request(j("""{"tmdbId":5}""")) }
+        refused("tmdbId") { ApiArgs.request(j("""{"tmdbId":-5,"kind":"movie"}""")) }
+        refused("only for a series") { ApiArgs.request(j("""{"tmdbId":5,"kind":"movie","seasons":[1]}""")) }
+        refused("seasons") { ApiArgs.request(j("""{"tmdbId":5,"kind":"series","seasons":[0]}""")) }
+        refused("seasons") { ApiArgs.request(j("""{"tmdbId":5,"kind":"series","seasons":[]}""")) }
+        refused("unknown argument") { ApiArgs.request(j("""{"query":"x","season":1}""")) }
+    }
 }

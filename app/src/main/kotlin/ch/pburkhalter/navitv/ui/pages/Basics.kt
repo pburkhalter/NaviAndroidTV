@@ -464,6 +464,7 @@ internal fun dropPicturesUnder(v: View) {
         is ListRow -> v.image = null
         is GameCard -> v.image = null
         is ConsoleStage -> v.drop()
+        is StudioTile -> v.drop()
         is ViewGroup -> for (i in 0 until v.childCount) dropPicturesUnder(v.getChildAt(i))
     }
 }

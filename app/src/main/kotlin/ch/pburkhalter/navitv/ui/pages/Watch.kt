@@ -93,7 +93,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     private val backItem = back()
     private val head = heading("", "", subBase = 215f)
     private val switch = ArrayList<ChoicePill>()
-    private val tabLabels = listOf(t("tab.for_you"), t("tab.all"), t("tab.genres"), t("tab.list"))
+    private val tabLabels = listOf(t("tab.for_you"), t("tab.all"), t("tab.genres"), t("tab.studios"), t("tab.list"))
     private val tabGroup: TabGroup
     private val tabs: List<ChoicePill>
 
@@ -284,6 +284,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
             else -> d?.subtitle?.invoke().orEmpty()
         }
         tabGroup.show(media)
+        tabGroup.relabel(3, if (k == "series") t("tab.networks") else t("tab.studios"))
         appsBox.visibility = if (k == "apps") VISIBLE else GONE
         live?.visibility = if (k == "live") VISIBLE else GONE
         if (changed) { hero = null; heroArt = null; shelves.values.forEach { it.items = emptyList() }; scroll(0) }
@@ -518,10 +519,11 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         return true
     }
 
-    /** Für dich stays here; Alle, Genres and Liste are views of their own (21/22 and 01–05, 23/24, 19). */
+    /** Für dich stays here; Alle, Genres, Studios / Sender and Liste are views of their own (21/22 and 01–05, 23/24, f5, 19). */
     private fun openTab(i: Int) {
         if (i == 0 || !media) return
         if (i == 2) { host.push(host.page(GenresPage::class.java) { GenresPage(host) }.also { it.show(kind) }); return }
+        if (i == 3) { openStudios(host, kind); return }
         val p = host.page(OverviewPage::class.java) { OverviewPage(host) }
         if (i == 1) p.showAll(kind) else p.showList(kind)
         host.push(p)

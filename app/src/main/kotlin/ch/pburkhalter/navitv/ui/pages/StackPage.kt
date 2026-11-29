@@ -5,15 +5,23 @@ import android.graphics.Canvas
 import android.graphics.RectF
 import android.view.KeyEvent
 import android.view.View
+import android.widget.FrameLayout
 import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.Ui
 
 /** A right-aligned group of tabs ([StackPage.tabGroup]): its capsule and its pills, left to right. */
-class TabGroup(private val back: View, val pills: List<ChoicePill>) {
+class TabGroup(private val back: View, val pills: List<ChoicePill>, private val layout: () -> Unit = {}) {
     /** The capsule and its tabs. */
     val views: List<View> get() = listOf(back) + pills
+
+    /** Renames tab [i] (Ansehen's „Studios“ / „Sender“) and lays the capsule out again. */
+    fun relabel(i: Int, label: String) {
+        if (pills[i].label == label) return
+        pills[i].label = label
+        layout()
+    }
 
     /** Shows or hides the capsule with its tabs. */
     fun show(on: Boolean) {
@@ -228,7 +236,13 @@ abstract class StackPage(val host: StackHost) : FixedLayer(host.main) {
         // [left]: from the content's left edge (the series details' tabs under the actions, c1).
         var x = if (left) m else right - ws.sum()
         val back = layer.put(PanelSurface(context, th.calm, px(24f)), x, y, ws.sum(), px(48f))
-        return TabGroup(back, labels.mapIndexed { i, l -> layer.item(ChoicePill(context, th, l, th.chosen), x, y, ws[i], px(48f)).also { x += ws[i] } })
+        val pills = labels.mapIndexed { i, l -> layer.item(ChoicePill(context, th, l, th.chosen), x, y, ws[i], px(48f)).also { x += ws[i] } }
+        return TabGroup(back, pills) {
+            val now = pills.map { bold.measureText(it.label) + px(40f) }
+            var at = if (left) m else right - now.sum()
+            (back.layoutParams as FrameLayout.LayoutParams).let { lp -> lp.leftMargin = at.toInt(); lp.width = now.sum().toInt(); back.layoutParams = lp }
+            pills.forEachIndexed { i, p -> layer.move(p, at, y); layer.resize(p, now[i]); at += now[i] }
+        }
     }
 
     /**

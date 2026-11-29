@@ -97,8 +97,6 @@ object MediaText {
 
     /** Ratings that say nothing ("not rated"): shown as none. */
     private val UNRATED = setOf("nr", "not rated", "unrated", "ur", "n/a")
-    /** An age as the rating boards write it: "CH-12", "FSK-16", "FSK 16", "DE-12", "12", "18+", "ab 12". */
-    private val AGE = Regex("^(?:(?:fsk|fsf|ch|de|at|ab)[-\\s/]?)?(\\d{1,2})\\+?$", RegexOption.IGNORE_CASE)
 
     /**
      * An age rating in a calm form (owner 2026-11-29, E3): an age becomes „ab 12“ ("12+" in English), any other rating
@@ -107,7 +105,7 @@ object MediaText {
     fun age(raw: String?): String {
         val r = raw?.trim().orEmpty()
         if (r.isEmpty() || r.lowercase() in UNRATED) return ""
-        return AGE.matchEntire(r)?.let { t("media.age", it.groupValues[1].toInt()) } ?: r
+        return LibraryView.AGE_RATING.matchEntire(r)?.let { t("media.age", it.groupValues[1].toInt()) } ?: r
     }
 
     /** A series' years: „2023–“ while it runs, „2019–2023“ when it ended, else the first year. */

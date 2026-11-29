@@ -28,6 +28,16 @@ data class LibraryView(
     val genreName: String = "",
     /** Released in this year; 0 = any. */
     val year: Int = 0,
+    /** F1 (owner 2026-11-29): 4K only, only with subtitles. */
+    val uhd: Boolean = false,
+    val subtitles: Boolean = false,
+    /** A sound track in this language (ISO 639-2/B as libraries name it: "ger"); null = any. */
+    val audio: String? = null,
+    /** Only titles rated for this age or younger („bis 12“); -1 = any. */
+    val ageMax: Int = -1,
+    /** A studio (series: a network) as a filter, its id and the name the row shows. */
+    val studioId: String? = null,
+    val studioName: String = "",
 ) {
     /** Breitbild (16:10 cards), Poster (2:3 with two lines under them), Liste (one row each), Kompakt (posters only). */
     enum class Look(val id: String) { WIDE("wide"), POSTER("poster"), LIST("list"), COMPACT("compact") }
@@ -39,18 +49,22 @@ data class LibraryView(
      * Liste ([listPage]) the favourites are none.
      */
     fun filterCount(genrePage: Boolean, listPage: Boolean): Int =
-        listOf(unplayed, favorites && !listPage, resumable, genreId != null && !genrePage, year > 0).count { it }
+        listOf(unplayed, favorites && !listPage, resumable, genreId != null && !genrePage, year > 0, uhd, subtitles,
+            audio != null, ageMax >= 0, studioId != null).count { it }
 
-    /** Without any filter (the empty result's „Filter zurücksetzen“). */
-    fun unfiltered() = copy(unplayed = false, favorites = false, resumable = false, genreId = null, genreName = "", year = 0)
+    /** Without any filter (the empty result's „Filter zurücksetzen“, the panel's „Zurücksetzen“). */
+    fun unfiltered() = copy(unplayed = false, favorites = false, resumable = false, genreId = null, genreName = "", year = 0,
+        uhd = false, subtitles = false, audio = null, ageMax = -1, studioId = null, studioName = "")
 
     /**
      * The query for [kind]'s titles in this look, from [start]: [genre] the page's own genre (else the filter's),
-     * [list] Liste (the favourites).
+     * [list] Liste (the favourites); [ratings] the library's age ratings (for [ageMax]: those up to it).
      */
-    fun query(kind: MediaKind, start: Int, limit: Int, genre: String? = null, list: Boolean = false): MediaQuery =
+    fun query(kind: MediaKind, start: Int, limit: Int, genre: String? = null, list: Boolean = false,
+              ratings: List<String> = emptyList()): MediaQuery =
         MediaQuery(kind, sort, genre ?: genreId, favorites || list, start, limit, reversed, unplayed, resumable, year,
-            facts = facts(look, kind), image = image(look))
+            facts = facts(look, kind), image = image(look), studio = studioId, uhd = uhd, subtitles = subtitles,
+            audioLanguage = audio, ageRatings = if (ageMax < 0) null else upTo(ratings, ageMax))
 
     fun toJson(): JSONObject = JSONObject()
         .put("view", look.id).put("size", size.id).put("sort", sort.name.lowercase()).put("reverse", reversed)
@@ -58,10 +72,15 @@ data class LibraryView(
             if (unplayed) put(UNPLAYED)
             if (favorites) put(FAVORITES)
             if (resumable) put(RESUMABLE)
+            if (uhd) put(UHD)
+            if (subtitles) put(SUBTITLES)
         })
         .apply {
             genreId?.let { put("genre", JSONObject().put("id", it).put("name", genreName)) }
             if (year > 0) put("year", year)
+            audio?.let { put("audio", it) }
+            if (ageMax >= 0) put("age", ageMax)
+            studioId?.let { put("studio", JSONObject().put("id", it).put("name", studioName)) }
         }
 
     /** One view's grid in screen px (see [shape]). */
@@ -89,6 +108,10 @@ data class LibraryView(
         const val UNPLAYED = "unplayed"
         const val FAVORITES = "favorites"
         const val RESUMABLE = "resumable"
+        const val UHD = "uhd"
+        const val SUBTITLES = "subtitles"
+        /** The sound languages the filter offers (ISO 639-2/B, as libraries name them), in this order. */
+        val AUDIO = listOf("ger", "eng", "fre", "ita", "spa", "jpn")
         /** A title this new is „Neu“ (design 02–04: a badge, a dot). */
         const val NEW_MS = 14 * 24 * 3600_000L
 
@@ -99,6 +122,7 @@ data class LibraryView(
             val on = HashSet<String>()
             if (f != null) for (i in 0 until f.length()) on += f.optString(i)
             val g = o.optJSONObject("genre")
+            val st = o.optJSONObject("studio")
             return LibraryView(
                 look = Look.entries.firstOrNull { it.id == o.optString("view") } ?: Look.POSTER,
                 size = Size.entries.firstOrNull { it.id == o.optString("size") } ?: Size.MEDIUM,
@@ -110,8 +134,33 @@ data class LibraryView(
                 genreId = g?.optString("id")?.ifEmpty { null },
                 genreName = g?.optString("name").orEmpty(),
                 year = o.optInt("year", 0).coerceAtLeast(0),
+                uhd = UHD in on,
+                subtitles = SUBTITLES in on,
+                audio = o.optString("audio").takeIf { it in AUDIO },
+                ageMax = o.optInt("age", -1).takeIf { it in 0..21 } ?: -1,
+                studioId = st?.optString("id")?.ifEmpty { null },
+                studioName = st?.optString("name").orEmpty(),
             )
         }
+
+        /** The age a rating stands for („FSK 12“, „CH-12“, „12+“: 12; US ratings by the age they suit), null: unknown. */
+        fun ageOf(rating: String?): Int? {
+            val r = rating?.trim().orEmpty()
+            AGE_RATING.matchEntire(r)?.let { return it.groupValues[1].toInt() }
+            return US[r.uppercase()]
+        }
+
+        /** The ages [ratings] stand for, youngest first (the filter's „bis 6“, „bis 12“ …). */
+        fun ages(ratings: List<String>): List<Int> = ratings.mapNotNull { ageOf(it) }.distinct().sorted()
+
+        /** Of [ratings], those for [max] or younger; an unknown rating never passes a limit. */
+        fun upTo(ratings: List<String>, max: Int): List<String> = ratings.filter { r -> ageOf(r)?.let { it <= max } == true }
+
+        /** An age as the rating boards write it: "CH-12", "FSK-16", "FSK 16", "DE-12", "12", "18+", "ab 12". */
+        internal val AGE_RATING = Regex("^(?:(?:fsk|fsf|ch|de|at|ab)[-\\s/]?)?(\\d{1,2})\\+?$", RegexOption.IGNORE_CASE)
+        /** US ratings at the age they suit, on the safe side (PG at 12: a limit „bis 12“ keeps PG-13 out). */
+        private val US = mapOf("G" to 0, "TV-Y" to 0, "TV-G" to 0, "TV-Y7" to 7, "PG" to 12, "TV-PG" to 12, "PG-13" to 13,
+            "TV-14" to 14, "R" to 17, "TV-MA" to 17, "NC-17" to 18)
 
         /** What [look] shows beyond the title (the request asks only for that). */
         fun facts(look: Look, kind: MediaKind): Set<MediaFact> {

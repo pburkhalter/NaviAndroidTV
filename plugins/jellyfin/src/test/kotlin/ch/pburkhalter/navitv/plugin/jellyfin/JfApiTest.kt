@@ -232,8 +232,9 @@ class JfApiTest {
         assertEquals("f01", p["studioIds"])
         assertEquals("true", p["is4K"])
         assertEquals("true", p["hasSubtitles"])
-        assertEquals("ger", p["audioLanguages"])
+        assertEquals("ger,deu", p["audioLanguages"])
         assertEquals("CH-12|CH-6", p["officialRatings"])
+        assertEquals("eng", req(api.items(MediaQuery(MediaKind.MOVIE, audioLanguage = "eng"))).params["audioLanguages"])
         val none = req(api.items(MediaQuery(MediaKind.MOVIE))).params
         for (k in listOf("studioIds", "is4K", "hasSubtitles", "audioLanguages", "officialRatings")) assertNull(k, none[k])
     }

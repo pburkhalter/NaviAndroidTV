@@ -603,13 +603,22 @@ class PanelRow(ctx: Context, th: Theme) : FocusItem(ctx, th) {
         set(v) { if (v == field) return; field = v; invalidate() }
     var chosen = false
         set(v) { if (v == field) return; field = v; invalidate() }
+    /**
+     * A row that leads somewhere (F1's „Tonsprache  Deutsch ›“, „Ansicht · Poster … ⌃“): this glyph at the right
+     * ([Glyphs.CHEVRON], [Glyphs.UP], [Glyphs.DOWN]) and the [value] bold in ink before it; 0 = a choice row.
+     */
+    var link = 0
+        set(v) { if (v == field) return; field = v; if (width > 0) sized(); invalidate() }
     private val idle = fillPaint(th.rowFill)
     private val focus = fillPaint(th.focusFill)
     private val text = textPaint(th.px(22f), th.ink)
     private val valuePaint = textPaint(th.px(22f), th.muted, 400, Paint.Align.RIGHT)
+    private val linkValue = textPaint(th.px(22f), th.ink, 600, Paint.Align.RIGHT)
+    private val valueFit = Fitted(linkValue)
     private val fit = Fitted(text)
     private val tick = Glyphs.paint(th.px(26f), th.ink)
     private val tickPath = Path()
+    private val linkPaint = Glyphs.paint(th.px(20f), th.ink)
 
     init {
         radius = th.rowRadius
@@ -618,14 +627,23 @@ class PanelRow(ctx: Context, th: Theme) : FocusItem(ctx, th) {
 
     override fun sized() {
         tickPath.reset()
-        Glyphs.add(tickPath, Glyphs.CHECK, box.right - th.px(22f + 26f), box.centerY() - th.px(13f), th.px(26f))
+        if (link != 0) Glyphs.add(tickPath, link, box.right - th.px(22f + 20f), box.centerY() - th.px(10f), th.px(20f))
+        else Glyphs.add(tickPath, Glyphs.CHECK, box.right - th.px(22f + 26f), box.centerY() - th.px(13f), th.px(26f))
     }
 
     override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {
         canvas.drawRoundRect(r, radius, radius, if (focused) focus else idle)
         val base = r.centerY() + text.textSize * 0.36f
         var right = r.right - th.px(22f)
-        if (chosen) {
+        if (link != 0) {
+            canvas.drawPath(tickPath, linkPaint)
+            right -= th.px(20f + 12f)
+            if (value.isNotEmpty()) {
+                val v = valueFit.of(value, (r.width() - th.px(44f)) * 0.55f)
+                canvas.drawText(v, right, base, linkValue)
+                right -= linkValue.measureText(v) + th.px(16f)
+            }
+        } else if (chosen) {
             canvas.drawPath(tickPath, tick)
             right -= th.px(26f + 14f)
             if (value.isNotEmpty()) { canvas.drawText(value, right, base, valuePaint); right -= valuePaint.measureText(value) + th.px(16f) }

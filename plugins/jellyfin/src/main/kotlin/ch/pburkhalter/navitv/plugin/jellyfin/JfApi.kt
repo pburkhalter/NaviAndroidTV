@@ -59,12 +59,18 @@ internal class JfApi(private val userId: String) {
             .p("nameLessThan", query.nameLessThan).p("searchTerm", query.search)
             // Phase 2's filters (F1, F5); studios and ratings pipe-delimited, languages comma-delimited (the server's own).
             .p("studioIds", query.studio).p("is4K", true.takeIf { query.uhd }).p("hasSubtitles", true.takeIf { query.subtitles })
-            .p("audioLanguages", query.audioLanguage).p("officialRatings", query.ageRatings?.joinToString("|"))
+            .p("audioLanguages", query.audioLanguage?.let(::languages)).p("officialRatings", query.ageRatings?.joinToString("|"))
             .p("isMissing", if (query.kind == MediaKind.EPISODE) false else null)
             .p("collapseBoxSetItems", false)
             .p("startIndex", query.start).p("limit", query.limit).p("enableTotalRecordCount", true)
             .cards(fields(query.facts), images(query.image)).toString()
     }
+
+    /**
+     * A language and its other ISO 639-2 spelling (files carry the bibliographic "ger", some the terminological "deu";
+     * measured on a real library 2026-11-29: 152 films "ger", 1 "deu").
+     */
+    private fun languages(code: String): String = LANGUAGE_TWINS[code]?.let { "$code,$it" } ?: code
 
     /** The series the person is watching (a next episode each, the last watched first; ids only). */
     fun watchingSeries(limit: Int = WATCHING) = q("/Shows/NextUp").p("limit", limit).p("enableResumable", true)
@@ -198,6 +204,9 @@ internal class JfApi(private val userId: String) {
 
     companion object {
         const val IMAGE_TYPES = "Primary,Backdrop,Thumb,Logo"
+        /** ISO 639-2/B → /T where they differ. */
+        private val LANGUAGE_TWINS = mapOf("ger" to "deu", "fre" to "fra", "dut" to "nld", "chi" to "zho", "cze" to "ces",
+            "gre" to "ell", "per" to "fas", "rum" to "ron", "slo" to "slk", "ice" to "isl")
         /** A details page: the text, the genres and whether there are trailers (rating, age, status, dates come anyway). */
         const val DETAIL_FIELDS = "Overview,Genres,LocalTrailerCount,People,RemoteTrailers,SpecialFeatureCount"
         const val GENRE_SAMPLE = 200

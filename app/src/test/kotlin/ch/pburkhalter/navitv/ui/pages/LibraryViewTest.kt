@@ -76,6 +76,31 @@ class LibraryViewTest {
         assertEquals(0, v.unfiltered().filterCount(genrePage = false, listPage = false))
     }
 
+    @Test fun phaseTwoFiltersKeepAndAsk() {
+        val v = LibraryView(uhd = true, subtitles = true, audio = "ger", ageMax = 12, studioId = "s3", studioName = "Nordlicht")
+        assertEquals(v, LibraryView.from(JSONObject(v.toJson().toString())))
+        assertEquals(5, v.filterCount(genrePage = false, listPage = false))
+        assertEquals(LibraryView(), v.unfiltered())
+        val q = v.query(MediaKind.MOVIE, 0, 60, ratings = listOf("CH-12", "CH-16", "FSK 6", "PG", "PG-13", "TV-MA", "Approved"))
+        assertTrue(q.uhd)
+        assertTrue(q.subtitles)
+        assertEquals("ger", q.audioLanguage)
+        assertEquals("s3", q.studio)
+        // „bis 12“: the ratings up to 12; PG counts as 12, PG-13 and an unknown rating never pass a limit.
+        assertEquals(listOf("CH-12", "FSK 6", "PG"), q.ageRatings)
+        assertNull(LibraryView().query(MediaKind.MOVIE, 0, 60, ratings = listOf("CH-12")).ageRatings)
+        // No rating up to the limit: an empty list (the library answers nothing), never "no limit".
+        assertEquals(emptyList<String>(), LibraryView(ageMax = 0).query(MediaKind.MOVIE, 0, 60, ratings = listOf("CH-12")).ageRatings)
+        // Unknown languages and ages are dropped.
+        assertEquals(LibraryView(), LibraryView.from(JSONObject("""{"audio":"xx","age":99}""")))
+    }
+
+    @Test fun agesOfRatings() {
+        assertEquals(listOf(0, 6, 12, 16, 17), LibraryView.ages(listOf("CH-12", "FSK-16", "0", "6+", "R", "Unrated", "ab 12")))
+        assertEquals(12, LibraryView.ageOf("de/12"))
+        assertNull(LibraryView.ageOf("NR"))
+    }
+
     @Test fun columnsPerViewAndSize() {
         assertEquals(listOf(4, 5, 6), Size.entries.map { LibraryView.columns(Look.WIDE, it) })
         assertEquals(listOf(6, 7, 8), Size.entries.map { LibraryView.columns(Look.POSTER, it) })

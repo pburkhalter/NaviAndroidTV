@@ -134,6 +134,8 @@ class JellyfinPlugin : MediaLibrary {
     // ---- the full library ----
 
     override fun items(query: MediaQuery): MediaPage {
+        // An age limit no rating of the library meets: nothing (the server would read an empty list as no limit).
+        if (query.ageRatings?.isEmpty() == true) return MediaPage(emptyList(), 0)
         val page = if (!query.resumable || query.kind != MediaKind.SERIES) JfParse.page(json(api.items(query)), base) else {
             // "Angefangen" for series: Jellyfin's IsResumable looks at an item's own position, which a series never has.
             // The series being watched are those with a next episode (Next Up); the other filters, the sort and the

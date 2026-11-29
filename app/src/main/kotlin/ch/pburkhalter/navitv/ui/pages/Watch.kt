@@ -59,6 +59,8 @@ class WatchScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
 
     override fun showSection(section: String) {
         popToFirst()
+        // A section that came since the page was last shown (Seerr signed in, live TV set up): the switch knows it first.
+        library.syncSections()
         library.showSection(if (section == Nav.WATCH_DEFAULT || section == Nav.WATCH) null else section)
         if (act.current === this) { library.focusDefault(); act.refreshBackground() }
     }

@@ -13,7 +13,8 @@ import ch.pburkhalter.navitv.theme.Theme
 
 /**
  * One button of the [ActionBar] (owner 2026-11-29, K1, drafts c1/c2): a 64 px circle with its line icon, the primary
- * light like the design's primary pill; focused it grows into a pill with its whole label (never cut) and the light
+ * light like the design's primary pill and always a pill with its whole label (owner's refinement: „▷ Weiterschauen S2 ·
+ * F4“ reads wherever the focus is); focused a circle grows into a pill with its whole label (never cut) and the light
  * seam. [on] shows a state the action turns off (saved: the bookmark filled; watched: an ink disc with a light tick).
  * Its view is as wide as the grown pill; the bar moves the circles with translationX, so a focus step lays out nothing.
  */
@@ -24,7 +25,7 @@ class BarButton(ctx: Context, th: Theme) : FocusItem(ctx, th, seam = true) {
     var label = ""
         set(v) { if (v == field) return; field = v; contentDescription = v; full = round + text.measureText(v) + th.px(30f); shape(); invalidate() }
     var primary = false
-        set(v) { if (v == field) return; field = v; invalidate() }
+        set(v) { if (v == field) return; field = v; shape(); invalidate() }
     var on = false
         set(v) { if (v == field) return; field = v; invalidate() }
     private val round = th.buttonHeight
@@ -46,10 +47,13 @@ class BarButton(ctx: Context, th: Theme) : FocusItem(ctx, th, seam = true) {
         fairyX = 0.5f; fairyY = 0f; fairyScale = 0.4f
     }
 
-    /** The shape: the circle, or the pill while focused. */
+    /** Its label shows: the primary always, the others while focused. */
+    val wide: Boolean get() = primary || isFocused
+
+    /** The shape: the circle, or the pill with the label ([wide]). */
     private fun shape() {
         if (width == 0) return
-        box.right = box.left + if (isFocused) full else round
+        box.right = box.left + if (wide) full else round
         shapeIcon()
     }
 
@@ -65,7 +69,7 @@ class BarButton(ctx: Context, th: Theme) : FocusItem(ctx, th, seam = true) {
     }
 
     override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
-        box.right = box.left + if (gainFocus) full else round
+        box.right = box.left + if (gainFocus || primary) full else round
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
     }
 
@@ -77,7 +81,7 @@ class BarButton(ctx: Context, th: Theme) : FocusItem(ctx, th, seam = true) {
             on -> canvas.drawPath(path, filled)
             else -> canvas.drawPath(path, stroke)
         }
-        if (focused) canvas.drawText(label, r.left + round - th.px(4f), r.centerY() + text.textSize * 0.36f, text)
+        if (focused || primary) canvas.drawText(label, r.left + round - th.px(4f), r.centerY() + text.textSize * 0.36f, text)
     }
 
     /** The fairy finds the circle where it is drawn (moved by translationX, which the layout position leaves out). */
@@ -90,7 +94,8 @@ class BarButton(ctx: Context, th: Theme) : FocusItem(ctx, th, seam = true) {
 /**
  * The compact action bar of the details pages (owner 2026-11-29, K1): row 1 the item's actions, „⌄ Mehr“ opens row 2
  * („⌃ Weniger“ closes it) when it has any; Left/Right step along a row, Up/Down between the rows and out ([up], [down]).
- * The views are made once per page ([set] reuses them); the focused button grows and the others move aside.
+ * The views are made once per page ([set] reuses them); the primary always shows its label, a focused circle grows into
+ * its pill and the others move aside.
  */
 class ActionBar(private val layer: FixedLayer, private val th: Theme, private val x: Float, private val y: Float) {
     class Action(val icon: Int, val label: String, val primary: Boolean = false, val on: Boolean = false, val run: () -> Unit)
@@ -176,14 +181,14 @@ class ActionBar(private val layer: FixedLayer, private val th: Theme, private va
         }
     }
 
-    /** Each row from the left: the focused button grown, the others as circles, 16 apart (translationX only). */
+    /** Each row from the left: the primary and the focused button grown, the others as circles, 16 apart (translationX only). */
     private fun arrange() {
         for (r in 0..1) {
             var at = 0f
             for ((i, b) in rows[r].withIndex()) {
                 if (i >= actions[r].size) continue
                 b.translationX = at
-                at += (if (b.isFocused) b.full else bh) + gap
+                at += (if (b.wide) b.full else bh) + gap
             }
         }
     }

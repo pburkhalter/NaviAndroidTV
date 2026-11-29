@@ -290,8 +290,9 @@ overviews, the episodes and seasons and the genres show the page's `LoadingBlock
   ★ 7.4“ (the age as „ab 12“ where it is one, `MediaText.age`; any other rating as the library has it; „NR“ none), the
   overview, the compact action bar (below), then „Ähnliche Filme“ with their progress and ✓.
 - **The compact action bar** (`ActionBar`, K1, drafts c1/c2): round 64 px buttons 16 apart with the header tools' line
-  icons (`Glyphs`), the primary light; the focused one grows into a pill with its whole label and the light seam, the
-  others move aside (translationX: a focus step lays out nothing). Row 1: ▷ Abspielen / Weiterschauen (S2 · F4) /
+  icons (`Glyphs`), the primary light and always a pill with its whole label (owner's refinement 2026-11-29); a focused
+  circle grows into a pill with its whole label, the focused button has the light seam, the others stay round and move
+  aside (translationX: a focus step lays out nothing). Row 1: ▷ Abspielen / Weiterschauen (S2 · F4) /
   Erneut abspielen (resumes without the question) · |◁ Von vorne beginnen · Merken (bookmark, filled when on the list)
   · ✓ Als gesehen / ungesehen markieren (an ink disc when watched) · ⌄ Mehr. Row 2 (⌄ Mehr / ⌃ Weniger): Trailer (the
   library's own trailers only; phase 1) · Zufällige Folge (series). No row 2, no „Mehr“.

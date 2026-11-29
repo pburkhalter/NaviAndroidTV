@@ -31,7 +31,9 @@ not a measurement of the PNGs (docs/design.md → Ansehen).
 - **E1:** a series opens its details first (title, meta line with the status chip, badges, overview, the
   „Weiterschauen“ card, the bar, the tabs Staffeln · Folgen · Ähnlich). Besetzung, Studios and Anfragen come later.
 - **E3:** rating and age rating in the details' meta lines („★ 7.8 · ab 12“).
-- **K1:** round 64 px icon buttons; the focused one grows into a pill with its whole label, never cut; „⌄ Mehr“ opens a
+- **K1:** round 64 px icon buttons; the focused one grows into a pill with its whole label, never cut; the primary
+  action („▷ Weiterschauen S2 · F4“ / Abspielen / Erneut abspielen) is always a pill with its full label, wherever the
+  focus is (refinement the same day); „⌄ Mehr“ opens a
   second row (Trailer, Zufällige Folge; Anfragen and Problem melden come with Seerr). The bar's final contents: ▷ ·
   Von vorne beginnen · Merken (the bookmark) · Als gesehen markieren · Mehr — Bewerten, a Seerr watchlist, „Zur
   Wiedergabeliste“ and „Favorisieren“ are gone.

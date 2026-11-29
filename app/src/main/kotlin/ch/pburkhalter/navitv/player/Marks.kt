@@ -45,6 +45,8 @@ internal class Marks(
         private set
     private var countdown = 0
     private var skipCount = 0
+    /** The bar has this stream's stretches (drawn once at its start, then on each pill). */
+    private var barDrawn = false
     /** The playback speed (the menu's Geschwindigkeit): the wait for the next mark is media time divided by it. */
     var speed = 1f
 
@@ -62,6 +64,8 @@ internal class Marks(
         if (!s.prepared || !s.begun) return
         val src = s.source
         val pos = s.position()
+        // The stretches show from the stream's start, not only from its first part.
+        if (!barDrawn) { barDrawn = true; marksOnBar(s) }
         // The next episode's card has the corner: no pill beside it.
         val seg = if (nextShown) null else segmentAt(shown(src), pos)
         if (seg !== skipSeg) showSkip(seg, s)
@@ -128,6 +132,7 @@ internal class Marks(
         hideNext()
         nextDismissed = false
         held = false
+        barDrawn = false
         ui.progress.marks(LongArray(0), -1, "")
         timers.cancel(markRun)
     }

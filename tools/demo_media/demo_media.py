@@ -1,6 +1,7 @@
 """Streams for the demo library's player on the emulator (player/DemoMedia.kt, config `ui.demoMedia`).
 
-    python3 -I tools/demo_media/demo_media.py fetch    # public test clips → build/demo-media (git-ignored)
+    python3 -I tools/demo_media/demo_media.py fetch    # public test clips → build/demo-media (git-ignored), the movie's
+                                                       # trickplay tiles (trickplay.swift, macOS)
     python3 -I tools/demo_media/demo_media.py serve [--port 8642] [--srt-delay S] [--spin-up S] [--rate B]
 
 `serve` answers HTTP range requests (the platform player seeks with them; `python3 -m http.server` has none) on
@@ -15,6 +16,7 @@ import os
 import re
 import shutil
 import socketserver
+import subprocess
 import sys
 import threading
 import time
@@ -30,7 +32,7 @@ CLIPS = {
     "hd.mp4": "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/1080/Big_Buck_Bunny_1080_10s_5MB.mp4",
 }
 SUBTITLES = ("movie.de.srt", "movie.en.vtt")
-TYPES = {".mp4": "video/mp4", ".srt": "application/x-subrip", ".vtt": "text/vtt"}
+TYPES = {".mp4": "video/mp4", ".srt": "application/x-subrip", ".vtt": "text/vtt", ".jpg": "image/jpeg"}
 
 
 def fetch():
@@ -48,6 +50,13 @@ def fetch():
         os.replace(path + ".part", path)
     for name in SUBTITLES:
         shutil.copyfile(os.path.join(HERE, name), os.path.join(ROOT, name))
+    # The movie's trickplay tiles (DemoMedia: every 2 s, 320 px, 10 × 10 a tile → 2 tiles), made on the Mac.
+    if not os.path.isfile(os.path.join(ROOT, "movie-trickplay-0.jpg")):
+        if shutil.which("swift"):
+            subprocess.run(["swift", os.path.join(HERE, "trickplay.swift"), os.path.join(ROOT, "movie.mp4"),
+                            os.path.join(ROOT, "movie-trickplay"), "2", "320", "10", "10"], check=True)
+        else:
+            print("no swift: the movie has no trickplay previews")
     print("ready in", ROOT)
 
 

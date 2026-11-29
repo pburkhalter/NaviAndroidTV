@@ -335,8 +335,8 @@ class JellyfinPlugin : MediaLibrary {
     ): PlaybackSource? {
         checkId(itemId)
         val segments = async { segments(itemId) }
-        // The chapters come with the item (the player's Kapitel); PlaybackInfo's media source has none.
-        val lookup = async { items(api.item(itemId, fields = "Chapters")).firstOrNull() }
+        // The chapters and the trickplay tiles come with the item (the player's Kapitel, G3); PlaybackInfo has neither.
+        val lookup = async { items(api.item(itemId, fields = "Chapters,Trickplay")).firstOrNull() }
         val resumed = if (startMs >= 0) null else lookup.await() ?: return null
         val start = resumed?.let { it.positionTicks / TICKS_PER_MS } ?: startMs
         // The next episode as soon as the item tells the series; its failure only costs the "next" button.

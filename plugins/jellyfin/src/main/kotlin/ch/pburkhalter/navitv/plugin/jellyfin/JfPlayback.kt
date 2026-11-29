@@ -13,6 +13,7 @@ import ch.pburkhalter.navitv.core.PlaybackReport
 import ch.pburkhalter.navitv.core.PlaybackSource
 import ch.pburkhalter.navitv.core.StreamFacts
 import ch.pburkhalter.navitv.core.TranscodeReason
+import ch.pburkhalter.navitv.core.Trickplay
 import ch.pburkhalter.navitv.core.net.objects
 import ch.pburkhalter.navitv.core.net.str
 import ch.pburkhalter.navitv.core.t
@@ -75,6 +76,9 @@ internal object JfPlayback {
      * on the box.
      */
     val HLS_VIDEO_DEFAULT = listOf("h264")
+
+    /** The previews' width Navi shows (G3: 320 px on the canvas); a set at least this wide is taken. */
+    const val TRICKPLAY_WIDTH = 320
 
     private val textSubtitles = setOf("srt", "subrip", "ass", "ssa", "vtt", "webvtt", "mov_text", "ttml", "text", "smi", "sami")
     private val imageSubtitles = listOf("pgssub", "pgs", "dvdsub", "vobsub", "dvbsub", "xsub")
@@ -462,7 +466,25 @@ internal object JfPlayback {
             seasonId = item.seasonId,
             facts = facts(src, streams.firstOrNull { it.optString("Type") == "Video" }, audio.firstOrNull { it.optInt("Index") == chosenAudio },
                 method, url),
+            trickplay = trickplay(item.trickplay, item.id, msId, base),
         )
+    }
+
+    /**
+     * The scrubbing previews (G3) of media source [msId]: the narrowest set at least [TRICKPLAY_WIDTH] wide (else the
+     * widest), tiles at `/Videos/{id}/Trickplay/{width}/{n}.jpg?mediaSourceId=…`; null when the server made none.
+     */
+    fun trickplay(o: JSONObject?, itemId: String, msId: String, base: String): Trickplay? {
+        val sets = (o?.optJSONObject(msId) ?: o?.keys()?.asSequence()?.firstOrNull()?.let { o.optJSONObject(it) }) ?: return null
+        val all = sets.keys().asSequence().mapNotNull { k -> sets.optJSONObject(k)?.let { k.toIntOrNull()?.let { w -> w to it } } }.toList()
+        val (w, t) = all.filter { it.first >= TRICKPLAY_WIDTH }.minByOrNull { it.first } ?: all.maxByOrNull { it.first } ?: return null
+        val count = t.optInt("ThumbnailCount", 0)
+        val cols = t.optInt("TileWidth", 0)
+        val rows = t.optInt("TileHeight", 0)
+        val interval = t.optLong("Interval", 0)
+        if (count <= 0 || cols <= 0 || rows <= 0 || interval <= 0) return null
+        return Trickplay(t.optInt("Width", w), t.optInt("Height", 0), cols, rows, count, interval,
+            "$base/Videos/$itemId/Trickplay/$w/{n}.jpg?mediaSourceId=${URLEncoder.encode(msId, "UTF-8")}")
     }
 
     /** The sessions endpoint and body for [r]: Playing (start), Playing/Progress, Playing/Stopped. */

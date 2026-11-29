@@ -450,4 +450,22 @@ class JfPlaybackTest {
         ms.put("DefaultSubtitleStreamIndex", -1)
         assertNull(JfPlayback.textAlternative(info))
     }
+
+    @Test fun trickplayTakesTheNarrowestSetFromTheShownWidth() {
+        fun set(w: Int) = JSONObject().put("Width", w).put("Height", w * 9 / 16).put("TileWidth", 10).put("TileHeight", 10)
+            .put("ThumbnailCount", 312).put("Interval", 10_000)
+        val o = JSONObject().put("ms1", JSONObject().put("240", set(240)).put("320", set(320)).put("640", set(640)))
+        val t = JfPlayback.trickplay(o, "it1", "ms1", BASE)!!
+        assertEquals(320, t.width)
+        assertEquals(180, t.height)
+        assertEquals(10, t.columns)
+        assertEquals(312, t.count)
+        assertEquals(10_000L, t.intervalMs)
+        assertEquals("$BASE/Videos/it1/Trickplay/320/3.jpg?mediaSourceId=ms1", t.url(3))
+        // Only narrower sets: the widest of them; another media source's key: its first set; none or broken: null.
+        assertEquals(240, JfPlayback.trickplay(JSONObject().put("ms1", JSONObject().put("120", set(120)).put("240", set(240))), "it1", "ms1", BASE)!!.width)
+        assertNotNull(JfPlayback.trickplay(o, "it1", "other", BASE))
+        assertNull(JfPlayback.trickplay(null, "it1", "ms1", BASE))
+        assertNull(JfPlayback.trickplay(JSONObject().put("ms1", JSONObject().put("320", set(320).put("Interval", 0))), "it1", "ms1", BASE))
+    }
 }

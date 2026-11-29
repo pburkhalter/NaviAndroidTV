@@ -86,6 +86,8 @@ internal class PlayerOverlay(private val ctx: Context, val st: Style) {
     val breadcrumb = st.text(ctx, st.body, Fonts.regular)
     val title = st.text(ctx, st.displaySmall, Fonts.semibold)
     val progress = ProgressRow(ctx, st)
+    /** The picture above the knob while scrubbing (G3; [TrickplayPreview] places and sizes it). */
+    val preview = PreviewView(ctx, st).apply { visibility = View.GONE }
     val pause = PauseBadge(ctx, st).apply { visibility = View.GONE }
     val spinner = Spinner(ctx, st).apply { visibility = View.GONE }
     /** Under the spinner while the server is asked for a stream that keeps less of the file (a fallback). */
@@ -119,6 +121,7 @@ internal class PlayerOverlay(private val ctx: Context, val st: Style) {
         chrome.addView(progress, FrameLayout.LayoutParams(match, st.ipx(ProgressRow.HEIGHT)).apply {
             topMargin = st.ipx(ProgressRow.TOP - ControlBar.LIFT)
         })
+        chrome.addView(preview, FrameLayout.LayoutParams(st.ipx(TrickplayPreview.WIDTH), st.ipx(TrickplayPreview.WIDTH * 9 / 16)))
         root.addView(chrome, FrameLayout.LayoutParams(match, match))
         root.addView(spinner, FrameLayout.LayoutParams(st.ipx(64f), st.ipx(64f), Gravity.CENTER))
         root.addView(note, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,

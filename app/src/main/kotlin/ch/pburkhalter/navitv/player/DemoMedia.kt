@@ -7,6 +7,7 @@ import ch.pburkhalter.navitv.core.MediaChapter
 import ch.pburkhalter.navitv.core.MediaItem
 import ch.pburkhalter.navitv.core.MediaKind
 import ch.pburkhalter.navitv.core.MediaSegment
+import ch.pburkhalter.navitv.core.Trickplay
 import ch.pburkhalter.navitv.core.MediaTrack
 import ch.pburkhalter.navitv.core.PlayMethod
 import ch.pburkhalter.navitv.core.PlaybackDevice
@@ -154,6 +155,9 @@ internal object DemoMedia {
             seasonNumber = item.seasonNumber,
             episodeNumber = item.episodeNumber,
             chapters = if (movie) chapters() else emptyList(),
+            // The movie's previews (tools/demo_media: every 2 s, 10 × 10 a tile).
+            trickplay = if (item.file == "movie.mp4") Trickplay(320, 240, 10, 10, (item.durationMs / 2000).toInt(), 2000, base + "movie-trickplay-{n}.jpg")
+                else null,
             seriesId = if (episode) SERIES else null,
             seasonId = if (episode) SEASON else null,
             facts = if (!movie) null else StreamFacts(

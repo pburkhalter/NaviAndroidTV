@@ -168,6 +168,13 @@ internal class ProgressRow(ctx: Context, private val st: Style) : View(ctx) {
         Style.timecode(0, total)
     }
 
+    /** Scrubbing names the target's time above the knob instead of „Spulen“ (a preview shows above it, G3). */
+    var timeLabel = false
+        set(v) { if (v != field) { field = v; invalidate() } }
+
+    /** The knob's x in this row (screen px) for the position shown. */
+    fun knobX(): Float = st.px(245f) + st.px(1410f) * (if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f)
+
     /** The skippable stretches as start/end pairs; [label] above the one at [index] (-1: none). */
     fun marks(pairs: LongArray, index: Int, label: String) {
         if (pairs.contentEquals(marks) && index == labelled && label == markLabel) return
@@ -224,7 +231,10 @@ internal class ProgressRow(ctx: Context, private val st: Style) : View(ctx) {
             ring.color = st.focusColor
             ring.strokeWidth = st.px(st.focusWidth)
             c.drawCircle(cx, cy, kr, ring)
-            if (scrubbing) c.drawText(label, cx, st.px(885f - top), labelPaint)
+            if (scrubbing) {
+                if (timeLabel) c.drawText(elapsed, 0, 8, cx, st.px(885f - top), labelPaint)
+                else c.drawText(label, cx, st.px(885f - top), labelPaint)
+            }
         }
     }
 

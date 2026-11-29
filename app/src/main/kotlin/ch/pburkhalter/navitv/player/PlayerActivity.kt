@@ -76,6 +76,7 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var subs: SubtitleController
     private lateinit var marks: Marks
     private lateinit var still: StillWatching
+    private lateinit var trick: TrickplayPreview
     private lateinit var menu: PlayerMenu
     /** What each series remembers of the tracks picked in its episodes ([TrackPrefs.perSeries]). */
     private val memory by lazy { SeriesMemory.forApp(this) }
@@ -183,6 +184,7 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
         marks = Marks(ui, timers, { session }, ::playNext, { cfg.skipMode(it) },
             { still.atOffer(session?.source?.next?.title.orEmpty()) }, ::skipSegment)
         still.start()
+        trick = TrickplayPreview(ui.preview, ui.st)
         menu = PlayerMenu(ui, l, menuHost).also { it.attach() }
         ui.subtitleStyle(menu.style)
         ui.surface.holder.addCallback(this)
@@ -365,6 +367,7 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
         if (!s.hasVideo) converting = false
         keepScreen(true)
         if (s.subtitle >= 0 && s.source.subtitles.containsKey(s.subtitle)) subs.showExternal(s.subtitle)
+        trick.bind(s.source.trickplay, s.source.headers)
         showChrome()
         marks.update()
         // The settings offer a skip row for each kind of part the library has delivered (G1).
@@ -817,6 +820,12 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
     private fun tick() {
         val pos = if (scrubTarget >= 0) scrubTarget else currentPos()
         ui.progress.set(pos, session?.durationMs ?: 0L, scrubTarget >= 0)
+        // The picture at the target above the knob while scrubbing (G3), when the library made previews.
+        ui.progress.timeLabel = trick.available
+        if (scrubTarget >= 0) trick.show(scrubTarget, ui.progress.knobX()) else trick.hide()
+        // The floaters (skip, next episode) belong to the position that plays: they step aside for the preview.
+        val aside = if (scrubTarget >= 0 && trick.available) 0f else 1f
+        if (ui.skip.alpha != aside) { ui.skip.alpha = aside; ui.next.alpha = aside }
     }
 
     private fun updateSpinner() {
@@ -1116,6 +1125,7 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
     private fun finishPlayback() {
         if (finished) return
         finished = true
+        if (::trick.isInitialized) trick.bind(null, emptyMap())
         if (live === this) live = null
         closeSession()
         resolution?.cancel()

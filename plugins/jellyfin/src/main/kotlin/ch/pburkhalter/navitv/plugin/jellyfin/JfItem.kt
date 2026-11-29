@@ -64,6 +64,8 @@ internal class JfItem(
     override val lastPlayedAt: Long = 0L,
     /** Only when asked for (`fields=Chapters`, the player's lookup); each with its still when the server made one. */
     val chapters: List<MediaChapter> = emptyList(),
+    /** `Trickplay` as the server sends it (media source id → width → its tiles), only when asked for (the player's lookup). */
+    val trickplay: JSONObject? = null,
     override val ageRating: String? = null,
     override val status: SeriesStatus = SeriesStatus.UNKNOWN,
     /** The year of `EndDate` (a series' last episode; while it runs Jellyfin keeps the latest aired one there). */
@@ -179,6 +181,7 @@ internal class JfItem(
                 genres = o.optJSONArray("Genres")?.strings().orEmpty(),
                 lastPlayedAt = isoMillis(ud?.str("LastPlayedDate")) ?: 0L,
                 chapters = chapters(o, id, base),
+                trickplay = o.optJSONObject("Trickplay"),
                 ageRating = o.str("OfficialRating"),
                 status = when (o.str("Status")) {
                     "Continuing" -> SeriesStatus.CONTINUING

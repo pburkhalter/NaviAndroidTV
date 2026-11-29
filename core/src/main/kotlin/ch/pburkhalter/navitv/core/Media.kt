@@ -270,7 +270,21 @@ class PlaybackSource(
     val seasonId: String? = null,
     /** What the file is and what the server makes of it (the player's Info); null = unknown. */
     val facts: StreamFacts? = null,
+    /** Previews while scrubbing (G3); null = none (the bar as before). */
+    val trickplay: Trickplay? = null,
 )
+
+/**
+ * Scrubbing previews (owner 2026-11-29, G3; Jellyfin's trickplay): [count] pictures of [width] × [height] px, one every
+ * [intervalMs], laid out [columns] × [rows] to a JPEG tile; tile n is at [tileUrl] with "{n}" replaced, fetched with the
+ * source's headers.
+ */
+class Trickplay(
+    val width: Int, val height: Int, val columns: Int, val rows: Int, val count: Int, val intervalMs: Long, val tileUrl: String,
+) {
+    /** Where tile [n] is. */
+    fun url(n: Int): String = tileUrl.replace("{n}", n.toString())
+}
 
 enum class PlaybackEvent { START, PROGRESS, PAUSE, RESUME, STOP }
 

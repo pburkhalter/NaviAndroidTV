@@ -303,8 +303,8 @@ class JellyfinPluginTest {
         assertEquals(23_400_000_000L, body.getLong("StartTimeTicks"))
         assertEquals(USER, body.getString("UserId"))
         assertEquals("ts", body.getJSONObject("DeviceProfile").getJSONArray("TranscodingProfiles").getJSONObject(0).getString("Container"))
-        // Only the chapters (the player's Kapitel), no overview or genres.
-        assertEquals("Chapters", server.only("GET", "/Items").params["fields"])
+        // Only the chapters (the player's Kapitel) and the previews' tiles (G3), no overview or genres.
+        assertEquals("Chapters,Trickplay", server.only("GET", "/Items").params["fields"])
         assertEquals(PlayMethod.DIRECT_PLAY, s.method)
         assertEquals(2_340_000L, s.startMs)
         assertTrue(s.headers["Authorization"]!!.contains("Token=\"$TOKEN\""))

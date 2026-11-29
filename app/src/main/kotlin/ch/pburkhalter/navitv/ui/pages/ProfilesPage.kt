@@ -54,6 +54,9 @@ class ProfileAvatar(ctx: Context, th: Theme) : FocusItem(ctx, th) {
         set(v) { if (v == field) return; field = v; invalidate() }
     var image: Bitmap? = null
         set(v) { if (v === field) return; field = v; invalidate() }
+    /** The account has a picture: while it loads, the circle stays without a letter. */
+    var pictured = false
+        set(v) { if (v == field) return; field = v; invalidate() }
     private val round = RoundImage()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val letter = textPaint(th.px(84f), th.light, 700, Paint.Align.CENTER)
@@ -77,14 +80,15 @@ class ProfileAvatar(ctx: Context, th: Theme) : FocusItem(ctx, th) {
         val f = isFocused
         if (f) rimOuter(canvas, circle, radius)
         val bmp = image
-        if (bmp != null) { round.draw(canvas, bmp, circle, radius); letter.color = th.light }
+        // The picture or the initial, never both (owner 2026-11-29).
+        if (bmp != null) round.draw(canvas, bmp, circle, radius)
         else {
             fill.color = TONES[tone % TONES.size]
             canvas.drawOval(circle, fill)
             letter.color = if (tone % TONES.size == 2) th.ink else th.light
+            if (!pictured) canvas.drawText(initial, circle.centerX(), circle.centerY() + letter.textSize * 0.36f, letter)
         }
         if (f) rimInner(canvas, circle, radius)
-        if (bmp != null || initial.isNotEmpty()) canvas.drawText(initial, circle.centerX(), circle.centerY() + letter.textSize * 0.36f, letter)
         drawOver(canvas, box, f)
     }
 
@@ -143,7 +147,12 @@ class ProfilePickerPage(host: StackHost) : StackPage(host) {
             ?: status.primary.takeIf { status.visibility == VISIBLE } ?: accounts
     }
 
+    /**
+     * The profiles last read bind at once, so the focus (the rim) lands on the active profile in the first frame; the
+     * list asked anew follows (a new PIN, another account).
+     */
     override fun onShown() {
+        if (Profiles.known.isNotEmpty()) bind(Profiles.known)
         Profiles.list(act) { list ->
             if (!isAttachedToWindow) return@list
             if (list == null) {
@@ -156,7 +165,10 @@ class ProfilePickerPage(host: StackHost) : StackPage(host) {
             }
             status.visibility = GONE
             bind(list)
-            if (isShown && unchosen()) defaultFocus()?.requestFocus()
+            // Nothing of the picker focused yet (the start's parking spot, the header's tool): the active profile.
+            val f = act.root.findFocus()
+            if (isShown && (f == null || !ch.pburkhalter.navitv.ui.Ui.contains(this, f) || f === accounts && list.isNotEmpty()))
+                defaultFocus()?.requestFocus()
         }
     }
 
@@ -176,6 +188,7 @@ class ProfilePickerPage(host: StackHost) : StackPage(host) {
             c.initial = initialOf(p)
             c.lock = p.pin
             c.tone = if (p.guest) 2 else i % 2
+            c.pictured = p.account.image != null
             c.loadPicture(p.account.image, px(200f).toInt(), px(200f).toInt()) { b -> c.image = b }
         }
         for (i in list.size until cells.size) cells[i].visibility = GONE

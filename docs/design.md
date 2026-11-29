@@ -490,7 +490,47 @@ first answer a `LoadingBlock`; a service that does not answer (Spotify's shelves
 `StatusBlock` with the reason (`MusicRepo.lastError`) and „Erneut versuchen“, an empty list „Hier ist noch nichts.“, and
 a service with playlists but no albums shows its playlists as the library's row. The artist page says why too.
 
-- **The library:** tabs for what some service offers (Alben · Interpreten · Playlists · Radio), a service switch
+- **Für dich** (owner 2026-11-29, variant A with C and D; the approved drafts in `docs/design/musik/`,
+  `MusicForYouPage`): Musik's start view. „Musik“, „Musik entdecken und wiederfinden.“, the tabs Für dich · Alben ·
+  Interpreten · Playlists (· Radio when a service has it; Alben and Interpreten open the library, whose own „Für dich“
+  tab comes back), „👥 Gäste“ left of them. **The hero** (cover 350 at the margin, texts from x 512): what plays on the
+  music service, else a speaker of the home that plays (the one Navi sent music to first; `HomeRepo` pushed states),
+  else what is paused, else what played last. Playing: „Jetzt läuft“ („Pausiert“), the title, „Künstler · Album“, the
+  output chip „🔈 <Gerät> ›“ (opens the Audioausgabe), the progress with its times (run on by the clock, once a second,
+  resting when idle), and the bar ⏮ · ⏯ · ⏭ · ⛶ (`ActionBar`: ⏯ is the primary, always a labelled pill „Pause“ /
+  „Abspielen“ and the first focus; the circles grow their labels when focused; ⛶ „Player öffnen“ only for the service's
+  own playback; a speaker's ⏮ ⏯ ⏭ go through the home). Nothing playing: „Zuletzt gehört · gestern“, the album or
+  playlist, „Weiter bei „Lichtung“ · 2:14“, „▷ Weiterhören“ (the container at the track and position) · Zufallswiedergabe
+  · Album öffnen. A new kind of hero puts the focus on its primary. **The rows:** Zuletzt gehört (`recentContexts`: square
+  covers with two lines under them, `MediaCard.SQUARE`; an artist round), Deine Top-Künstler (round, 7 a row), Deine
+  Playlists, each with „Alle ansehen ›“ (the first two open their list in `MusicGridPage.showList`); first row title at
+  682, rows 325 / 281 apart; nothing editorial. **Scrolled** (focus in the second or third row): the view moves so the
+  first row's title stands at 170 (drafts' „weiter unten“), the title, tabs and Gäste give way to „·  Musik · Für dich“
+  beside „‹ Zurück“, and while something plays a slim strip stays in the header line: cover, „Titel · Künstler“ and ⏯
+  beside it (owner: „ja streifen stehen lassen“). Up from the first row reaches the strip; **OK on the strip scrolls back
+  up to the hero** (its ⏯ takes the focus): the hero has every control and the output, the full player is one more
+  OK. Back from the rows goes up first. **The backdrop** is the playing (or last) cover as a colour field
+  (`ThemeArt.COVER`: decoded at 24 × 24, softened, scaled, 50 % over the gradient and back to it over the lower half;
+  baked once per cover like an item's picture, no per-frame cost, no lettering ever).
+- **Audioausgabe** (`MusicOutputPage`; draft C; from the hero's chip and the player's room line): „Geräte · über
+  Spotify“ (the service's Connect devices: „spielt“ / „bereit“ and ✓ on the active one; OK moves the playback there and
+  stops a speaker Navi had sent music to), „Lautsprecher im Haus · über Home Assistant“ (every speaker of the home,
+  always: state chip „spielt „Fokus““ / „bereit“ / „nicht erreichbar“, the volume „🔈 35 %“, focused „‹ 35 % ›“ with
+  Left/Right in steps of 5; OK sends what plays now — its album or playlist — there through the home and pauses Navi's
+  own playback; nothing playing: what played last), the home's group as one row („Ganze Wohnung“), „Lautsprecher
+  gruppieren ›“ (`MusicGroupPage`: the leader — where Navi sent music, else the group's leader that plays — with „spielt
+  vor“, the others with ✓ while they play with it; OK joins or lets one go). A speaker the service lists too (the same
+  name) shows once, as the home's. The lists show when both answered, so no row moves under the focus. The HomePod is
+  not shown (owner 2026-11-29: a home hub, never used for music) and the Echo Dots are no speakers here (voice
+  satellites without Spotify); a group with an Echo cannot exist (no Spotify, no Sonos sync).
+- **Gäste** (`GuestSheet`, draft D; the „Gäste“ pill): a centred sheet over the dimmed page: „Musik vom eigenen Handy
+  auf unsere Lautsprecher, ohne Anmeldung am Fernseher.“, the Wi-Fi as a QR code (`WIFI:T:WPA;S:…;P:…;;`, data/GuestWifi;
+  config `guests.ssid`, the password the secret `guests.wifi`, shown only inside the code and as „••••••••“), the three
+  steps — „Mit dem WLAN verbinden“, „Spotify öffnen“, „Lautsprecher wählen“ naming the home's speakers and the box's
+  Android name (its Spotify app registers under it; „TV-Box“ until it is read) — and „Läuft gerade bei Gästen“: the
+  first speaker that plays with ⏯ „Pause“ and − 40 % + (pushed states). Without the Wi-Fi's data the steps take the width
+  and a line „Das Gäste-WLAN fehlt noch.“ with „WLAN auf dem Handy einrichten ›“ (the phone page's Gäste-WLAN) follows.
+- **The library:** tabs for what some service offers (Für dich · Alben · Interpreten · Playlists · Radio), a service switch
   „Alle · Spotify · …“ when several are ready, the hero (cover or the artist round, ▷; while something plays:
   „Jetzt läuft · <Interpret>“ with „▷ Player öffnen“ and „Titel ansehen“), the row „Deine Alben · 42“
   (`MusicService.count`) with „Alle ansehen ›“ (`MusicGridPage`, paged by 50).
@@ -501,7 +541,7 @@ a service with playlists but no albums shows its playlists as the library's row.
   the progress runs on locally and seeks with Left/Right (−10/+30 s, adding up) when the service can; Right from ⏭
   opens „Als Nächstes“ (`QueuePanel`); a station shows „■ Radio beenden“ and „● LIVE“. The room line is a pill (owner
   2026-11-25, design 50): OK opens the choice of the service's devices („Navi · auf diesem Fernseher“ …), picking one
-  moves the playback there (`MusicRepo.devices`/`transfer`).
+  moves the playback there (`MusicRepo.devices`/`transfer`); since 2026-11-29 that is the Audioausgabe page above.
 - **`MusicRepo`:** every ready `MusicService` merged (or the switched one), each a `MusicSource` for the pages; lists
   cached 5 min; what plays asked every 5 s only while a view watches it, not 10 min after a key; stale answers dropped;
   play and controls on `Bg.flows` (Spotify's first ▷ may wait for its player); the lists go when the accounts change.

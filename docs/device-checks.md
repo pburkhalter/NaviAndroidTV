@@ -98,3 +98,21 @@ runs Seerr ≥ 3.5 (it ran 3.3.0 on 2026-11-29, which has no Quick Connect login
   and the note; „Problem gemeldet · Ton · offen“ in Meine Anfragen.
 - **CSRF protection on** (Seerr → Settings → Network): login and a request still work.
 - **Performance:** Entdecken's rows of posters (`gfxinfo` while moving along a row and down), PSS on Anfragen.
+
+## Musik (2026-11-29, Für dich, Audioausgabe, Gäste)
+
+Built against the demo; no request went to the owner's Home Assistant and no speaker made a sound.
+
+- **Read-only first:** `GET /api/v1/music/speakers` on the box (or MCP `navi_speakers`): the three Sonos named as Spotify
+  shows them (the device names), the flat's group as one row named as its group entity, no HomePod, no Echo Dot, no TV;
+  their state and volume against Home Assistant. Für dich's rows against the account (Zuletzt gehört's albums,
+  playlists and artists; Deine Top-Künstler; Deine Playlists) and „Zuletzt gehört · …“ with „Weiter bei …“ while
+  nothing plays.
+- **Only with the owner's go, naming the speaker:** OK on that speaker in the Audioausgabe — the Sonos plays the album
+  or playlist through its own Spotify (Home Assistant's `play_media` with the open.spotify.com link), Navi pauses, the
+  hero and the strip follow the speaker; ⏯ ⏮ ⏭ and the volume from the hero, the strip and the row; the group row (join,
+  then the leader plays); „Lautsprecher gruppieren“ join and leave; back to „Navi“ (the speaker stops).
+- **Gäste:** the Wi-Fi's name and password on the phone page, the QR code joining from a phone's camera, a guest's
+  Spotify finding the speakers and the box's app under the names step 3 shows.
+- **Performance on the box:** Für dich's first opening, `gfxinfo` while moving along and down the rows (the strip and
+  the scroll), PSS on Musik, a cover change (the colour field's bake, `NaviBg` log line).

@@ -72,6 +72,19 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   the box's Spotify app is only the fallback (a login without `streaming`, an SDK error). Started on the Musik page or
   at play, off 10 min after the last playback; ≈ 87 MB vs. the app's 143 MB. The music player: the room line opens the
   Audioausgabe (design 50) with the account's devices. librespot stays out (terms, broken). Long-term test open.
+- **Musik (owner 2026-11-29, variant A + C + D; docs/design.md → Musik, drafts `docs/design/musik/`):** Für dich is
+  Musik's start (`MusicForYouPage`): the hero with what plays (the service, else a home speaker that plays: its state
+  pushed, its controls through the home) or what played last, ⏮ ⏯ ⏭ ⛶ (⏯ the labelled primary), the output chip;
+  rows Zuletzt gehört / Deine Top-Künstler / Deine Playlists (Development Mode only, nothing editorial); scrolled, a
+  „Jetzt läuft“ strip with ⏯ stays at the top (OK scrolls back up); the cover as a colour field backdrop
+  (`ThemeArt.COVER`). Audioausgabe (`MusicOutputPage`): the service's devices plus the home's speakers, always —
+  `HomeControl.speakers()`: Home Assistant's Sonos named as their device (= the Sonos room = Spotify's name) and the
+  home's groups of them; OK sends the current album/playlist there (`play_media` with the open.spotify.com link,
+  `MusicService.shareLink`) and pauses Navi; volume with Left/Right; „Lautsprecher gruppieren“ (join/unjoin). No
+  HomePod (owner: never used for music), no Echo Dots (voice satellites; an Echo in a Sonos group is impossible).
+  „Gäste“ (`GuestSheet`): Wi-Fi QR (`guests.ssid`, secret `guests.wifi` from the phone page), three steps with the real
+  speaker names, „Läuft gerade bei Gästen“. API `GET/POST /api/v1/music/speakers`, MCP `navi_speakers`/`navi_speaker`.
+  **Never make a real speaker sound without the owner's go.**
 - **Modular (owner, 2026-11-21):** every service is a plugin module behind `:core` interfaces, so another client
   (e.g. Plex) can replace Jellyfin without touching the UI. See `docs/plugins.md`.
 - **Remote access via Tailscale, in every build (owner, 2026-11-28: „nur noch eine version die alles mitbringt …
@@ -451,7 +464,8 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
                            (+ LiveCard), Watch (library, details, episodes, Live-TV), Requests + RequestSheets
                            (Anfragen, H2), Overview + LibraryView +
                            OverviewCells (Alle/Genres/Liste: Breitbild, Poster, Liste, Kompakt, the Darstellung panel,
-                           A–Z), Music, Play, Home + HomeViews (Übersicht with favourites, Alle Geräte, edit page),
+                           A–Z), Music (+ MusicForYou: Für dich; MusicOutput: Audioausgabe, groups; MusicGuests:
+                           Gäste), Play, Home + HomeViews (Übersicht with favourites, Alle Geräte, edit page),
                            Settings, Search, ProfilesPage (the profile picker, PIN sheet)
   ui/subpages/             SubpageScreen (dark gradient, glass, SubHeader), WizardScreen, SetupScreen, PairScreen
   fairy/                   FairyLayer (motion, particles, bubble, adaptive frame rate), FairySprites, OverlayFairy
@@ -481,7 +495,8 @@ sort, filters; set in the Darstellung panel), `ui.demo` (demo stand-ins for ever
 `samsungtv:HDMI3`, `caption`, `hint`, `wake` = a Home device that wakes it first), `tv.plugin`,
 `box.source/shellAuthorized/showOnOpen` (default true: opening Navi puts the TV on the box), `keys.enabled/map`,
 `setup.done`, `home.weather` (Start's weather entity, "" = the home's first), `home.scenes` (`service` = the home plugin's opaque action, `""` = its natural one),
-`home.favorites` (Zuhause's favourites: entity ids of devices and scenes in order, at most 6; phone page orders them), `plugins.<id>` (e.g.
+`home.favorites` (Zuhause's favourites: entity ids of devices and scenes in order, at most 6; phone page orders them), `guests.ssid` (Musik → Gäste's
+Wi-Fi; its password is the secret `guests.wifi`), `plugins.<id>` (e.g.
 `jellyfin.url/userId`, `samsungtv.host/certSha256/ipPort/ipCertSha256`, `swisscomtv.channels/paths/logo/epg`), `api`,
 `watch.player` (`navi`/`external`), `watch.library`/`watch.liveTv` (plugin
 ids), the player's defaults `watch.audioLanguage`/`subtitleLanguage` (ISO 639-1, "" = original / Navi's),
@@ -490,7 +505,7 @@ ids), the player's defaults `watch.audioLanguage`/`subtitleLanguage` (ISO 639-1,
 Saving: `save()`/`changed()` only request a write (one writer thread, 350 ms debounce); `flush()` before killing the
 process. Config and secrets go through AtomicFile; a file that does not parse is kept as `*.bad-<ts>`, never
 overwritten; there are no migrations any more (a file below v6 is put aside).
-Secrets (`files/secrets.json`): `api`, `jellyfin.token`, `homeassistant.token`, `samsungtv.token`,
+Secrets (`files/secrets.json`): `api`, `guests.wifi`, `jellyfin.token`, `homeassistant.token`, `samsungtv.token`,
 `samsungtv.ipcontrol` (and the music/game logins); copy-on-write, published only after a successful write.
 
 ## Languages

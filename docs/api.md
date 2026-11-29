@@ -189,6 +189,8 @@ curl -s $B/api/v1/state -H "Authorization: Bearer $T"
 | GET | `/api/v1/music/devices` | – | Connect devices only |
 | POST | `/api/v1/music/play` | `{"uri":…,"context":…,"device":…,"service":…}` | plays an item on a device (`service`: a music plugin's id; default the one that plays, else the first ready) |
 | POST | `/api/v1/music/control` / `transfer` | `{"action":"pause","service":…}` / `{"device":…,"service":…}` | controls playback (`action`: toggle, play, pause, next, previous; anything else 400) / moves it to a device; `service` as for play |
+| GET | `/api/v1/music/speakers` | – | the home's speakers (owner 2026-11-29; Home Assistant: the Sonos players and the home's groups of them): `{speakers:[{id, name, group, members (a group), available, playing, title, artist, album, volume, grouped}]}` (states as the pages know them, else asked once) |
+| POST | `/api/v1/music/speakers` | `{"speaker":"media_player.x","action":"send"}` | `action`: `send` (what plays now in Navi's music — its album or playlist, else the track; or `uri` — plays there through the home, and the service's own playback pauses), `play`, `pause`, `toggle`, `next`, `previous`, `volume` (+ `volume` 0–100), `group` (+ `members`: speaker ids that join it), `ungroup`; `400` for anything else, `404` an unknown speaker |
 | GET | `/api/v1/games/recent?source=ps5` | – | recently played on that source (the pages' data: the accounts are asked at most every 5 min) |
 | GET | `/api/v1/tv/guide?from=<epoch ms>&hours=<1..6>` | – | live TV programme guide (see below); defaults: now, 3 h |
 | GET | `/api/v1/image?url=https://…&w=200&h=200[&fit=1][&format=png]` | – | a public https picture for other frontends on weak hardware (the Tizen app no longer asks the box), cached on the box: default cropped to exactly w×h (16..1280) as JPEG (covers); `fit=1` scaled to fit inside w×h, never enlarged, no crop; `format=png` PNG with transparency (logos). See below |
@@ -197,7 +199,7 @@ curl -s $B/api/v1/state -H "Authorization: Bearer $T"
 | DELETE | `/api/v1/weather` / `/api/v1/weather/<id>` | – | every own picture / one: the default ones again (`400` for an unknown id) |
 | GET | `/api/v1/config` | – | the whole config (no secrets) |
 | PATCH | `/api/v1/config` | JSON patch | deep merge; `null` removes a key (see Config below); a `home.scenes[i]` the home plugin does not run as a scene is `400` |
-| PUT | `/api/v1/secrets/<name>` | value | admin token only: `api` or a plugin secret such as `jellyfin.token`, `homeassistant.token` |
+| PUT | `/api/v1/secrets/<name>` | value | admin token only: `api`, `guests.wifi` (the guests' Wi-Fi password, Musik → Gäste; its name is config `guests.ssid`) or a plugin secret such as `jellyfin.token`, `homeassistant.token` |
 | POST | `/api/v1/tools/<name>` | arguments | runs any MCP tool (also plugin tools) |
 
 ### Navigation (`POST /api/v1/navigate`)
@@ -636,6 +638,8 @@ Admin-only routes (clients, secrets) have no tool.
 | `navi_tv_source` | `POST /tv/source` | `target` (`box`, `ps5`, `switch`, `HDMI1`…`HDMI4`, `TV`) |
 | `navi_fairy_say` | `POST /fairy/say` | `text`, `seconds` (1–60, optional) |
 | `navi_home_scene` | `POST /home/scene` | `name` |
+| `navi_speakers` | `GET /music/speakers` | – |
+| `navi_speaker` | `POST /music/speakers` | `speaker`, `action` (both required); `volume`, `members`, `uri` as for REST |
 | `navi_tv_guide` | `GET /tv/guide` | `from` (epoch ms, optional), `hours` (1–6, optional): the programme guide, same JSON |
 | `navi_setup_list` | – | – (per plugin: status and the phone-page steps: text, link, copy, input `key`) |
 | `navi_setup_input` | – | `plugin`, `key`, `value` (e.g. `spotify`/`clientId`, `nintendo`/`link`, `jellyfin`/`sign_out`); secret fields and inputs, addresses and protected keys only with the admin token (see Authentication) |
@@ -736,11 +740,14 @@ clipboard where the browser lets the page read it, else the field focused with a
 every device and scene once, checkboxes in their order,
 ↑ ↓ move a row, the first six checked count), Quellen aufwecken (with enabled sources: the Home device each one's
 wake presses, `sources[].wake`), Wetterbilder (Start's weather pictures, see
-Weather pictures) and Hintergrundmusik (own file, only on the box). After a save the page opens at its section (`/setup?msg=…&ok=…&at=<section>#<section>`) with the message in it
+Weather pictures), Hintergrundmusik (own file, only on the box) and Gäste-WLAN (Musik → Gäste's QR code: the name,
+config `guests.ssid`, and the password, the secret `guests.wifi`, never shown; an empty password field keeps the stored
+one, „Offenes WLAN“ stores none). After a save the page opens at its section (`/setup?msg=…&ok=…&at=<section>#<section>`) with the message in it
 („<Dienst> ist verbunden.“ when the save connected the service). Routes: `POST /setup` (PIN), `POST /setup/input` (`plugin`, `key`, `value`), `POST /setup/home`
 (`weather`; `scene` checkboxes; `fav` in page order with `favs=1`, else the favourites stay), `POST /setup/wake`
 (`wake.<source id>` = entity id or "" per source), `PUT /setup/weather/<id>` (one scaled JPEG), `POST /setup/weather/remove`,
-`PUT /setup/music` (raw file, header `X-Name`), `POST /setup/music/remove`, `POST /setup/search` (`q` ≤ 100 characters:
+`PUT /setup/music` (raw file, header `X-Name`), `POST /setup/music/remove`, `POST /setup/guests` (`ssid` ≤ 32 bytes,
+`password` 8–63 characters or empty, `open=1`), `POST /setup/guests/remove`, `POST /setup/search` (`q` ≤ 100 characters:
 Suche's dictation, H1; answers that nobody waits when Suche did not ask), `POST /setup/profiles/add` (`name`,
 `password`: an account signed in as a profile; the password is not stored), `POST /setup/profiles/pin` (`account`,
 `pin`: four digits, empty removes it), `POST /setup/profiles/remove` (`account`: signed out on this box). Sections

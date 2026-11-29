@@ -484,39 +484,47 @@ internal fun openMine(act: ch.pburkhalter.navitv.host.PageActivity) {
 }
 
 /**
- * The request parts of a library title's details (owner 2026-11-29, H2, draft c1-mehr): row 2's „+ Anfragen“ (a film
- * the service does not have), „4K anfragen“ (an available film without its 4K version, when the server offers 4K) or
- * „Fehlende Staffeln anfragen“ (a series with seasons missing), and „⚠ Problem melden“ (a title that is there, a series
- * partly). Empty without a ready service or a TMDB number.
+ * The request parts of a library title's details (owner 2026-11-29, H2, draft c1-mehr), on [libraryView]'s details: a
+ * series' „Fehlende Staffeln anfragen“ while a season is missing (aired or to come), a film's „+ 4K anfragen“ when the
+ * server offers 4K and has no 4K version, and „⚠ Problem melden“ (the library has the title; the service knows it). A
+ * library title never gets „+ Anfragen“: that is for the titles only the service knows ([RequestTitlePage]). Empty
+ * without a ready service or a TMDB number.
  */
 internal fun requestActions(page: StackPage, item: MediaItem, d: RequestDetails?, from: () -> View?, done: () -> Unit,
                             episodes: () -> List<MediaItem> = { emptyList() }, current: () -> MediaItem? = { null }): List<ActionBar.Action> {
     d ?: return emptyList()
     val out = ArrayList<ActionBar.Action>()
-    val series = item.kind == MediaKind.SERIES
-    val missing = d.seasons.any { it.status == Availability.UNKNOWN }
-    val status = d.title.status
-    when {
-        // A series: only while seasons are missing (aired or to come).
-        series -> if (missing) out += ActionBar.Action(Glyphs.PLUS, t("requests.action.ask_missing")) {
+    if (item.kind == MediaKind.SERIES) {
+        if (d.seasons.any { it.status == Availability.UNKNOWN }) out += ActionBar.Action(Glyphs.PLUS, t("requests.action.ask_missing")) {
             page.openSheet(RequestSheet(page, from(), d, done = done))
         }
-        // A film the service does not have: „+ Anfragen“.
-        status == Availability.UNKNOWN -> out += ActionBar.Action(Glyphs.PLUS, t("requests.action.request")) {
-            page.openSheet(RequestSheet(page, from(), d, done = done))
+    } else if (d.can4k && d.title.status4k == Availability.UNKNOWN) {
+        out += ActionBar.Action(Glyphs.PLUS, t("requests.action.request_4k")) {
+            page.openSheet(RequestSheet(page, from(), d, only4k = true, done = done))
         }
-        // An available film: only its 4K version, when the server offers 4K and has none yet.
-        status == Availability.AVAILABLE && d.can4k && d.title.status4k == Availability.UNKNOWN ->
-            out += ActionBar.Action(Glyphs.PLUS, t("requests.action.request_4k")) {
-                page.openSheet(RequestSheet(page, from(), d, only4k = true, done = done))
-            }
     }
-    // A problem only with what is there (a series partly).
-    val there = status == Availability.AVAILABLE || status == Availability.PARTIAL
-    if (d.mediaId > 0 && there) out += ActionBar.Action(Glyphs.WARN, t("requests.action.report")) {
+    if (d.mediaId > 0) out += ActionBar.Action(Glyphs.WARN, t("requests.action.report")) {
         page.openSheet(IssueSheet(page, from(), d.title, episodes(), current()))
     }
     return out
+}
+
+/**
+ * The request service's view of a library title, corrected by the library (owner 2026-11-29: Seerr's scan lags behind
+ * the library's): what the library has is there whatever the service says. A film is available; every season with
+ * episodes in the library ([have]) is; a series is partly available while a season that has aired is missing, else
+ * available.
+ */
+internal fun libraryView(d: RequestDetails, have: Set<Int> = emptySet()): RequestDetails {
+    val seasons = d.seasons.map { s ->
+        if (s.number in have && s.status != Availability.AVAILABLE) RequestSeason(s.number, s.episodes, Availability.AVAILABLE, s.airDate) else s
+    }
+    val now = System.currentTimeMillis()
+    val status = if (d.title.kind == MediaKind.SERIES && seasons.any { it.status != Availability.AVAILABLE && it.airDate <= now })
+        Availability.PARTIAL else Availability.AVAILABLE
+    val t = d.title
+    return RequestDetails(RequestTitle(t.kind, t.tmdbId, t.title, t.year, t.overview, t.poster, t.backdrop, status, t.status4k, t.progress,
+        t.libraryId), seasons, d.can4k, d.partial, d.mediaId)
 }
 
 /** The request service's view of a library title (its TMDB number), when it is ready; [cb] null otherwise. */

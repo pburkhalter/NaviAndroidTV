@@ -147,8 +147,10 @@ class SeriesPage(host: StackHost) : StackPage(host) {
             host.artChanged(this)
             requestDetails(this, d.item) { rd ->
                 if (r != req || rd == null) return@requestDetails
-                rq = rd
-                extraSeasons = missingSeasons(rd, d.seasons.map { it.number }.toSet())
+                // What the library has is there, whatever the service says (its scan lags): its seasons with episodes.
+                val view = libraryView(rd, d.seasons.filter { it.episodeCount > 0 }.map { it.number }.toSet())
+                rq = view
+                extraSeasons = missingSeasons(view, d.seasons.map { it.number }.toSet())
                 facts(d)
                 actions()
                 if (tab == SEASONS) showRow()

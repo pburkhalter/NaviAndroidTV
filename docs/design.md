@@ -393,10 +393,13 @@ fairy announces nothing.
   dim the whole page (`Sheet.lit = false`: the button they came from has shrunk back to its circle).
 - **Details** (c1-mehr): the series' badges start with „◐ Teilweise verfügbar“ while seasons are missing; its season
   cards add the seasons the library lacks: „○ Fehlt“ with „5 Folgen · nicht vorhanden“, „📅 Demnächst“ with „ab 14.
-  Jan.“, an asked one „🕓 Angefragt“. Row 2 adds (owner 2026-11-29): „+ Fehlende Staffeln anfragen“ only for a series
-  with a season missing (aired or to come); for a film „+ Anfragen“ only when the service does not have it, an available
-  one at most „+ 4K anfragen“ (its own sheet „Film in 4K anfragen“) when the server offers 4K and has no 4K version;
-  „⚠ Problem melden“ only for what is there (available, a series partly) and known to the service. The
+  Jan.“, an asked one „🕓 Angefragt“. What the library has is there, whatever the service says (owner 2026-11-29:
+  Seerr's scan lags behind the library's; `libraryView`): a library film is available, a season with episodes in the
+  library is never „Fehlt“, a series is „Teilweise verfügbar“ only while an aired season is missing. Row 2 adds
+  „+ Fehlende Staffeln anfragen“ only for a series with a season missing (aired or to come), a film at most
+  „+ 4K anfragen“ (its own sheet „Film in 4K anfragen“) when the server offers 4K and has no 4K version, and
+  „⚠ Problem melden“ when the service knows the title. A library title never gets „+ Anfragen“: that belongs to the
+  titles only the service knows (Entdecken, Suche's „Nicht in der Bibliothek“, their page). The
   service is asked by the title's TMDB number (`MediaItem.tmdbId`, Jellyfin's ProviderIds) after the details.
 - **Built differently from the drafts:** typing happens on Suche's keyboard page (the TV has no keyboard of its own on
   Entdecken); „Demnächst“ is a row of its own instead of a link beside „Beliebt“; no tab „Anfragen“ in the series

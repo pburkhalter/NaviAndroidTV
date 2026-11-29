@@ -79,15 +79,14 @@ object DemoRequests : MediaRequests {
             DemoLibrary.items(ch.pburkhalter.navitv.core.MediaQuery(MediaKind.SERIES, limit = 200)).items
 
     /**
-     * A library title as the service sees it: Aurora and Nordlicht partly there, Morgenrot missing (the service has no
-     * file of it: „+ Anfragen“ on its details), every other one available; a film's 4K version only for the library's
-     * 4K films („4K anfragen“ on the others).
+     * A library title as the service sees it: Aurora and Nordlicht partly there, Still Water too although the library has
+     * both its seasons (the service's scan lags: the details must still show it whole), every other one available; a
+     * film's 4K version only for the library's 4K films („4K anfragen“ on the others).
      */
     private fun fromLibrary(i: MediaItem): RequestTitle {
         val key = RequestTitle.keyOf(i.kind, i.tmdbId)
         val status = when (i.tmdbId) {
-            AURORA, NORDLICHT -> Availability.PARTIAL
-            MORGENROT -> if (asked.containsKey(key)) Availability.PROCESSING else Availability.UNKNOWN
+            AURORA, NORDLICHT, STILL_WATER -> Availability.PARTIAL
             else -> Availability.AVAILABLE
         }
         val status4k = when {
@@ -145,6 +144,8 @@ object DemoRequests : MediaRequests {
         return when (t.tmdbId) {
             AURORA -> own.map { s(it.number, it.episodeCount, true) } + s(own.size + 1, 8, false, NOW + 46 * DAY_MS)
             NORDLICHT -> own.map { s(it.number, it.episodeCount, true) } + s(own.size + 1, 5, false) + s(own.size + 2, 6, false, NOW + 60 * DAY_MS)
+            // The service has not seen the library's season 2 yet.
+            STILL_WATER -> own.map { s(it.number, it.episodeCount, it.number < 2) }
             else -> if (own.isNotEmpty()) own.map { s(it.number, it.episodeCount, true) }
                 else (1..(EXTRAS.firstOrNull { it.tmdb == t.tmdbId }?.seasons ?: 1)).map { s(it, 6 + it, false) }
         }
@@ -194,6 +195,6 @@ object DemoRequests : MediaRequests {
 
     private const val AURORA = 20_000
     private const val NORDLICHT = 20_001
-    /** Morgenrot (m3): in the library, but the service has no file of it. */
-    private const val MORGENROT = 10_003
+    /** Still Water (s2): the service's scan has not seen its season 2. */
+    private const val STILL_WATER = 20_002
 }

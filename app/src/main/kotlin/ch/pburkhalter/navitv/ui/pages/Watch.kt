@@ -890,7 +890,7 @@ class DetailsPage(host: StackHost) : StackPage(host) {
             (extrasRow.content as RecyclingRow<*>).let { row -> row.setCount(extras.size); row.rebind() }
             (castRow.content as RecyclingRow<*>).let { row -> row.setCount(castCount(people)); row.rebind() }
             placeLower()
-            requestDetails(this, d.item) { rd -> if (r == req && rd != null) { rq = rd; item?.let { i -> facts(i) } } }
+            requestDetails(this, d.item) { rd -> if (r == req && rd != null) { rq = libraryView(rd); item?.let { i -> facts(i) } } }
         }
     }
 

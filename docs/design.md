@@ -251,8 +251,16 @@ design's art cards (`design`). Fewer entries make the cards wider. Both ask the 
   series, „S2 · F4 · Titel“, „Weiterschauen ›“), else the series with the newest episodes („Neue Folgen“, „Ansehen ›“).
   The picture is the item's backdrop; OK on the card opens Ansehen on its section. Without their own art in the design
   (no `start_cards`/`start_art` for them): Serien takes its page's art (`watch.series`: lake), Filme Ansehen's card
-  (`Theme.startArtOf`/`startCardOf`); the art cards' live line is „Weiterschauen · Titel“ like Ansehen's. With six
-  cards each is 264 px wide and the wide buttons' labels are cut („Weiterschau…“).
+  (`Theme.startArtOf`/`startCardOf`); the art cards' live line is „Weiterschauen · Titel“ like Ansehen's.
+- **Many cards** (owner 2026-11-29: „never cut“): a card is never narrower than five share the width (≈ 320); up to
+  five share it as before, six or more keep that width in a row that scrolls sideways in whole-card steps as the focus
+  moves (Start's `CardRow`: its own scroll offset, 180 ms; it begins at the content's left edge less the rim's room and
+  reaches the screen's right edge, so the next card peeks in; Left/Right past a card's controls still move card to card;
+  the fairy follows). An action button's label is never cut: it keeps its 23 px unless the button is too narrow, then it
+  is set as much smaller as it needs; a mini tile's label (a favourite's own name) shrinks to three quarters before the
+  rest is cut; Musik's keys come closer (117 apart at most, the row's side room kept). A wide picture keeps the side
+  its summary names (`DestinationSummary.imageAlignX`, `Images.load(alignX)`): the console art its right, where the
+  console stands.
 - **Zuhause's weather:** the stage shows the picture for the condition by day or night (`data/WeatherArt`:
   `day-`/`night-` + `clear`, `partly-cloudy`, `cloudy`, `fog`, `rain`, `sleet`, `snow`, `thunder` from core
   `EntityState.weather`; night = Navi's sun at config `location` below the horizon, or the home's own clear-night), the

@@ -91,6 +91,9 @@ class Fitted(val paint: TextPaint) {
         if (w != width || s != text) { text = s; width = w; out = fit(s, paint, w) }
         return out
     }
+
+    /** The paint's size changed: the next [of] cuts anew. */
+    fun reset() { width = -1f }
 }
 
 /**

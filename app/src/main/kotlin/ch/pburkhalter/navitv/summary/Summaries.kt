@@ -236,6 +236,8 @@ class PlaySummary(private val ctx: Context) : SummarySource {
                 else -> c.sourceRef.substringAfter(':')
             },
             image = GamesRepo.artUrl(ctx, c.id),
+            // The console stands at the right of its art (art/sources): a narrow card keeps that side.
+            imageAlignX = 1f,
             actions = listOf(SummaryAction("start:${c.id}", t("start.card.play.action"), "chevron_right")),
         )
     }

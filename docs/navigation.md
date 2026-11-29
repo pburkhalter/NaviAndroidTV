@@ -86,7 +86,9 @@ Einstellungen → Allgemein → Bedienung → „Karten auf der Startseite“, o
 content width, as **live cards** (`cards`, the
 default) or the design's **art cards** (`design`), config `ui.startStyle`, Einstellungen → Allgemein → Bedienung →
 Startseite („Live-Karten“ / „Karten“). It applies at once, also while Start shows; the focused entry keeps the focus.
-Fewer entries make the cards wider; more than four share the width the same way. Both looks get their data from the
+Fewer entries make the cards wider; up to five share the content width; with six or more each keeps the five-card
+width (≈ 320) and the row scrolls sideways in whole-card steps as the focus moves (the next card peeks in the right
+margin; owner 2026-11-29). Both looks get their data from the
 same `SummaryPoller` ([Live data](#live-data)); the cards' look is docs/design.md → Start.
 
 - **Nothing selected** after opening and after the Menu key: a 1 px parking view holds the focus and the fairy hovers

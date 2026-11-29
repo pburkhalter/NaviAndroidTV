@@ -16,6 +16,8 @@ data class DestinationSummary(
     /** Artwork: an http(s) or content:// URL, or `asset:<path>` for an image shipped with the launcher; null = none. */
     val image: String? = null,
     val imageShape: ArtShape = ArtShape.WIDE,
+    /** Which part of a wider picture a narrow stage keeps: 0 its left edge, 0.5 its middle, 1 its right edge. */
+    val imageAlignX: Float = 0.5f,
     /** 0..1 (watched, played), or < 0 for none. */
     val progress: Float = -1f,
     /** Controls inside the card, in order (reachable with Down from the card): buttons or mini tiles. */

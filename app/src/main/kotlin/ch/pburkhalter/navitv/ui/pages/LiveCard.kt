@@ -118,7 +118,8 @@ class LiveCard(
         }
         if (n == 1) return listOf(Slot(WIDE, RectF(side, top, w - side, bottom)))
         val d = th.px(KEY)
-        val pitch = th.px(KEY_PITCH)
+        // 117 apart, closer on a narrow card so the outer keys keep the row's side room.
+        val pitch = minOf(th.px(KEY_PITCH), (w - 2 * side - d) / maxOf(1, n - 1))
         val cy = top + th.px(ROW_H) / 2
         return List(n) { i ->
             val cx = w / 2 + (i - (n - 1) / 2f) * pitch
@@ -187,13 +188,14 @@ class LiveCard(
             val url = s?.image ?: art()
             val pw = pic.width().toInt()
             val ph = pic.height().toInt()
-            val key = if (url == null || pw <= 0 || ph <= 0) "" else "$url@$pw×$ph"
+            val align = s?.imageAlignX ?: 0.5f
+            val key = if (url == null || pw <= 0 || ph <= 0) "" else "$url@$pw×$ph@$align"
             if (key == pictureKey) return
             pictureKey = key
             pictureReq?.cancel()
             pictureReq = null
             if (key.isEmpty()) picture = null
-            else pictureReq = Images.load(url!!, pw, ph) { b ->
+            else pictureReq = Images.load(url!!, pw, ph, alignX = align) { b ->
                 if (pictureKey == key) { pictureReq = null; picture = b; invalidate(); onPicture() }
             }
         }
@@ -259,13 +261,15 @@ class LiveCard(
         private val glyph = fillPaint(th.ink)
         private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = th.px(3f); color = th.ink }
         private val labelFit = Fitted(textPaint(th.px(if (kind == TILE) TILE_LABEL else BUTTON_LABEL), if (kind == TILE) th.muted else th.ink, if (kind == TILE) 400 else 700))
+        /** The wide button's label at the size that fits it whole (owner 2026-11-29: never cut), set by [fitLabel]. */
+        private val wideLabel = textPaint(th.px(BUTTON_LABEL), th.ink, 700)
         private val valueFit = Fitted(textPaint(th.px(TILE_VALUE), th.ink, 700))
         private val chevron = textPaint(th.px(if (kind == TILE) TILE_CHEVRON else BUTTON_CHEVRON), th.ink, align = Paint.Align.RIGHT)
         private val path = Path()
         private var pathFor = ""
 
         var action: SummaryAction = a
-            set(v) { if (v == field) return; field = v; describe(); invalidate() }
+            set(v) { if (v == field) return; val relabel = v.label != field.label; field = v; describe(); if (relabel) fitLabel(); invalidate() }
 
         init {
             fairyX = 0.9f
@@ -295,6 +299,31 @@ class LiveCard(
         override fun sized() {
             radius = if (kind == KEY_ROUND) box.height() / 2 else th.coverRadius
             pathFor = ""
+            fitLabel()
+        }
+
+        /**
+         * The wide button's label whole: its size (23) unless the button is too narrow for it, then as much smaller as it
+         * needs; a mini tile's label shrinks down to three quarters before the rest is cut (a favourite's own name).
+         */
+        private fun fitLabel() {
+            if (box.width() <= 0f) return
+            when (kind) {
+                WIDE -> {
+                    val room = box.width() - 2 * th.px(BUTTON_PAD) - th.px(BUTTON_CHEVRON)
+                    wideLabel.textSize = th.px(BUTTON_LABEL)
+                    val need = wideLabel.measureText(action.label)
+                    if (need > room) wideLabel.textSize = th.px(BUTTON_LABEL) * room / need
+                }
+                TILE -> {
+                    val room = box.width() - 2 * th.px(TILE_PAD) - th.px(TILE_CHEVRON)
+                    val p = labelFit.paint
+                    p.textSize = th.px(TILE_LABEL)
+                    val need = p.measureText(action.label)
+                    if (need > room) p.textSize = th.px(TILE_LABEL) * maxOf(0.75f, room / need)
+                    labelFit.reset()
+                }
+            }
         }
 
         override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {
@@ -312,7 +341,7 @@ class LiveCard(
                 WIDE -> {
                     val x = r.left + th.px(BUTTON_PAD)
                     val cw = r.right - th.px(BUTTON_PAD)
-                    canvas.drawText(labelFit.of(a.label, cw - x - th.px(BUTTON_CHEVRON)), x, r.top + th.px(BUTTON_LABEL_TOP + BUTTON_LABEL * ASCENT), labelFit.paint)
+                    canvas.drawText(a.label, x, r.top + th.px(BUTTON_LABEL_TOP + BUTTON_LABEL * ASCENT), wideLabel)
                     canvas.drawText(CHEVRON, cw, r.top + th.px(BUTTON_CHEVRON_TOP + BUTTON_CHEVRON * ASCENT), chevron)
                 }
                 else -> {

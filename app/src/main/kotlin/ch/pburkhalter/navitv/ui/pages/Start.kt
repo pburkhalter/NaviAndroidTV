@@ -50,6 +50,12 @@ class StartScreen(act: PageActivity, private val th: Theme) : Screen(act) {
     private var hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     /** The profiles were asked once for the greeting's name (they are read by the picker otherwise). */
     private var askedProfiles = false
+    /**
+     * The cards' row (owner 2026-11-29): up to five share the content width; with more, each keeps the five-card width
+     * and the row scrolls sideways in whole-card steps as the focus moves (the next card peeks in the right margin).
+     * From the content's left edge (less the rim's room) to the screen's right edge.
+     */
+    private val row = CardRow()
     /** The design's art cards, or the live cards (one list is empty). */
     private var cards: List<StartCard> = emptyList()
     private var live: List<LiveCard> = emptyList()
@@ -68,6 +74,8 @@ class StartScreen(act: PageActivity, private val th: Theme) : Screen(act) {
 
     init {
         layer.text(textPaint(th.section, th.muted), m, th.px(245f), contentW, text = t("start.subtitle"))
+        // From the content's left edge less the cards' rim room to the screen's right edge.
+        layer.put(row, m - th.px(ROW_ROOM), 0f, th.canvasW * th.scale - m + th.px(ROW_ROOM), th.px(1080f))
         greet()
         build()
         // The entries and look (`start`, `ui.startStyle`) and a profile's name (`profiles.names`) follow at once.
@@ -113,7 +121,8 @@ class StartScreen(act: PageActivity, private val th: Theme) : Screen(act) {
         val name = if (lib == null) null else ch.pburkhalter.navitv.content.Profiles.activeProfile(act)?.takeIf { !it.guest }?.firstName
         if (lib != null && name == null && !askedProfiles && lib.status().ready) {
             askedProfiles = true
-            ch.pburkhalter.navitv.content.Profiles.list(act) { greet() }
+            // The header's initial follows the same answer.
+            ch.pburkhalter.navitv.content.Profiles.list(act) { greet(); act.kit.profileInitial() }
         }
         title.text = Greeting.title(hour, name)
         val end = m + title.paint.measureText(title.text)
@@ -132,14 +141,16 @@ class StartScreen(act: PageActivity, private val th: Theme) : Screen(act) {
         // The entry with the focus (a card or one of its controls) keeps it in the new look.
         val f = act.root.findFocus()
         val focusAt = if (f == null) -1 else maxOf(cards.indexOfFirst { it === f }, live.indexOfFirst { it === f.parent })
-        cards.forEach { layer.removeView(it) }
-        live.forEach { layer.removeView(it) }
+        cards.forEach { row.removeView(it) }
+        live.forEach { row.removeView(it) }
         val gen = ++built
         artPending = 0
         // render.py "start": the entries share the content width, 24 px apart, 480 px tall from y 340, radius 26; the live
         // cards (card_varianten.py) 550 px tall from y 318. Fewer entries: wider cards, nothing else changes.
         val n = maxOf(1, list.size)
-        val w = (contentW - th.cardGap * (n - 1)) / n
+        // Never narrower than five cards (their labels and controls fit whole); more than five scroll.
+        val w = (contentW - th.cardGap * (minOf(n, MAX_SHARED) - 1)) / minOf(n, MAX_SHARED)
+        row.setup(w + th.cardGap, n)
         val h = th.px(if (liveStyle) 550f else 480f)
         val y = th.px(if (liveStyle) 318f else 340f)
         if (liveStyle) {
@@ -159,12 +170,12 @@ class StartScreen(act: PageActivity, private val th: Theme) : Screen(act) {
                 }, ::loadChanged)
                 card.face.onClick = { act.navigate(e.key) }
                 val o = card.room
-                layer.put(card, m + i * (w + th.cardGap) - o, y - o, w + 2 * o, h + 2 * o)
+                row.put(card, row.x0 + i * (w + th.cardGap) - o, y - o, w + 2 * o, h + 2 * o)
             }
         } else {
             live = emptyList()
             cards = list.mapIndexed { i, e ->
-                layer.item(StartCard(act, th, e), m + i * (w + th.cardGap), y, w, h).apply {
+                row.item(StartCard(act, th, e), row.x0 + i * (w + th.cardGap), y, w, h).apply {
                     onClick = { act.navigate(e.key) }
                     val url = th.startCardOf(e.key)?.let { Images.ASSET + it } ?: th.tileArtUrl(i)
                     if (url != null) {
@@ -192,6 +203,57 @@ class StartScreen(act: PageActivity, private val th: Theme) : Screen(act) {
     private fun pickFavorites() {
         act.navigate("home")
         (act.current as? HomeScreen)?.openFavorites()
+    }
+
+    /**
+     * Start's cards side by side; with more than [MAX_SHARED] it scrolls sideways in whole-card steps so the focused
+     * card is whole on screen (180 ms like the other rows; its own scroll offset, nothing is laid out again). It begins
+     * at the content's left edge less the cards' rim room, so a card scrolled out to the left is gone, and reaches the
+     * screen's right edge, where the next card peeks in.
+     */
+    private inner class CardRow : FixedLayer(act) {
+        /** Where the first card's shape starts in the row (the rim's room before it). */
+        val x0: Float get() = th.px(ROW_ROOM)
+        private var pitch = 1f
+        private var count = 0
+        private var first = 0
+        private var anim: android.animation.ValueAnimator? = null
+
+        init { clipChildren = true }
+
+        fun setup(pitch: Float, count: Int) {
+            this.pitch = pitch
+            this.count = count
+            first = 0
+            anim?.cancel()
+            scrollTo(0, 0)
+        }
+
+        override fun requestChildFocus(child: View?, focused: View?) {
+            super.requestChildFocus(child, focused)
+            val i = live.indexOfFirst { it === child }.takeIf { it >= 0 } ?: cards.indexOfFirst { it === child }
+            if (i >= 0) reveal(i)
+        }
+
+        /** Scrolls only as far as card [i] needs to be whole on screen. */
+        private fun reveal(i: Int) {
+            if (count <= MAX_SHARED) return
+            val f = when {
+                i < first -> i
+                i > first + MAX_SHARED - 1 -> i - MAX_SHARED + 1
+                else -> first
+            }.coerceIn(0, count - MAX_SHARED)
+            if (f == first) return
+            first = f
+            anim?.cancel()
+            anim = android.animation.ValueAnimator.ofInt(scrollX, (f * pitch).toInt()).setDuration(180).apply {
+                interpolator = ch.pburkhalter.navitv.ui.GlassCard.DECEL
+                addUpdateListener { scrollTo(it.animatedValue as Int, 0) }
+                start()
+            }
+        }
+
+        override fun hasOverlappingRendering() = false
     }
 
     /** The views that stand for the entries (Left/Right between them, OK opens the destination). */
@@ -227,6 +289,13 @@ class StartScreen(act: PageActivity, private val th: Theme) : Screen(act) {
             "home" -> join(s.title, s.detail)
             else -> s.status
         }.ifEmpty { e.subtitle }
+    }
+
+    private companion object {
+        /** Cards that share the content width; more scroll sideways (each keeps this many's width). */
+        const val MAX_SHARED = 5
+        /** Room left of the first card in the row (its rim: more than any card's pad). */
+        const val ROW_ROOM = 24f
     }
 }
 

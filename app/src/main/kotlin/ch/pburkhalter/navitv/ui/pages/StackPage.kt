@@ -12,6 +12,9 @@ import ch.pburkhalter.navitv.ui.Ui
 
 /** A right-aligned group of tabs ([StackPage.tabGroup]): its capsule and its pills, left to right. */
 class TabGroup(private val back: View, val pills: List<ChoicePill>) {
+    /** The capsule and its tabs. */
+    val views: List<View> get() = listOf(back) + pills
+
     /** Shows or hides the capsule with its tabs. */
     fun show(on: Boolean) {
         val v = if (on) View.VISIBLE else View.GONE

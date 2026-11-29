@@ -46,6 +46,8 @@ abstract class SettingsSplitPage(host: StackHost) : StackPage(host) {
     protected val meta = text(textPaint(th.body, th.muted), m + px(36f), px(398f), px(498f))
     private val desc2 = text(textPaint(th.body, th.ink), m + px(36f), px(453f), px(498f), maxLines = 2)
     private val desc4 = text(textPaint(th.body, th.ink), m + px(36f), px(453f), px(498f), maxLines = 4)
+    /** A longer explanation (a7: six lines, the action at the panel's foot). */
+    private val desc6 = text(textPaint(th.body, th.ink), m + px(36f), px(453f), px(498f), maxLines = 6)
     protected val action = TextButton(context, th, "", primary = true)
     protected val listX = m + px(646f)
     protected val list = ScrollList(context)
@@ -67,22 +69,27 @@ abstract class SettingsSplitPage(host: StackHost) : StackPage(host) {
     override val art: String? get() = th.pages["settings"]
 
     /** The panel: [label] (hero), [value] (muted), [text] (up to two lines with an action, four without), the action. */
+    /** The panel's text runs to six lines and its action sits at the panel's foot (a7: the order page). */
+    protected var longText = false
+
     protected fun panel(label: String, value: String, text: String, actionLabel: String, onAction: (() -> Unit)?) {
+        val long = longText
         // A long name wraps to a second line in its size (render.py's word wrap; the type scale stays), and the panel's
         // lines and action below move down by one line.
         hero.text = label
         val shift = if (label.indexOf(' ') >= 0 && hero.paint.measureText(label) > px(498f)) hero.lineHeight else 0f
-        if (meta.translationY != shift) { meta.translationY = shift; desc2.translationY = shift; desc4.translationY = shift }
+        if (meta.translationY != shift) { meta.translationY = shift; desc2.translationY = shift; desc4.translationY = shift; desc6.translationY = shift }
         meta.text = value
         val withAction = actionLabel.isNotEmpty() && onAction != null
-        desc2.text = if (withAction) text else ""
-        desc4.text = if (withAction) "" else text
+        desc2.text = if (withAction && !long) text else ""
+        desc4.text = if (withAction || long) "" else text
+        desc6.text = if (long) text else ""
         action.visibility = if (withAction) VISIBLE else INVISIBLE
         if (withAction) {
             action.label = actionLabel
             action.onClick = onAction
             resize(action, action.widthFor())
-            move(action, m + px(36f), px(520f) + shift)
+            move(action, m + px(36f), px(if (long) 744f else 520f) + if (long) 0f else shift)
         }
     }
 
@@ -288,6 +295,7 @@ class CategoryPage(host: StackHost) : SettingsSplitPage(host) {
             is SettingItem.Removable -> { r.title = item.label; r.value = item.sub; r.link = false }
             is SettingItem.Info -> { r.title = item.label; r.value = item.value.replace("​", ""); r.link = false; r.isFocusable = item.stacked }
             is SettingItem.Apps -> { r.title = t("settings.apps_row"); r.value = ""; r.link = true; countApps(r, item) }
+            is SettingItem.Order -> { r.title = item.label; r.value = orderValue(item); r.link = true }
             // A note of a section without rows ([categoryEntries]): it only reads, the panel shows it whole.
             is SettingItem.Note -> { r.title = item.text; r.value = ""; r.link = false }
             else -> {}
@@ -318,6 +326,7 @@ class CategoryPage(host: StackHost) : SettingsSplitPage(host) {
                 if (armed === r) t("settings.remove_confirm") else if (r.faded) "" else t("settings.remove")) { activate(r) }
             is SettingItem.Info -> panel(item.label, "", item.value, "", null)
             is SettingItem.Apps -> panel(t("settings.apps_row"), r.value, note, t("settings.choose_apps")) { activate(r) }
+            is SettingItem.Order -> panel(item.label, orderValue(item), item.text, t("settings.open")) { activate(r) }
             is SettingItem.Note -> panel(b.section.ifEmpty { category?.label.orEmpty() }, "", item.text, "", null)
             else -> {}
         }
@@ -342,9 +351,15 @@ class CategoryPage(host: StackHost) : SettingsSplitPage(host) {
             is SettingItem.Apps -> host.push(host.page(ChoicePage::class.java) { ChoicePage(host) }.also {
                 it.bindApps(item, pathOf(b.section))
             })
+            is SettingItem.Order -> host.push(host.page(OrderPage::class.java) { OrderPage(host) }.also {
+                it.bindOrder(item, category?.label.orEmpty(), categoryText(category?.id.orEmpty()))
+            })
             else -> {}
         }
     }
+
+    /** „3 von 4 sichtbar“. */
+    private fun orderValue(item: SettingItem.Order): String = item.get().let { l -> t("settings.order.value", l.count { it.second }, l.size) }
 
     /** "Ansehen · Untertitel", or the category alone for rows without a heading (Fee). */
     private fun pathOf(section: String): String = category?.label.orEmpty().let { l -> if (section.isEmpty()) l else t("path", l, section) }
@@ -458,3 +473,193 @@ class ChoicePage(host: StackHost) : StackPage(host) {
         r.checked = a.toggle(e)
     }
 }
+
+/**
+ * A list to switch on and off and put in order (owner 2026-11-29, draft a7: Für dich's rows): the panel says what it is,
+ * how many show, how to move one and offers „Standard wiederherstellen“; each row is its number, its name (a muted hint
+ * after it), „An“ / „Aus“ and the ⇅ handle. OK on a row switches it; Right reaches its handle, OK there lifts the row,
+ * Up/Down move it, OK puts it down, Back puts it back where it was. Every change is kept at once.
+ */
+@SuppressLint("ViewConstructor")
+class OrderPage(host: StackHost) : SettingsSplitPage(host) {
+    private var item: SettingItem.Order? = null
+    private var rows: List<Pair<String, Boolean>> = emptyList()
+    private val views = ArrayList<OrderRow>()
+    private val title = SlotText(context, textPaint(th.section, th.ink, 700), 0f, pad.toFloat())
+    /** The row being moved (its index now) and the order before it was lifted. */
+    private var lifted = -1
+    private var before: List<Pair<String, Boolean>> = emptyList()
+
+    init { longText = true }
+
+    override fun defaultFocus(): View? = views.firstOrNull() ?: backItem
+
+    fun bindOrder(o: SettingItem.Order, category: String, text: String) {
+        item = o
+        head.first.text = category
+        head.second.text = text
+        lifted = -1
+        rows = o.get()
+        while (views.size < rows.size) views += OrderRow(context, th).also { r -> r.onClick = { clicked(r) }; keys(r) { code -> key(r, code) } }
+        list.set(listOf(headingView(o.label, true, title)) + views.take(rows.size).map { r ->
+            r.layoutParams = android.view.ViewGroup.LayoutParams((right - listX).toInt() + 2 * pad, px(82f).toInt() + 2 * pad)
+            r to px(100f).toInt()
+        })
+        show()
+    }
+
+    /** Rows and panel for [rows]. */
+    private fun show() {
+        val o = item ?: return
+        rows.forEachIndexed { i, (id, on) ->
+            val (name, hint) = o.names(id)
+            views[i].bind(i + 1, name, hint, on, lifted == i)
+        }
+        panel(o.title, t("settings.for_you.meta", rows.size, rows.count { it.second }, o.what), o.text, t("settings.order.reset")) {
+            o.set(null)
+            rows = o.get()
+            lifted = -1
+            show()
+        }
+    }
+
+    private fun clicked(r: OrderRow) {
+        val o = item ?: return
+        val i = views.indexOf(r)
+        if (i !in rows.indices) return
+        when {
+            lifted == i -> { lifted = -1; o.set(rows) }
+            r.onHandle -> { lifted = i; before = rows }
+            else -> { rows = rows.toMutableList().also { it[i] = it[i].first to !it[i].second }; o.set(rows) }
+        }
+        show()
+    }
+
+    /** Right/Left between the row and its handle; Up/Down move a lifted row. */
+    private fun key(r: OrderRow, code: Int): Boolean {
+        val i = views.indexOf(r)
+        if (lifted == i) {
+            val to = when (code) { KeyEvent.KEYCODE_DPAD_UP -> i - 1; KeyEvent.KEYCODE_DPAD_DOWN -> i + 1; else -> return code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT }
+            if (to !in rows.indices) return true
+            rows = rows.toMutableList().also { val x = it[i]; it[i] = it[to]; it[to] = x }
+            lifted = to
+            show()
+            views[to].onHandle = true
+            views[to].requestFocus()
+            return true
+        }
+        return when (code) {
+            KeyEvent.KEYCODE_DPAD_RIGHT -> { if (!r.onHandle) r.onHandle = true; true }
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (r.onHandle) { r.onHandle = false; true } else false
+            else -> false
+        }
+    }
+
+    /** Back while a row is lifted puts it back where it was. */
+    override fun dismiss(): Boolean {
+        if (lifted < 0) return false
+        val at = before.indexOfFirst { it.first == rows[lifted].first }
+        rows = before
+        lifted = -1
+        show()
+        views.getOrNull(at)?.requestFocus()
+        return true
+    }
+}
+
+/**
+ * One row of an [OrderPage] (a7): the number on an ink disc (faint when off), the name (and a hint), „An“/„Aus“ and the
+ * ⇅ handle; focused it is the rows' light fill with the rim, or, on its handle ([onHandle]), the handle has the rim;
+ * lifted it is the primary fill with the rim and a soft shadow.
+ */
+@SuppressLint("ViewConstructor")
+class OrderRow(ctx: android.content.Context, th: ch.pburkhalter.navitv.theme.Theme) : FocusItem(ctx, th) {
+    var onHandle = false
+        set(v) { if (v == field) return; field = v; invalidate() }
+    private var n = 0
+    private var name = ""
+    private var hint = ""
+    private var on = true
+    private var lifted = false
+    private val fillOn = fillPaint(th.rowFill)
+    private val fillOff = fillPaint(th.veil)
+    private val focusFill = fillPaint(th.focusFill)
+    private val liftFill = fillPaint(th.primary)
+    private val shadow = fillPaint(withAlpha(th.ink, 0x1F))
+    private val disc = fillPaint(th.ink)
+    private val num = textPaint(th.caption, th.light, 700, android.graphics.Paint.Align.CENTER)
+    private val label = textPaint(th.bodyLarge, th.ink, 600)
+    private val hintPaint = textPaint(th.px(21f), th.muted)
+    private val state = textPaint(th.px(22f), th.ink, 600, android.graphics.Paint.Align.RIGHT)
+    private val handle = fillPaint(withAlpha(th.light, 0x80))
+    private val handleOn = fillPaint(th.light)
+    private val stroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE; strokeWidth = th.px(2.5f); strokeCap = android.graphics.Paint.Cap.ROUND
+        strokeJoin = android.graphics.Paint.Join.ROUND; color = th.ink
+    }
+    private val icon = android.graphics.Path()
+    private val handleBox = android.graphics.RectF()
+    private val shadowBox = android.graphics.RectF()
+
+    init {
+        radius = th.rowRadius
+        fairyX = 0.97f; fairyY = 0.06f; fairyScale = 0.4f
+    }
+
+    fun bind(n: Int, name: String, hint: String, on: Boolean, lifted: Boolean) {
+        this.n = n; this.name = name; this.hint = hint; this.on = on; this.lifted = lifted
+        contentDescription = name
+        if (!lifted && !isFocused) onHandle = false
+        invalidate()
+    }
+
+    override fun sized() {
+        val cx = box.right - th.px(60f)
+        val r = th.px(26f)
+        handleBox.set(cx - r, box.centerY() - r, cx + r, box.centerY() + r)
+        icon.rewind()
+        val s = th.px(24f)
+        Glyphs.add(icon, Glyphs.UPDOWN, cx - s / 2, box.centerY() - s / 2, s)
+    }
+
+    override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
+        if (!gainFocus && !lifted) onHandle = false
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+    }
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        // The rim goes around the row, or around the handle while it has the focus (not lifted).
+        if (isFocused && onHandle && !lifted) {
+            drawOver(canvas, box, true)
+            rimOuter(canvas, handleBox, handleBox.height() / 2)
+            canvas.drawCircle(handleBox.centerX(), handleBox.centerY(), handleBox.height() / 2, handleOn)
+            canvas.drawPath(icon, stroke)
+            rimInner(canvas, handleBox, handleBox.height() / 2)
+            return
+        }
+        if (lifted) { shadowBox.set(box); shadowBox.offset(th.px(6f), th.px(10f)); canvas.drawRoundRect(shadowBox, radius, radius, shadow) }
+        super.onDraw(canvas)
+    }
+
+    override fun drawOver(canvas: android.graphics.Canvas, r: android.graphics.RectF, focused: Boolean) {
+        canvas.drawRoundRect(r, radius, radius, when { lifted -> liftFill; focused -> focusFill; on -> fillOn; else -> fillOff })
+        val cy = r.centerY()
+        val dx = r.left + th.px(40f)
+        disc.alpha = if (on) 0xE6 else 0x40
+        canvas.drawCircle(dx, cy, th.px(17f), disc)
+        num.color = if (on) th.light else th.ink
+        canvas.drawText(n.toString(), dx, cy + num.textSize * 0.36f, num)
+        val base = cy + label.textSize * 0.36f
+        label.color = if (on) th.ink else th.muted
+        label.typeface = weight(if (on) 600 else 400)
+        val x = r.left + th.px(76f)
+        canvas.drawText(name, x, base, label)
+        if (hint.isNotEmpty()) canvas.drawText(hint, x + label.measureText(name) + th.px(16f), base, hintPaint)
+        state.color = if (on) th.ink else th.muted
+        state.typeface = weight(if (on) 600 else 400)
+        canvas.drawText(if (on) t("common.on") else t("common.off"), r.right - th.px(120f), base, state)
+        canvas.drawCircle(handleBox.centerX(), handleBox.centerY(), handleBox.height() / 2, if (lifted) handleOn else handle)
+        canvas.drawPath(icon, stroke)
+    }
+}
+

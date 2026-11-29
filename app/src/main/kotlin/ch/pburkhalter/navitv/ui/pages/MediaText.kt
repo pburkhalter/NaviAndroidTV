@@ -127,6 +127,28 @@ object MediaText {
     fun movieLine(item: MediaItem, genres: List<String>): String =
         join(if (item.year > 0) item.year.toString() else "", age(item.ageRating), runtime(item.runtimeMinutes), genres.firstOrNull().orEmpty())
 
+    /** A card of „Weil du … geschaut hast“ (a5): „Science-Fiction · 2 Staffeln“, „Drama · 2021“. */
+    fun likeLine(item: MediaItem): String = join(item.genres.firstOrNull().orEmpty(),
+        if (item.kind == MediaKind.SERIES) seasons(item.seasonCount) else if (item.year > 0) item.year.toString() else "")
+
+    /**
+     * A card of „Nochmals ansehen“ (a6): a series „alle 2 Staffeln gesehen“, a title watched more than once „zweimal
+     * gesehen“, else when: „gesehen im Oktober“ this year, „gesehen 2025“ before.
+     */
+    fun watchedLine(item: MediaItem, now: Long = System.currentTimeMillis()): String = when {
+        item.kind == MediaKind.SERIES && item.played && item.seasonCount > 1 -> t("media.all_seasons", item.seasonCount)
+        item.kind == MediaKind.SERIES && item.played -> t("media.all_watched")
+        item.playCount == 2 -> t("media.watched_twice")
+        item.playCount > 2 -> t("media.watched_times", item.playCount)
+        item.lastPlayedAt > 0 -> {
+            val then = java.util.Calendar.getInstance().apply { timeInMillis = item.lastPlayedAt }
+            val year = java.util.Calendar.getInstance().apply { timeInMillis = now }.get(java.util.Calendar.YEAR)
+            if (then.get(java.util.Calendar.YEAR) == year) t("media.watched_in", SimpleDateFormat("LLLL", I18n.locale).format(Date(item.lastPlayedAt)))
+            else t("media.watched_year", then.get(java.util.Calendar.YEAR))
+        }
+        else -> ""
+    }
+
     /** "5 Folgen", "1 Folge". */
     fun episodes(n: Int): String = if (n == 1) t("media.episode_one") else t("media.episodes", n)
 

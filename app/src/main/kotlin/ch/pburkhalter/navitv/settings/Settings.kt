@@ -53,6 +53,16 @@ sealed class SettingItem {
     /** Read-only: [label] and [value]; [stacked] for a long value (a fingerprint). */
     class Info(val label: String, val value: String, val stacked: Boolean = false) : SettingItem()
 
+    /**
+     * A list of parts to switch on and off and put in order (owner 2026-11-29, A7: Für dich's rows): [title] and
+     * [text] explain it, [names] each id's label and a muted hint after it, [get] the ids in order with their state,
+     * [set] keeps a new order (null: the standard).
+     */
+    class Order(
+        val label: String, val title: String, val text: String, val what: String, val names: (String) -> Pair<String, String>,
+        val get: () -> List<Pair<String, Boolean>>, val set: (List<Pair<String, Boolean>>?) -> Unit,
+    ) : SettingItem()
+
     /** Which apps a page (watch, music) shows: all apps, each on or off; [toggle] returns the new state. */
     class Apps(val page: String, val all: (Context, (List<AppEntry>) -> Unit) -> Unit, val isOn: (AppEntry) -> Boolean, val toggle: (AppEntry) -> Boolean) : SettingItem()
 }

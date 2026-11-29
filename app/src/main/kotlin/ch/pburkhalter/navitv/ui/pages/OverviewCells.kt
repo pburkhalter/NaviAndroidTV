@@ -45,6 +45,7 @@ internal object Glyphs {
     const val CALENDAR = 17
     const val TICK = 18
     const val RING = 19
+    const val UPDOWN = 20
 
     /** The icon of a view (in the order of [LibraryView.Look]). */
     fun of(look: LibraryView.Look): Int = look.ordinal
@@ -95,6 +96,7 @@ internal object Glyphs {
             }
             TICK -> poly(3.5f, 12.5f, 9.5f, 18.5f, 21f, 5f)
             RING -> out.addCircle(x + 12f * s, y + 12f * s, 9.5f * s, Path.Direction.CW)
+            UPDOWN -> { poly(6.5f, 9f, 12f, 3.5f, 17.5f, 9f); poly(6.5f, 15f, 12f, 20.5f, 17.5f, 15f) }
         }
     }
 

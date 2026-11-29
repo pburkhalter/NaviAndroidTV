@@ -62,7 +62,7 @@ object SettingsModel {
             listOf(t("settings.section.ui"), t("settings.section.start"))
         }) { sounds(host) },
         SettingsCategory("watch", t("settings.cat.watch"), R.drawable.ic_play_arrow, {
-            listOf(t("settings.section.playback"), t("settings.section.subtitles"), t("settings.apps.watch"))
+            listOf(t("settings.section.playback"), t("settings.section.subtitles"), t("settings.section.for_you"), t("settings.apps.watch"))
         }) { watch(host) },
         SettingsCategory("music", t("settings.cat.music"), R.drawable.ic_music_note, { listOf(t("settings.apps.music")) }) { apps(host, "music") },
         SettingsCategory("sources", t("settings.cat.sources"), R.drawable.ic_input, { listOf(t("settings.sources.title")) }) { sources(host) },
@@ -213,7 +213,29 @@ object SettingsModel {
             { cfg.subtitleBackground }, { v -> cfg.subtitleBackground = v })
         out += Choice(t("settings.watch.subtitle_position"), Config.SUBTITLE_POSITIONS.map { it to PlayerText.subtitlePosition(it) },
             { cfg.subtitlePosition }, { v -> cfg.subtitlePosition = v })
+        out += forYou(host)
         return out + apps(host, "watch")
+    }
+
+    /**
+     * Für dich's rows of Filme and of Serien (owner 2026-11-29, A7): on or off and their order, kept per library account
+     * (until there are profiles: the one account) in `watch.forYou`.
+     */
+    private fun forYou(host: SettingsHost): List<SettingItem> {
+        val cfg = Config.get(host.context)
+        val account = ch.pburkhalter.navitv.content.MediaRepo.account(host.context)
+        fun names(kind: String): (String) -> Pair<String, String> = { id ->
+            when (id) {
+                "continue" -> (if (kind == "series") t("row.next_up") else t("row.continue_movies")) to ""
+                "new" -> t("row.new") to ""
+                "because" -> t("row.similar") to t("settings.for_you.because_hint")
+                else -> t("row.again") to ""
+            }
+        }
+        return listOf(Heading(t("settings.section.for_you"))) + listOf("movies" to t("watch.tab.movies"), "series" to t("watch.tab.series")).map { (kind, what) ->
+            SettingItem.Order(t("settings.for_you.row", what), t("settings.for_you.title"), t("settings.for_you.text"), what, names(kind),
+                { cfg.forYouRows(account, kind) }) { cfg.setForYouRows(account, kind, it) }
+        }
     }
 
     /** All apps; OK adds/removes an app from the page's row (order = order of adding). */

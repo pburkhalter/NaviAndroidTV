@@ -97,9 +97,11 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     private val tabGroup: TabGroup
     private val tabs: List<ChoicePill>
 
-    // Für dich (render.py "library"; owner 2026-11-29, drafts a1/a2): the hero, its two actions, the row to continue
-    // („Weiterschauen“, „Als Nächstes“) and „Neu hinzugefügt“ under it with „Alle ansehen“; the second row peeks in, and
-    // while it has the focus the layer scrolls both rows up under the tabs (the hero goes out of sight above them).
+    // Für dich (render.py "library"; owner 2026-11-29, drafts a1/a2, a5/a6, a7): the hero, its two actions, then the
+    // rows in the order Einstellungen → Ansehen → Für dich keeps (those switched on and with titles): the one to continue
+    // („Weiterschauen“, „Als Nächstes“), „Neu hinzugefügt“ with „Alle ansehen“, „Weil du … geschaut hast“, „Nochmals
+    // ansehen“, 300 px apart from 642/670. The second row peeks in; with the focus in a lower row the layer scrolls so
+    // that row and the two above it show from y 190, the title, switch and tabs go and the header names the place.
     private val forYou = object : ScrollLayer(context, px(SCROLL_CLIP), px(1080f)) {
         override fun requestChildFocus(child: View?, focused: View?) {
             super.requestChildFocus(child, focused)
@@ -111,12 +113,26 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     private val heroText = forYou.text(textPaint(th.bodyLarge, th.ink), m, px(443f), contentW)
     private val play = TextButton(context, th, "", primary = true, play = true)
     private val more = TextButton(context, th, "", primary = false)
-    private val contTitle = forYou.text(textPaint(th.section, th.ink, 700), m, px(ROW1_TITLE), contentW * 0.7f)
-    private val rowTitle = forYou.text(textPaint(th.section, th.ink, 700), m, px(ROW2_TITLE), contentW * 0.7f)
     private val seeAll = ChoicePill(context, th, t("see_all") + "  ›", 0, inset = px(16f))
-    private val contCards: RecyclingRow<MediaCard>
-    private val cards: RecyclingRow<MediaCard>
+    /** Für dich's rows by id ([Config.FOR_YOU_ROWS]); [shown] those placed now, in order. */
+    private val shelves = LinkedHashMap<String, Shelf>()
+    private var shown: List<Shelf> = emptyList()
+    /** Scrolled (a lower row has the focus): the place next to „‹ Zurück“ instead of the title, switch and tabs. */
+    private val place = text(textPaint(th.body, th.muted), m + backItem.widthFor() - 2 * px(BackButton.INSET) + px(24f), px(80f), contentW * 0.5f)
+    private var scrolled = false
 
+    /** One of Für dich's rows: its title, its cards, its items and the second line of a card. */
+    private inner class Shelf(val id: String, barRoom: Boolean, val options: () -> OptionsRow, val line: (MediaItem) -> String) {
+        var items: List<MediaItem> = emptyList()
+        var slot = -1
+        /** The slot was placed among several rows (one row alone sits elsewhere). */
+        var slotTwo = false
+        val title = forYou.text(textPaint(th.section, th.ink, 700), m, px(ROW_TITLE), contentW * 0.7f)
+        val row: RecyclingRow<MediaCard> = mediaRow(this@LibraryPage, forYou, { items }, y = ROW_CARDS, barRoom = barRoom, line = line, setup = { c ->
+            c.onLongPress = { (c.payload as? MediaItem)?.let { showOptions(this@LibraryPage, c, it, options()) { load() } } }
+            keys(c) { code -> code == KeyEvent.KEYCODE_DPAD_UP && up(this) || code == KeyEvent.KEYCODE_DPAD_DOWN && down(this) }
+        }) { c -> (c.payload as? MediaItem)?.let { open(it) } }
+    }
     private val loading = LoadingBlock(this, th)
     private val status = StatusBlock(this, th)
     private val appsBox = FixedLayer(context)
@@ -129,9 +145,6 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     private var hero: MediaItem? = null
     private var heroSeries: MediaItem? = null
     private var resume = false
-    private var row: List<MediaItem> = emptyList()
-    /** „Weiterschauen“ (movies) or „Als Nächstes“ (series); empty: „Neu hinzugefügt“ alone where the row always was. */
-    private var contRow: List<MediaItem> = emptyList()
     /** Answers to an older request are dropped. */
     private var req = 0
     private var loadedAt = 0L
@@ -151,24 +164,23 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         forYou.item(play, m, px(490f), px(160f), th.buttonHeight)
         forYou.item(more, m + px(180f), px(490f), px(160f), th.buttonHeight)
         val sw = seeAll.let { textPaint(th.caption, th.ink).measureText(it.label) } + px(32f)
-        forYou.item(seeAll, right + px(16f) - sw, px(ROW2_TITLE) - px(7f) - px(20f), sw, px(40f))
+        forYou.item(seeAll, right + px(16f) - sw, px(ROW_TITLE) - px(27f), sw, px(40f))
         seeAll.onClick = { openTab(1) }
-        // The rows (render.py: five cards a row; a1/a2: from y 670 and 970); more than five scroll sideways. A long OK
-        // opens a card's options, the row to continue with its own „Aus … entfernen“.
-        contCards = mediaRow(this, forYou, { contRow }, y = ROW1_CARDS, barRoom = true, line = { continueLine(it) }, setup = { c ->
-            c.onLongPress = { (c.payload as? MediaItem)?.let { options(c, it, if (section == "series") OptionsRow.NEXT_UP else OptionsRow.CONTINUE) } }
-            keys(c) { code -> code == KeyEvent.KEYCODE_DPAD_UP && (play.visibility == VISIBLE && play.requestFocus() || chosenPill()?.requestFocus() == true) }
-        }) { c -> (c.payload as? MediaItem)?.let { open(it) } }
-        cards = mediaRow(this, forYou, { row }, y = ROW2_CARDS, setup = { c ->
-            c.onLongPress = { (c.payload as? MediaItem)?.let { options(c, it, OptionsRow.NONE) } }
-        }) { c -> (c.payload as? MediaItem)?.let { open(it) } }
+        keys(seeAll) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && shelves.getValue("new").row.focusCurrent() }
+        // The rows (render.py: five cards a row); more than five scroll sideways. A long OK opens a card's options, the
+        // row to continue with its own „Aus … entfernen“.
+        shelves["continue"] = Shelf("continue", true, { if (section == "series") OptionsRow.NEXT_UP else OptionsRow.CONTINUE }) { continueLine(it) }
+        shelves["new"] = Shelf("new", false, { OptionsRow.NONE }) { "" }
+        shelves["because"] = Shelf("because", true, { OptionsRow.NONE }) { MediaText.likeLine(it) }
+        shelves["again"] = Shelf("again", true, { OptionsRow.NONE }) { MediaText.watchedLine(it) }
+        place.visibility = INVISIBLE
         play.onClick = { playHero() }
         more.onClick = { hero?.let { h -> if (h.kind == MediaKind.MOVIE) details(h) else episodes(heroSeries ?: h) } }
         // Explicit paths where the geometry would guess (the switch sits above "Details", the row's current card may be
         // any of five): the hero's actions Up → the chosen section, Down → the first row's current card.
         for (b in listOf(play, more)) keys(b) { code ->
             code == KeyEvent.KEYCODE_DPAD_UP && chosenPill()?.requestFocus() == true ||
-                code == KeyEvent.KEYCODE_DPAD_DOWN && firstRow().let { r -> r.count > 0 && r.focusCurrent() }
+                code == KeyEvent.KEYCODE_DPAD_DOWN && firstRow()?.focusCurrent() == true
         }
         addView(loading, FrameLayout.LayoutParams(-1, -1))
         addView(status, FrameLayout.LayoutParams(-1, -1))
@@ -214,7 +226,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     /** Down from the section switch or a tab: ▷ of the hero, else the section's content. */
     private fun down(): Boolean = when {
         status.visibility == VISIBLE -> status.primary.requestFocus()
-        media && forYou.visibility == VISIBLE -> play.visibility == VISIBLE && play.requestFocus() || firstRow().let { r -> r.count > 0 && r.focusCurrent() }
+        media && forYou.visibility == VISIBLE -> play.visibility == VISIBLE && play.requestFocus() || firstRow()?.focusCurrent() == true
         section == "apps" -> appsGrid?.grid?.let { it.count > 0 && it.focusCurrent() } == true
         section == "live" -> live?.guide?.requestFocus() == true
         else -> false
@@ -274,7 +286,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         tabGroup.show(media)
         appsBox.visibility = if (k == "apps") VISIBLE else GONE
         live?.visibility = if (k == "live") VISIBLE else GONE
-        if (changed) { hero = null; heroArt = null; row = emptyList(); contRow = emptyList(); forYou.to(0, animate = false) }
+        if (changed) { hero = null; heroArt = null; shelves.values.forEach { it.items = emptyList() }; scroll(0) }
         // The section's content again when its data is there (a cached answer arrives before the next frame).
         forYou.visibility = if (media && hero != null) VISIBLE else GONE
         status.visibility = GONE
@@ -329,7 +341,8 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         }
         // The loading view only when the answer takes a moment (a cached one comes before the next frame).
         postDelayed({ if (r == req && hero == null && status.visibility != VISIBLE) showLoading() }, 150)
-        MediaRepo.forYou(act, kind) { fy ->
+        val rows = rowsSetting()
+        MediaRepo.forYou(act, kind, rows.filter { it.second }.map { it.first }.toSet()) { fy ->
             if (r != req) return@forYou
             if (fy == null) showStatus(t("error.hero"), t("status.unreachable", lib.name), MediaRepo.lastError ?: t("status.unreachable_text"), t("action.retry")) { load() }
             else bind(fy)
@@ -353,15 +366,20 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         if (isShown && unchosen()) status.primary.requestFocus()
     }
 
+    /** Für dich's rows of this section, in order and on or off (A7), for the library's account. */
+    private fun rowsSetting(): List<Pair<String, Boolean>> =
+        cfg.forYouRows(MediaRepo.account(act), if (section == "series") "series" else "movies")
+
     private fun bind(fy: MediaRepo.ForYou) {
         val focusIn = forYou.findFocus() != null
-        tabGroup.show(true)
+        tabGroup.show(!scrolled)
         hero = fy.hero
         heroSeries = fy.series
         resume = fy.resume
-        row = fy.row
-        val hadCont = contRow.isNotEmpty()
-        contRow = fy.continueRow
+        shelves.getValue("continue").items = fy.continueRow
+        shelves.getValue("new").items = fy.row
+        shelves.getValue("because").items = fy.because?.items.orEmpty()
+        shelves.getValue("again").items = fy.again
         val h = fy.hero
         val series = section == "series"
         head.second.text = if (series) t("series.subtitle") else t("movies.subtitle")
@@ -382,14 +400,12 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         forYou.move(more, m + pw + px(20f), px(490f))
         play.visibility = if (h == null) INVISIBLE else VISIBLE
         more.visibility = play.visibility
-        contTitle.text = if (series) t("row.next_up") else t("row.continue_movies")
-        rowTitle.text = t("row.new")
-        // Without a row to continue „Neu hinzugefügt“ sits where the one row always was (render.py 707/735).
-        if (hadCont != contRow.isNotEmpty() || contTitle.visibility == VISIBLE != contRow.isNotEmpty()) placeRows()
-        contCards.setCount(contRow.size)
-        contCards.rebind()
-        cards.setCount(row.size)
-        cards.rebind()
+        shelves.getValue("continue").title.text = if (series) t("row.next_up") else t("row.continue_movies")
+        shelves.getValue("new").title.text = t("row.new")
+        shelves.getValue("because").title.text = fy.because?.let { t("row.because", it.source.title) }.orEmpty()
+        shelves.getValue("again").title.text = t("row.again")
+        placeRows()
+        for (sh in shelves.values) { sh.row.setCount(sh.items.size); sh.row.rebind() }
         loading.visibility = GONE
         status.visibility = GONE
         forYou.visibility = VISIBLE
@@ -397,36 +413,89 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         heroArt = PageKit.artOf(th, (fy.series ?: h)?.image(ImageKind.BACKDROP, 1280))
         host.artChanged(this)
         // The view came up before its data (the focus on a stand-in, "Zurück" or nowhere): the first card takes it.
-        if (!focusIn && isShown && unchosen()) firstRow().focusCurrent(0)
+        if (!focusIn && isShown && unchosen()) firstRow()?.focusCurrent(0)
     }
 
-    /** The row the hero's actions lead down to: the one to continue, else „Neu hinzugefügt“. */
-    private fun firstRow(): RecyclingRow<MediaCard> = if (contRow.isNotEmpty()) contCards else cards
+    /** The row the hero's actions lead down to: the first one shown. */
+    private fun firstRow(): RecyclingRow<MediaCard>? = shown.firstOrNull()?.row
 
-    /** Both rows (a1/a2), or „Neu hinzugefügt“ alone at the one row's place; moved only when that changes. */
+    /**
+     * The rows switched on and with titles, in their order, each in its slot (a1/a2: 642/670, 300 apart; one row alone
+     * at render.py's 707/735); a row moves only when its slot changed. „Alle ansehen“ goes with „Neu hinzugefügt“.
+     */
     private fun placeRows() {
-        val two = contRow.isNotEmpty()
+        val on = rowsSetting().filter { it.second }.map { it.first }
+        shown = on.mapNotNull { shelves[it] }.filter { it.items.isNotEmpty() }
         val pad = rimPad(th)
-        contTitle.visibility = if (two) VISIBLE else GONE
-        contCards.visibility = if (two) VISIBLE else GONE
-        val title = px(if (two) ROW2_TITLE else ROW_TITLE)
-        forYou.moveY(rowTitle, title - rowTitle.ascent)
-        forYou.move(seeAll, (seeAll.layoutParams as FrameLayout.LayoutParams).leftMargin + seeAll.pad.toFloat(), title - px(27f))
-        forYou.moveY(cards, px(if (two) ROW2_CARDS else ROW_CARDS) - pad)
-        forYou.to(0, animate = false)
+        for (sh in shelves.values) {
+            val k = shown.indexOf(sh)
+            val v = if (k < 0) GONE else VISIBLE
+            if (sh.title.visibility != v) { sh.title.visibility = v; sh.row.visibility = v }
+            if (k < 0 || k == sh.slot && shown.size > 1 == sh.slotTwo) continue
+            sh.slot = k
+            sh.slotTwo = shown.size > 1
+            val (t, c) = slotY(k)
+            forYou.moveY(sh.title, px(t) - sh.title.ascent)
+            forYou.moveY(sh.row, px(c) - pad)
+            if (sh.id == "new") forYou.move(seeAll, (seeAll.layoutParams as FrameLayout.LayoutParams).leftMargin + seeAll.pad.toFloat(), px(t) - px(27f))
+        }
+        seeAll.visibility = if (shelves.getValue("new") in shown) VISIBLE else GONE
+        if (scrolled && forYou.findFocus() == null) scroll(0)
     }
 
-    /** The layer follows the focus: on „Neu hinzugefügt“ under a row to continue both rows go up under the tabs. */
+    /** A slot's title baseline and cards' top (design px). */
+    private fun slotY(k: Int): Pair<Float, Float> =
+        if (shown.size <= 1) ROW_TITLE to ROW_CARDS else ROW1_TITLE + k * ROW_PITCH to ROW1_CARDS + k * ROW_PITCH
+
+    /** Up from a row: the row above, else ▷ (else the chosen section). */
+    private fun up(sh: Shelf): Boolean {
+        val k = shown.indexOf(sh)
+        if (k > 0) return shown[k - 1].row.focusCurrent()
+        return play.visibility == VISIBLE && play.requestFocus() || chosenPill()?.requestFocus() == true
+    }
+
+    /** Down from a row: the row below (none: stay). */
+    private fun down(sh: Shelf): Boolean {
+        val k = shown.indexOf(sh)
+        return k + 1 < shown.size && shown[k + 1].row.focusCurrent() || k + 1 >= shown.size
+    }
+
+    /**
+     * The layer follows the focus (a5/a6): in the first row or above it rests at the top; in a lower row it scrolls so
+     * that row and up to two above it show from y 190.
+     */
     private fun follow(focused: View?) {
-        val low = contRow.isNotEmpty() && (focused === seeAll || focused?.parent === cards)
-        forYou.to(if (low) px(SCROLLED).toInt() else 0, animate = true)
+        val sh = shown.firstOrNull { focused?.parent === it.row || focused === seeAll && it.id == "new" }
+        val k = sh?.let { shown.indexOf(it) } ?: 0
+        if (k <= 0) return scroll(0)
+        val first = maxOf(0, k - 2)
+        scroll(px(slotY(first).first - SCROLLED_TITLE).toInt())
+    }
+
+    /** Scrolls the layer to [y]; scrolled, the title, the switch and the tabs give way to the place beside „‹ Zurück“. */
+    private fun scroll(y: Int) {
+        forYou.to(y, animate = y != forYou.scrollY && isShown)
+        val now = y > 0
+        if (now == scrolled) return
+        scrolled = now
+        place.text = if (now) "·   " + t("path", head.first.text, t("tab.for_you")) else ""
+        val views = listOf(head.first, head.second) + switch + if (media) tabGroup.views else emptyList()
+        for (v in views) v.visibility = if (now) INVISIBLE else VISIBLE
+        place.visibility = if (now) VISIBLE else INVISIBLE
+    }
+
+    /** Back from a lower row (scrolled): up to the section switch first (owner 2026-11-25: „Zurück führt zuerst nach oben“). */
+    override fun dismiss(): Boolean {
+        if (!scrolled) return false
+        shown.forEach { it.row.toStart() }
+        scroll(0)
+        chosenPill()?.requestFocus()
+        return true
     }
 
     /** The second line of a card to continue: „noch 42 Min.“ (a movie), „S2 · F4 · Die verlorene Stadt“ (an episode). */
     private fun continueLine(item: MediaItem): String = if (item.kind == MediaKind.EPISODE) MediaText.episodeLine(item) else MediaText.left(item)
 
-    /** A card's options; a change shows at once (the library asked again). */
-    private fun options(c: MediaCard, item: MediaItem, row: OptionsRow) = showOptions(this, c, item, row) { load() }
 
     private fun playHero() {
         val h = hero ?: return
@@ -489,18 +558,17 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     }
 
     private companion object {
-        /** a1/a2: the row to continue (title baseline, cards' top) and „Neu hinzugefügt“ under it, 300 apart. */
+        /** a1/a2: the first row (title baseline, cards' top), the others [ROW_PITCH] apart. */
         const val ROW1_TITLE = 642f
         const val ROW1_CARDS = 670f
-        const val ROW2_TITLE = 942f
-        const val ROW2_CARDS = 970f
-        /** „Neu hinzugefügt“ alone (render.py's one row). */
+        const val ROW_PITCH = 300f
+        /** One row alone (render.py's one row). */
         const val ROW_TITLE = 707f
         const val ROW_CARDS = 735f
-        /** Scrolled for „Neu hinzugefügt“: the first row's title 300 px from the top, the second row whole above the overscan band. */
-        const val SCROLLED = 342f
-        /** Scrolled, nothing draws above this line (under the switch and the tabs). */
-        const val SCROLL_CLIP = 250f
+        /** Scrolled (a5/a6): the first row shown has its title here. */
+        const val SCROLLED_TITLE = 190f
+        /** Scrolled, nothing draws above this line (under the header's „‹ Zurück“ and tools). */
+        const val SCROLL_CLIP = 120f
     }
 }
 

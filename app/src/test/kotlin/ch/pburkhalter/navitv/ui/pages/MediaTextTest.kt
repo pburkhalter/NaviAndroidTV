@@ -8,6 +8,7 @@ import ch.pburkhalter.navitv.core.SeriesStatus
 import ch.pburkhalter.navitv.core.t
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
@@ -25,12 +26,13 @@ class MediaTextTest {
         override val year: Int = 0, override val status: SeriesStatus = SeriesStatus.UNKNOWN, override val endYear: Int = 0,
         override val progress: Float = 0f, override val remainingMinutes: Int = 0, override val seasonNumber: Int = 0,
         override val episodeNumber: Int = 0, override val name: String = "",
+        override val kind: MediaKind = MediaKind.SERIES, override val played: Boolean = false, override val seasonCount: Int = 0,
+        override val playCount: Int = 0, override val lastPlayedAt: Long = 0L, override val genres: List<String> = emptyList(),
     ) : MediaItem {
         override val id = "x"
         override val title = "X"
         override val subtitle = ""
         override val overview: String? = null
-        override val kind = MediaKind.SERIES
         override fun image(kind: ImageKind, maxWidth: Int): String? = null
     }
 
@@ -67,5 +69,20 @@ class MediaTextTest {
         assertEquals(t("media.episodes", 5) + " · " + t("media.unplayed", 2), MediaText.seasonLine(5, 2))
         assertEquals(t("media.episode_one") + " · " + t("media.unplayed", 1), MediaText.seasonLine(1, 1))
         assertEquals("", MediaText.seasonLine(0, 0))
+    }
+
+    @Test fun watchedAgainAndAlike() {
+        val now = java.time.Instant.parse("2026-11-29T12:00:00Z").toEpochMilli()
+        assertEquals(t("media.all_seasons", 2), MediaText.watchedLine(Item(kind = MediaKind.SERIES, played = true, seasonCount = 2), now))
+        assertEquals(t("media.all_watched"), MediaText.watchedLine(Item(kind = MediaKind.SERIES, played = true, seasonCount = 1), now))
+        assertEquals(t("media.watched_twice"), MediaText.watchedLine(Item(kind = MediaKind.MOVIE, played = true, playCount = 2), now))
+        assertEquals(t("media.watched_times", 3), MediaText.watchedLine(Item(kind = MediaKind.MOVIE, played = true, playCount = 3), now))
+        val october = java.time.Instant.parse("2026-10-12T20:00:00Z").toEpochMilli()
+        assertTrue(MediaText.watchedLine(Item(kind = MediaKind.MOVIE, played = true, playCount = 1, lastPlayedAt = october), now)
+            .startsWith(t("media.watched_in", "").trim()))
+        val earlier = java.time.Instant.parse("2025-06-01T20:00:00Z").toEpochMilli()
+        assertEquals(t("media.watched_year", 2025), MediaText.watchedLine(Item(kind = MediaKind.MOVIE, played = true, lastPlayedAt = earlier), now))
+        assertEquals("Drama · " + t("seasons", 2), MediaText.likeLine(Item(kind = MediaKind.SERIES, seasonCount = 2, genres = listOf("Drama"))))
+        assertEquals("Drama · 2021", MediaText.likeLine(Item(kind = MediaKind.MOVIE, year = 2021, genres = listOf("Drama"))))
     }
 }

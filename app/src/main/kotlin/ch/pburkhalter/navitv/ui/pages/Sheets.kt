@@ -25,6 +25,15 @@ abstract class Sheet(protected val page: StackPage, private val from: View?) : F
     private val dimPath = Path()
     /** The sheet's rectangle (page px), set by [place]. */
     protected val box = RectF()
+    /**
+     * The sheet stays open while its screen is hidden (s4 waits for the phone page's note); else hiding the screen
+     * closes it.
+     */
+    open val keepOnHide: Boolean get() = false
+
+    /** The sheet was closed (Back, an entry, its screen hidden): what it waits for ends. */
+    open fun onClosed() {}
+
     /** [from] stays lit in the dimmed page (d1); false: all of the page is dimmed (s1, s4: a button whose label went). */
     protected open val lit: Boolean get() = true
     /** [from]'s shape on the page (page px); empty without one. */

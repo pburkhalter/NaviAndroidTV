@@ -387,7 +387,8 @@ fairy announces nothing.
 - **The problem sheet** (s4, `IssueSheet`): „Problem melden“, „Geht an die Verwaltung der Bibliothek (Seerr).“,
   „Betrifft ‹ Staffel 2, Folge 4 ›“ (Left/Right: the whole title or an episode; it starts on the next episode), Bild ·
   Ton · Untertitel · Anderes with what each means, „Notiz hinzufügen · optional, am Handy ›“ (the phone page's note
-  field, `WebSetup.ANCHOR_NOTE`; its words come back to the sheet like H1's dictation), Abbrechen · Melden. Both sheets
+  field, `WebSetup.ANCHOR_NOTE`; its words come back to the sheet like H1's dictation, the sheet staying open behind the
+  phone page: `Sheet.keepOnHide`), Abbrechen · Melden. Both sheets
   dim the whole page (`Sheet.lit = false`: the button they came from has shrunk back to its circle).
 - **Details** (c1-mehr): the series' badges start with „◐ Teilweise verfügbar“ while seasons are missing; its season
   cards add the seasons the library lacks: „○ Fehlt“ with „5 Folgen · nicht vorhanden“, „📅 Demnächst“ with „ab 14.

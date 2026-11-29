@@ -250,6 +250,9 @@ class IssueSheet(page: StackPage, from: View?, private val title: RequestTitle, 
     private val kinds = ArrayList<Pair<IssueKind, CheckRow>>()
     private val note: CheckRow
     private var noteText = ""
+    /** The phone page is open for the note: the sheet waits behind it (it would close with its screen). */
+    private var waitingNote = false
+    override val keepOnHide: Boolean get() = waitingNote
     private val send = TextButton(context, th, t("requests.report.send"), primary = true)
     private val cancel = TextButton(context, th, t("action.cancel"), primary = false)
     private val line = fillPaint(th.divider)
@@ -301,7 +304,7 @@ class IssueSheet(page: StackPage, from: View?, private val title: RequestTitle, 
         item(send, box.right - pad - sw, by, sw, th.buttonHeight)
         item(cancel, box.right - pad - sw - px(16f) - cw, by, cw, th.buttonHeight)
         send.onClick = { submit() }
-        cancel.onClick = { PhoneDictation.stop(); page.closeSheet() }
+        cancel.onClick = { PhoneDictation.stop(); waitingNote = false; page.closeSheet() }
     }
 
     private fun step(d: Int) {
@@ -314,8 +317,10 @@ class IssueSheet(page: StackPage, from: View?, private val title: RequestTitle, 
     private fun askNote() {
         val act = page.host.main
         val screen = act.current
+        waitingNote = true
         PhoneDictation.await { text ->
             PhoneDictation.stop()
+            waitingNote = false
             val onPhone = act.current !== screen
             if (onPhone) act.back()
             // The sheet was closed meanwhile (Back on the phone's page, then on the sheet): the words go nowhere.
@@ -331,6 +336,12 @@ class IssueSheet(page: StackPage, from: View?, private val title: RequestTitle, 
 
     override fun first(): View = kinds.first().second
 
+    /** Closed while the phone page waits for the note: the phone page's field goes again. */
+    override fun onClosed() {
+        if (waitingNote) PhoneDictation.stop()
+        waitingNote = false
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         for (i in lines.indices) canvas.drawRect(lines[i], line)
@@ -342,6 +353,7 @@ class IssueSheet(page: StackPage, from: View?, private val title: RequestTitle, 
         if (kind == null) { act.say(t("requests.report.choose"), 4); kinds.first().second.requestFocus(); return }
         val (season, episode, _) = about[at]
         PhoneDictation.stop()
+        waitingNote = false
         page.closeSheet()
         RequestsRepo.report(act, title.kind, title.tmdbId, kind, season, episode, noteText) { err ->
             act.say(err ?: t("requests.reported_done"), if (err == null) 4 else 6)

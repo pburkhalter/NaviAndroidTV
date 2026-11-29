@@ -149,6 +149,7 @@ abstract class StackPage(val host: StackHost) : FixedLayer(host.main) {
         sheet = null
         val had = s.findFocus() != null
         removeView(s)
+        s.onClosed()
         if (focusBack && had && isShown) s.restoreFocus()
         return true
     }

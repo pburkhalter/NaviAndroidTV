@@ -50,7 +50,7 @@ abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(a
     }
 
     override fun onHide() {
-        top.closeSheet(focusBack = false)
+        if (top.sheet?.keepOnHide != true) top.closeSheet(focusBack = false)
         top.onHidden()
         // A view of a moment does not wait for the next visit (the HDMI view after the console started, a scene's
         // confirmation after the Menu key): it leaves with the views opened from it, the view below shows then, nothing

@@ -30,7 +30,7 @@ import ch.pburkhalter.navitv.data.Images
  *   movie.mp4 (H.264/AAC, a few minutes; a test card with a running clock shows whether seeks land: w3.org's
  *   2010/05/video/movie_300.mp4), e1.mp4 and e2.mp4 (two short clips with audio: the Sintel and Big Buck Bunny
  *   trailers), hd.mp4 (1080p, no sound), movie.de.srt and movie.en.vtt (subtitles for movie.mp4).
- * Items: `demo:movie` (resumes at 1:35, intro 0:05–0:20, two audio tracks of which the second "needs a transcode",
+ * Items: `demo:movie` (resumes at 1:35, intro 0:05–0:20, credits from 4:45, two audio tracks of which the second "needs a transcode",
  * external SRT and WebVTT subtitles plus one the server would burn in), `demo:s1e1` → `demo:s1e2` (next episode),
  * `demo:hd`, `demo:broken` (404), `demo:fallback` (direct play claims a sound track hd.mp4 lacks, like an E-AC3
  * track the box's MKV reader skips: the player falls back, the "remux" is the clip as it is). Any fallback plays as a
@@ -141,8 +141,8 @@ internal object DemoMedia {
             subtitleIndex = subtitleIndex?.takeIf { it >= 0 },
             subtitles = if (movie) mapOf(3 to base + "movie.de.srt", 4 to base + "movie.en.vtt") else emptyMap(),
             segments = when (item.id) {
-                "demo:movie" -> listOf(MediaSegment("Intro", 5_000, 20_000))
-                "demo:s1e1" -> listOf(MediaSegment("Intro", 2_000, 8_000), MediaSegment("Outro", 40_000, 52_200))
+                "demo:movie" -> listOf(MediaSegment("Intro", 5_000, 20_000), MediaSegment("Outro", 285_000, 300_100))
+                "demo:s1e1" -> listOf(MediaSegment("Recap", 500, 5_000), MediaSegment("Intro", 6_000, 14_000), MediaSegment("Outro", 40_000, 52_200))
                 else -> emptyList()
             },
             next = if (episode) all.values.firstOrNull { it.kind == MediaKind.EPISODE && it.episodeNumber == item.episodeNumber + 1 } else null,

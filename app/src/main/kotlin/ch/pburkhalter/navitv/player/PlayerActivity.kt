@@ -75,6 +75,7 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var audio: AudioManager
     private lateinit var subs: SubtitleController
     private lateinit var marks: Marks
+    private lateinit var still: StillWatching
     private lateinit var menu: PlayerMenu
     /** What each series remembers of the tracks picked in its episodes ([TrackPrefs.perSeries]). */
     private val memory by lazy { SeriesMemory.forApp(this) }
@@ -177,7 +178,11 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         ui = PlayerOverlay(this, Style.of(this))
         subs = SubtitleController(timers, { session }, { text, status -> ui.subtitles.set(text, status) }, { ui.subtitles.off() })
-        marks = Marks(ui, timers, { session }, ::playNext)
+        val cfg = Config.get(this)
+        still = StillWatching(ui, timers, { cfg.stillWatching }, stillHost)
+        marks = Marks(ui, timers, { session }, ::playNext, { cfg.skipMode(it) },
+            { still.atOffer(session?.source?.next?.title.orEmpty()) }, ::skipSegment)
+        still.start()
         menu = PlayerMenu(ui, l, menuHost).also { it.attach() }
         ui.subtitleStyle(menu.style)
         ui.surface.holder.addCallback(this)
@@ -362,6 +367,8 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
         if (s.subtitle >= 0 && s.source.subtitles.containsKey(s.subtitle)) subs.showExternal(s.subtitle)
         showChrome()
         marks.update()
+        // The settings offer a skip row for each kind of part the library has delivered (G1).
+        Config.get(this).sawSkips(s.source.segments.mapNotNull { Marks.typeOf(it) })
         updateSpinner()
     }
 
@@ -414,6 +421,8 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun completed() {
+        // „Schaust du noch?“ waits for its answer (Weiter starts the next episode).
+        if (still.shown) { still.streamEnded(); return }
         if (session?.source?.next != null && !marks.nextDismissed) playNext() else finishPlayback()
     }
 
@@ -477,6 +486,7 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
 
     /** Another item: its streams start without a fallback. */
     private fun newItem() {
+        still.newItem()
         fallback = PlaybackFallback.NONE
         fall = null
         converting = false
@@ -545,10 +555,19 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
     // ---- keys ------------------------------------------------------------------------------------------------------
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        // Any key says someone is there („Schaust du noch?“ counts anew).
+        if (::still.isInitialized && e.action == KeyEvent.ACTION_DOWN) still.key()
         if (!::ui.isInitialized || passThrough(e.keyCode)) return super.dispatchKeyEvent(e)
         val code = e.keyCode
         val down = e.action == KeyEvent.ACTION_DOWN
         val back = code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE
+        // „Schaust du noch?“ has the focus on its pills; Back is „Weiter“.
+        if (still.shown) {
+            if (back) { if (down && e.repeatCount == 0) still.back(); return true }
+            if (code == KeyEvent.KEYCODE_MEDIA_STOP) { if (down) finishPlayback(); return true }
+            if (isArrow(code) || isOk(code)) return super.dispatchKeyEvent(e)
+            return true
+        }
         // Parts with real focus: the resume question, an error, the menu's lists and card rows.
         if (state == State.DIALOG || state == State.ERROR) {
             if (back || code == KeyEvent.KEYCODE_MEDIA_STOP) { if (down && e.repeatCount == 0) finishPlayback(); return true }
@@ -661,6 +680,8 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
         when {
             scrubTarget >= 0 -> { scrubTarget = -1; h.removeCallbacks(commitRun); tick(); scheduleHide() }
             marks.nextShown && (!chromeShown() || zone == Zone.FLOATER) -> marks.dismissNext()
+            // Back on the skip pill: this part plays on, its pill goes (G1).
+            marks.skipShown && (!chromeShown() || zone == Zone.FLOATER) -> marks.dismissSkip()
             // Playing, Back first takes the chrome away; paused, the pause screen is the chrome: Back leaves.
             chromeShown() && !paused -> hideChrome()
             else -> finishPlayback()
@@ -839,6 +860,7 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
     /** Hides what belongs to the previous item (dialog, panel, floaters, subtitles, pause badge). */
     private fun resetItemUi() {
         ui.dialog.hide()
+        still.dismiss()
         menu.close()
         ui.pause.visibility = View.GONE
         subs.blank()
@@ -985,6 +1007,7 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
     internal val remote by lazy { PlayerRemote(remoteHost) }
 
     private val remoteHost = object : PlayerRemote.Host {
+        override fun touched() = still.key()
         override val itemId: String get() = this@PlayerActivity.itemId
         override val phase: String get() = when (state) {
             State.LOADING -> "loading"
@@ -1021,6 +1044,26 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
 
     private fun playNext() {
         session?.source?.next?.let(::playItem)
+    }
+
+    /** „Schaust du noch?“'s answers (G2). */
+    private val stillHost = object : StillWatching.Host {
+        override fun stillShows() {
+            menu.close()
+            hideChrome()
+        }
+
+        override fun stillPause() { if (!paused) pause() }
+
+        override fun stillContinue(ended: Boolean) {
+            if (ended) { if (session?.source?.next != null) playNext() else finishPlayback(); return }
+            if (paused) resume()
+            marks.resumeNext()
+        }
+
+        override fun stillStop() = finishPlayback()
+
+        override val stillPlaying: Boolean get() = state == State.PLAYING && !paused
     }
 
     /** Another episode (the next one, ⏮, Folgen): from its start, with the person's defaults for its tracks. */

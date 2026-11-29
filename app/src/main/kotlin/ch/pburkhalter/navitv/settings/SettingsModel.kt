@@ -62,7 +62,9 @@ object SettingsModel {
             listOf(t("settings.section.ui"), t("settings.section.start"))
         }) { sounds(host) },
         SettingsCategory("watch", t("settings.cat.watch"), R.drawable.ic_play_arrow, {
-            listOf(t("settings.section.playback"), t("settings.section.subtitles"), t("settings.section.for_you"), t("settings.apps.watch"))
+            listOfNotNull(t("settings.section.playback"), t("settings.section.subtitles"),
+                t("settings.section.skip").takeIf { Config.get(host.context).skipSeen.isNotEmpty() }, t("settings.section.pauses"),
+                t("settings.section.for_you"), t("settings.apps.watch"))
         }) { watch(host) },
         SettingsCategory("music", t("settings.cat.music"), R.drawable.ic_music_note, { listOf(t("settings.apps.music")) }) { apps(host, "music") },
         SettingsCategory("sources", t("settings.cat.sources"), R.drawable.ic_input, { listOf(t("settings.sources.title")) }) { sources(host) },
@@ -213,8 +215,39 @@ object SettingsModel {
             { cfg.subtitleBackground }, { v -> cfg.subtitleBackground = v })
         out += Choice(t("settings.watch.subtitle_position"), Config.SUBTITLE_POSITIONS.map { it to PlayerText.subtitlePosition(it) },
             { cfg.subtitlePosition }, { v -> cfg.subtitlePosition = v })
+        out += skipping(host)
         out += forYou(host)
         return out + apps(host, "watch")
+    }
+
+    /**
+     * The player's skippable parts and its pause (owner 2026-11-29, G1/G2, draft g1-g2-einstellungen): „Intro
+     * überspringen · Fragen“ … for each kind of part the library has delivered (`watch.skipSeen`), and „Schaust du
+     * noch? · nach 3 Folgen“.
+     */
+    private fun skipping(host: SettingsHost): List<SettingItem> {
+        val cfg = Config.get(host.context)
+        val out = ArrayList<SettingItem>()
+        val seen = cfg.skipSeen
+        if (seen.isNotEmpty()) {
+            out += Heading(t("settings.section.skip"))
+            val modes = listOf("ask" to t("settings.watch.skip.ask"), "auto" to t("settings.watch.skip.auto"), "never" to t("settings.watch.skip.never"))
+            for (type in Config.SKIP_TYPES.filter { it in seen }) {
+                out += Choice(ch.pburkhalter.navitv.player.Marks.label(type), modes, { cfg.skipMode(type) }, { v -> cfg.setSkipMode(type, v) }) { v ->
+                    when (v) {
+                        "auto" -> t("settings.watch.skip.auto_sub")
+                        "never" -> t("settings.watch.skip.never_sub")
+                        else -> t("settings.watch.skip.ask_sub")
+                    }
+                }
+            }
+        }
+        out += Heading(t("settings.section.pauses"))
+        out += Choice(t("settings.watch.still"), (2..5).map { "$it" to t("settings.watch.still.after", it) } + ("0" to t("settings.watch.still.off")),
+            { cfg.stillWatching.toString() }, { v -> cfg.stillWatching = v.toIntOrNull() ?: 3 }) { v ->
+            if (v == "0") t("settings.watch.still.off_sub") else t("settings.watch.still_sub", v)
+        }
+        return out
     }
 
     /**

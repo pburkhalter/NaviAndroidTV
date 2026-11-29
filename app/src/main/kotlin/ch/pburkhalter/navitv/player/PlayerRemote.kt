@@ -37,6 +37,8 @@ internal class PlayerRemote(private val host: Host) {
         fun seek(ms: Long)
         fun pickAudio(index: Int)
         fun pickSubtitle(index: Int)
+        /** A command came: someone is there („Schaust du noch?“ counts anew, like a key). */
+        fun touched() {}
     }
 
     // ---- state ------------------------------------------------------------------------------------------------------
@@ -108,6 +110,7 @@ internal class PlayerRemote(private val host: Host) {
 
     /** Runs [c]; an [ApiError] says why it cannot (409: not now, 404: no such track). The answer is for the log/agent. */
     fun run(c: PlayerCommand): String {
+        host.touched()
         if (c is PlayerCommand.Act && c.action == PlayerAction.STOP) { host.stop(); return "Playback stopped." }
         val s = host.session()
         if (c is PlayerCommand.SetFit) { host.menu.chooseFit(c.fit); return "Picture: ${c.fit.name.lowercase()}." }

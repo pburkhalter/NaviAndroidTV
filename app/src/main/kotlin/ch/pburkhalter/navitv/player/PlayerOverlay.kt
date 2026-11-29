@@ -91,9 +91,11 @@ internal class PlayerOverlay(private val ctx: Context, val st: Style) {
     /** Under the spinner while the server is asked for a stream that keeps less of the file (a fallback). */
     val note = st.text(ctx, st.body, Fonts.regular, Style.DIM).apply { text = t("player.converting"); visibility = View.GONE }
 
-    /** "Intro überspringen": the action OK takes while it shows (ring without real focus). */
-    val skip = Pill(ctx, st, t("player.skip_intro"), primary = true).apply { ring = true; isFocusable = false; visibility = View.GONE }
+    /** „⏭ Intro überspringen“ (G1): the action OK takes while it shows (ring without real focus). */
+    val skip = SkipPill(ctx, st).apply { ring = true; isFocusable = false; visibility = View.GONE }
     val next = NextCard(ctx, st).apply { visibility = View.GONE }
+    /** „Schaust du noch?“ (G2): centred, with real focus on its pills. */
+    val still = StillCard(ctx, st).apply { visibility = View.GONE }
     val dialog = DialogBlock(ctx, st).apply { visibility = View.GONE }
     /** How far the subtitle line sits above its place while the chrome is away (px; [SubtitleStyle.raise]). */
     var subtitleRaise = 0f
@@ -123,6 +125,9 @@ internal class PlayerOverlay(private val ctx: Context, val st: Style) {
             Gravity.CENTER).apply { topMargin = st.ipx(NOTE_BELOW) })
         root.addView(skip, floater())
         root.addView(next, floater())
+        root.addView(still, FrameLayout.LayoutParams(st.ipx(StillCard.W), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL).apply {
+            topMargin = st.ipx(StillCard.TOP)
+        })
         root.addView(dialog, FrameLayout.LayoutParams(match, match))
     }
 
@@ -220,6 +225,51 @@ internal class NextCard(ctx: Context, private val st: Style) : LinearLayout(ctx)
             topMargin = st.ipx(14f); leftMargin = -st.ipx(st.focusWidth)
         })
         addView(col, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = st.ipx(24f) })
+    }
+}
+
+/**
+ * „Schaust du noch?“ (owner 2026-11-29, G2, draft g2-schaust-du-noch): a dark panel in the middle of the picture
+ * (760 wide from y 300), the question, two lines why, „▷ Weiter“ (focused) and „Stopp“, and „Hält in 0:45 an“ at the
+ * right while it counts down.
+ */
+internal class StillCard(ctx: Context, private val st: Style) : FrameLayout(ctx) {
+    val heading = st.text(ctx, st.displaySmall, Fonts.semibold).apply { text = t("player.still.title") }
+    val message = st.text(ctx, st.body, Fonts.regular)
+    val left = st.text(ctx, st.caption, Fonts.semibold)
+    val go = Pill(ctx, st, "▷  " + t("player.still.continue"), primary = true)
+    val stop = Pill(ctx, st, t("player.still.stop"), primary = false)
+
+    init {
+        // The design's panel, nearly opaque: the picture behind does not show through the pills.
+        background = panelBackground(st).apply { setColor((Style.PANEL and 0x00FFFFFF) or 0xF2000000.toInt()) }
+        val p = st.ipx(48f)
+        setPadding(p, p - st.ipx(8f), p, p)
+        message.maxWidth = st.ipx(W - 96f)
+        message.setSingleLine(false)
+        message.maxLines = 3
+        message.setLineSpacing(st.px(6f), 1f)
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(heading)
+        col.addView(message, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = st.ipx(20f) })
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        row.addView(go)
+        row.addView(stop, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            leftMargin = st.ipx(18f - 2 * st.focusWidth)
+        })
+        row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+        row.addView(left)
+        col.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = st.ipx(40f); leftMargin = -st.ipx(st.focusWidth)
+        })
+        addView(col)
+    }
+
+    override fun hasOverlappingRendering() = false
+
+    companion object {
+        const val W = 760f
+        const val TOP = 300f
     }
 }
 

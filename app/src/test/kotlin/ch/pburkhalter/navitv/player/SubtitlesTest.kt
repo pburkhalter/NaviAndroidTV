@@ -173,7 +173,30 @@ class MarksTest {
         assertEquals(intro, Marks.segmentAt(segs, 5_000))
         assertEquals(intro, Marks.segmentAt(segs, 18_499))
         assertEquals(null, Marks.segmentAt(segs, 18_500))
-        assertEquals(null, Marks.segmentAt(segs, 45_000)) // credits are not skipped, they offer the next episode
+        assertEquals(outro, Marks.segmentAt(segs, 45_000)) // whether its pill shows: [Marks.skippable]
+    }
+
+    @Test
+    fun typesModesAndTheNextEpisodeDecideWhatMayBeSkipped() {
+        assertEquals("outro", Marks.typeOf(ch.pburkhalter.navitv.core.MediaSegment("Credits", 0, 1)))
+        assertEquals("preview", Marks.typeOf(ch.pburkhalter.navitv.core.MediaSegment("Preview", 0, 1)))
+        assertEquals(null, Marks.typeOf(ch.pburkhalter.navitv.core.MediaSegment("Commercial", 0, 1)))
+        val recap = ch.pburkhalter.navitv.core.MediaSegment("Recap", 0, 4_000)
+        val preview = ch.pburkhalter.navitv.core.MediaSegment("Preview", 52_000, 60_000)
+        val all = listOf(recap, intro, outro, preview)
+        fun src(next: Boolean) = ch.pburkhalter.navitv.core.PlaybackSource(itemId = "e1", url = "u", headers = emptyMap(),
+            method = ch.pburkhalter.navitv.core.PlayMethod.DIRECT_PLAY, startMs = 0, durationMs = 60_000, title = "Eins", segments = all,
+            next = if (next) object : ch.pburkhalter.navitv.core.MediaItem {
+                override val id = "e2"; override val title = "Zwei"; override val subtitle = ""; override val overview: String? = null
+                override val progress = 0f; override val remainingMinutes = 0
+                override fun image(kind: ch.pburkhalter.navitv.core.ImageKind, maxWidth: Int): String? = null
+            } else null)
+        // A film (no next episode): every part; with a next episode its card takes the credits' place.
+        assertEquals(all, Marks.skippable(src(false), { "ask" }, emptySet()))
+        assertEquals(listOf(recap, intro, preview), Marks.skippable(src(true), { "ask" }, emptySet()))
+        // „Nie“ and Back leave them out.
+        assertEquals(listOf(intro, outro, preview), Marks.skippable(src(false), { if (it == "recap") "never" else "auto" }, emptySet()))
+        assertEquals(listOf(recap, outro, preview), Marks.skippable(src(false), { "ask" }, setOf(intro.startMs)))
     }
 
     @Test
@@ -203,6 +226,8 @@ class MarksTest {
         assertEquals(5_000, Marks.nextDue(segs, 40_000, 0))
         assertEquals(18_500, Marks.nextDue(segs, 40_000, 6_000))
         assertEquals(40_000, Marks.nextDue(segs, 40_000, 19_000))
-        assertEquals(Long.MAX_VALUE, Marks.nextDue(segs, -1, 19_000))
+        // A film's credits are an edge of their own (their pill); an episode's are left out before ([Marks.skippable]).
+        assertEquals(40_000, Marks.nextDue(segs, -1, 19_000))
+        assertEquals(Long.MAX_VALUE, Marks.nextDue(listOf(intro), -1, 19_000))
     }
 }

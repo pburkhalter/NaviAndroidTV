@@ -157,10 +157,24 @@ internal class ProgressRow(ctx: Context, private val st: Style) : View(ctx) {
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val bar = RectF()
     private val totalWidth = timePaint.measureText("00:00:00")
+    /** The skippable stretches (G1): start and end ms in pairs; [markLabel] above the [labelled] one ("" none). */
+    private var marks = LongArray(0)
+    private var markLabel = ""
+    private var labelled = -1
+    private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (st.light and 0x00FFFFFF) or 0x66000000 }
 
     init {
         Style.timecode(0, elapsed)
         Style.timecode(0, total)
+    }
+
+    /** The skippable stretches as start/end pairs; [label] above the one at [index] (-1: none). */
+    fun marks(pairs: LongArray, index: Int, label: String) {
+        if (pairs.contentEquals(marks) && index == labelled && label == markLabel) return
+        marks = pairs
+        labelled = index
+        markLabel = label
+        invalidate()
     }
 
     /** Position [posMs] of [durMs]; [scrub] shows the knob. Redraws only when the shown second or state changes. */
@@ -187,6 +201,13 @@ internal class ProgressRow(ctx: Context, private val st: Style) : View(ctx) {
         fill.color = Style.TRACK
         bar.set(x0, y, x0 + w, y + h)
         c.drawRoundRect(bar, r, r, fill)
+        if (dur > 0) for (i in 0 until marks.size / 2) {
+            val a = x0 + w * (marks[2 * i].toFloat() / dur).coerceIn(0f, 1f)
+            val b = x0 + w * (marks[2 * i + 1].toFloat() / dur).coerceIn(0f, 1f)
+            bar.set(a, y - h / 2, b, y + h * 1.5f)
+            c.drawRoundRect(bar, h, h, markPaint)
+            if (i == labelled && markLabel.isNotEmpty() && !scrubbing) c.drawText(markLabel, (a + b) / 2, st.px(898f - top), labelPaint)
+        }
         fill.color = st.light
         if (f > 0f) {
             bar.set(x0, y, x0 + w * f, y + h)
@@ -467,4 +488,93 @@ internal class Pill(ctx: Context, private val st: Style, text: String, private v
         if (checked != null) x = r.left + st.px(64f)
         c.drawText(fitted.of(text, r.right - st.px(24f) - x), x, baseline, textPaint)
     }
+}
+
+/**
+ * „⏭ Abspann überspringen“ (owner 2026-11-29, G1, drafts g1-ueberspringen and g1-automatisch): the light pill with the
+ * skip glyph; counting down ([count] > 0, „Automatisch“) the passed part of the pill lies under a darker veil ([passed]
+ * 0..1, in whole seconds) and the seconds left stand at its right end. The ring shows that OK takes it.
+ */
+internal class SkipPill(ctx: Context, private val st: Style) : View(ctx) {
+    var text: String = ""
+        set(v) { if (v != field) { field = v; contentDescription = v; requestLayout(); invalidate() } }
+    var ring = false
+        set(v) { if (v != field) { field = v; invalidate() } }
+    /** Seconds left of the countdown; 0 = none. */
+    var count = 0
+        set(v) { if (v != field) { field = v; requestLayout(); invalidate() } }
+    /** The part of the countdown that passed (0..1). */
+    var passed = 0f
+        set(v) { if (v != field) { field = v; invalidate() } }
+
+    private val pad = st.px(st.focusWidth)
+    private val h = st.px(st.buttonHeight)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val veil = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2E101D39 }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = st.px(st.body); typeface = Fonts.semibold; color = st.ink }
+    private val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = st.px(2.5f); strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND; color = st.ink
+    }
+    private val baseOffset = textPaint.fontMetrics.let { -(it.ascent + it.descent) / 2 }
+    private val path = android.graphics.Path()
+    private val r = RectF()
+    private val clip = android.graphics.Path()
+    private val digits = CharArray(2)
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = st.px(64f + 32f) + textPaint.measureText(text) + if (count > 0) st.px(56f) else 0f
+        setMeasuredDimension((w + 2 * pad).toInt(), (h + 2 * pad).toInt())
+    }
+
+    override fun onSizeChanged(w: Int, hh: Int, oldw: Int, oldh: Int) {
+        r.set(pad, pad, w - pad, hh - pad)
+        clip.rewind()
+        clip.addRoundRect(r, r.height() / 2, r.height() / 2, android.graphics.Path.Direction.CW)
+        // ▷| : a triangle and a bar, 22 px, centred at 40 px from the left.
+        val cx = r.left + st.px(36f)
+        val cy = r.centerY()
+        val s = st.px(11f)
+        path.rewind()
+        path.moveTo(cx - s * 0.8f, cy - s)
+        path.lineTo(cx + s * 0.6f, cy)
+        path.lineTo(cx - s * 0.8f, cy + s)
+        path.close()
+        path.moveTo(cx + s * 0.95f, cy - s)
+        path.lineTo(cx + s * 0.95f, cy + s)
+    }
+
+    override fun onDraw(c: Canvas) {
+        val rad = r.height() / 2
+        if (ring) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = st.px(st.focusWidth + 4)
+            paint.color = st.focusOuter
+            c.drawRoundRect(r, rad, rad, paint)
+        }
+        paint.style = Paint.Style.FILL
+        paint.color = st.primary
+        c.drawRoundRect(r, rad, rad, paint)
+        if (count > 0 && passed > 0f) {
+            c.save()
+            c.clipPath(clip)
+            c.drawRect(r.left, r.top, r.left + r.width() * passed.coerceIn(0f, 1f), r.bottom, veil)
+            c.restore()
+        }
+        if (ring) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = st.px(st.focusWidth)
+            paint.color = st.focusColor
+            c.drawRoundRect(r, rad, rad, paint)
+        }
+        c.drawPath(path, glyph)
+        val base = r.centerY() + baseOffset
+        c.drawText(text, r.left + st.px(64f), base, textPaint)
+        if (count > 0) {
+            val n = count.coerceIn(0, 99)
+            val len = if (n >= 10) { digits[0] = '0' + n / 10; digits[1] = '0' + n % 10; 2 } else { digits[0] = '0' + n; 1 }
+            c.drawText(digits, 0, len, r.right - st.px(36f) - textPaint.measureText(digits, 0, len) / 2, base, textPaint)
+        }
+    }
+
+    override fun hasOverlappingRendering() = false
 }

@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.util.Log
 import ch.pburkhalter.navitv.core.ArtistPage
 import ch.pburkhalter.navitv.core.Bg
+import ch.pburkhalter.navitv.core.LastPlayed
 import ch.pburkhalter.navitv.core.MusicControl
 import ch.pburkhalter.navitv.core.MusicDevice
 import ch.pburkhalter.navitv.core.MusicFeature
@@ -60,6 +61,8 @@ object MusicRepo {
     private const val MAX_ENTRIES = 120
     /** Items per request (Spotify's limit). */
     const val PAGE = 50
+    /** Cards a Für dich row asks for. */
+    private const val FOR_YOU_ROW = 20
 
     private val cache = AsyncCache(TAG, TTL_MS, MAX_ENTRIES)
 
@@ -162,6 +165,39 @@ object MusicRepo {
             }
         }
     }
+
+    // ---- Für dich (owner 2026-11-29, Musik variant A) ---------------------------------------------------------------
+
+    /** What was listened to as its albums, playlists and artists (each once), of every service in scope. */
+    fun recent(ctx: Context, cb: (List<MusicEntry>?) -> Unit) {
+        val svcs = scope(ctx)
+        cache.get("recent:${svcs.joinToString(",") { it.id }}", cb) { svcs.flatMap { s -> s.recentContexts(FOR_YOU_ROW).map { entry(s, it) } } }
+    }
+
+    /** The most listened artists of every service in scope. */
+    fun topArtists(ctx: Context, cb: (List<MusicEntry>?) -> Unit) {
+        val svcs = scope(ctx)
+        cache.get("top:${svcs.joinToString(",") { it.id }}", cb) { svcs.flatMap { s -> s.topArtists(FOR_YOU_ROW).map { entry(s, it) } } }
+    }
+
+    /** What played last on the first service in scope that knows it (the hero when nothing plays); null: nothing. */
+    fun lastPlayed(ctx: Context, cb: (Pair<MusicSource, LastPlayed>?) -> Unit) {
+        val svcs = scope(ctx)
+        cache.get("last:${svcs.joinToString(",") { it.id }}", cb) { svcs.firstNotNullOfOrNull { s -> s.lastPlayed()?.let { sourceOf(s) to it } } }
+    }
+
+    /** Continues [last] on [src] where it stopped. */
+    fun resume(src: MusicSource, last: LastPlayed, cb: (String?) -> Unit = {}) =
+        perform({ err -> dropRecent(); cb(err) }) { plugin(src).resume(last) }
+
+    /**
+     * The link a speaker's own player plays for [uri] on [src] (Spotify: open.spotify.com/…; owner 2026-11-29: what
+     * plays goes to a Sonos); null when the service has none.
+     */
+    fun shareLink(src: MusicSource, uri: String?): String? = uri?.let { plugin(src).shareLink(it) }
+
+    /** Forgets Für dich's rows (after playback they change). Main thread. */
+    fun dropRecent() = cache.drop { it.startsWith("last:") || it.startsWith("recent:") }
 
     /** One page of an album's or playlist's tracks. */
     fun tracks(e: MusicEntry, start: Int, limit: Int, cb: (List<MusicEntry>?) -> Unit) =

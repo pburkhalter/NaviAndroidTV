@@ -246,7 +246,7 @@ object PluginRegistry {
     /** Config keys of plugin [id] that API clients may not change ([Plugin.protectedKeys]; disabled plugins too). */
     fun protectedKeys(id: String): Set<String> = catalog.firstOrNull { it.id == id }?.protectedKeys.orEmpty()
 
-    /** Secret names that may be written: "api" plus every "<plugin>.<name>" a plugin declares. */
+    /** Secret names that may be written: "api", the guests' Wi-Fi password and every "<plugin>.<name>" a plugin declares. */
     fun secretAllowed(name: String): Boolean =
-        name == "api" || plugins.any { p -> p.secretNames.any { "${p.id}.$it" == name } }
+        name == "api" || name == ch.pburkhalter.navitv.data.GuestWifi.SECRET || plugins.any { p -> p.secretNames.any { "${p.id}.$it" == name } }
 }

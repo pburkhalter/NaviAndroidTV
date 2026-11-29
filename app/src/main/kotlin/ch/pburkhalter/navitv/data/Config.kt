@@ -195,6 +195,14 @@ class Config private constructor(private val file: File, src: JSONObject) {
         get() = obj("profiles").optBoolean("ask", true)
         set(v) { obj("profiles").put("ask", v); changed() }
 
+    /**
+     * The Wi-Fi guests join for Musik's „Gäste“ (owner 2026-11-29, draft D: `guests.ssid`; its password is the secret
+     * [GuestWifi.SECRET], set on the phone page), "" = not set.
+     */
+    var guestSsid: String
+        get() = obj("guests").optString("ssid")
+        set(v) { obj("guests").put("ssid", v); changed() }
+
     /** The account shown as „Gast“ (`profiles.guest`), "" = none. */
     var profilesGuest: String
         get() = obj("profiles").optString("guest")

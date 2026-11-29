@@ -8,6 +8,9 @@ import ch.pburkhalter.navitv.core.DeviceKind
 import ch.pburkhalter.navitv.core.EntityInfo
 import ch.pburkhalter.navitv.core.EntityState
 import ch.pburkhalter.navitv.core.HomeControl
+import ch.pburkhalter.navitv.core.MusicControl
+import ch.pburkhalter.navitv.core.Speaker
+import ch.pburkhalter.navitv.core.SpeakerMedia
 import ch.pburkhalter.navitv.core.Room
 import ch.pburkhalter.navitv.core.net.Errors
 import ch.pburkhalter.navitv.core.t
@@ -370,6 +373,57 @@ object HomeRepo {
             }
         }
     }
+
+    // ---- speakers (owner 2026-11-29: Musik's Audioausgabe, the hero while a speaker plays, Gäste) ----------------------
+
+    /**
+     * The home's speakers a music service plays on ([HomeControl.speakers]: Home Assistant's Sonos and their groups),
+     * cached like the rooms; their states come through [watch] (media, volume = [EntityState.level]). Empty without a
+     * home; null when it could not be asked.
+     */
+    fun speakers(ctx: Context, cb: (List<Speaker>?) -> Unit) {
+        val h = current() ?: return cb(emptyList())
+        if (h.status().ready != true) return cb(emptyList())
+        cache.get("speakers:${h.id}", cb) { h.speakers() }
+    }
+
+    /** The speakers known from the last answer (Musik's hero looks for one that plays); empty before it. Main thread. */
+    fun speakersNow(): List<Speaker> = current()?.let { h -> cache.last<List<Speaker>>("speakers:${h.id}") }.orEmpty()
+
+    /**
+     * Plays the share link [link] on [speaker] ([HomeControl.playLink]; a group joins its members first). [done] on the
+     * main thread with null or the error's message.
+     */
+    fun playOn(ctx: Context, speaker: String, link: String, done: (String?) -> Unit) {
+        val h = current() ?: return done(t("home.no_plugin"))
+        local(speaker, hold = false) { s -> s.copy(active = true, media = (s.media ?: SpeakerMedia(true)).copy(playing = true)) }
+        Bg.io.execute {
+            val err = try { h.playLink(speaker, link); null } catch (e: Exception) { Log.w(TAG, "play on $speaker: ${e.message}"); Errors.text(e) }
+            Bg.main.post { if (err != null) failed(ctx, speaker); done(err) }
+        }
+    }
+
+    /** ⏯, ⏮, ⏭ of a speaker: the pages show play/pause at once. */
+    fun speakerControl(ctx: Context, speaker: String, action: MusicControl, onError: (String) -> Unit) {
+        val flip = when (action) { MusicControl.TOGGLE -> null; MusicControl.PLAY -> true; MusicControl.PAUSE -> false; else -> return run(ctx, speaker, onError) { it.speakerControl(speaker, action) } }
+        local(speaker, hold = false) { s ->
+            val m = s.media ?: return@local s
+            s.copy(media = m.copy(playing = flip ?: !m.playing))
+        }
+        run(ctx, speaker, onError) { it.speakerControl(speaker, action) }
+    }
+
+    /** [members] play with [leader] ([HomeControl.group]); the speakers' groups change by push. */
+    fun group(ctx: Context, leader: String, members: List<String>, onError: (String) -> Unit) =
+        run(ctx, leader, onError) { it.group(leader, members) }
+
+    fun ungroup(ctx: Context, speaker: String, onError: (String) -> Unit) = run(ctx, speaker, onError) { it.ungroup(speaker) }
+
+    /** Blocking (the API): the speakers, asked again. Throws when the home cannot be asked; empty without a home. */
+    fun speakersBlocking(): List<Speaker> = control()?.takeIf { it.status().ready }?.speakers().orEmpty()
+
+    /** Blocking (the API): the home in use for a speaker action, null without a ready one. */
+    fun speakerHome(): HomeControl? = control()?.takeIf { it.status().ready }
 
     private fun run(ctx: Context, id: String, onError: (String) -> Unit, block: (HomeControl) -> Unit) {
         val h = current() ?: return

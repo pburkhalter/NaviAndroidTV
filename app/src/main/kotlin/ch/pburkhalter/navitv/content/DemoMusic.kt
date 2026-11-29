@@ -2,6 +2,7 @@ package ch.pburkhalter.navitv.content
 
 import android.os.SystemClock
 import ch.pburkhalter.navitv.core.ArtistPage
+import ch.pburkhalter.navitv.core.LastPlayed
 import ch.pburkhalter.navitv.core.MusicControl
 import ch.pburkhalter.navitv.core.MusicDevice
 import ch.pburkhalter.navitv.core.MusicFeature
@@ -116,12 +117,56 @@ object DemoMusic : MusicService {
     override fun search(query: String) = (albums + artists + playlists).filter { it.title.contains(query, ignoreCase = true) }
     override fun recentlyPlayed(limit: Int) = albums.take(limit)
 
+    // ---- Für dich (owner 2026-11-29): the containers of the drafts' order, an artist among them --------------------
+
+    override fun recentContexts(limit: Int) =
+        listOf(albums[1], playlists[0], artists[3], albums[10], playlists[1], albums[13], albums[14], playlists[2], albums[4], artists[1])
+            .map { when (it.kind) {
+                MusicKind.PLAYLIST -> line(it, t("demo.music.playlist_line", tracksOf(it).size))
+                MusicKind.ALBUM -> line(it, t("demo.music.album_line", it.subtitle))
+                else -> line(it, t("music.artist"))
+            } }
+            .take(limit)
+
+    /** [i] with the row's second line [s] („Album · Lena Merten“). */
+    private fun line(i: MusicItem, s: String) = MusicItem(i.id, i.title, s, i.imageUrl, i.uri, i.contextUri, i.kind, i.durationMs, i.detail,
+        i.artistUri, i.largeImageUrl, i.tracksHidden)
+
+    override fun topArtists(limit: Int) = artists.take(limit)
+
+    /** Waldlicht, yesterday evening, stopped in „Lichtung“ at 2:14. */
+    override fun lastPlayed(): LastPlayed {
+        val al = albums[1]
+        val day = 24 * 3600_000L
+        return LastPlayed(line(al, t("demo.music.album_line", al.subtitle)), tracksOf(al)[0], System.currentTimeMillis() - day, 134_000L)
+    }
+
+    @Synchronized
+    override fun resume(last: LastPlayed, deviceId: String?) {
+        play(last.track, deviceId)
+        posMs = last.positionMs
+    }
+
+    /** A made-up link the demo home understands ([describe]). */
+    override fun shareLink(uri: String): String = LINK + uri
+
+    /** What [link] ([shareLink]) plays: title, artist, picture (the demo home's speakers show it). */
+    fun describe(link: String): Triple<String, String, String?>? {
+        val uri = link.removePrefix(LINK)
+        val c = (albums + playlists + artists).firstOrNull { it.uri == uri } ?: container(uri.substringBefore(":track:")) ?: return null
+        val tr = if (c.kind == MusicKind.ARTIST) artist(c)?.topTracks?.firstOrNull() else tracksOf(c).firstOrNull { it.uri == uri } ?: tracksOf(c).firstOrNull()
+        return Triple(tr?.title ?: c.title, tr?.subtitle ?: c.subtitle, tr?.imageUrl ?: c.imageUrl)
+    }
+
+    private const val LINK = "https://demo.example.com/play/"
+
     // ---- simulated playback ---------------------------------------------------------------------------------------
 
     private var queue: List<MusicItem> = emptyList()
     private var index = 0
     private var live: MusicItem? = null
     private var playing = true
+        set(v) { if (field && !v) pausedAt = SystemClock.uptimeMillis() else if (v) pausedAt = Long.MAX_VALUE; field = v }
     private var posMs = 134_000L
     private var since = SystemClock.uptimeMillis()
     private var shuffled = false
@@ -148,10 +193,12 @@ object DemoMusic : MusicService {
     override fun nowPlaying(): NowPlaying? {
         if (queue.isEmpty() && live == null) { queue = tracksOf(albums[0]); index = 2 } // design 08: "Good Company", 2:14 of 5:28
         advance()
+        // Paused a while, the player goes away like Navi's own Spotify player (Für dich then shows what played last).
+        if (!playing && SystemClock.uptimeMillis() - pausedAt > GONE_MS) return null
         val c = current() ?: return null
         val isLive = live != null
         return NowPlaying(c.title, c.subtitle, c.imageUrl, playing, if (isLive) 0 else posMs, if (isLive) 0 else c.durationMs,
-            t("demo.music.room"), "demo-room", 40, album = if (isLive) null else c.detail, trackUri = c.uri, contextUri = c.contextUri,
+            devices().firstOrNull { it.id == device }?.name, device, 40, album = if (isLive) null else c.detail, trackUri = c.uri, contextUri = c.contextUri,
             largeImageUrl = c.largeImageUrl, shuffle = shuffled)
     }
 
@@ -185,6 +232,10 @@ object DemoMusic : MusicService {
         }
     }
 
+    /** When it was last paused (see [nowPlaying]). */
+    private var pausedAt = Long.MAX_VALUE
+    private const val GONE_MS = 60_000L
+
     @Synchronized
     override fun seek(positionMs: Long) {
         advance()
@@ -195,6 +246,13 @@ object DemoMusic : MusicService {
     override fun queue(): List<MusicItem> = if (live != null) emptyList() else queue.drop(index + 1)
 
     override fun setVolume(percent: Int) {}
-    override fun devices() = listOf(MusicDevice("demo-room", t("demo.music.room"), "speaker", true, 40))
-    override fun transfer(deviceId: String) {}
+    /** Navi on this TV (where the demo plays) and a phone that is ready. */
+    override fun devices() = listOf(MusicDevice(NAVI, "Navi", "tv", device == NAVI, 40), MusicDevice(PHONE, t("demo.music.phone"), "smartphone", device == PHONE, 60))
+
+    @Synchronized
+    override fun transfer(deviceId: String) { device = deviceId }
+
+    private const val NAVI = "demo-navi"
+    private const val PHONE = "demo-phone"
+    private var device = NAVI
 }

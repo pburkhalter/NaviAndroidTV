@@ -6,11 +6,15 @@ import ch.pburkhalter.navitv.core.EntityInfo
 import ch.pburkhalter.navitv.core.EntityState
 import ch.pburkhalter.navitv.core.HomeControl
 import ch.pburkhalter.navitv.core.HomeFeature
+import ch.pburkhalter.navitv.core.MusicControl
 import ch.pburkhalter.navitv.core.PluginStatus
 import ch.pburkhalter.navitv.core.Room
+import ch.pburkhalter.navitv.core.Speaker
+import ch.pburkhalter.navitv.core.SpeakerMedia
 import ch.pburkhalter.navitv.core.WeatherCondition
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.HomeScene
+import ch.pburkhalter.navitv.data.Images
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -20,6 +24,9 @@ import java.util.concurrent.CopyOnWriteArrayList
  * all, 7 of them on; four scenes) and a weather (Start's Zuhause card takes it as the home's first). While no scenes
  * are chosen, [sampleScenes] stand in for them. Changes apply to local state and are pushed like Home Assistant pushes
  * them (on another thread, a moment later). Never on by default.
+ *
+ * Speakers (owner 2026-11-29, Musik): three rooms and their group, the kitchen playing a guest's song; a link from
+ * [DemoMusic.shareLink] plays there, nothing makes a sound.
  */
 object DemoHome : HomeControl {
     override val id = "demo-home"
@@ -85,6 +92,98 @@ object DemoHome : HomeControl {
         HomeScene(t("defaults.scene.all_off"), "power_settings_new", "script.turn_on", "script.all_off", true),
     )
 
+    /** A made-up speaker: its media and volume; [members] a group's speakers. */
+    private class Spk(val id: String, val name: () -> String, var volume: Int, val members: List<String> = emptyList()) {
+        var playing = false
+        var title: String? = null
+        var artist: String? = null
+        var image: String? = null
+        var durationMs = 0L
+        var posMs = 0L
+        var at = System.currentTimeMillis()
+        /** The speakers it plays with (leader first); empty = alone. */
+        var grouped: List<String> = emptyList()
+    }
+
+    private val speakerList = listOf(
+        Spk("media_player.speaker_living", { t("demo.home.speaker.living") }, 35),
+        Spk("media_player.speaker_kitchen", { t("demo.home.speaker.kitchen") }, 40).apply {
+            playing = true; title = "Sommerwind"; artist = "Jaro Weiss"; image = Images.ART + "landscape"; durationMs = 212_000L; posMs = 61_000L
+        },
+        Spk("media_player.speaker_bedroom", { t("demo.home.speaker.bedroom") }, 15),
+        Spk("media_player.speakers_all", { t("demo.home.speaker.all") }, 30,
+            listOf("media_player.speaker_living", "media_player.speaker_kitchen", "media_player.speaker_bedroom")),
+    ).associateBy { it.id }
+
+    override fun speakers(): List<Speaker> = speakerList.values.map { Speaker(it.id, it.name(), it.members.isNotEmpty(), it.members) }
+
+    private fun speakerState(s: Spk): EntityState {
+        val now = System.currentTimeMillis()
+        // A group shows what its first member plays (Home Assistant's media player groups do).
+        val src = s.members.firstOrNull()?.let { speakerList[it] } ?: s
+        val media = SpeakerMedia(src.playing, src.title, src.artist, null, src.image, src.posMs, src.durationMs, src.at,
+            if (s.members.isEmpty()) s.grouped else emptyList())
+        return EntityState(
+            id = s.id, display = if (src.playing) t("common.on") else t("common.off"), active = src.playing, available = true,
+            name = s.name(), level = s.volume, controls = setOf(HomeFeature.TOGGLE, HomeFeature.LEVEL), kind = DeviceKind.MEDIA, media = media,
+        )
+    }
+
+    /** Where [s] is now (the clock moves its position while it plays). */
+    private fun settle(s: Spk) {
+        val now = System.currentTimeMillis()
+        if (s.playing) s.posMs = (s.posMs + now - s.at).let { if (s.durationMs > 0) it % s.durationMs else it }
+        s.at = now
+    }
+
+    @Synchronized
+    override fun playLink(speaker: String, link: String) {
+        val s = speakerList[speaker] ?: return
+        val (title, artist, image) = DemoMusic.describe(link) ?: return
+        val targets = s.members.ifEmpty { listOf(s.id) }.mapNotNull { speakerList[it] }
+        for (x in targets) {
+            x.playing = true; x.title = title; x.artist = artist; x.image = image; x.durationMs = 245_000L; x.posMs = 0L; x.at = System.currentTimeMillis()
+            x.grouped = if (targets.size > 1) targets.map { it.id } else x.grouped
+        }
+        push(speakerList.keys)
+    }
+
+    @Synchronized
+    override fun speakerControl(speaker: String, action: MusicControl) {
+        val s = speakerList[speaker] ?: return
+        for (x in (s.members.ifEmpty { s.grouped.ifEmpty { listOf(s.id) } }).mapNotNull { speakerList[it] }) {
+            settle(x)
+            when (action) {
+                MusicControl.TOGGLE -> x.playing = !x.playing && x.title != null
+                MusicControl.PLAY -> x.playing = x.title != null
+                MusicControl.PAUSE -> x.playing = false
+                MusicControl.NEXT, MusicControl.PREVIOUS -> x.posMs = 0L
+            }
+        }
+        push(speakerList.keys)
+    }
+
+    @Synchronized
+    override fun group(leader: String, members: List<String>) {
+        val l = speakerList[leader] ?: return
+        val all = (l.grouped.ifEmpty { listOf(leader) } + members).distinct()
+        for (id in all) speakerList[id]?.let { x ->
+            x.grouped = all
+            if (x !== l) { x.playing = l.playing; x.title = l.title; x.artist = l.artist; x.image = l.image; x.durationMs = l.durationMs; x.posMs = l.posMs }
+        }
+        push(speakerList.keys)
+    }
+
+    @Synchronized
+    override fun ungroup(speaker: String) {
+        val s = speakerList[speaker] ?: return
+        val rest = s.grouped - speaker
+        for (id in rest) speakerList[id]?.grouped = if (rest.size > 1) rest else emptyList()
+        s.grouped = emptyList()
+        s.playing = false
+        push(speakerList.keys)
+    }
+
     private val watchers = CopyOnWriteArrayList<Pair<Set<String>, (EntityState) -> Unit>>()
 
     override fun rooms(): List<Room> = listOf(
@@ -99,7 +198,8 @@ object DemoHome : HomeControl {
     private fun room(id: String, name: String, vararg ids: String) = Room(id, name, ids.toList(), ids.associateWith { devices.getValue(it).kind })
 
     @Synchronized
-    override fun states(ids: List<String>): Map<String, EntityState> = ids.mapNotNull { devices[it]?.let(::state) }.associateBy { it.id }
+    override fun states(ids: List<String>): Map<String, EntityState> =
+        ids.mapNotNull { id -> devices[id]?.let(::state) ?: speakerList[id]?.let { settle(it); speakerState(it) } }.associateBy { it.id }
 
     private fun state(d: Dev): EntityState {
         val k = d.kind
@@ -153,6 +253,12 @@ object DemoHome : HomeControl {
 
     @Synchronized
     override fun setLevel(id: String, percent: Int) {
+        speakerList[id]?.let { s ->
+            s.volume = percent.coerceIn(0, 100)
+            for (m in s.members) speakerList[m]?.volume = s.volume
+            push(listOf(id) + s.members)
+            return
+        }
         val d = devices[id] ?: return
         d.level = percent.coerceIn(0, 100)
         d.on = percent > 0

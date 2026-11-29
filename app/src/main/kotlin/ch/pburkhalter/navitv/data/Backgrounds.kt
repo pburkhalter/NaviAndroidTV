@@ -90,7 +90,7 @@ object Backgrounds {
         // Local work (the art from the assets, the gradient) on its own thread, never behind the network on [Bg.io]
         // (back from another app, every page but Start bakes again while the pages ask their services); an item's own
         // picture may have to be fetched, so it goes to the network's threads.
-        (if (key.substringAfter(ThemeArt.DARK_ART).startsWith(ThemeArt.IMG)) Bg.io else baker).execute {
+        (if (item) Bg.io else baker).execute {
             try {
                 val t0 = System.nanoTime()
                 val sw = ThemeArt.bake(app, Theme.get(app), key, w, h)
@@ -110,6 +110,9 @@ object Backgrounds {
             }
         }
     }
+
+    /** [boxBlur] for a small image of a bake (a cover's colour field: 24²). */
+    fun blurSmall(b: Bitmap, r: Int, passes: Int) = boxBlur(b, r, passes)
 
     /** Separable box blur, [passes] times (≈ Gaussian). Runs once on a 240x135 image. */
     private fun boxBlur(b: Bitmap, r: Int, passes: Int) {

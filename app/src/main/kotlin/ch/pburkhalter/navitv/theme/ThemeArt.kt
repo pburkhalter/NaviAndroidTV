@@ -23,7 +23,8 @@ import kotlin.math.roundToInt
  *
  * Keys: `theme:<art>`; art = a name of the design's `art` map, [DARK] (the dark gradient for pages with light text, no
  * art), [PLAIN] (the gradient alone), `img:<url>` (an item's own picture: http(s), content:// or `asset:<path>`), or one
- * of these after [DARK_ART] (`dark/lake`, `dark/img:<url>`: the dark gradient with the art at 24 %, the music player).
+ * of these after [DARK_ART] (`dark/lake`, `dark/img:<url>`: the dark gradient with the art at 24 %, the music player),
+ * or `cover:<url>` ([COVER]: a cover as a colour field, Musik's Für dich).
  */
 object ThemeArt {
     const val PREFIX = "theme:"
@@ -33,6 +34,13 @@ object ThemeArt {
     const val DARK_ART = "dark/"
     /** Prefix of an item's own picture as art (`img:<url>`, the url as [Images] loads it). */
     const val IMG = "img:"
+    /**
+     * Prefix of a cover as a colour field (owner 2026-11-29, Musik's Für dich): decoded at [COVER_PX]² (no lettering
+     * survives), softened, scaled over the canvas at [COVER_ALPHA] and fading back to the gradient over the lower half.
+     */
+    const val COVER = "cover:"
+    private const val COVER_PX = 24
+    private const val COVER_ALPHA = 0.5f
     /** The art's opacity over the gradient (render.py: 0.24; video 0.72 and HDMI 0 come with the player pages). */
     private const val ART_ALPHA = 0.24f
 
@@ -44,7 +52,7 @@ object ThemeArt {
      * A background of an item's own picture (a hero, details, an album, what plays): changes with the item, so it is
      * cached apart from the pages' art and baked smaller ([Backgrounds]).
      */
-    fun isItem(key: String): Boolean = spec(key).removePrefix(DARK_ART).startsWith(IMG)
+    fun isItem(key: String): Boolean = spec(key).removePrefix(DARK_ART).let { it.startsWith(IMG) || it.startsWith(COVER) }
 
     /** Glass samples the blurred copy only behind the subpages (wizard, phone page …: the dark gradient). */
     fun needsBlur(key: String): Boolean = spec(key) == DARK
@@ -64,6 +72,7 @@ object ThemeArt {
         val g = LinearGradient(0f, 0f, 1f, 1f, if (dark) th.darkTop else th.top, if (dark) th.darkBottom else th.bottom, Shader.TileMode.CLAMP)
         g.setLocalMatrix(Matrix().apply { setScale(w.toFloat(), h.toFloat()) })
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = g; isDither = true })
+        if (art.startsWith(COVER)) { field(ctx, c, art.removePrefix(COVER), w, h); return out }
         // Art that cannot be read (an item's picture while offline) leaves the gradient alone.
         val src = try {
             when {
@@ -91,6 +100,31 @@ object ThemeArt {
             bmp.recycle()
         } catch (e: Exception) { Log.w(TAG, "art $art: ${e.message}") }
         return out
+    }
+
+    /** The cover [url] as a colour field over [c] (see [COVER]); a cover that cannot be read leaves the gradient alone. */
+    private fun field(ctx: Context, c: Canvas, url: String, w: Int, h: Int) {
+        val small = try {
+            val src = Images.source(ctx, url) ?: return
+            ImageDecoder.decodeBitmap(src) { dec, _, _ ->
+                dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                dec.setTargetSize(COVER_PX, COVER_PX)
+            }.let { if (it.isMutable && it.config == Bitmap.Config.ARGB_8888) it else it.copy(Bitmap.Config.ARGB_8888, true).also { _ -> it.recycle() } }
+        } catch (e: Exception) { Log.w(TAG, "cover: ${e.message}"); return }
+        // Softened on the 24² image (bilinear scaling alone leaves creases between its pixels).
+        Backgrounds.blurSmall(small, 2, 2)
+        val layer = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val lc = Canvas(layer)
+        lc.drawBitmap(small, null, Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
+        small.recycle()
+        // The field at [COVER_ALPHA] over the upper half, back to the gradient at the bottom.
+        val a = (COVER_ALPHA * 255).roundToInt()
+        lc.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply {
+            shader = LinearGradient(0f, 0f, 0f, h.toFloat(), intArrayOf(a shl 24, a shl 24, 0), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+        })
+        c.drawBitmap(layer, 0f, 0f, Paint().apply { isDither = true })
+        layer.recycle()
     }
 
     private const val TAG = "NaviThemeArt"

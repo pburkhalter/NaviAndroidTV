@@ -128,14 +128,29 @@ class LiveServerTest {
             }
         }
 
+        // Ansehen phase 1 (owner 2026-11-29): the rows to continue, new episodes count as new, the series' facts.
+        timed("continue movies (Weiterschauen)", { p.items(MediaQuery(MediaKind.MOVIE, MediaSort.PLAYED, resumable = true, limit = 100)) }) { m ->
+            "${m.items.size} started, with a position: ${m.items.count { it.positionMs > 0 }}, the last watched first: " +
+                m.items.zipWithNext().all { (a, b) -> a.lastPlayedAt >= b.lastPlayedAt }
+        }
+        timed("next up list (Als Nächstes)", { p.nextUpList(100) }) { l ->
+            "${l.size} series, distinct: ${l.mapNotNull { it.seriesId }.toSet().size == l.size}, started: ${l.count { it.progress > 0f }}"
+        }
+        timed("series new (last added)", { p.items(MediaQuery(MediaKind.SERIES, MediaSort.ADDED, limit = 5)) }) { s -> s.items.joinToString { it.title } }
+        timed("age ratings (movies)", { p.items(MediaQuery(MediaKind.MOVIE, limit = 60)) }) { m ->
+            m.items.mapNotNull { it.ageRating }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(8).joinToString { "${it.key}×${it.value}" }
+        }
+
         val movie = movies.items.first()
         timed("details movie", { assertNotNullAnd(p.details(movie.id)) }) { d ->
-            "${d.genres}, similar ${d.similar.size}"
+            "${d.genres}, similar ${d.similar.size}, age ${d.item.ageRating}, trailers ${d.item.trailerCount}/${d.trailers.size}"
         }
         val show = series.items.firstOrNull()
         if (show != null) {
             timed("details series", { assertNotNullAnd(p.details(show.id)) }) { d ->
-                "${d.seasons.size} seasons (${d.seasons.joinToString { "${it.number}" }}), similar ${d.similar.size}"
+                "${d.seasons.size} seasons (${d.seasons.joinToString { "${it.number}" }}), similar ${d.similar.size}, " +
+                    "status ${d.item.status}, years ${d.item.year}–${d.item.endYear}, upcoming ${d.upcoming?.let { "S${it.seasonNumber}E${it.episodeNumber} at ${it.premiereAt}" }}, " +
+                    "season pictures ${d.seasons.count { it.image != null }} of ${d.seasons.size}"
             }
             val seasons = timed("seasons", { p.seasons(show.id) }) { s ->
                 "${s.size} seasons; episodes/unwatched " + s.joinToString { "${it.number}: ${it.episodeCount}/${it.unplayedCount}" }

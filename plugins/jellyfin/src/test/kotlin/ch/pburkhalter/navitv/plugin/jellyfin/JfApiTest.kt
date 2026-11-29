@@ -135,14 +135,15 @@ class JfApiTest {
         val i = req(api.item("a01"))
         assertEquals("/Items", i.path)
         assertEquals("a01", i.params["ids"])
-        assertEquals("Overview,Genres", i.params["fields"])
+        assertEquals("Overview,Genres,LocalTrailerCount", i.params["fields"])
         assertNull(req(api.item("a01", fields = null)).params["fields"])
         assertEquals("/Items/a01/Similar", req(api.similar("a01")).path)
         val se = req(api.seasons("b01"))
         assertEquals("/Shows/b01/Seasons", se.path)
         assertEquals("RecursiveItemCount", se.params["fields"])
         assertEquals("true", se.params["enableUserData"])
-        assertEquals("false", se.params["enableImages"])
+        assertEquals("Primary,Thumb,Backdrop", se.params["enableImageTypes"])
+        assertEquals("1", se.params["imageTypeLimit"])
         val ep = req(api.episodes("b01", "c01"))
         assertEquals("/Shows/b01/Episodes", ep.path)
         assertEquals("c01", ep.params["seasonId"])
@@ -159,6 +160,9 @@ class JfApiTest {
 
     @Test fun userDataAndPlayback() {
         assertEquals("/UserFavoriteItems/a01?userId=$USER", api.favorite("a01"))
+        assertEquals("/UserPlayedItems/a01?userId=$USER", api.played("a01"))
+        assertEquals("/UserItems/a01/UserData?userId=$USER", api.userData("a01"))
+        assertEquals("/Items/a01/LocalTrailers?userId=$USER", api.localTrailers("a01"))
         assertEquals("/Items/a01/PlaybackInfo?userId=$USER", api.playbackInfo("a01"))
         assertEquals("/MediaSegments/a01", api.segments("a01"))
     }
@@ -190,5 +194,34 @@ class JfApiTest {
         val r = req(api.search("Ärger & Co", 5))
         assertEquals("Ärger & Co", r.params["searchTerm"])
         assertEquals("Movie,Series,Episode", r.params["includeItemTypes"])
+    }
+
+    @Test fun nextUpOfEverySeriesWithCards() {
+        val r = req(api.nextUpList(100))
+        assertEquals("/Shows/NextUp", r.path)
+        assertEquals("100", r.params["limit"])
+        assertEquals("true", r.params["enableResumable"])
+        assertEquals("false", r.params["enableRewatching"])
+        assertNull(r.params["seriesId"])
+        assertEquals("true", r.params["enableUserData"])
+        assertEquals("Primary,Backdrop,Thumb,Logo", r.params["enableImageTypes"])
+    }
+
+    @Test fun theNextUnairedEpisodeOfASeries() {
+        val r = req(api.upcoming("b01"))
+        assertEquals("/Items", r.path)
+        assertEquals("b01", r.params["parentId"])
+        assertEquals("true", r.params["recursive"])
+        assertEquals("Episode", r.params["includeItemTypes"])
+        assertEquals("true", r.params["isUnaired"])
+        assertEquals("PremiereDate,SortName", r.params["sortBy"])
+        assertEquals("Ascending,Ascending", r.params["sortOrder"])
+        assertEquals("1", r.params["limit"])
+        assertEquals("false", r.params["enableImages"])
+    }
+
+    @Test fun newSeriesAreThoseWithNewEpisodes() {
+        assertEquals("DateLastContentAdded,SortName" to "Descending,Ascending", JfApi.sort(MediaSort.ADDED, MediaKind.SERIES))
+        assertEquals("DateCreated,SortName" to "Descending,Ascending", JfApi.sort(MediaSort.ADDED, MediaKind.MOVIE))
     }
 }

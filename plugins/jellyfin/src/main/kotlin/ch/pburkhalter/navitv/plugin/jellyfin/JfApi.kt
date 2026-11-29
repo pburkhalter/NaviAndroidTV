@@ -107,11 +107,11 @@ internal class JfApi(private val userId: String) {
     fun similar(id: String, limit: Int = 12) = q("/Items/$id/Similar").p("limit", limit).p("fields", "Overview").toString()
 
     /**
-     * Seasons without images (the series page shows them as pills), each with its episodes and the unwatched ones
-     * (`RecursiveItemCount` and `UserData.UnplayedItemCount`, counted without missing episodes).
+     * Seasons with one picture of each type for their cards ([JfParse.seasons]), each with its episodes and the
+     * unwatched ones (`RecursiveItemCount` and `UserData.UnplayedItemCount`, counted without missing episodes).
      */
-    fun seasons(seriesId: String) = q("/Shows/$seriesId/Seasons").p("isMissing", false).p("fields", "RecursiveItemCount")
-        .p("enableImages", false).p("enableUserData", true).toString()
+    fun seasons(seriesId: String) = q("/Shows/$seriesId/Seasons").p("isMissing", false)
+        .cards("RecursiveItemCount", "Primary,Thumb,Backdrop").toString()
 
     fun episodes(seriesId: String, seasonId: String?) = q("/Shows/$seriesId/Episodes").p("seasonId", seasonId)
         .p("isMissing", false).cards().toString()
@@ -126,6 +126,27 @@ internal class JfApi(private val userId: String) {
 
     fun favorite(id: String) = q("/UserFavoriteItems/$id").toString()
 
+    /** POST marks [id] played, DELETE unplayed (a season or series: all its episodes). */
+    fun played(id: String) = q("/UserPlayedItems/$id").toString()
+
+    /** The person's data of [id] (POST `{PlaybackPositionTicks: 0}` forgets the resume position). */
+    fun userData(id: String) = q("/UserItems/$id/UserData").toString()
+
+    /** The next episode of every series being watched, the last watched first (the cards' fields and pictures). */
+    fun nextUpList(limit: Int) = q("/Shows/NextUp").p("limit", limit).p("enableResumable", true).p("enableRewatching", false)
+        .p("enableTotalRecordCount", false).cards().toString()
+
+    /**
+     * The series' next episode that has not aired yet (premiere in the future; the library knows it when its metadata
+     * lists the episode). One item at most, no pictures.
+     */
+    fun upcoming(seriesId: String) = q("/Items").p("parentId", seriesId).p("recursive", true).p("includeItemTypes", "Episode")
+        .p("isUnaired", true).p("sortBy", "PremiereDate,SortName").p("sortOrder", "Ascending,Ascending").p("limit", 1)
+        .p("enableImages", false).p("enableUserData", false).p("enableTotalRecordCount", false).toString()
+
+    /** [id]'s own trailers (items of their own, played like any other). */
+    fun localTrailers(id: String) = q("/Items/$id/LocalTrailers").toString()
+
     // ---- playback ----
 
     fun playbackInfo(id: String) = q("/Items/$id/PlaybackInfo").toString()
@@ -134,7 +155,8 @@ internal class JfApi(private val userId: String) {
 
     companion object {
         const val IMAGE_TYPES = "Primary,Backdrop,Thumb,Logo"
-        const val DETAIL_FIELDS = "Overview,Genres"
+        /** A details page: the text, the genres and whether there are trailers (rating, age, status, dates come anyway). */
+        const val DETAIL_FIELDS = "Overview,Genres,LocalTrailerCount"
         const val GENRE_SAMPLE = 200
         /** Series being watched at most (their ids go into one URL: ≈ 3.3 KB). */
         const val WATCHING = 100
@@ -186,7 +208,10 @@ internal class JfApi(private val userId: String) {
         fun sort(sort: MediaSort, kind: MediaKind, reversed: Boolean = false): Pair<String, String> {
             val (by, order) = when (sort) {
                 MediaSort.NAME -> "SortName" to "Ascending"
-                MediaSort.ADDED -> "DateCreated,SortName" to "Descending,Ascending"
+                // A series counts as new when an episode was added (owner 2026-11-29: „Neu hinzugefügt“ shows new episodes
+                // of series the library had before), not only when the series came.
+                MediaSort.ADDED -> (if (kind == MediaKind.SERIES) "DateLastContentAdded,SortName" else "DateCreated,SortName") to
+                    "Descending,Ascending"
                 MediaSort.RELEASED -> "PremiereDate,ProductionYear,SortName" to "Descending,Descending,Ascending"
                 MediaSort.RATING -> "CommunityRating,SortName" to "Descending,Ascending"
                 // A series is "played" when one of its episodes was (SeriesDatePlayed), not the series item itself.

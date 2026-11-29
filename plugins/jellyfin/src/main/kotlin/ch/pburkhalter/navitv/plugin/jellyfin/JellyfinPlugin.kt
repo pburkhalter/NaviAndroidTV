@@ -43,7 +43,8 @@ import java.util.concurrent.Future
  * instead (default Moonfin: `moonfin://play?id=…` resumes at the saved position).
  *
  * Settings (`plugins.jellyfin`): url, userId (set by setup), deviceId (generated), playerPackage, playerScheme,
- * hlsVideoCodecs (HLS video codecs, default "h264"), tokenInUrl (stream URLs keep the server's ApiKey, default false).
+ * hlsVideoCodecs (HLS video codecs, default "h264"), tokenInUrl (stream URLs keep the server's ApiKey, default false),
+ * nextUpHidden (the series taken out of "Als Nächstes", [hideNextUp]).
  * Secret: `jellyfin.token`. A 401 makes [status] "expired" until Quick Connect stores a new token (or a call succeeds).
  * Ids are checked before they go into a path (32 hex digits); anything else fails without a request.
  */
@@ -183,20 +184,29 @@ class JellyfinPlugin : MediaLibrary {
         return JfParse.genres(genres, pictures, base, GENRE_IMAGE_WIDTH)
     }
 
-    /** The item and its similar ones side by side; a series' seasons follow (its type is known only then). */
+    /**
+     * The item and its similar ones side by side; a series' seasons and its next unaired episode follow (its type is
+     * known only then), the trailers when the item has any. Similar titles, the unaired episode and the trailers are
+     * niceties: when they fail, the details come without them.
+     */
     override fun details(id: String): MediaDetails? {
         checkId(id)
         val similar = async { items(api.similar(id)) }
         val o = json(api.item(id)).optJSONArray("Items")?.objects()?.firstOrNull() ?: return null
         val type = o.optString("Type")
+        val upcoming = if (type == "Series") async { items(api.upcoming(id)).firstOrNull() } else null
+        val trailers = if (o.optInt("LocalTrailerCount", 0) > 0) async { items(api.localTrailers(id)) } else null
         val seasons = if (type == "Series") seasons(id) else emptyList()
-        val like = if (type == "Movie" || type == "Series" || type == "BoxSet") {
-            try { similar.await() } catch (e: Exception) { Log.w(TAG, "similar: ${e.message}"); emptyList() }
-        } else emptyList()
-        return JfParse.details(o, like, seasons, base)
+        val like = if (type == "Movie" || type == "Series" || type == "BoxSet") nicety("similar", emptyList()) { similar.await() } else emptyList()
+        return JfParse.details(o, like, seasons, base, upcoming?.let { u -> nicety("upcoming", null) { u.await() } },
+            trailers?.let { tr -> nicety("trailers", emptyList()) { tr.await() } }.orEmpty())
     }
 
-    override fun seasons(seriesId: String): List<Season> = JfParse.seasons(json(api.seasons(checkId(seriesId))), seriesId)
+    /** [block]'s answer, or [fallback] when it failed (logged as [what]). */
+    private fun <T> nicety(what: String, fallback: T, block: () -> T): T =
+        try { block() } catch (e: Exception) { Log.w(TAG, "$what: ${e.message}"); fallback }
+
+    override fun seasons(seriesId: String): List<Season> = JfParse.seasons(json(api.seasons(checkId(seriesId))), seriesId, base)
 
     override fun episodes(seriesId: String, seasonId: String?): List<MediaItem> =
         items(api.episodes(checkId(seriesId), seasonId?.let(::checkId)))
@@ -205,6 +215,41 @@ class JellyfinPlugin : MediaLibrary {
 
     override fun setFavorite(id: String, favorite: Boolean) {
         call(if (favorite) "POST" else "DELETE", api.favorite(checkId(id)), if (favorite) JSONObject() else null)
+    }
+
+    /** One call for a movie, an episode, a season or a series (Jellyfin marks a folder's episodes itself). */
+    override fun setPlayed(id: String, played: Boolean) {
+        call(if (played) "POST" else "DELETE", api.played(checkId(id)), if (played) JSONObject() else null)
+    }
+
+    /** The resume position goes; played and the play count stay (Jellyfin's resume list is position > 0). */
+    override fun resetProgress(id: String) {
+        call("POST", api.userData(checkId(id)), JSONObject().put("PlaybackPositionTicks", 0))
+    }
+
+    /**
+     * Next Up of every series, without those hidden here: Jellyfin has no way to take a series out of Next Up, so
+     * [hideNextUp] keeps `plugins.jellyfin.nextUpHidden` = {seriesId: the episode that was next}. A series whose next
+     * episode is another one now comes back, and its entry goes.
+     */
+    override fun nextUpList(limit: Int): List<MediaItem> {
+        val list = items(api.nextUpList(limit))
+        val hidden = s.optJSONObject(HIDDEN) ?: return list
+        if (hidden.length() == 0) return list
+        val shown = list.mapTo(HashSet()) { it.id }
+        val stale = list.mapNotNull { it.seriesId }.distinct().filter { hidden.has(it) && hidden.optString(it) !in shown }
+        if (stale.isNotEmpty()) host.editSettings(id) { st -> st.optJSONObject(HIDDEN)?.let { h -> stale.forEach { h.remove(it) } } }
+        return list.filter { e -> e.seriesId?.let { hidden.optString(it) } != e.id }
+    }
+
+    override fun hideNextUp(seriesId: String, episodeId: String) {
+        checkId(seriesId); checkId(episodeId)
+        host.editSettings(id) { st ->
+            val h = st.optJSONObject(HIDDEN) ?: JSONObject().also { st.put(HIDDEN, it) }
+            h.put(seriesId, episodeId)
+            // A household watches a few series at a time: the oldest entries go beyond that.
+            while (h.length() > MAX_HIDDEN) h.remove(h.keys().next())
+        }
     }
 
     // ---- native playback ----
@@ -364,5 +409,8 @@ class JellyfinPlugin : MediaLibrary {
         val ID = Regex("^[0-9a-f]{32}$")
         /** Genre cards are a fifth of the 1696 px content row; twice that stays sharp. */
         const val GENRE_IMAGE_WIDTH = 640
+        /** The settings key of the series hidden from Next Up ([nextUpList]). */
+        const val HIDDEN = "nextUpHidden"
+        const val MAX_HIDDEN = 200
     }
 }

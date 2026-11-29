@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import ch.pburkhalter.navitv.core.SeriesStatus
 import org.junit.Test
 
 class JfParseTest {
@@ -99,8 +100,8 @@ class JfParseTest {
     }
 
     @Test fun seasons() {
-        val s = JfParse.seasons(JSONObject(fixture("seasons.json")), "b0000000000000000000000000000001")
-        assertEquals(2, s.size)
+        val s = JfParse.seasons(JSONObject(fixture("seasons.json")), "b0000000000000000000000000000001", BASE)
+        assertEquals(3, s.size)
         assertEquals(1, s[0].number)
         assertEquals("Staffel 1", s[0].title)
         assertEquals("b0000000000000000000000000000001", s[1].seriesId)
@@ -109,6 +110,35 @@ class JfParseTest {
         assertEquals(3, s[0].unplayedCount)
         assertEquals(6, s[1].episodeCount)
         assertEquals(0, s[1].unplayedCount)
+        assertTrue(s[1].played)
+        // Card pictures: the season's thumb, else its poster, else the series' backdrop.
+        assertEquals("$BASE/Items/c0000000000000000000000000000001/Images/Thumb?maxWidth=640&quality=85&tag=t1", s[0].image)
+        assertEquals("$BASE/Items/c0000000000000000000000000000002/Images/Primary?maxWidth=640&quality=85&tag=p2", s[1].image)
+        assertEquals("$BASE/Items/b0000000000000000000000000000001/Images/Backdrop?maxWidth=640&quality=85&tag=sb1", s[2].image)
+    }
+
+    @Test fun seriesFacts() {
+        val o = JSONObject(fixture("details_series.json")).getJSONArray("Items").getJSONObject(0)
+        val i = JfItem.from(o, BASE)
+        assertEquals("FSK-16", i.ageRating)
+        assertEquals(SeriesStatus.CONTINUING, i.status)
+        // A running series has no last year, even with an EndDate (Jellyfin keeps its latest episode there).
+        assertEquals(0, i.endYear)
+        assertEquals(0, i.trailerCount)
+        val ended = JfItem.from(JSONObject(o.toString()).put("Status", "Ended").put("EndDate", "2024-05-02T00:00:00.0000000Z")
+            .put("LocalTrailerCount", 2), BASE)
+        assertEquals(SeriesStatus.ENDED, ended.status)
+        assertEquals(2024, ended.endYear)
+        assertEquals(2, ended.trailerCount)
+    }
+
+    @Test fun resumePositionAndPremiere() {
+        val o = JSONObject().put("Id", "a01").put("Name", "Film").put("Type", "Movie").put("RunTimeTicks", 60L * 60_000 * 10_000)
+            .put("PremiereDate", "2026-12-02T23:00:00.0000000Z")
+            .put("UserData", JSONObject().put("PlaybackPositionTicks", 2_350_000_000L * 10))
+        val i = JfItem.from(o, BASE)
+        assertEquals(2_350_000L, i.positionMs)
+        assertEquals(java.time.Instant.parse("2026-12-02T23:00:00Z").toEpochMilli(), i.premiereAt)
     }
 
     @Test fun overviewCardsCarryCountsRatingAddedAndGenres() {

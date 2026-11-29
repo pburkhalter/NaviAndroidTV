@@ -78,6 +78,12 @@ class FakeServer {
         return this
     }
 
+    /** Answers requests of [path] that carry the query parameter [name] = [value] (before the path's own route). */
+    fun onParam(method: String, path: String, name: String, value: String, fixtureName: String?, code: Int = 200): FakeServer {
+        routes["$method $path $name=$value"] = code to (fixtureName?.let(::fixture) ?: "")
+        return this
+    }
+
     /** Answers with [body] itself (a fixture changed in the test). */
     fun onBody(method: String, path: String, body: String): FakeServer {
         routes["$method $path"] = 200 to body
@@ -87,7 +93,8 @@ class FakeServer {
     val transport: (String, String, Map<String, String>, ByteArray?, Int) -> Http.Response = { method, url, headers, body, _ ->
         val r = Req(method, url, headers, body?.let { String(it, Charsets.UTF_8) })
         requests += r
-        val (code, text) = routes["$method ${r.path}"] ?: (404 to "")
+        val byParam = r.params.entries.firstNotNullOfOrNull { (k, v) -> routes["$method ${r.path} $k=$v"] }
+        val (code, text) = byParam ?: routes["$method ${r.path}"] ?: (404 to "")
         Http.Response(code, text.toByteArray(Charsets.UTF_8))
     }
 

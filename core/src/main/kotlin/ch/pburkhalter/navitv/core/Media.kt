@@ -56,16 +56,34 @@ class MediaPage(val items: List<MediaItem>, val total: Int)
 /** [image] a representative image URL (a backdrop of one of its items), or null. */
 class Genre(val id: String, val name: String, val image: String? = null)
 
-/** What a details page shows (design 11, 12): [genres] names; [similar] items like this one; [seasons] of a series. */
+/**
+ * What a details page shows (design 11, 12; the series' details c1): [genres] names; [similar] items like this one;
+ * [seasons] of a series; [upcoming] a series' next episode that has not aired yet (its [MediaItem.premiereAt]), null =
+ * none known; [trailers] the item's own trailers, playable by their id (none = no trailer button).
+ */
 class MediaDetails(
     val item: MediaItem,
     val genres: List<String> = emptyList(),
     val similar: List<MediaItem> = emptyList(),
     val seasons: List<Season> = emptyList(),
+    val upcoming: MediaItem? = null,
+    val trailers: List<MediaItem> = emptyList(),
 )
 
-/** [episodeCount] its episodes (0 = unknown), [unplayedCount] those not watched yet (meaningful with [episodeCount]). */
-class Season(val id: String, val seriesId: String, val number: Int, val title: String, val episodeCount: Int = 0, val unplayedCount: Int = 0)
+/**
+ * [episodeCount] its episodes (0 = unknown), [unplayedCount] those not watched yet (meaningful with [episodeCount]);
+ * [image] a picture for its card (landscape when the library has one, about 640 px wide), null = none.
+ */
+class Season(
+    val id: String, val seriesId: String, val number: Int, val title: String, val episodeCount: Int = 0, val unplayedCount: Int = 0,
+    val image: String? = null,
+) {
+    /** Every episode watched. */
+    val played: Boolean get() = episodeCount > 0 && unplayedCount == 0
+}
+
+/** Whether a series still gets new episodes (the library's own word for it). */
+enum class SeriesStatus { UNKNOWN, CONTINUING, ENDED }
 
 // ---- native playback --------------------------------------------------------------------------------------------
 

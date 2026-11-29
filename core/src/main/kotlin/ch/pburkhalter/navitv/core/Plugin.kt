@@ -206,6 +206,24 @@ interface MediaLibrary : Plugin {
     /** The person's list ("Merken"): favourites on Jellyfin. */
     fun setFavorite(id: String, favorite: Boolean) {}
 
+    /** Marks [id] watched or not: a movie or an episode, a season or a whole series (all its episodes, one call). */
+    fun setPlayed(id: String, played: Boolean) {}
+
+    /** Forgets [id]'s resume position, so it leaves "Weiterschauen" ("Aus Weiterschauen entfernen"); played stays. */
+    fun resetProgress(id: String) {}
+
+    /**
+     * The next episode of every series being watched ("Als Nächstes", Jellyfin's Next Up), the series watched last
+     * first, without those [hideNextUp] hid.
+     */
+    fun nextUpList(limit: Int = 100): List<MediaItem> = emptyList()
+
+    /**
+     * Hides [seriesId] from [nextUpList] while [episodeId] is its next episode ("Aus „Als Nächstes“ entfernen"); once
+     * another episode is next, the series comes back. [nextUp] of the series is not affected.
+     */
+    fun hideNextUp(seriesId: String, episodeId: String) {}
+
     /** Whether [playback] can stream to Navi's player at all (cheap; decides whether the player opens). */
     val canStream: Boolean get() = false
 
@@ -269,6 +287,18 @@ interface MediaItem {
     val genres: List<String> get() = emptyList()
     /** When the person last played it, ms since 1970; 0 = never or unknown. */
     val lastPlayedAt: Long get() = 0L
+    /** The age rating as the library has it ("CH-12", "FSK-16", "TV-MA", "PG-13"); null = unknown. */
+    val ageRating: String? get() = null
+    /** The saved resume position, ms; 0 = from the start. */
+    val positionMs: Long get() = 0L
+    /** A series: whether new episodes still come ([SeriesStatus.UNKNOWN] for the other kinds). */
+    val status: SeriesStatus get() = SeriesStatus.UNKNOWN
+    /** A series that ended: the year of its last episode; 0 = unknown or still running. */
+    val endYear: Int get() = 0
+    /** When it was (or will be) first aired or released, ms since 1970; 0 = unknown. */
+    val premiereAt: Long get() = 0L
+    /** Its own trailers in the library ([MediaDetails.trailers]); 0 = none or unknown. */
+    val trailerCount: Int get() = 0
 }
 
 /** A smart home (Home Assistant, …): status tiles and actions. */

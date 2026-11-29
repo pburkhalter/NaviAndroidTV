@@ -12,6 +12,8 @@ import ch.pburkhalter.navitv.core.SetupUi
 import ch.pburkhalter.navitv.core.net.AuthExpired
 import ch.pburkhalter.navitv.core.net.Http
 import ch.pburkhalter.navitv.core.t
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -73,13 +75,79 @@ class JellyfinPluginTest {
         assertTrue(d.seasons.isEmpty())
     }
 
-    @Test fun seriesDetailsAddSeasons() {
-        val server = FakeServer().on("GET", "/Items", "details_series.json")
+    @Test fun seriesDetailsAddSeasonsAndTheNextUnairedEpisode() {
+        val server = FakeServer().on("GET", "/Items", "details_series.json").onParam("GET", "/Items", "isUnaired", "true", "upcoming.json")
             .on("GET", "/Items/$series/Similar", "similar.json").on("GET", "/Shows/$series/Seasons", "seasons.json")
         val d = plugin(server).details(series)!!
-        assertEquals(3, server.requests.size)
+        assertEquals(4, server.requests.size)
         assertEquals(MediaKind.SERIES, d.item.kind)
-        assertEquals(listOf(1, 2), d.seasons.map { it.number })
+        assertEquals(listOf(1, 2, 3), d.seasons.map { it.number })
+        val u = d.upcoming!!
+        assertEquals(3, u.seasonNumber)
+        assertEquals(1, u.episodeNumber)
+        assertEquals(java.time.Instant.parse("2027-01-14T00:00:00Z").toEpochMilli(), u.premiereAt)
+        // No trailers on the item: none asked.
+        assertTrue(server.requests.none { it.path.endsWith("/LocalTrailers") })
+        assertTrue(d.trailers.isEmpty())
+    }
+
+    @Test fun seriesDetailsSurviveAFailedUpcoming() {
+        val server = FakeServer().on("GET", "/Items", "details_series.json").onParam("GET", "/Items", "isUnaired", "true", null, code = 500)
+            .on("GET", "/Items/$series/Similar", "similar.json").on("GET", "/Shows/$series/Seasons", "seasons.json")
+        val d = plugin(server).details(series)!!
+        assertNull(d.upcoming)
+        assertEquals(3, d.seasons.size)
+    }
+
+    @Test fun trailersOnlyWhenTheItemHasSome() {
+        val item = JSONObject(fixture("details_movie.json"))
+        item.getJSONArray("Items").getJSONObject(0).put("LocalTrailerCount", 1)
+        val trailer = JSONArray().put(JSONObject().put("Id", "a0000000000000000000000000000009").put("Name", "Trailer").put("Type", "Trailer"))
+        val server = FakeServer().onBody("GET", "/Items", item.toString()).on("GET", "/Items/$movie/Similar", "similar.json")
+            .onBody("GET", "/Items/$movie/LocalTrailers", trailer.toString())
+        val d = plugin(server).details(movie)!!
+        assertEquals(1, d.item.trailerCount)
+        assertEquals(listOf("a0000000000000000000000000000009"), d.trailers.map { it.id })
+    }
+
+    @Test fun playedIsOneCallForAnyItem() {
+        val server = FakeServer().on("POST", "/UserPlayedItems/$series", null).on("DELETE", "/UserPlayedItems/$series", null)
+        val p = plugin(server)
+        p.setPlayed(series, true)
+        p.setPlayed(series, false)
+        assertEquals(listOf("POST", "DELETE"), server.requests.map { it.method })
+        assertTrue(server.requests.all { it.params["userId"] == USER })
+    }
+
+    @Test fun resetProgressForgetsOnlyThePosition() {
+        val server = FakeServer().on("POST", "/UserItems/$movie/UserData", null)
+        plugin(server).resetProgress(movie)
+        val r = server.only("POST", "/UserItems/$movie/UserData")
+        assertEquals(USER, r.params["userId"])
+        assertEquals(0, r.json.getLong("PlaybackPositionTicks"))
+        assertEquals(1, r.json.length())
+    }
+
+    @Test fun hiddenSeriesLeaveNextUpUntilAnotherEpisodeIsNext() {
+        val host = FakeHost()
+        val server = FakeServer().on("GET", "/Shows/NextUp", "next_episode.json")
+        val p = plugin(server, host)
+        val all = p.nextUpList(100)
+        assertEquals("100", server.requests.single().params["limit"])
+        val shown = all.first()
+        p.hideNextUp(shown.seriesId!!, shown.id)
+        assertTrue(p.nextUpList(100).none { it.id == shown.id })
+        assertEquals(shown.id, host.config.getJSONObject("nextUpHidden").getString(shown.seriesId!!))
+        // Another episode is next now: the series is back and its entry gone.
+        host.config.getJSONObject("nextUpHidden").put(shown.seriesId!!, episode.replace('2', '9'))
+        assertEquals(all.map { it.id }, p.nextUpList(100).map { it.id })
+        assertFalse(host.config.getJSONObject("nextUpHidden").has(shown.seriesId!!))
+    }
+
+    @Test fun hideNextUpRefusesForeignIds() {
+        val host = FakeHost()
+        try { plugin(FakeServer(), host).hideNextUp("../x", episode); fail() } catch (e: IllegalArgumentException) {}
+        assertFalse(host.config.has("nextUpHidden"))
     }
 
     @Test fun detailsSurviveAFailedSimilar() {
@@ -148,7 +216,7 @@ class JellyfinPluginTest {
         val eps = p.episodes(series, "c0000000000000000000000000000001")
         assertEquals(3, eps.size)
         assertEquals(MediaKind.EPISODE, eps[0].kind)
-        assertEquals(2, p.seasons(series).size)
+        assertEquals(3, p.seasons(series).size)
         val next = p.nextUp(series)!!
         assertEquals(episode, next.id)
         assertEquals(series, server.only("GET", "/Shows/NextUp").params["seriesId"])

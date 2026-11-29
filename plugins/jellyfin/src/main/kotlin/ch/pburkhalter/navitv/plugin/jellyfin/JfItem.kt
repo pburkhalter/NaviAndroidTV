@@ -9,6 +9,7 @@ import ch.pburkhalter.navitv.core.MediaKind
 import ch.pburkhalter.navitv.core.MediaPage
 import ch.pburkhalter.navitv.core.MediaSegment
 import ch.pburkhalter.navitv.core.Season
+import ch.pburkhalter.navitv.core.SeriesStatus
 import ch.pburkhalter.navitv.core.net.isoMillis
 import ch.pburkhalter.navitv.core.net.objects
 import ch.pburkhalter.navitv.core.net.str
@@ -58,6 +59,12 @@ internal class JfItem(
     override val lastPlayedAt: Long = 0L,
     /** Only when asked for (`fields=Chapters`, the player's lookup); each with its still when the server made one. */
     val chapters: List<MediaChapter> = emptyList(),
+    override val ageRating: String? = null,
+    override val status: SeriesStatus = SeriesStatus.UNKNOWN,
+    /** The year of `EndDate` (a series' last episode; while it runs Jellyfin keeps the latest aired one there). */
+    private val endDateYear: Int = 0,
+    override val premiereAt: Long = 0L,
+    override val trailerCount: Int = 0,
 ) : MediaItem {
     override val title get() = if (type == "Episode") seriesName ?: name else name
 
@@ -85,6 +92,11 @@ internal class JfItem(
     override val progress get() = (playedPct / 100.0).toFloat()
 
     override val remainingMinutes get() = if (runTicks > 0 && positionTicks > 0) ((runTicks - positionTicks) / TICKS_PER_MINUTE).toInt() else 0
+
+    override val positionMs get() = positionTicks / TICKS_PER_MS
+
+    /** Only an ended series has a last year (a running one's `EndDate` is just its latest episode). */
+    override val endYear get() = if (status == SeriesStatus.ENDED) endDateYear else 0
 
     override fun image(kind: ImageKind, maxWidth: Int): String? = when (kind) {
         ImageKind.BACKDROP -> backdrop(maxWidth)
@@ -159,6 +171,15 @@ internal class JfItem(
                 genres = o.optJSONArray("Genres")?.strings().orEmpty(),
                 lastPlayedAt = isoMillis(ud?.str("LastPlayedDate")) ?: 0L,
                 chapters = chapters(o, id, base),
+                ageRating = o.str("OfficialRating"),
+                status = when (o.str("Status")) {
+                    "Continuing" -> SeriesStatus.CONTINUING
+                    "Ended" -> SeriesStatus.ENDED
+                    else -> SeriesStatus.UNKNOWN
+                },
+                endDateYear = o.str("EndDate")?.take(4)?.toIntOrNull() ?: 0,
+                premiereAt = isoMillis(o.str("PremiereDate")) ?: 0L,
+                trailerCount = o.optInt("LocalTrailerCount", 0),
             )
         }
 
@@ -226,22 +247,46 @@ internal object JfParse {
         }
     }
 
-    fun details(item: JSONObject, similar: List<JfItem>, seasons: List<Season>, base: String): MediaDetails =
-        MediaDetails(JfItem.from(item, base), item.optJSONArray("Genres")?.strings().orEmpty(), similar, seasons)
+    fun details(
+        item: JSONObject, similar: List<JfItem>, seasons: List<Season>, base: String, upcoming: JfItem? = null,
+        trailers: List<JfItem> = emptyList(),
+    ): MediaDetails = MediaDetails(JfItem.from(item, base), item.optJSONArray("Genres")?.strings().orEmpty(), similar, seasons,
+        upcoming, trailers)
 
-    fun seasons(o: JSONObject, seriesId: String): List<Season> =
+    /**
+     * The seasons with their counts and a card picture each ([SEASON_IMAGE_WIDTH]): the season's own thumb or backdrop
+     * (landscape), else its poster (seasons differ by it), else the series' backdrop.
+     */
+    fun seasons(o: JSONObject, seriesId: String, base: String): List<Season> =
         (o.optJSONArray("Items") ?: JSONArray()).objects().map { s ->
             val n = s.optInt("IndexNumber", 0)
+            val id = s.optString("Id")
+            val tags = s.optJSONObject("ImageTags")
+            fun img(item: String, type: String, tag: String?) =
+                "$base/Items/$item/Images/$type?maxWidth=$SEASON_IMAGE_WIDTH&quality=85" + (tag?.let { "&tag=$it" } ?: "")
+            val own = s.optJSONArray("BackdropImageTags")?.optString(0)?.ifEmpty { null }
+            val parent = s.optJSONArray("ParentBackdropImageTags")?.optString(0)?.ifEmpty { null }
+            val image = when {
+                tags?.str("Thumb") != null -> img(id, "Thumb", tags.str("Thumb"))
+                own != null -> img(id, "Backdrop", own)
+                tags?.str("Primary") != null -> img(id, "Primary", tags.str("Primary"))
+                parent != null -> s.str("ParentBackdropItemId")?.let { img(it, "Backdrop", parent) }
+                else -> null
+            }
             Season(
-                id = s.optString("Id"),
+                id = id,
                 seriesId = s.str("SeriesId") ?: seriesId,
                 number = n,
                 title = s.str("Name") ?: t("jellyfin.season", n),
                 // RecursiveItemCount leaves missing episodes out; ChildCount is the fallback.
                 episodeCount = s.optInt("RecursiveItemCount", s.optInt("ChildCount", 0)),
                 unplayedCount = s.optJSONObject("UserData")?.optInt("UnplayedItemCount", 0) ?: 0,
+                image = image,
             )
         }
+
+    /** A season card is a fifth of the 1696 px content row; twice that stays sharp. */
+    private const val SEASON_IMAGE_WIDTH = 640
 
     /** Intro, outro, recap, preview, commercial (lowercase Jellyfin types); "Unknown" is left out. */
     fun segments(o: JSONObject): List<MediaSegment> =

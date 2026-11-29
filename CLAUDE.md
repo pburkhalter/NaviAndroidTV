@@ -41,6 +41,15 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   Staffeln · Folgen · Ähnlich); film and series details have the compact action bar (`ActionBar`: round buttons, the
   focused one a pill with its whole label, „⌄ Mehr“ with Trailer and Zufällige Folge) and „★ 7.8 · ab 12“. REST
   `POST /library/item/<id>/played|favorite`, MCP `navi_set_played`/`navi_set_favorite`, new item facts (docs/api.md).
+- **Ansehen, phase 2 (owner 2026-11-29: „die Renderings alle gut, setze nun um“; same docs, same in the Tizen app):**
+  Für dich's rows „Weil du <Titel> geschaut hast“ (`lastFinished` + `similar`) and „Nochmals ansehen“, their order and
+  choice per library account in Einstellungen → Ansehen → Für dich (`watch.forYou`); the page scrolls in a lower row
+  (`Shelves` on the film details too). Besetzung (portraits, a person's page, the whole cast), Extras, trailers on the
+  web (`ACTION_VIEW`), collections (the film's pill, `CollectionPage`), the Darstellung panel's filter page (4K,
+  Untertitel vorhanden, Tonsprache, Altersfreigabe „bis 12“, Studio; „12 von 36 Titeln“; no HDR: Jellyfin has no such
+  filter), the tab Studios / Sender; the player skips intro, recap, credits and preview as `watch.skip.<type>` says
+  (Fragen / Automatisch with 5 s / Nie; `Marks`, `SkipPill`) and asks „Schaust du noch?“ after n quiet episodes or 2 h
+  without a key (`StillWatching`, `watch.stillWatching`). API item details add cast, collection, extras, trailer.
 - **Spotify plays in Navi itself (owner, 2026-11-25: „Navi direkt der Audioplayer, Spotify eines der Backends“):**
   Spotify's Web Playback SDK in a hidden system WebView in its own process `:spotify` (`WebPlayerService`, bound by
   `WebPlayer`; on Navi's UI thread it made the Musik page lag) is the Connect device „Navi“;

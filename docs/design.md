@@ -265,15 +265,26 @@ overviews, the episodes and seasons and the genres show the page's `LoadingBlock
 - **The library** (`LibraryPage`): the section switch on the title line, centred however many show (owner 2026-11-27;
   `StackPage.centred`): Filme · Serien · Live-TV · Apps, those that exist (`Nav.watchSections`, docs/navigation.md →
   Areas; followed on every show), title and subtitle the section's. Filme and Serien have the tabs Für dich · Alle ·
-  Genres · Liste. Für dich (drafts a1/a2) = the hero (the item to continue, else the newest; ▷ „Weiterschauen“ /
-  „Film ansehen“ / „Folge ansehen“ and „Details“ / „Folgen“), the row to continue — „Weiterschauen“ (every started
+  Genres · Studios (series: „Sender“) · Liste. Für dich (drafts a1/a2, a5, a6) = the hero (the item to continue, else
+  the newest; ▷ „Weiterschauen“ / „Film ansehen“ / „Folge ansehen“ and „Details“ / „Folgen“) and its rows (`Shelf`),
+  in the order and choice of Einstellungen → Ansehen → Für dich: the row to continue — „Weiterschauen“ (every started
   film, the last watched first, `MediaQuery(resumable, sort PLAYED)`, cards „noch 42 Min.“ with the bar) or „Als
   Nächstes“ (`MediaLibrary.nextUpList`: the next episode of each series being watched, „S2 · F4 · Titel“, a bar when
-  started) — at 642/670, and „Neu hinzugefügt“ (up to 20, sideways beyond five; series by the date an episode was last
-  added) at 942/970 with „Alle ansehen ›“: it peeks in, and while it has the focus the layer (`ScrollLayer`) scrolls
-  both rows up by 342 under the tabs. Without anything to continue „Neu hinzugefügt“ sits where the one row always was
-  (707/735). Alle and Liste open the overview, Genres the genre cards (`GenresPage`), Live-TV the guide, Apps a grid of
-  every app's banner (the operator's TV app resumes live TV).
+  started) —, „Neu hinzugefügt“ (up to 20, sideways beyond five; series by the date an episode was last added; „Alle
+  ansehen ›“), „Weil du <Titel> geschaut hast“ (`lastFinished` + `similar`: „Science-Fiction · 2 Staffeln“; hidden
+  without a finished title) and „Nochmals ansehen“ (`MediaQuery(played, sort PLAYED)`: ✓ and „gesehen im Oktober“ /
+  „alle 2 Staffeln gesehen“ / „zweimal gesehen“). The first two at 642/670 and 942/970, 300 apart; one row alone at
+  707/735; empty rows are left out. In a lower row the page scrolls (`ScrollLayer`): that row and up to two above it
+  from y 190, the title, switch and tabs give way to „‹ Zurück   ·   Serien · Für dich“; Back from there goes up to
+  the switch first. Alle and Liste open the overview, Genres the genre cards (`GenresPage`), Studios the studios
+  (`StudiosPage`), Live-TV the guide, Apps a grid of every app's banner (the operator's TV app resumes live TV).
+- **Für dich anpassen** (A7, draft a7; `SettingItem.Order`, `OrderPage`): Einstellungen → Ansehen → Für dich · Filme /
+  · Serien: numbered rows with „An“/„Aus“ and the ⇅ handle; OK switches a row, Right reaches the handle, OK lifts the
+  row, Up/Down move it, OK puts it down, Back puts it back; „Standard wiederherstellen“. Kept per library account
+  (`watch.forYou.<account>.<movies|series>`; until profiles, the one account).
+- **Studios** (F5, drafts f5): `StudiosPage` „Filmstudios“ / „Sender“: logo-free tiles (`StudioTile`: the name, „12
+  Filme“, three stills of its titles) five a row, the most titles first; OK opens `StudioPage`: its titles as cards
+  with their year, the newest first (one answer of up to 300).
 - **Focus:** opened from Start, the first row's first card; the switch and tabs Down → ▷ (else the first row); ▷ Up →
   the chosen section, Down → the first row; the row to continue Up → ▷; Back from the content → the switch.
 - **Long OK** (≥ 500 ms, `FocusItem.onLongPress`, `LONG_PRESS_MS`; a shorter press stays OK): on every media card and
@@ -286,16 +297,31 @@ overviews, the episodes and seasons and the genres show the page's `LoadingBlock
   those rows) · a hairline · Zur Serie › (an episode) · Details ›. The focus stays inside; Back closes it and the focus
   goes back to the card. A change asks the library and the view shows it at once (`MediaRepo` drops the answers it makes
   stale and counts `changes`); a failure the fairy says.
-- **Film details** (`DetailsPage`, 11 with draft c2): the title, `MetaLine` „2025 · ab 12 · 2 Std. 36 Min. · Drama ·
-  ★ 7.4“ (the age as „ab 12“ where it is one, `MediaText.age`; any other rating as the library has it; „NR“ none), the
-  overview, the compact action bar (below), then „Ähnliche Filme“ with their progress and ✓.
+- **Film details** (`DetailsPage`, 11 with drafts c2, e5, e6): the title, `MetaLine` „2025 · ab 12 · 2 Std. 36 Min. ·
+  Drama · ★ 7.4“ (the age as „ab 12“ where it is one, `MediaText.age`; any other rating as the library has it; „NR“
+  none), the overview, the compact action bar (below), the pill „Teil der Sammlung „…“ · Film 2 von 3 ›“ at 590 when
+  it is part of one (`CollectionPill`, the Lichtsaum), then the rows (`Shelves`) Extras · n (a ▷ disc on each card, the
+  runtime; OK plays it from the start), Besetzung (portraits) and „Ähnliche Filme“ (progress and ✓) from 707 (737
+  under the pill), 300 apart (the cast's 340); in a lower row the page scrolls like Für dich („·   Filmdetails · Titel“
+  beside „‹ Zurück“), Back goes up to the bar first.
+- **Cast and people** (E2, drafts e2; `People.kt`): `PersonCell` = a round 160 px portrait (the rim around it), the
+  name, „als <Rolle>“ (the crew: „Regie“, „Drehbuch“ …); beyond seven people the seventh cell is „+n · Alle ansehen ›“
+  (`CastPage`, a grid of seven). OK on a person: `PersonPage` (the 350 px portrait, „Schauspiel · geboren 1989 · Bern“,
+  the bio in three lines with „Mehr lesen“ (a text sheet) when longer, „Bekannt aus · n Titel in deiner Bibliothek“
+  with „Film · als …“).
+- **Collections** (E5, draft e5-sammlung; `CollectionPage`): „Sammlung“, „Filme · Sammlungen“, the name, „3 Filme ·
+  2021–2025 · 6 Std. 48 Min. · 1 gesehen, 1 angefangen“, the overview, the bar ▷ „Weiterschauen: Teil 2 · noch 38 Min.“
+  / „Abspielen: Teil 3“ / „Erneut abspielen“ · „Von vorne: Teil 1“ · Merken · „Alle als gesehen markieren“ (each film),
+  then „In Reihenfolge“: „1 · Orion“, „2021 · gesehen“ / „noch 38 Min.“ / „neu“.
+- **Trailer** (E4): row 2's Trailer plays the library's own trailer in Navi's player, else hands the first https
+  trailer on the web to the box's app for it (`ACTION_VIEW`: YouTube); without either, no Trailer.
 - **The compact action bar** (`ActionBar`, K1, drafts c1/c2): round 64 px buttons 16 apart with the header tools' line
   icons (`Glyphs`), the primary light and always a pill with its whole label (owner's refinement 2026-11-29); a focused
   circle grows into a pill with its whole label, the focused button has the light seam, the others stay round and move
   aside (translationX: a focus step lays out nothing). Row 1: ▷ Abspielen / Weiterschauen (S2 · F4) /
   Erneut abspielen (resumes without the question) · |◁ Von vorne beginnen · Merken (bookmark, filled when on the list)
-  · ✓ Als gesehen / ungesehen markieren (an ink disc when watched) · ⌄ Mehr. Row 2 (⌄ Mehr / ⌃ Weniger): Trailer (the
-  library's own trailers only; phase 1) · Zufällige Folge (series). No row 2, no „Mehr“.
+  · ✓ Als gesehen / ungesehen markieren (an ink disc when watched) · ⌄ Mehr. Row 2 (⌄ Mehr / ⌃ Weniger): Trailer (E4)
+  · Zufällige Folge (series). No row 2, no „Mehr“.
 - **Series details** (`SeriesPage`, `SeriesDetails.kt`, E1, drafts c1/c1-mehr; built ahead with Ansehen): a series
   card, the hero's series, the API's item and „Zur Serie ›“ open it first. „Seriendetails“, the title (330), the meta
   line „2023– · ab 12 · 3 Staffeln · [Fortlaufend] · Drama · Science-Fiction“ (374; „Beendet“ and „2019–2023“ when it
@@ -305,9 +331,10 @@ overviews, the episodes and seasons and the genres show the page's `LoadingBlock
   Titel“, „noch 12 Min.“, its bar; OK resumes), the hairline (36 under the bar), the tabs (32 under it, left in their
   capsule) and their cards (28 under the tabs): Staffeln („5 Folgen · gesehen“ ✓ / „5 Folgen · 2 ungesehen“ with the
   share watched as a bar; OK opens the season's episodes, a long OK marks the whole season after a question) · Folgen
-  (from the next episode on, up to 20; OK plays) · Ähnlich. Tabs without content are left out; Besetzung, Studios and
-  Anfragen come in later phases. Focus: the bar's ▷ first; bar Down → the chosen tab, Right past its end → the card;
-  tabs Up → the bar's lowest row, Down → the cards; cards Up → the tab; Back from the cards → the tab.
+  (from the next episode on, up to 20; OK plays) · Besetzung (the portraits, E2) · Extras (E6; OK plays) · Ähnlich.
+  Tabs without content are left out; Anfragen comes with Seerr. Focus: the bar's ▷ first; bar Down → the chosen tab,
+  Right past its end → the card; tabs Up → the bar's lowest row, Down → the cards; cards Up → the tab; Back from the
+  cards → the tab.
 - **Episodes** (`EpisodesPage`, 12/58/59, draft b): season pills of their own widths (`SeasonPill` in a `PillRow`:
   „Staffel 2  2 ungesehen“, a watched season ✓; a long OK marks the season after a small question, `ConfirmSheet`), the
   focused episode on the left (its picture with the bar, „Staffel 2 · Folge 4 · noch 12 Min.“, ▷ and „✓ Gesehen“ for
@@ -317,7 +344,7 @@ overviews, the episodes and seasons and the genres show the page's `LoadingBlock
 - **Back from playback** (`MediaRepo.afterPlayback`): the answers about progress are dropped and the library, details
   and episodes ask again (`MediaRepo.changes`), so „Weiterschauen“ and the next episode follow.
 - **Deviations:** card pictures are centre-cropped; details focus ▷ first; the switch and tabs stay while loading;
-  hero titles keep the library's case (as 9 of the design's 12 hero views do); no cast yet. Phase 1 against its drafts:
+  hero titles keep the library's case (as 9 of the design's 12 hero views do). Phase 1 against its drafts:
   a1's hero shows the film to continue like a2's (the hero's rule stays: the item to continue, else the newest); „Alle
   ansehen“ only on „Neu hinzugefügt“ (the row to continue already has every title); the options sheet leaves the header
   tools undimmed (they lie above the pages); „Teilweise verfügbar“, „Fehlt“ and „Demnächst“ on seasons wait for Seerr
@@ -341,12 +368,19 @@ genre's titles and Liste are one page, `OverviewPage` (`ui/pages/Overview.kt`, c
 - **A–Z bar:** its letter follows the focus (articles skipped, accents under their base letter); Up/Down move it, and
   250 ms later the grid jumps to the letter's first title, found with one count (`MediaQuery.nameLessThan`, limit 1);
   Left or OK takes the focus there.
-- **„Darstellung“ panel** (05, `ViewPanel`, on `sheet_top → sheet_bottom` over the `scrim`): Ansicht, Grösse,
-  Sortierung (Name, Neu hinzugefügt, Erscheinungsjahr, Bewertung, Zuletzt gesehen; OK again turns it round), Filter
-  (Ungesehen, Favoriten, Angefangen; Genre and Jahr lists inside the panel). Every choice applies at once; Back closes
-  the list, then the panel (`StackPage.dismiss`). Nothing left: „Keine Titel“ with „Filter zurücksetzen“.
-- **Per library** (config `watch.views.movies` / `watch.views.series`: view, size, sort, reverse, filters, genre,
-  year): kept across Alle, the genres' pages and Liste; defaults Poster, Mittel, Name A–Z, no filter.
+- **„Darstellung“ panel** (05 and f1, `ViewPanel`, on `sheet_top → sheet_bottom` over the `scrim`), two pages. From
+  „⇅ Sortierung“: Ansicht, Grösse, Sortierung (Name, Neu hinzugefügt, Erscheinungsjahr, Bewertung, Zuletzt gesehen; OK
+  again turns it round) and the row „Filter  Ungesehen, 4K ⌄“. From „Filter“: the row „Ansicht · Poster, Mittel, Name
+  A–Z ⌃“, Filter (Ungesehen, Favoriten, Angefangen), Bild, Ton und Untertitel (4K, Untertitel vorhanden), Eingrenzen
+  (Tonsprache, Altersfreigabe „bis 12“, Studio / Sender, Genre, Jahr: each a list inside the panel; rows without
+  choices are left out) and „12 von 36 Titeln“ with „Zurücksetzen“ (the subtitle says „Filme · Alle · 12 von 36
+  Titeln“ too: one count without the filters). „bis 12“ = the library's ratings up to that age (`LibraryView.ageOf`:
+  FSK/CH/DE/AT and plain ages; US ratings on the safe side, PG at 12; an unknown rating never passes a limit). No HDR
+  filter (Jellyfin has none). Every choice applies at once; Back closes the list, then the panel
+  (`StackPage.dismiss`). Nothing left: „Keine Titel“ with „Filter zurücksetzen“.
+- **Per library** (config `watch.views.movies` / `watch.views.series`: view, size, sort, reverse, filters incl. `uhd`
+  and `subtitles`, genre, year, `audio` (ISO 639-2/B), `age`, `studio`): kept across Alle, the genres' pages and Liste;
+  defaults Poster, Mittel, Name A–Z, no filter.
 - **Data:** a view asks only what it shows (`MediaQuery.facts` and `image`), paged by 60 and cached per query
   (`MediaRepo.page`); „Angefangen“ for series = the series Next Up names. Switching the view asks again, the old items
   stand in until the pages come, so the grid never empties; one `RecyclingGrid` makes the view's cells anew once
@@ -607,8 +641,8 @@ menu: it is built from the video template's parts (the tokens, the rim, the musi
   the right; 64 px round buttons, the rim for focus, the focused button's name above it. Title and progress sit 76 px
   higher than in 06 (`ControlBar.LIFT`).
 - **Keys** (`PlayerActivity`): chrome away: OK = pause/play, Left/Right seek, Up/Down bring the chrome. Chrome shown:
-  three focus rows (the floater — skip intro, next episode —, the progress knob, the bar). Back: closes a menu →
-  cancels a pending seek → dismisses the next episode → hides the chrome → leaves. CAPTIONS, MEDIA_AUDIO_TRACK, INFO,
+  three focus rows (the floater — the skip pill, next episode —, the progress knob, the bar). Back: closes a menu →
+  cancels a pending seek → dismisses the next episode → hides the skip pill → hides the chrome → leaves. CAPTIONS, MEDIA_AUDIO_TRACK, INFO,
   TV_ZOOM_MODE and MEDIA_PREVIOUS/NEXT act directly.
 - **Panels** (`PlayerMenu`, built when opened from the stream that plays, GONE when closed; the focus lives only in a
   panel): Audio („Deutsch · E-AC3 · 5.1“); Untertitel (Aus, every track, Darstellung: Grösse, Hintergrund, Position —
@@ -625,6 +659,18 @@ menu: it is built from the video template's parts (the tokens, the rim, the musi
 - **One way to a new stream** (`PlayerActivity.restream`): a track change, another quality and a fallback all ask the
   library again from where it is (`Resolution.quality` → `PlaybackDevice.withMaxBitrate`); speed, delay, picture and
   subtitle look stay.
+- **Überspringen** (G1, drafts g1; `Marks`, `SkipPill`): the library's media segments — intro, recap, outro (the
+  credits; „credits“ counts as outro) and preview — show „⏭ <Teil> überspringen“ at the bottom right as Einstellungen →
+  Ansehen → Überspringen says per kind (`watch.skip.<type>`): „Fragen“ (OK skips), „Automatisch“ (5 s counted down in
+  the pill: the passed part under a veil, the seconds at its end; then it skips, OK at once), „Nie“. Back hides the
+  pill for that part. The credits' pill only without a next episode (films, a season's last): with one, its card takes
+  the credits. The bar draws every skippable part as a lighter stretch and names the one with the pill above it. The
+  settings list a kind once the library has delivered it (`watch.skipSeen`).
+- **„Schaust du noch?“** (G2, draft g2; `StillWatching`, `StillCard`): an episode without a key counts; at the
+  next-episode offer of the n-th in a row (`watch.stillWatching` 2–5, default 3, 0 = Aus; Einstellungen → Ansehen →
+  Pausen) and after two hours without a key, the dark card in the middle asks: „▷ Weiter“ (focused; Back too), „Stopp“
+  and „Hält in 1:00 an“ counting down, then the player pauses. „Weiter“ after the episode ended starts the next one. A
+  key or a `POST /player` command counts as someone there.
 - Not built: trickplay thumbnails (≈ 20 MB per Jellyfin tile grid as a bitmap; needs a region decoder), audio delay, a
   second subtitle line, a bandwidth test.
 
@@ -635,7 +681,7 @@ menu: it is built from the video template's parts (the tokens, the rim, the musi
   memory 5 s after the start.
 - `PlaybackSession` (one per stream: prepare, resume check, seek, buffering, end, errors, reports) talks to the platform
   through `Engine` (`MediaPlayerEngine`) and to time through `Timers`, so it is JVM-tested with fakes;
-  `SubtitleController`, `Marks` (intro skip, next episode), `PlayerPrefs` and `PlayerText` (the menu's rules,
+  `SubtitleController`, `Marks` (the skip pill, next episode), `StillWatching`, `PlayerPrefs` and `PlayerText` (the menu's rules,
   JVM-tested).
 - Threads: reports on their own thread (`Reports`); players released one after another (`Releases`), a new stream
   prepares only after them (the box has one 4K/HEVC decoder); players are made on `PlayerThread`, so the platform's

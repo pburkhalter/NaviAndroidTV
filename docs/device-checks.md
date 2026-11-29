@@ -51,3 +51,18 @@ What the emulator cannot show and still needs the real box (the Swisscom IP1800)
 - **First openings on the box:** the series details (built ahead with Ansehen) and Für dich's two rows while
   „Neu hinzugefügt“ scrolls in (`gfxinfo`); the options sheet's dim with its hole over a card.
 
+
+## Ansehen phase 2 (2026-11-29)
+
+- **Für dich on the box:** the page scrolling to „Weil du … geschaut hast“ and „Nochmals ansehen“ (`gfxinfo` over the
+  four rows), and Einstellungen → Ansehen → Für dich moving a row with the real remote.
+- **The real library:** the cast's portraits and a person's page (titles and roles from a real server), a film with
+  extras and with a web trailer (the YouTube app on the box takes the `ACTION_VIEW`; without it Navi says so), the
+  studios page with the real ≈ 475 studios (scrolling the grid, the stills arriving), the filters on the box: each
+  answered in 21–70 ms from the Mac (2026-11-29, 162 films / 49 series), measure again from the box.
+- **Collections:** the owner's server showed no BoxSets to the Navi user on 2026-11-29, and whether automatic
+  collections are on is not readable without an admin; with collections made (Jellyfin: library → „Filme automatisch
+  zu Sammlungen hinzufügen“, or by hand), check the pill on a film and the collection's page.
+- **Skipping:** a real episode with media segments (Intro Skipper / Jellyfin 10.10+): „Intro überspringen“, a recap,
+  the credits of a film with „Automatisch“, Back keeping the picture; the box's remote OK on the pill.
+- **„Schaust du noch?“:** three real episodes without a key (or 2 h): the card, „Weiter“ and the countdown's pause.

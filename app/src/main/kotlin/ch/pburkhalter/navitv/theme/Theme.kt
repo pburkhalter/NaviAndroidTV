@@ -98,6 +98,12 @@ class Theme(json: JSONObject, screenW: Int) {
     val sheetBottom = fill("sheet_bottom", 0xFFC6CDE1.toInt())
     /** The veil over the page under such a panel. */
     val scrim = fill("scrim", 0x2E1B2848)
+    /** Ansehen's options and confirmations (owner 2026-11-29, draft d1): the light sheet, the page dimmed under it, its hairlines. */
+    val sheet = fill("sheet", 0xFFE3E6F2.toInt())
+    val dim = fill("dim", 0x80101D39.toInt())
+    val divider = fill("divider", 0x331B2848)
+    /** A chip on the page („Fortlaufend“, c1): a light veil with ink text. */
+    val chipLight = fill("chip_light", 0xAAFFFFFF.toInt())
     /** Zuhause: the icon disc of a device that is on (the owner's warm yellow), a heating that heats, the card of either. */
     val on = fill("on", 0xFFF6C56B.toInt())
     /** Spielen: a console's state dot, ready or online (green), else off or unknown (grey). */

@@ -13,6 +13,7 @@ import ch.pburkhalter.navitv.core.MediaQuery
 import ch.pburkhalter.navitv.core.MediaSort
 import ch.pburkhalter.navitv.core.PluginStatus
 import ch.pburkhalter.navitv.core.Season
+import ch.pburkhalter.navitv.core.SeriesStatus
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.Images
 
@@ -20,7 +21,8 @@ import ch.pburkhalter.navitv.data.Images
  * A made-up library for the emulator (config `ui.demo`, adb/API only, never on by default): the movies and series of
  * the design's catalog (`Navi/Design/design-system/catalog.json`, with its art: landscape, aurora, lake) plus further
  * made-up titles, so the long lists (Alle, Genres) scroll. Pictures are art names the design resolves ([Images.ART]). Genres follow the design's example pages (55, 153 … 166),
- * Aurora's seasons and episodes its pages 58, 12 and 59; "Merken" works on local state. Nothing leaves the box.
+ * Aurora's seasons and episodes its pages 58, 12 and 59; "Merken", watched marks, "Aus Weiterschauen entfernen" and
+ * "Aus „Als Nächstes“ entfernen" work on local state (gone with the process). Nothing leaves the box.
  */
 object DemoLibrary : MediaLibrary {
     override val id = "demo"
@@ -38,7 +40,8 @@ object DemoLibrary : MediaLibrary {
         override val runtimeMinutes: Int,
         override val overview: String?,
         override val subtitle: String = "",
-        override val progress: Float = 0f,
+        /** As made up (a movie or episode: 1 = watched); marks and resets go over it ([progress], [played]). */
+        private val baseProgress: Float = 0f,
         override val seriesId: String? = null,
         override val seriesName: String? = null,
         override val seasonNumber: Int = 0,
@@ -46,14 +49,32 @@ object DemoLibrary : MediaLibrary {
         override val genres: List<String> = emptyList(),
         override val rating: Float = 0f,
         override val addedAt: Long = 0L,
-        override val played: Boolean = false,
-        override val unplayedCount: Int = 0,
+        private val basePlayed: Boolean = false,
         override val seasonCount: Int = 0,
         /** A poster: a crop of the art, in the cycle of [POSTER_ART] (the art is landscape; the card crops it). */
         val poster: String = art,
         override val lastPlayedAt: Long = 0L,
+        override val ageRating: String? = null,
+        override val status: SeriesStatus = SeriesStatus.UNKNOWN,
+        override val endYear: Int = 0,
+        override val premiereAt: Long = 0L,
+        override val trailerCount: Int = 0,
     ) : MediaItem {
+        private val series get() = kind == MediaKind.SERIES
+        /** A series' episodes (made up once; empty while they are being made). */
+        private val own: List<Item> get() = if (series) seriesEpisodes(id) else emptyList()
+
+        override val played: Boolean get() = if (series) own.isNotEmpty() && own.all { it.played }
+            else marks[id] ?: (basePlayed || baseProgress >= 0.999f)
+        /** A series: the share of its episodes watched; else where it stands (0 once marked or reset, like Jellyfin). */
+        override val progress: Float get() = when {
+            series -> own.takeIf { it.isNotEmpty() }?.let { e -> e.count { it.played }.toFloat() / e.size } ?: baseProgress
+            marks.containsKey(id) || id in resets -> 0f
+            else -> baseProgress.takeIf { it < 0.999f } ?: 0f
+        }
+        override val unplayedCount: Int get() = if (series) own.count { !it.played } else 0
         override val remainingMinutes: Int get() = (runtimeMinutes * (1f - progress)).toInt()
+        override val positionMs: Long get() = if (series) 0L else (runtimeMinutes * 60_000L * progress).toLong()
         override val favorite: Boolean get() = id in favorites
         override fun image(kind: ImageKind, maxWidth: Int): String? = when (kind) {
             ImageKind.LOGO -> null
@@ -65,6 +86,13 @@ object DemoLibrary : MediaLibrary {
             java.text.Normalizer.normalize(title.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
         }
     }
+
+    /** Watched marks ([setPlayed]): id → watched; a mark also forgets the position (Jellyfin does). */
+    private val marks = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    /** Positions forgotten ([resetProgress]). */
+    private val resets: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** Series out of "Als Nächstes" ([hideNextUp]): series id → the episode that was next. */
+    private val hiddenNextUp = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private val favorites: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
@@ -127,30 +155,57 @@ object DemoLibrary : MediaLibrary {
 
     private val movies: List<Item> by lazy {
         MOVIE_TITLES.mapIndexed { i, (title, art) ->
-            val progress = when { i % 7 == 1 -> 0.62f; i % 9 == 4 -> 0.25f; else -> 0f }
+            // Started: the five of the design's "Weiterschauen" row (Orion, Nebelpfad, Eiswind, Lichtfall, Das Archiv) and
+            // a few made-up ones; watched: every fourth of the others.
+            val progress = STARTED[i] ?: if (i >= 10 && i % 11 == 3) 0.33f else 0f
             val played = progress == 0f && i % 4 == 2
             Item("m$i", title, MediaKind.MOVIE, art, if (i == 0) 2025 else 2025 - i % 8, if (i == 0) 156 else 88 + (i * 13) % 60,
-                if (i == 0) t("demo.media.echoes") else overview(i), genres = genresOf(i, MediaKind.MOVIE), progress = progress,
-                rating = rating(i), addedAt = added(i, 3), played = played, poster = POSTER_ART[i % POSTER_ART.size],
-                lastPlayedAt = lastPlayed(i, 9, progress > 0f || played))
+                if (i == 0) t("demo.media.echoes") else overview(i), genres = genresOf(i, MediaKind.MOVIE), baseProgress = progress,
+                rating = rating(i), addedAt = added(i, 3), basePlayed = played, poster = POSTER_ART[i % POSTER_ART.size],
+                lastPlayedAt = lastPlayed(i, 9, progress > 0f || played), ageRating = AGES[i % AGES.size],
+                trailerCount = if (i == 0) 1 else 0)
         }
     }
+    private val STARTED = mapOf(1 to 0.62f, 4 to 0.25f, 7 to 0.86f, 8 to 0.41f, 9 to 0.58f)
+    private val AGES = listOf("CH-12", "CH-16", "CH-6", "TV-14", "CH-12", "PG-13", "CH-0", "CH-16")
+
+    /** Echoes' trailer (design 11's film; the Trailer button under „Mehr“). */
+    private val trailer: Item by lazy {
+        Item("m0:trailer", t("demo.media.trailer", MOVIE_TITLES[0].first), MediaKind.OTHER, MOVIE_TITLES[0].second, 2025, 2, null)
+    }
+
+    /**
+     * Episodes watched per series (12 each, 2 seasons of 6): the design's "Als Nächstes" (Nordlicht S1 · F3, Still
+     * Water S2 · F1 started, Monolith S1 · F6, Hafenstadt S2 · F2) and made-up ones; every fifth from 4 on watched whole.
+     * Aurora's own episodes say its state (design 12: season 1 and three of season 2, the fourth started).
+     */
+    private fun watchedOf(i: Int): Int = when {
+        i in WATCHING -> WATCHING.getValue(i)
+        i % 5 == 4 -> 12
+        i >= 10 && i % 4 == 1 -> 3 + i % 5
+        else -> 0
+    }
+    private val WATCHING = mapOf(1 to 2, 2 to 6, 3 to 5, 7 to 7)
 
     private val series: List<Item> by lazy {
         SERIES_TITLES.mapIndexed { i, (title, art) ->
-            // Aurora as its episodes say (8 of 15 watched); others: being watched, watched, or not begun (12 episodes).
-            val (progress, left) = when {
-                i == 0 -> 8f / 15f to 7
-                i % 4 == 1 -> 0.4f to 3 + i % 5
-                i % 5 == 2 -> 1f to 0
-                else -> 0f to 12
-            }
-            Item("s$i", title, MediaKind.SERIES, art, 2025 - i % 6, 0,
-                if (i == 0) t("demo.media.aurora") else overview(i + 2), genres = genresOf(i, MediaKind.SERIES), progress = progress,
-                rating = rating(i + 3), addedAt = added(i, 4), played = left == 0, unplayedCount = left,
+            val watching = i == 0 || watchedOf(i) in 1..11
+            Item("s$i", title, MediaKind.SERIES, art, 2023 - i % 6, 0,
+                if (i == 0) t("demo.media.aurora") else overview(i + 2), genres = genresOf(i, MediaKind.SERIES),
+                rating = rating(i + 3), addedAt = added(i, 4),
                 seasonCount = if (i == 0) AURORA.size else 2, poster = POSTER_ART[(i + 2) % POSTER_ART.size],
-                lastPlayedAt = lastPlayed(i, 7, progress > 0f))
+                // The design's order of "Als Nächstes": Aurora, Nordlicht, Still Water, Monolith, Hafenstadt.
+                lastPlayedAt = lastPlayed(i, 7, watching || watchedOf(i) > 0), ageRating = AGES[(i + 4) % AGES.size],
+                status = if (i % 3 == 2) SeriesStatus.ENDED else SeriesStatus.CONTINUING,
+                endYear = if (i % 3 == 2) 2025 - i % 3 else 0)
         }
+    }
+
+    /** Aurora's next episode, not aired yet (c1's badge line: „Nächste Folge: 14. Jan. (S4 · F1)“). */
+    private val auroraNext: Item by lazy {
+        val s = series[0]
+        Item("${s.id}e4.1", t("demo.media.aurora_next"), MediaKind.EPISODE, "lake", s.year, 48, null, seriesId = s.id,
+            seriesName = s.title, seasonNumber = AURORA.size + 1, episodeNumber = 1, premiereAt = NOW + 46 * DAY_MS)
     }
 
     // Aurora's seasons from the design (58: Staffel 1, 12: Staffel 2, 59: Staffel 3): title, minutes, art, description.
@@ -162,6 +217,7 @@ object DemoLibrary : MediaLibrary {
         listOf(Triple("Neuer Horizont", 47, "lake"), Triple("Verborgene Signale", 46, "aurora"), Triple("Die Karte", 48, "landscape"),
             Triple("Fremde Spuren", 45, "lake"), Triple("Konvergenz", 47, "landscape")),
     )
+    private val SEASON_ART = listOf("lake", "landscape", "aurora")
     private val EPISODE_TITLES = listOf("Der Anfang", "Das Signal", "Die Reise", "Ferne Sterne", "Ankunft", "Heimkehr",
         "Neuer Horizont", "Die Karte")
 
@@ -169,23 +225,32 @@ object DemoLibrary : MediaLibrary {
         val m = HashMap<String, List<Item>>()
         series.forEachIndexed { si, s ->
             val seasons = if (si == 0) AURORA.size else 2
+            val watched = watchedOf(si)
             for (season in 1..seasons) {
                 m["${s.id}:$season"] = if (si == 0) AURORA[season - 1].mapIndexed { e, (title, min, art) ->
-                    val progress = if (season == 2 && e == 3) 0.42f else if (season == 1 || season == 2 && e < 3) 1f else 0f
+                    val progress = if (season == 2 && e == 3) 0.76f else if (season == 1 || season == 2 && e < 3) 1f else 0f
                     // The one being watched when the series was; the watched ones a day before.
                     val last = if (progress == 0f) 0L else s.lastPlayedAt - if (progress < 1f) 0L else DAY_MS
                     Item("${s.id}e$season.${e + 1}", title, MediaKind.EPISODE, art, s.year, min, episodeText(season, e),
-                        progress = progress, seriesId = s.id, seriesName = s.title, seasonNumber = season, episodeNumber = e + 1,
+                        baseProgress = progress, seriesId = s.id, seriesName = s.title, seasonNumber = season, episodeNumber = e + 1,
                         lastPlayedAt = last)
                 } else (0 until 6).map { e ->
+                    val k = (season - 1) * 6 + e
+                    // Still Water's next one is started (the design's bar on its card).
+                    val progress = if (k < watched) 1f else if (k == watched && si == 2) 0.12f else 0f
                     val title = EPISODE_TITLES[(e + si + season) % EPISODE_TITLES.size]
                     Item("${s.id}e$season.${e + 1}", title, MediaKind.EPISODE, tile(e + si), s.year, 42 + (e * 3 + si) % 12,
-                        overview(e + si), seriesId = s.id, seriesName = s.title, seasonNumber = season, episodeNumber = e + 1)
+                        overview(e + si), baseProgress = progress, seriesId = s.id, seriesName = s.title, seasonNumber = season,
+                        episodeNumber = e + 1, lastPlayedAt = if (progress > 0f) s.lastPlayedAt - (watched - k).coerceAtLeast(0) * DAY_MS else 0L)
                 }
             }
         }
         m
     }
+
+    /** [seriesId]'s episodes in order (none while they are being made up: the series' facts ask them). */
+    private fun seriesEpisodes(seriesId: String): List<Item> =
+        episodes.keys.filter { it.startsWith("$seriesId:") }.sortedBy { it.substringAfter(':').toInt() }.flatMap { episodes[it].orEmpty() }
 
     /** Aurora's episode texts from the design (season 2 as on page 12, the first of seasons 1 and 3). */
     private fun episodeText(season: Int, e: Int): String = when (season * 10 + e) {
@@ -207,7 +272,7 @@ object DemoLibrary : MediaLibrary {
     }
 
     private fun find(id: String): Item? = movies.firstOrNull { it.id == id } ?: series.firstOrNull { it.id == id }
-        ?: episodes.values.firstNotNullOfOrNull { list -> list.firstOrNull { it.id == id } }
+        ?: episodes.values.firstNotNullOfOrNull { list -> list.firstOrNull { it.id == id } } ?: trailer.takeIf { it.id == id }
 
     // ---- MediaLibrary ----------------------------------------------------------------------------------------------
 
@@ -217,7 +282,10 @@ object DemoLibrary : MediaLibrary {
     /** No player app on the emulator: the deep link of today's player (Navi says when nothing can open it). */
     override fun playIntent(itemId: String, autoPlay: Boolean): Intent = Intent(Intent.ACTION_VIEW, Uri.parse("moonfin://play?id=$itemId"))
 
-    override fun continueWatching(limit: Int): List<MediaItem> = listOfNotNull(nextUp(series[0].id)).take(limit)
+    /** Like Jellyfin's resume list: every started movie and episode, the last watched first. */
+    override fun continueWatching(limit: Int): List<MediaItem> =
+        (movies + episodes.values.flatten()).filter { it.progress in 0.01f..0.95f && !it.played }
+            .sortedByDescending { it.lastPlayedAt }.take(limit)
 
     /** Like a library's server: filters, the sort (the name breaking ties; [MediaQuery.reversed]), the page. */
     override fun items(query: MediaQuery): MediaPage {
@@ -251,14 +319,18 @@ object DemoLibrary : MediaLibrary {
         val list = all(item.kind)
         val i = list.indexOf(item)
         val similar = if (i < 0) emptyList() else (1..5).map { list[(i + it) % list.size] }
-        return MediaDetails(item, item.genres, similar, if (item.kind == MediaKind.SERIES) seasons(id) else emptyList())
+        val isSeries = item.kind == MediaKind.SERIES
+        return MediaDetails(item, item.genres, similar, if (isSeries) seasons(id) else emptyList(),
+            upcoming = auroraNext.takeIf { id == series[0].id }, trailers = if (item.trailerCount > 0) listOf(trailer) else emptyList())
     }
 
     override fun seasons(seriesId: String): List<Season> {
         val s = series.firstOrNull { it.id == seriesId } ?: return emptyList()
         return (1..(if (s === series[0]) AURORA.size else 2)).map { n ->
             val eps = episodes["$seriesId:$n"].orEmpty()
-            Season("$seriesId:$n", seriesId, n, t("media.season", n), eps.size, eps.count { it.progress < 1f })
+            // c1's season cards: lake, landscape, aurora (other series: the card cycle).
+            Season("$seriesId:$n", seriesId, n, t("media.season", n), eps.size, eps.count { !it.played },
+                image = Images.ART + if (s === series[0]) SEASON_ART[(n - 1) % SEASON_ART.size] else tile(n + series.indexOf(s)))
         }
     }
 
@@ -266,16 +338,54 @@ object DemoLibrary : MediaLibrary {
         // The player's own demo series (its test clips: the menu's Folgen and ⏮).
         if (seriesId == ch.pburkhalter.navitv.player.DemoMedia.SERIES) ch.pburkhalter.navitv.player.DemoMedia.episodes()
         else if (seasonId != null) episodes[seasonId].orEmpty()
-        else episodes.keys.filter { it.startsWith("$seriesId:") }.sorted().flatMap { episodes[it].orEmpty() }
+        else seriesEpisodes(seriesId)
 
+    /**
+     * Like Jellyfin's Next Up: the started episode, else the one after the last watched (the first when none was);
+     * null when every episode is watched.
+     */
     override fun nextUp(seriesId: String): MediaItem? {
-        val all = episodes(seriesId, null)
-        return all.firstOrNull { it.progress in 0.01f..0.95f } ?: all.firstOrNull { it.progress < 0.01f } ?: all.firstOrNull()
+        val all = seriesEpisodes(seriesId)
+        all.firstOrNull { it.progress in 0.01f..0.95f && !it.played }?.let { return it }
+        val last = all.indexOfLast { it.played }
+        return all.drop(last + 1).firstOrNull { !it.played }
     }
+
+    /** Every series with a watched or started episode and one to come, the last watched first, without the hidden. */
+    override fun nextUpList(limit: Int): List<MediaItem> = series
+        .filter { s -> seriesEpisodes(s.id).any { it.played || it.progress >= 0.01f } }
+        .sortedByDescending { it.lastPlayedAt }
+        .mapNotNull { s -> nextUp(s.id)?.takeIf { e -> shown(s.id, e.id) } }
+        .take(limit)
+
+    /** Whether [episodeId] shows for [seriesId] in "Als Nächstes": hidden while it is the one hidden; another one ends that. */
+    private fun shown(seriesId: String, episodeId: String): Boolean {
+        val hidden = hiddenNextUp[seriesId] ?: return true
+        if (hidden == episodeId) return false
+        hiddenNextUp.remove(seriesId)
+        return true
+    }
+
+    override fun hideNextUp(seriesId: String, episodeId: String) { hiddenNextUp[seriesId] = episodeId }
 
     override fun setFavorite(id: String, favorite: Boolean) {
         if (favorite) favorites += id else favorites -= id
     }
+
+    /** A series or season marks its episodes; every mark forgets the position. */
+    override fun setPlayed(id: String, played: Boolean) {
+        val targets = when {
+            series.any { it.id == id } -> seriesEpisodes(id)
+            episodes.containsKey(id) -> episodes.getValue(id)
+            else -> listOfNotNull(find(id))
+        }
+        for (t in targets) { marks[t.id] = played; resets -= t.id }
+    }
+
+    override fun resetProgress(id: String) { resets += id }
+
+    /** Back to the catalog as made up (tests). */
+    internal fun forget() { marks.clear(); resets.clear(); hiddenNextUp.clear(); favorites.clear() }
 
     // Navi's player plays local test clips (DemoMedia: emulator only).
     override val canStream: Boolean get() = true

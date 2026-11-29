@@ -91,8 +91,73 @@ class DemoLibraryTest {
         for (season in DemoLibrary.seasons(aurora.id)) {
             val eps = DemoLibrary.episodes(aurora.id, season.id)
             assertEquals(eps.size, season.episodeCount)
-            assertEquals(eps.count { it.progress < 1f }, season.unplayedCount)
+            assertEquals(eps.count { !it.played }, season.unplayedCount)
         }
         assertEquals(aurora.unplayedCount, DemoLibrary.seasons(aurora.id).sumOf { it.unplayedCount })
+    }
+
+    @Test fun theRowsToContinueAsDrawn() {
+        DemoLibrary.forget()
+        // a1: every started movie, the last watched first.
+        val started = DemoLibrary.items(MediaQuery(MediaKind.MOVIE, MediaSort.PLAYED, resumable = true, limit = 100)).items
+        assertEquals(listOf("Orion", "Nebelpfad", "Eiswind", "Lichtfall", "Das Archiv"), started.take(5).map { it.title })
+        assertTrue(started.all { it.positionMs > 0 && it.remainingMinutes > 0 })
+        // a2: the next episode of each series being watched.
+        val next = DemoLibrary.nextUpList(100)
+        assertEquals(listOf("Aurora" to (2 to 4), "Nordlicht" to (1 to 3), "Still Water" to (2 to 1), "Monolith" to (1 to 6),
+            "Hafenstadt" to (2 to 2)), next.take(5).map { it.seriesName to (it.seasonNumber to it.episodeNumber) })
+        assertTrue(next[0].progress > 0f && next[1].progress == 0f)
+    }
+
+    @Test fun removedFromTheRowsToContinue() {
+        DemoLibrary.forget()
+        val q = MediaQuery(MediaKind.MOVIE, MediaSort.PLAYED, resumable = true, limit = 100)
+        val orion = DemoLibrary.items(q).items.first()
+        DemoLibrary.resetProgress(orion.id)
+        assertTrue(DemoLibrary.items(q).items.none { it.id == orion.id })
+        assertTrue("its watched state stays", !orion.played)
+        val first = DemoLibrary.nextUpList(100).first()
+        DemoLibrary.hideNextUp(first.seriesId!!, first.id)
+        assertTrue(DemoLibrary.nextUpList(100).none { it.seriesId == first.seriesId })
+        // Another episode next: the series is back.
+        DemoLibrary.setPlayed(first.id, true)
+        assertEquals(first.seriesId, DemoLibrary.nextUpList(100).first().seriesId)
+        DemoLibrary.forget()
+    }
+
+    @Test fun watchedMarksForEpisodesSeasonsAndSeries() {
+        DemoLibrary.forget()
+        val seasons = DemoLibrary.seasons("s0")
+        assertEquals(listOf(true, false, false), seasons.map { it.played })
+        assertEquals(listOf(0, 2, 5), seasons.map { it.unplayedCount })
+        DemoLibrary.setPlayed(seasons[2].id, true)
+        assertTrue(DemoLibrary.seasons("s0")[2].played)
+        DemoLibrary.setPlayed(seasons[0].id, false)
+        assertEquals(5, DemoLibrary.seasons("s0")[0].unplayedCount)
+        DemoLibrary.setPlayed("s0", true)
+        val aurora = DemoLibrary.details("s0")!!
+        assertTrue(aurora.item.played)
+        assertEquals(0, aurora.item.unplayedCount)
+        assertEquals(null, DemoLibrary.nextUp("s0"))
+        DemoLibrary.setPlayed("s0", false)
+        assertEquals(15, DemoLibrary.details("s0")!!.item.unplayedCount)
+        assertEquals("the first episode is next", 1 to 1, DemoLibrary.nextUp("s0")!!.let { it.seasonNumber to it.episodeNumber })
+        // A mark forgets the position, as Jellyfin does.
+        val started = DemoLibrary.nextUpList(100).first { it.progress > 0f }
+        DemoLibrary.setPlayed(started.id, false)
+        assertEquals(0f, DemoLibrary.episodes(started.seriesId!!, null).first { it.id == started.id }.progress)
+        DemoLibrary.forget()
+    }
+
+    @Test fun seriesDetailsCarryThePhaseOneFacts() {
+        DemoLibrary.forget()
+        val d = DemoLibrary.details("s0")!!
+        assertEquals(4, d.upcoming!!.seasonNumber)
+        assertTrue(d.upcoming!!.premiereAt > System.currentTimeMillis())
+        assertTrue(d.seasons.all { it.image != null })
+        assertTrue(d.item.ageRating != null)
+        val echoes = DemoLibrary.details("m0")!!
+        assertEquals(1, echoes.trailers.size)
+        assertTrue(DemoLibrary.details("m1")!!.trailers.isEmpty())
     }
 }

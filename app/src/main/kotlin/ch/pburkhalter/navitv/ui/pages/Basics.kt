@@ -10,6 +10,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -256,7 +257,7 @@ open class FixedLayer(ctx: Context) : FrameLayout(ctx) {
  * scroll for the focus; the focus search, [Ui.layoutPos] (the fairy) and the pointer include the scroll.
  */
 @SuppressLint("ViewConstructor")
-class ScrollLayer(ctx: Context, private val clipTop: Float, private val clipBottom: Float) : FixedLayer(ctx) {
+open class ScrollLayer(ctx: Context, private val clipTop: Float, private val clipBottom: Float) : FixedLayer(ctx) {
     private var anim: ValueAnimator? = null
     /** Where it rests (the end of a scroll under way). */
     private var target = 0
@@ -302,6 +303,21 @@ abstract class FocusItem(ctx: Context, protected val th: Theme, private val seam
     val pad: Int = if (seam) seamPad(th) else rimPad(th)
     var radius = th.cardRadius
     var onClick: (() -> Unit)? = null
+    /**
+     * A long OK (owner 2026-11-29, D1: the confirm key held [LONG_PRESS_MS]; the remote's OK, Enter held on a keyboard):
+     * the options of what the item shows. A shorter press stays [onClick]. Null: OK held is a short OK.
+     */
+    var onLongPress: (() -> Unit)? = null
+    /** The confirm key went down on this item and is still held ([onLongPress]). */
+    private var held = false
+    /** The long press ran: its key's release is no click. */
+    private var longRan = false
+    private val longPress = Runnable {
+        if (!held) return@Runnable
+        longRan = true
+        Sounds.play("select")
+        onLongPress?.invoke()
+    }
     /** What the item shows (an item, a genre, a device); the page's own. */
     var payload: Any? = null
     /** The picture being loaded for [payload] ([loadPicture]); dropped when the item shows something else. */
@@ -342,7 +358,29 @@ abstract class FocusItem(ctx: Context, protected val th: Theme, private val seam
     override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
         if (seam) translationZ = if (gainFocus) 1f else 0f
+        if (!gainFocus) { held = false; removeCallbacks(longPress) }
         invalidate()
+    }
+
+    /** With [onLongPress]: OK starts its timer (the key's repeats are swallowed); else the platform's own handling. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (onLongPress == null || !confirm(keyCode)) return super.onKeyDown(keyCode, event)
+        if (event.repeatCount == 0) {
+            held = true
+            longRan = false
+            postDelayed(longPress, LONG_PRESS_MS)
+        }
+        return true
+    }
+
+    /** Released before the long press ran: a click (OK); after it: nothing more. */
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (onLongPress == null || !confirm(keyCode) || !held) return super.onKeyUp(keyCode, event)
+        held = false
+        removeCallbacks(longPress)
+        if (!longRan && !event.isCanceled) performClick()
+        longRan = false
+        return true
     }
 
     /** The shape, not the view with its room around it: the D-pad's geometry is the same for rim and seam. */
@@ -393,6 +431,13 @@ abstract class FocusItem(ctx: Context, protected val th: Theme, private val seam
 
     override fun hasOverlappingRendering() = false
 }
+
+/** How long OK is held for an item's options ([FocusItem.onLongPress]; owner 2026-11-29: at least 500 ms). */
+const val LONG_PRESS_MS = 500L
+
+/** The keys a view takes as OK (the platform's own confirm keys: the remote's OK, Enter, Space). */
+private fun confirm(code: Int) = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER ||
+    code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_SPACE
 
 /**
  * Loads [url] (cropped to [w] × [h]) for what the item shows now ([FocusItem.payload]) and hands it to [set]; the item's

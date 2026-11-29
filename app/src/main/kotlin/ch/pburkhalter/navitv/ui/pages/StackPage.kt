@@ -117,6 +117,31 @@ abstract class StackPage(val host: StackHost) : FixedLayer(host.main) {
     /** Back on this view: true when it closed something of its own (a panel), so the view stays. */
     open fun dismiss(): Boolean = false
 
+    /** The sheet open over this view (a card's options, a confirmation), null = none. */
+    var sheet: Sheet? = null
+        private set
+
+    /** Opens [s] over this view (one at a time) with the focus on its first entry. */
+    fun openSheet(s: Sheet) {
+        closeSheet(focusBack = false)
+        sheet = s
+        addView(s, LayoutParams(-1, -1))
+        (s.first() ?: s).requestFocus()
+    }
+
+    /**
+     * Closes the open sheet ([focusBack]: the focus back on the item it belongs to); false when none is open. Back closes
+     * it first ([StackScreen.onBack]); a view that is covered or leaves closes it without the focus.
+     */
+    fun closeSheet(focusBack: Boolean = true): Boolean {
+        val s = sheet ?: return false
+        sheet = null
+        val had = s.findFocus() != null
+        removeView(s)
+        if (focusBack && had && isShown) s.restoreFocus()
+        return true
+    }
+
     /** The view's chooser that [backToTop] goes to: the chosen section, tab, season or view; null: none. */
     protected open fun chooser(): View? = headerDown()
 
@@ -194,12 +219,13 @@ abstract class StackPage(val host: StackHost) : FixedLayer(host.main) {
      * Elemente auf einer Linie wie links“; idle tabs alone are only their label, which ended short of it). The tabs sit
      * side by side, each its bold label + 40 wide (nothing moves when one is chosen), the label centred.
      */
-    protected fun tabGroup(labels: List<String>, y: Float = px(130f)): TabGroup {
+    protected fun tabGroup(labels: List<String>, y: Float = px(130f), left: Boolean = false, layer: FixedLayer = this): TabGroup {
         val bold = textPaint(th.caption, th.ink, 600)
         val ws = labels.map { bold.measureText(it) + px(40f) }
-        var x = right - ws.sum()
-        val back = put(PanelSurface(context, th.calm, px(24f)), x, y, ws.sum(), px(48f))
-        return TabGroup(back, labels.mapIndexed { i, l -> item(ChoicePill(context, th, l, th.chosen), x, y, ws[i], px(48f)).also { x += ws[i] } })
+        // [left]: from the content's left edge (the series details' tabs under the actions, c1).
+        var x = if (left) m else right - ws.sum()
+        val back = layer.put(PanelSurface(context, th.calm, px(24f)), x, y, ws.sum(), px(48f))
+        return TabGroup(back, labels.mapIndexed { i, l -> layer.item(ChoicePill(context, th, l, th.chosen), x, y, ws[i], px(48f)).also { x += ws[i] } })
     }
 
     /**

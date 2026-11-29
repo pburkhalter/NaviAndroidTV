@@ -19,6 +19,7 @@ import ch.pburkhalter.navitv.data.AppEntry
 import ch.pburkhalter.navitv.data.Apps
 import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.nav.Nav
+import ch.pburkhalter.navitv.player.Player
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.GuideController
 import ch.pburkhalter.navitv.ui.GuidePalette
@@ -43,7 +44,11 @@ class WatchScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
         Config.get(act).onChange(act) { if (act.current === this) library.syncSections() }
     }
 
-    override fun prepare() = library.load()
+    /** Built ahead: Für dich's data, and the series details' view (made now, so its first push makes no views). */
+    override fun prepare() {
+        library.load()
+        buildAhead(SeriesPage::class.java) { SeriesPage(this) }
+    }
 
     override fun onShow() {
         super.onShow()
@@ -63,13 +68,12 @@ class WatchScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
     /** The API's view of Filme/Serien: their Alle overview (it opens in the look the config keeps for the library). */
     override fun showView(view: String): Boolean = view in LibraryView.Look.entries.map { it.id } && library.openAll()
 
-    /** The API's item: a movie's details, a series' (or an episode's series') episodes, over the library. */
+    /** The API's item: a movie's details, a series' details (c1), an episode in its series' episodes, over the library. */
     override fun showItem(itemId: String): Boolean {
         MediaRepo.details(act, itemId) { d ->
             val item = d?.item ?: return@details
             popToFirst()
-            if (item.kind == MediaKind.SERIES || item.kind == MediaKind.EPISODE) push(page(EpisodesPage::class.java) { EpisodesPage(this) }.also { it.bind(item) })
-            else push(page(DetailsPage::class.java) { DetailsPage(this) }.also { it.bind(item) })
+            openDetails(this, item)
         }
         return true
     }
@@ -93,15 +97,24 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     private val tabGroup: TabGroup
     private val tabs: List<ChoicePill>
 
-    // Für dich (render.py "library"): the hero, its two actions, the row with "Alle ansehen".
-    private val forYou = FixedLayer(context)
+    // Für dich (render.py "library"; owner 2026-11-29, drafts a1/a2): the hero, its two actions, the row to continue
+    // („Weiterschauen“, „Als Nächstes“) and „Neu hinzugefügt“ under it with „Alle ansehen“; the second row peeks in, and
+    // while it has the focus the layer scrolls both rows up under the tabs (the hero goes out of sight above them).
+    private val forYou = object : ScrollLayer(context, px(SCROLL_CLIP), px(1080f)) {
+        override fun requestChildFocus(child: View?, focused: View?) {
+            super.requestChildFocus(child, focused)
+            follow(focused)
+        }
+    }
     private val heroTitle = forYou.text(textPaint(th.hero, th.ink, 700), m, px(347f), contentW)
     private val heroMeta = forYou.text(textPaint(th.bodyLarge, th.muted), m, px(391f), contentW)
     private val heroText = forYou.text(textPaint(th.bodyLarge, th.ink), m, px(443f), contentW)
     private val play = TextButton(context, th, "", primary = true, play = true)
     private val more = TextButton(context, th, "", primary = false)
-    private val rowTitle = forYou.text(textPaint(th.section, th.ink, 700), m, px(707f), contentW * 0.7f)
+    private val contTitle = forYou.text(textPaint(th.section, th.ink, 700), m, px(ROW1_TITLE), contentW * 0.7f)
+    private val rowTitle = forYou.text(textPaint(th.section, th.ink, 700), m, px(ROW2_TITLE), contentW * 0.7f)
     private val seeAll = ChoicePill(context, th, t("see_all") + "  ›", 0, inset = px(16f))
+    private val contCards: RecyclingRow<MediaCard>
     private val cards: RecyclingRow<MediaCard>
 
     private val loading = LoadingBlock(this, th)
@@ -117,6 +130,8 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     private var heroSeries: MediaItem? = null
     private var resume = false
     private var row: List<MediaItem> = emptyList()
+    /** „Weiterschauen“ (movies) or „Als Nächstes“ (series); empty: „Neu hinzugefügt“ alone where the row always was. */
+    private var contRow: List<MediaItem> = emptyList()
     /** Answers to an older request are dropped. */
     private var req = 0
     private var loadedAt = 0L
@@ -136,17 +151,24 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         forYou.item(play, m, px(490f), px(160f), th.buttonHeight)
         forYou.item(more, m + px(180f), px(490f), px(160f), th.buttonHeight)
         val sw = seeAll.let { textPaint(th.caption, th.ink).measureText(it.label) } + px(32f)
-        forYou.item(seeAll, right + px(16f) - sw, px(707f) - px(7f) - px(20f), sw, px(40f))
+        forYou.item(seeAll, right + px(16f) - sw, px(ROW2_TITLE) - px(7f) - px(20f), sw, px(40f))
         seeAll.onClick = { openTab(1) }
-        // The row (render.py: five cards from y 735); more than five scroll sideways.
-        cards = mediaRow(forYou) { c -> (c.payload as? MediaItem)?.let { open(it) } }
+        // The rows (render.py: five cards a row; a1/a2: from y 670 and 970); more than five scroll sideways. A long OK
+        // opens a card's options, the row to continue with its own „Aus … entfernen“.
+        contCards = mediaRow(this, forYou, { contRow }, y = ROW1_CARDS, barRoom = true, line = { continueLine(it) }, setup = { c ->
+            c.onLongPress = { (c.payload as? MediaItem)?.let { options(c, it, if (section == "series") OptionsRow.NEXT_UP else OptionsRow.CONTINUE) } }
+            keys(c) { code -> code == KeyEvent.KEYCODE_DPAD_UP && (play.visibility == VISIBLE && play.requestFocus() || chosenPill()?.requestFocus() == true) }
+        }) { c -> (c.payload as? MediaItem)?.let { open(it) } }
+        cards = mediaRow(this, forYou, { row }, y = ROW2_CARDS, setup = { c ->
+            c.onLongPress = { (c.payload as? MediaItem)?.let { options(c, it, OptionsRow.NONE) } }
+        }) { c -> (c.payload as? MediaItem)?.let { open(it) } }
         play.onClick = { playHero() }
         more.onClick = { hero?.let { h -> if (h.kind == MediaKind.MOVIE) details(h) else episodes(heroSeries ?: h) } }
         // Explicit paths where the geometry would guess (the switch sits above "Details", the row's current card may be
-        // any of five): the hero's actions Up → the chosen section, Down → the row's current card.
+        // any of five): the hero's actions Up → the chosen section, Down → the first row's current card.
         for (b in listOf(play, more)) keys(b) { code ->
             code == KeyEvent.KEYCODE_DPAD_UP && chosenPill()?.requestFocus() == true ||
-                code == KeyEvent.KEYCODE_DPAD_DOWN && cards.count > 0 && cards.focusCurrent()
+                code == KeyEvent.KEYCODE_DPAD_DOWN && firstRow().let { r -> r.count > 0 && r.focusCurrent() }
         }
         addView(loading, FrameLayout.LayoutParams(-1, -1))
         addView(status, FrameLayout.LayoutParams(-1, -1))
@@ -160,10 +182,10 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         else -> th.pages["watch"]
     }
 
-    /** The section's cards (Für dich's row, the apps): their current one is the first focus (design 01: focus_index 0). */
+    /** The section's cards (Für dich's first row, the apps): their current one is the first focus (design 01: focus_index 0). */
     override val content: Recycling? get() = when {
         status.visibility == VISIBLE -> null
-        media -> cards.takeIf { forYou.visibility == VISIBLE }
+        media -> firstRow().takeIf { forYou.visibility == VISIBLE }
         section == "apps" -> appsGrid?.grid
         else -> null
     }
@@ -192,7 +214,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     /** Down from the section switch or a tab: ▷ of the hero, else the section's content. */
     private fun down(): Boolean = when {
         status.visibility == VISIBLE -> status.primary.requestFocus()
-        media && forYou.visibility == VISIBLE -> play.visibility == VISIBLE && play.requestFocus() || cards.count > 0 && cards.focusCurrent()
+        media && forYou.visibility == VISIBLE -> play.visibility == VISIBLE && play.requestFocus() || firstRow().let { r -> r.count > 0 && r.focusCurrent() }
         section == "apps" -> appsGrid?.grid?.let { it.count > 0 && it.focusCurrent() } == true
         section == "live" -> live?.guide?.requestFocus() == true
         else -> false
@@ -252,7 +274,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         tabGroup.show(media)
         appsBox.visibility = if (k == "apps") VISIBLE else GONE
         live?.visibility = if (k == "live") VISIBLE else GONE
-        if (changed) { hero = null; heroArt = null; row = emptyList() }
+        if (changed) { hero = null; heroArt = null; row = emptyList(); contRow = emptyList(); forYou.to(0, animate = false) }
         // The section's content again when its data is there (a cached answer arrives before the next frame).
         forYou.visibility = if (media && hero != null) VISIBLE else GONE
         status.visibility = GONE
@@ -332,12 +354,14 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     }
 
     private fun bind(fy: MediaRepo.ForYou) {
-        val focusIn = cards.findFocus() != null
+        val focusIn = forYou.findFocus() != null
         tabGroup.show(true)
         hero = fy.hero
         heroSeries = fy.series
         resume = fy.resume
         row = fy.row
+        val hadCont = contRow.isNotEmpty()
+        contRow = fy.continueRow
         val h = fy.hero
         val series = section == "series"
         head.second.text = if (series) t("series.subtitle") else t("movies.subtitle")
@@ -358,7 +382,12 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         forYou.move(more, m + pw + px(20f), px(490f))
         play.visibility = if (h == null) INVISIBLE else VISIBLE
         more.visibility = play.visibility
-        rowTitle.text = if (series) t("row.series") else t("row.picks")
+        contTitle.text = if (series) t("row.next_up") else t("row.continue_movies")
+        rowTitle.text = t("row.new")
+        // Without a row to continue „Neu hinzugefügt“ sits where the one row always was (render.py 707/735).
+        if (hadCont != contRow.isNotEmpty() || contTitle.visibility == VISIBLE != contRow.isNotEmpty()) placeRows()
+        contCards.setCount(contRow.size)
+        contCards.rebind()
         cards.setCount(row.size)
         cards.rebind()
         loading.visibility = GONE
@@ -368,10 +397,36 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         heroArt = PageKit.artOf(th, (fy.series ?: h)?.image(ImageKind.BACKDROP, 1280))
         host.artChanged(this)
         // The view came up before its data (the focus on a stand-in, "Zurück" or nowhere): the first card takes it.
-        if (!focusIn && isShown && unchosen()) cards.focusCurrent(0)
+        if (!focusIn && isShown && unchosen()) firstRow().focusCurrent(0)
     }
 
-    private fun mediaRow(layer: FixedLayer, click: (MediaCard) -> Unit) = mediaRow(this, layer, { row }, click)
+    /** The row the hero's actions lead down to: the one to continue, else „Neu hinzugefügt“. */
+    private fun firstRow(): RecyclingRow<MediaCard> = if (contRow.isNotEmpty()) contCards else cards
+
+    /** Both rows (a1/a2), or „Neu hinzugefügt“ alone at the one row's place; moved only when that changes. */
+    private fun placeRows() {
+        val two = contRow.isNotEmpty()
+        val pad = rimPad(th)
+        contTitle.visibility = if (two) VISIBLE else GONE
+        contCards.visibility = if (two) VISIBLE else GONE
+        val title = px(if (two) ROW2_TITLE else ROW_TITLE)
+        forYou.moveY(rowTitle, title - rowTitle.ascent)
+        forYou.move(seeAll, (seeAll.layoutParams as FrameLayout.LayoutParams).leftMargin + seeAll.pad.toFloat(), title - px(27f))
+        forYou.moveY(cards, px(if (two) ROW2_CARDS else ROW_CARDS) - pad)
+        forYou.to(0, animate = false)
+    }
+
+    /** The layer follows the focus: on „Neu hinzugefügt“ under a row to continue both rows go up under the tabs. */
+    private fun follow(focused: View?) {
+        val low = contRow.isNotEmpty() && (focused === seeAll || focused?.parent === cards)
+        forYou.to(if (low) px(SCROLLED).toInt() else 0, animate = true)
+    }
+
+    /** The second line of a card to continue: „noch 42 Min.“ (a movie), „S2 · F4 · Die verlorene Stadt“ (an episode). */
+    private fun continueLine(item: MediaItem): String = if (item.kind == MediaKind.EPISODE) MediaText.episodeLine(item) else MediaText.left(item)
+
+    /** A card's options; a change shows at once (the library asked again). */
+    private fun options(c: MediaCard, item: MediaItem, row: OptionsRow) = showOptions(this, c, item, row) { load() }
 
     private fun playHero() {
         val h = hero ?: return
@@ -432,13 +487,28 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         addView(it, FrameLayout.LayoutParams(-1, (px(CONTENT_BOTTOM) - px(250f)).toInt()).apply { topMargin = px(250f).toInt() })
         it.visibility = if (section == "live") VISIBLE else GONE
     }
+
+    private companion object {
+        /** a1/a2: the row to continue (title baseline, cards' top) and „Neu hinzugefügt“ under it, 300 apart. */
+        const val ROW1_TITLE = 642f
+        const val ROW1_CARDS = 670f
+        const val ROW2_TITLE = 942f
+        const val ROW2_CARDS = 970f
+        /** „Neu hinzugefügt“ alone (render.py's one row). */
+        const val ROW_TITLE = 707f
+        const val ROW_CARDS = 735f
+        /** Scrolled for „Neu hinzugefügt“: the first row's title 300 px from the top, the second row whole above the overscan band. */
+        const val SCROLLED = 342f
+        /** Scrolled, nothing draws above this line (under the switch and the tabs). */
+        const val SCROLL_CLIP = 250f
+    }
 }
 
-/** A card opens: a movie its details, a series its episodes, an episode (or anything else) plays. */
+/** A card opens: a movie its details, a series its details (owner 2026-11-29, E1), an episode (or anything else) plays. */
 internal fun openItem(host: StackHost, item: MediaItem) {
     when (item.kind) {
         MediaKind.MOVIE -> host.push(host.page(DetailsPage::class.java) { DetailsPage(host) }.also { it.bind(item) })
-        MediaKind.SERIES -> host.push(host.page(EpisodesPage::class.java) { EpisodesPage(host) }.also { it.bind(item) })
+        MediaKind.SERIES -> openSeries(host, item)
         else -> host.main.playMedia(item.id, null)
     }
 }
@@ -573,61 +643,65 @@ class GenresPage(host: StackHost) : StackPage(host) {
 }
 
 /**
- * A movie's details (11, 81 …): "Filmdetails", the title (in the library's case, like 81 …), "2025 · Drama · 2 Std.
- * 36 Min.", the overview, ▷ Film ansehen (Weiterschauen when started) and Merken, then "Ähnliche Filme". The focus starts
- * on the primary action (one OK plays it). Rating, age rating and cast stay unshown: the design's details (11, 81 …)
- * show none of them.
+ * A movie's details (11, 81 …; owner 2026-11-29, c2): "Filmdetails", the title (in the library's case, like 81 …),
+ * „2025 · ab 12 · 2 Std. 36 Min. · Drama · ★ 7.4“, the overview, the compact action bar (▷ Abspielen / Weiterschauen /
+ * Erneut abspielen · Von vorne beginnen · Merken · Als gesehen markieren · ⌄ Mehr: Trailer), then "Ähnliche Filme" with
+ * their progress and ✓. The focus starts on ▷ (one OK plays it).
  */
 @SuppressLint("ViewConstructor")
 class DetailsPage(host: StackHost) : StackPage(host) {
     private val backItem = back()
     private val head = heading(t("details.title"), t("details.subtitle"), subBase = 215f)
     private val heroTitle = text(textPaint(th.hero, th.ink, 700), m, px(347f), contentW)
-    private val heroMeta = text(textPaint(th.bodyLarge, th.muted), m, px(391f), contentW)
+    private val heroMeta = metaLine(th, m, px(391f), contentW, th.bodyLarge, th.muted)
     private val heroText = text(textPaint(th.bodyLarge, th.ink), m, px(443f), contentW)
-    private val play = TextButton(context, th, "", primary = true, play = true)
-    private val save = TextButton(context, th, "", primary = false)
+    private val bar = ActionBar(this, th, m, px(490f))
     private val rowTitle = text(textPaint(th.section, th.ink, 700), m, px(707f), contentW * 0.7f, text = t("details.similar"))
     private val seeAll = ChoicePill(context, th, t("see_all") + "  ›", 0, inset = px(16f))
     private val cards: RecyclingRow<MediaCard>
     private var similar: List<MediaItem> = emptyList()
     private var item: MediaItem? = null
-    private var favorite = false
+    private var trailers: List<MediaItem> = emptyList()
+    private var genres: List<String> = emptyList()
     private var req = 0
     private var itemArt: String? = null
     /** [MediaRepo.changes] when the details were asked (back from playback: "Weiterschauen" again). */
     private var askedChanges = 0
 
     init {
-        item(play, m, px(490f), px(160f), th.buttonHeight)
-        item(save, m + px(180f), px(490f), px(160f), th.buttonHeight)
         val sw = textPaint(th.caption, th.ink).measureText(seeAll.label) + px(32f)
         item(seeAll, right + px(16f) - sw, px(680f), sw, px(40f))
-        cards = mediaRow(this, this, { similar }) { c -> (c.payload as? MediaItem)?.let { openItem(host, it) } }
-        play.onClick = { item?.let { act.playMedia(it.id, play) } }
-        save.onClick = { toggleFavorite() }
+        cards = mediaRow(this, this, { similar }, barRoom = true, setup = { c ->
+            c.onLongPress = { (c.payload as? MediaItem)?.let { showOptions(this, c, it) { reload() } } }
+            keys(c) { code -> code == KeyEvent.KEYCODE_DPAD_UP && upFromRow(c) }
+        }) { c -> (c.payload as? MediaItem)?.let { openItem(host, it) } }
         seeAll.onClick = { host.push(host.page(OverviewPage::class.java) { OverviewPage(host) }.also { it.showAll(item?.kind ?: MediaKind.MOVIE) }) }
+        bar.down = { cards.count > 0 && cards.focusCurrent() }
     }
 
     override val art: String? get() = itemArt
 
-    override fun defaultFocus(): View = play
+    override fun defaultFocus(): View? = bar.first() ?: backItem
 
-    /** Back from playback: the details again (the resume point, "Weiterschauen"). */
+    /** Back from playback or a mark elsewhere: the details again (the resume point, "Weiterschauen", ✓). */
     override fun onShown() { item?.let { if (askedChanges != MediaRepo.changes) details(it) } }
 
     fun bind(it: MediaItem) {
         item = it
         heroTitle.text = it.title
-        heroMeta.text = MediaText.movie(it)
+        genres = emptyList()
+        trailers = emptyList()
         heroText.text = it.overview.orEmpty()
-        favorite = it.favorite
-        labels(it)
+        bar.reset()
+        facts(it)
         similar = emptyList()
         cards.setCount(0, keepFocus = false)
         itemArt = PageKit.artOf(th, it.image(ImageKind.BACKDROP, 1280))
         details(it)
     }
+
+    /** The details again after a change made here (a mark, „Merken“). */
+    private fun reload() { item?.let { details(it) } }
 
     private fun details(it: MediaItem) {
         req++
@@ -635,10 +709,11 @@ class DetailsPage(host: StackHost) : StackPage(host) {
         askedChanges = MediaRepo.changes
         MediaRepo.details(act, it.id) { d ->
             if (r != req || d == null) return@details
-            heroMeta.text = MediaText.movie(d.item, d.genres)
+            item = d.item
+            genres = d.genres
+            trailers = d.trailers
             d.item.overview?.takeIf { o -> o.isNotEmpty() }?.let { o -> heroText.text = o }
-            favorite = d.item.favorite
-            labels(d.item)
+            facts(d.item)
             val same = similar.map { s -> s.id } == d.similar.map { s -> s.id }
             similar = d.similar
             cards.setCount(similar.size, keepFocus = same)
@@ -648,40 +723,56 @@ class DetailsPage(host: StackHost) : StackPage(host) {
         }
     }
 
-    private fun labels(it: MediaItem) {
-        play.label = if (it.progress in 0.01f..0.95f) t("action.resume") else t("action.watch_movie")
-        save.label = if (favorite) t("action.saved") else t("action.save")
-        val pw = play.widthFor()
-        resize(play, pw)
-        resize(save, save.widthFor())
-        move(save, m + pw + px(20f), px(490f))
+    /** The meta line and the bar for [movie]'s state (c2). */
+    private fun facts(movie: MediaItem) {
+        val line = MediaText.movieLine(movie, genres)
+        val rated = movie.rating > 0f
+        heroMeta.set(listOfNotNull(MetaPart.Text(if (rated && line.isNotEmpty()) "$line · " else line),
+            if (rated) MetaPart.Icon(Glyphs.STAR, MediaText.rating(movie.rating), bold = true, fill = true) else null))
+        val started = movie.progress in 0.01f..0.95f && !movie.played
+        bar.set(listOf(
+            ActionBar.Action(Glyphs.PLAY, t(when { movie.played -> "action.replay"; started -> "action.resume"; else -> "action.play" }), primary = true) {
+                act.playMedia(movie.id, bar.first(), if (movie.played) 0L else Player.RESUME)
+            },
+            ActionBar.Action(Glyphs.START, t("action.from_start_long")) { act.playMedia(movie.id, bar.first(), 0L) },
+            ActionBar.Action(Glyphs.BOOKMARK, t(if (movie.favorite) "action.unsave" else "action.save"), on = movie.favorite) { toggleFavorite(movie) },
+            ActionBar.Action(Glyphs.TICK, t(if (movie.played) "action.mark_unplayed" else "action.mark_played"), on = movie.played) { togglePlayed(movie) },
+        ), trailers.take(1).map { tr -> ActionBar.Action(Glyphs.TRAILER, t("action.trailer")) { act.playMedia(tr.id, bar.first(), 0L) } })
     }
 
-    private fun toggleFavorite() {
-        val it = item ?: return
-        val want = !favorite
-        favorite = want
-        labels(it)
-        MediaRepo.setFavorite(act, it.id, want) { ok -> if (!ok && item === it) { favorite = !want; labels(it) } }
+    private fun toggleFavorite(it: MediaItem) =
+        MediaRepo.setFavorite(act, it.id, !it.favorite) { ok -> if (ok) reload() else act.say(t("action.failed"), 4) }
+
+    private fun togglePlayed(it: MediaItem) =
+        MediaRepo.setPlayed(act, it.id, !it.played) { ok -> if (ok) reload() else act.say(t("action.failed"), 4) }
+
+    /** Up from a similar title: „Alle ansehen“ when it is the one above, else the bar (its buttons are moved, not laid out). */
+    private fun upFromRow(c: View): Boolean {
+        val v = android.view.FocusFinder.getInstance().findNextFocus(this, c, FOCUS_UP)
+        return if (v === seeAll) seeAll.requestFocus() else bar.focus()
     }
 }
 
 /**
- * A series' seasons and episodes (12, 58, 59): season pills; left the focused episode (picture, "Staffel 2 · Folge 4 ·
- * 51 Min.", title, overview, ▷), right the episode list (a [RecyclingGrid] of one column). The focus starts on the
- * episode to continue.
+ * A series' seasons and episodes (12, 58, 59; owner 2026-11-29, draft b): season pills with their unwatched episodes
+ * („Staffel 2  2 ungesehen“, a watched one ✓; more scroll sideways; a long OK marks the whole season after a question);
+ * left the focused episode (picture with its bar, „Staffel 2 · Folge 4 · noch 12 Min.“, title, overview, ▷ and „✓
+ * Gesehen“ for that episode), right the episode list (a [RecyclingGrid] of one column) with ✓ on watched thumbnails and
+ * the bar and „noch 12 Min.“ on a started one. The focus starts on the episode to continue (or the one asked for).
  */
 @SuppressLint("ViewConstructor")
 class EpisodesPage(host: StackHost) : StackPage(host) {
     private val backItem = back()
     private val head = heading("", t("episodes.subtitle"))
-    /** The season pills (render.py: 155 × 52 at y 250, 175 apart); more than fit scroll sideways. */
-    private val seasonRow: RecyclingRow<ChoicePill>
+    /** The season pills (render.py: 52 high at y 250, 20 apart; b: as wide as their texts); more than fit scroll sideways. */
+    private val seasonRow: PillRow<SeasonPill>
     private val picture = MediaCard(context, th, MediaCard.PICTURE).apply { isFocusable = false; radius = th.coverRadius }
     private val meta = text(textPaint(th.body, th.muted), m, px(690f), px(570f))
     private val title = text(textPaint(th.displaySmall, th.ink, 700), m, px(742f), px(570f))
     private val overview = text(textPaint(th.body, th.ink), m, px(790f), px(570f), maxLines = 2)
     private val play = TextButton(context, th, "", primary = true, play = true)
+    /** b (owner): the shown episode's watched state, short and beside ▷ („✓ Gesehen“ / „Ungesehen“). */
+    private val seen = TextButton(context, th, "", primary = false, glyph = Glyphs.TICK)
     private val listX = m + px(646f)
     private val list: RecyclingGrid<ListRow>
     private val loading = LoadingBlock(this, th)
@@ -699,19 +790,21 @@ class EpisodesPage(host: StackHost) : StackPage(host) {
 
     init {
         val rp = seamPad(th)
-        seasonRow = RecyclingRow(context, px(155f), px(52f), px(20f), {
-            ChoicePill(context, th, "", th.chosen, th.calm).also { p ->
+        seasonRow = PillRow(context, px(52f), px(20f), {
+            SeasonPill(context, th).also { p ->
                 p.onClick = { (p.payload as? Int)?.let { i -> loadSeason(i, null) } }
+                p.onLongPress = { (p.payload as? Int)?.let { i -> seasons.getOrNull(i)?.let { s -> confirmSeason(this, p, s, seriesName()) { refresh() } } } }
                 keys(p) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && (list.focusCurrent() || play.requestFocus()) }
             }
-        }) { p, i ->
+        }, { p, i ->
             p.payload = i
-            p.label = seasons.getOrNull(i)?.let { s -> s.title.ifEmpty { t("media.season", s.number) } }.orEmpty()
+            seasons.getOrNull(i)?.let { p.bind(it) }
             p.chosen = i == season
-        }
+        }) { it.widthFor() }
         put(seasonRow, m - rp, px(250f) - rp, contentW + 2 * rp, px(52f) + 2 * rp)
         item(picture, m, px(335f), px(570f), px(300f))
         item(play, m, px(865f), px(200f), th.buttonHeight)
+        item(seen, m + px(220f), px(865f), px(200f), th.buttonHeight)
         val pad = rimPad(th)
         val w = right - listX
         list = RecyclingGrid(context, 1, w, px(94f), 0f, px(112f), {
@@ -720,8 +813,11 @@ class EpisodesPage(host: StackHost) : StackPage(host) {
         put(list, listX - pad, px(335f) - pad, w + 2 * pad, rowsHeight(th, px(335f), px(94f), px(112f)))
         list.onFocusIndex = { i -> show(i) }
         play.onClick = { episodes.getOrNull(list.focusIndex)?.let { act.playMedia(it.id, play) } }
-        // Explicit paths where the geometry would guess: the list's Up → the chosen season, Left → ▷; ▷'s Right → list.
-        keys(play) { code -> code == KeyEvent.KEYCODE_DPAD_RIGHT && list.focusCurrent() || code == KeyEvent.KEYCODE_DPAD_UP && focusSeason() }
+        seen.onClick = { episodes.getOrNull(list.focusIndex)?.let { toggleSeen(it) } }
+        // Explicit paths where the geometry would guess: the list's Up → the chosen season, Left → ▷; ▷'s and „Gesehen“'s
+        // Right → the list (from ▷ first to „Gesehen“).
+        keys(play) { code -> code == KeyEvent.KEYCODE_DPAD_UP && focusSeason() }
+        keys(seen) { code -> code == KeyEvent.KEYCODE_DPAD_RIGHT && list.focusCurrent() || code == KeyEvent.KEYCODE_DPAD_UP && focusSeason() }
         addView(loading, LayoutParams(-1, -1))
         addView(status, LayoutParams(-1, -1))
         loading.visibility = GONE
@@ -776,28 +872,50 @@ class EpisodesPage(host: StackHost) : StackPage(host) {
     /** Back from the episodes goes to the chosen season. */
     override fun chooser(): View? = if (seasons.isEmpty()) null else seasonRow.cellFor(season)
 
-    /** Back from playback: the episodes again (progress), the focus on the one to continue. */
-    override fun onShown() { series?.let { if (askedChanges != MediaRepo.changes) bind(it) } }
+    /** Back from playback or a mark elsewhere: the seasons and episodes again (progress, ✓), the focus where it was. */
+    override fun onShown() { if (series != null && askedChanges != MediaRepo.changes) refresh() }
 
-    fun bind(s: MediaItem) {
+    private fun seriesName(): String = series?.let { it.seriesName ?: it.title }.orEmpty()
+
+    /**
+     * [s]: a series, or an episode of it; [focus]: the episode to show first, else the season [seasonNumber] (its first
+     * episode not watched), else the episode to continue.
+     */
+    fun bind(s: MediaItem, focus: MediaItem? = null, seasonNumber: Int? = null) {
         series = s
-        req++
-        val r = req
-        askedChanges = MediaRepo.changes
         head.first.text = s.seriesName ?: s.title
         seriesArt = PageKit.artOf(th, s.image(ImageKind.BACKDROP, 1280))
-        val sid = s.seriesId ?: s.id
         episodes = emptyList()
         list.setCount(0, keepFocus = false)
         clearPanel()
         showBody()
         settled = false
+        load(focus?.id, focus?.seasonNumber ?: seasonNumber)
+    }
+
+    /** The counts and marks again after a change (a mark here or elsewhere), the same season and episode in focus. */
+    private fun refresh() {
+        val shown = episodes.getOrNull(list.focusIndex)
+        load(shown?.id, seasons.getOrNull(season)?.number, keepFocus = true)
+    }
+
+    /** The seasons, then [episodeId]'s season ([seasonNumber]) or the next episode's, then its episodes. */
+    private fun load(episodeId: String?, seasonNumber: Int?, keepFocus: Boolean = false) {
+        val s = series ?: return
+        req++
+        val r = req
+        askedChanges = MediaRepo.changes
+        val sid = s.seriesId ?: s.id
         loadingLater(r)
         MediaRepo.seasons(act, sid) { list0 ->
             if (r != req) return@seasons
-            if (list0 == null) return@seasons failed { bind(s) }
+            if (list0 == null) return@seasons failed { load(episodeId, seasonNumber, keepFocus) }
             seasons = list0
-            buildSeasons()
+            seasonRow.setCount(seasons.size, keepFocus = false)
+            if (episodeId != null || seasonNumber != null) {
+                val i = seasons.indexOfFirst { it.number == seasonNumber }.coerceAtLeast(0)
+                return@seasons loadSeason(i, episodeId, keepFocus)
+            }
             MediaRepo.nextUp(act, sid) { next ->
                 if (r != req) return@nextUp
                 val i = seasons.indexOfFirst { it.number == next?.seasonNumber }.coerceAtLeast(0)
@@ -806,13 +924,7 @@ class EpisodesPage(host: StackHost) : StackPage(host) {
         }
     }
 
-    /** render.py: x = margin + i × 175, 155 × 52 at y 250, the chosen one light; more scroll sideways. */
-    private fun buildSeasons() {
-        seasonRow.setCount(seasons.size, keepFocus = false)
-        seasonRow.rebind()
-    }
-
-    private fun loadSeason(i: Int, focusId: String?) {
+    private fun loadSeason(i: Int, focusId: String?, keepFocus: Boolean = false) {
         season = i
         seasonRow.rebind()
         val s = seasons.getOrNull(i)
@@ -824,7 +936,7 @@ class EpisodesPage(host: StackHost) : StackPage(host) {
             settled = true
             showBody()
             episodes = eps
-            val at = episodes.indexOfFirst { it.id == focusId }.coerceAtLeast(0)
+            val at = episodes.indexOfFirst { it.id == focusId }.takeIf { it >= 0 } ?: episodes.indexOfFirst { !it.played }.coerceAtLeast(0)
             list.setCount(episodes.size, keepFocus = false)
             list.rebind()
             show(at)
@@ -832,8 +944,10 @@ class EpisodesPage(host: StackHost) : StackPage(host) {
                 // Popped or covered meanwhile: no focus into a hidden view.
                 if (!isShown) return@post
                 val f = act.root.findFocus()
+                // A mark from the panel or a season: the focus stays where it is, the list on the same episode.
+                if (keepFocus && f != null && f.parent !== list && f.isShown) { list.moveTo(at); return@post }
                 // On first showing (or when the focus was in the old list, or not placed yet) the episode to continue takes it.
-                if (focusId != null || f == null || f.parent === list || !f.isShown || unchosen()) list.focusCurrent(at)
+                if (focusId != null || f == null || f.parent === list || !f.isShown || unchosen()) list.focusCurrent(at) else list.moveTo(at)
             }
         }
     }
@@ -841,19 +955,29 @@ class EpisodesPage(host: StackHost) : StackPage(host) {
     private fun clearPanel() {
         meta.text = ""; title.text = ""; overview.text = ""
         picture.image = null
+        picture.progress = -1f
         play.visibility = INVISIBLE
+        seen.visibility = INVISIBLE
     }
 
     /** The panel on the left shows episode [i] (focused, or the one to continue). */
     private fun show(i: Int) {
         val ep = episodes.getOrNull(i) ?: return clearPanel()
-        meta.text = MediaText.episode(ep)
+        val started = ep.progress in 0.01f..0.95f && !ep.played
+        meta.text = if (started) MediaText.join(MediaText.episode(ep, minutes = false), MediaText.left(ep)) else MediaText.episode(ep)
         title.text = ep.name
         overview.text = ep.overview.orEmpty()
         play.visibility = VISIBLE
-        play.label = if (ep.progress in 0.01f..0.95f) t("action.resume") else t("action.watch_episode")
-        resize(play, play.widthFor())
+        play.label = if (started) t("action.resume") else t("action.watch_episode")
+        val pw = play.widthFor()
+        resize(play, pw)
+        seen.visibility = VISIBLE
+        seen.glyph = if (ep.played) Glyphs.RING else Glyphs.TICK
+        seen.label = t(if (ep.played) "action.unplayed" else "action.played")
+        resize(seen, seen.widthFor())
+        move(seen, m + pw + px(20f), px(865f))
         picture.payload = ep
+        picture.progress = if (started) ep.progress else -1f
         picture.loadPicture(ep.image(ImageKind.BACKDROP, px(570f).toInt()), px(570f).toInt(), px(300f).toInt()) { picture.image = it }
     }
 
@@ -862,19 +986,28 @@ class EpisodesPage(host: StackHost) : StackPage(host) {
         c.payload = ep
         ep ?: return
         val n = if (ep.episodeNumber > 0) ep.episodeNumber else i + 1
+        val started = ep.progress in 0.01f..0.95f && !ep.played
         c.title = (if (n < 10) "0$n" else "$n") + "  ·  " + ep.name
-        c.value = MediaText.runtime(ep.runtimeMinutes)
+        c.value = if (started) MediaText.left(ep) else MediaText.runtime(ep.runtimeMinutes)
+        c.strong = started
+        c.watched = ep.played
+        c.progress = if (started) ep.progress else -1f
         c.loadPicture(ep.image(ImageKind.CARD, px(150f).toInt()), px(150f).toInt(), px(86f).toInt()) { c.image = it }
     }
 
-    /** A new list row: OK plays its episode; Left goes to ▷ of the panel, Up from the first row to the chosen season. */
+    /** A new list row: OK plays its episode, a long OK its options; Left goes to ▷, Up from the first row to the season. */
     private fun row(c: ListRow) {
         c.onClick = { (c.payload as? MediaItem)?.let { act.playMedia(it.id, c) } }
+        c.onLongPress = { (c.payload as? MediaItem)?.let { showOptions(this, c, it) { refresh() } } }
         keys(c) { code ->
-            code == KeyEvent.KEYCODE_DPAD_LEFT && play.visibility == VISIBLE && play.requestFocus() ||
+            code == KeyEvent.KEYCODE_DPAD_LEFT && seen.visibility == VISIBLE && seen.requestFocus() ||
                 code == KeyEvent.KEYCODE_DPAD_UP && list.focusIndex == 0 && focusSeason()
         }
     }
+
+    /** „✓ Gesehen“: the shown episode watched (or not), the counts and marks follow. */
+    private fun toggleSeen(ep: MediaItem) =
+        MediaRepo.setPlayed(act, ep.id, !ep.played) { ok -> if (ok) refresh() else act.say(t("action.failed"), 4) }
 }
 
 /** An app as a card of the Apps section: its TV banner, else its icon and name on the calm surface. */
@@ -922,23 +1055,32 @@ class AppCard(ctx: android.content.Context, th: Theme) : FocusItem(ctx, th) {
 
 /**
  * A row of media cards on [page] (render.py library: five 16:10 cards from y 735, more scroll sideways): a
- * [RecyclingRow] over [items], each card with its title, progress and picture.
+ * [RecyclingRow] over [items], each card with its title, [line] under it, the progress of a started title, the ✓ of a
+ * watched one and its picture. [barRoom]: the row's texts stay clear of the bars (a1/a2); [setup] a new card (its long OK,
+ * explicit paths).
  */
-internal fun mediaRow(page: StackPage, layer: FixedLayer, items: () -> List<MediaItem>, click: (MediaCard) -> Unit): RecyclingRow<MediaCard> {
+internal fun mediaRow(
+    page: StackPage, layer: FixedLayer, items: () -> List<MediaItem>, y: Float = 735f, barRoom: Boolean = false,
+    line: (MediaItem) -> String = { "" }, setup: (MediaCard) -> Unit = {}, click: (MediaCard) -> Unit,
+): RecyclingRow<MediaCard> {
     val th = page.host.th
     val m = th.margin
     val contentW = th.canvasW * th.scale - 2 * m
     val w = (contentW - 4 * th.cardGap) / 5
     val h = th.px(200f)
     val pad = rimPad(th)
-    val row = RecyclingRow(page.context, w, h, th.cardGap, { MediaCard(page.context, th, row = true).also { c -> c.onClick = { click(c) } } }) { c, i ->
+    val row = RecyclingRow(page.context, w, h, th.cardGap, {
+        MediaCard(page.context, th, row = true).also { c -> c.barRoom = barRoom; c.onClick = { click(c) }; setup(c) }
+    }) { c, i ->
         val item = items().getOrNull(i)
         c.payload = item
         item ?: return@RecyclingRow
         c.title = item.seriesName ?: item.title
-        c.progress = if (item.progress in 0.01f..0.95f) item.progress else -1f
+        c.subtitle = line(item)
+        c.progress = if (item.progress in 0.01f..0.95f && !item.played && item.kind != MediaKind.SERIES) item.progress else -1f
+        c.watched = item.played
         c.loadPicture(item.image(ImageKind.CARD, w.toInt()), w.toInt(), h.toInt()) { c.image = it }
     }
-    layer.put(row, m - pad, th.px(735f) - pad, contentW + 2 * pad, h + 2 * pad)
+    layer.put(row, m - pad, th.px(y) - pad, contentW + 2 * pad, h + 2 * pad)
     return row
 }

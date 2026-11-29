@@ -304,6 +304,12 @@ class OverviewPage(host: StackHost) : StackPage(host), ViewPanel.Listener {
         loadItems()
     }
 
+    /** The same list again after a title changed (a mark, „Merken“): the shown titles stay until their pages come. */
+    private fun refresh() {
+        req++
+        loadItems(keep = true)
+    }
+
     /** Loads the page around [i] (the grid scrolled there); each page once per request, a failed one again later. */
     private fun need(i: Int) {
         if (itemsReq != req) return
@@ -383,6 +389,8 @@ class OverviewPage(host: StackHost) : StackPage(host), ViewPanel.Listener {
             Look.COMPACT -> PosterCard(context, th, compact = true)
         }
         c.onClick = { (c.payload as? MediaItem)?.let { openItem(host, it) } }
+        // A long OK: the title's options (owner 2026-11-29, D1); a change shows at once.
+        c.onLongPress = { (c.payload as? MediaItem)?.let { showOptions(this, c, it) { refresh() } } }
         return c
     }
 
@@ -396,6 +404,7 @@ class OverviewPage(host: StackHost) : StackPage(host), ViewPanel.Listener {
             is MediaCard -> {
                 c.title = item?.let { it.seriesName ?: it.title }.orEmpty()
                 c.progress = if (item != null && LibraryView.started(item)) item.progress else -1f
+                c.watched = item?.played == true
                 picture(c, item, ImageKind.CARD, shape.cellW, shape.cellH) { c.image = it }
             }
             is PosterCard -> {

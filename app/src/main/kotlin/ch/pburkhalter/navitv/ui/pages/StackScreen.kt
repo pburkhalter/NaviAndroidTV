@@ -50,6 +50,7 @@ abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(a
     }
 
     override fun onHide() {
+        top.closeSheet(focusBack = false)
         top.onHidden()
         // A view of a moment does not wait for the next visit (the HDMI view after the console started, a scene's
         // confirmation after the Menu key): it leaves with the views opened from it, the view below shows then, nothing
@@ -67,10 +68,11 @@ abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(a
      * The top view closes what it has open first (an overview's „Darstellung“ panel), then the focus goes up to its
      * chooser ([StackPage.backToTop]), else it is popped.
      */
-    override fun onBack(): Boolean = top.dismiss() || top.backToTop() || pop(animate = true)
+    override fun onBack(): Boolean = top.closeSheet() || top.dismiss() || top.backToTop() || pop(animate = true)
 
     override fun push(page: StackPage) {
         val old = top
+        old.closeSheet(focusBack = false)
         old.lastFocus = act.root.findFocus()
         old.onHidden()
         spare.remove(page.javaClass)
@@ -154,6 +156,7 @@ abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(a
      * unless there is one already, then it leaves the page for good.
      */
     private fun retire(p: StackPage) {
+        p.closeSheet(focusBack = false)
         p.animate().cancel()
         conceal(p)
         p.lastFocus = null
@@ -198,6 +201,18 @@ abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(a
         p.alpha = 0f
         p.translationY = th.px(14f)
         p.animate().alpha(1f).translationY(0f).setDuration(200).setInterpolator(GlassCard.DECEL).start()
+    }
+
+    /**
+     * Builds a view of type [cls] ahead as the spare ([page] hands it out at its first push), so that push makes no views
+     * (the prebuild: the series details). Nothing when a spare of that type exists.
+     */
+    protected fun <T : StackPage> buildAhead(cls: Class<T>, make: () -> T) {
+        if (spare[cls] != null) return
+        val p = make()
+        layer.addView(p, FrameLayout.LayoutParams(-1, -1))
+        conceal(p)
+        spare[cls] = p
     }
 
     @Suppress("UNCHECKED_CAST")

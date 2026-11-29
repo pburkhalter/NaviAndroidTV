@@ -309,6 +309,15 @@ class ListRow(
         set(v) { if (v == field) return; field = v; invalidate() }
     var image: Bitmap? = null
         set(v) { if (v === field) return; field = v; invalidate() }
+    /** The thumbnail's ✓ disc (a watched episode, draft b). */
+    var watched = false
+        set(v) { if (v == field) return; field = v; invalidate() }
+    /** The thumbnail's bar (a started episode), 0..1; < 0 = none. */
+    var progress = -1f
+        set(v) { if (v == field) return; field = v; invalidate() }
+    /** The value in ink and semibold („noch 12 Min.“ of a started episode). */
+    var strong = false
+        set(v) { if (v == field) return; field = v; valuePaint.color = if (v) th.ink else th.muted; valuePaint.typeface = weight(if (v) 600 else 400); invalidate() }
     /** "Title · Value" (made when one of them changes, not per draw). */
     private var label: String? = null
     private val idle = fillPaint(idleFill)
@@ -325,6 +334,9 @@ class ListRow(
     private val track = fillPaint(th.track)
     private val bar = fillPaint(th.ink)
     private val path = Path()
+    private val marks = Marks(th)
+    private val thumbTrack = fillPaint(th.calm)
+    private val thumbBar = fillPaint(th.light)
 
     init {
         radius = th.rowRadius
@@ -339,6 +351,16 @@ class ListRow(
             pic.set(r.left + i, r.top + i, r.left + i + thumbW, r.bottom - i)
             round.drawOr(canvas, image, pic, th.thumbRadius, placeholder)
             x = pic.right + th.px(26f)
+            // Draft b: the ✓ 20 px in from the thumbnail's top right, the bar 12 px in, 14 px above its bottom.
+            if (watched) marks.check(canvas, pic.right - th.px(20f), pic.top + th.px(20f), th.px(13f))
+            if (progress >= 0f) {
+                val bl = pic.left + th.px(12f)
+                val bw = pic.width() - th.px(24f)
+                val bb = pic.bottom - th.px(9f)
+                val bh = th.px(5f)
+                canvas.drawRoundRect(bl, bb - bh, bl + bw, bb, bh / 2, bh / 2, thumbTrack)
+                canvas.drawRoundRect(bl, bb - bh, bl + bw * progress.coerceIn(0f, 1f), bb, bh / 2, bh / 2, thumbBar)
+            }
         }
         val base = r.top + r.height() * 51 / 82
         var right = r.right - th.px(if (link || !valueRight) 33f else 26f)

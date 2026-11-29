@@ -185,6 +185,8 @@ class SearchPage(host: StackHost) : StackPage(host) {
         r.link = true
         r.layoutParams = android.view.ViewGroup.LayoutParams(px(648f).toInt() + 2 * pad, px(84f).toInt() + 2 * pad)
         r.onClick = { picked(r) }
+        // A long OK on a title: its options (owner 2026-11-29, D1); on anything else it is OK.
+        r.onLongPress = { (r.payload as? SearchRepo.Hit)?.media?.let { showOptions(this, r, it) {} } ?: picked(r) }
     }
 
     private fun show(res: SearchRepo.Results) {
@@ -275,7 +277,10 @@ class SearchResultsPage(host: StackHost) : StackPage(host) {
 
     init {
         // render.py "grid": 200 px tall cards from y 350, rows 270 apart.
-        covers = CoverGrid(this, th, px(350f), px(200f), px(70f), { MediaCard(context, th).also { c -> c.onClick = { (c.payload as? SearchRepo.Hit)?.let { openHit(host, it) } } } }) { c, i -> bindCell(c, i) }
+        covers = CoverGrid(this, th, px(350f), px(200f), px(70f), { MediaCard(context, th).also { c ->
+            c.onClick = { (c.payload as? SearchRepo.Hit)?.let { openHit(host, it) } }
+            c.onLongPress = { (c.payload as? SearchRepo.Hit)?.let { h -> h.media?.let { showOptions(this, c, it) {} } ?: openHit(host, h) } }
+        } }) { c, i -> bindCell(c, i) }
         grid = covers.grid
     }
 

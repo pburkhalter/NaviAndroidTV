@@ -36,10 +36,12 @@ object MediaRepo {
     private const val MAX_ENTRIES = 160
 
     /**
-     * What a library page shows under "Für dich": the hero (the item to continue, else a new one), a row, and for an
-     * episode to continue its series (title, overview, picture of the hero).
+     * What a library page shows under "Für dich" (owner 2026-11-29, drafts a1/a2): the hero (the first item to continue,
+     * else the newest), [continueRow] (movies: every started one, "Weiterschauen"; series: the next episode of each being
+     * watched, "Als Nächstes"), [row] ("Neu hinzugefügt"), and for an episode as hero its series (title, overview, picture).
      */
-    class ForYou(val hero: MediaItem?, val resume: Boolean, val row: List<MediaItem>, val series: MediaItem? = null)
+    class ForYou(val hero: MediaItem?, val resume: Boolean, val continueRow: List<MediaItem>, val row: List<MediaItem>,
+                 val series: MediaItem? = null)
 
     private val cache = AsyncCache(TAG, TTL_MS, MAX_ENTRIES)
 
@@ -106,11 +108,7 @@ object MediaRepo {
      * playback brings Start back before the player stops and reports. The answers go, [changes] counts up and the
      * [listen]ers (Start's Ansehen card) ask again.
      */
-    fun stopReported() {
-        cache.drop { k -> STALE.any { k.startsWith(it) } }
-        changes++
-        listeners.toList().forEach { it() }
-    }
+    fun stopReported() = changed()
 
     private val listeners = ArrayList<() -> Unit>()
 
@@ -120,22 +118,39 @@ object MediaRepo {
         return AutoCloseable { listeners.remove(l) }
     }
 
-    /** The answers that playback makes stale. */
-    private val STALE = listOf("resume", "foryou:", "nextup:", "details:", "items:", "episodes:")
+    /** The answers that playback (or a mark, [change]) makes stale. */
+    private val STALE = listOf("resume", "continue:", "new:", "nextup:", "details:", "items:", "episodes:", "seasons:")
 
     /** What to continue watching, most recent first (one request for the library's "Für dich" and Start's card). */
     fun continueWatching(ctx: Context, cb: (List<MediaItem>?) -> Unit) = fetch(ctx, "resume", cb) { it.continueWatching(CONTINUE) }
 
-    fun forYou(ctx: Context, kind: MediaKind, cb: (ForYou?) -> Unit) = continueWatching(ctx) { all ->
-        // The library did not answer: neither does "Für dich" (the page says so and offers to try again).
-        all ?: return@continueWatching cb(null)
-        val resume = all.filter { it.kind == kind || kind == MediaKind.SERIES && it.kind == MediaKind.EPISODE }
-        fetch(ctx, "foryou:$kind", cb) { lib ->
-            val row = lib.items(MediaQuery(kind, sort = MediaSort.ADDED, limit = ROW)).items
-            val hero = resume.firstOrNull() ?: row.firstOrNull()
-            val series = hero?.takeIf { it.kind == MediaKind.EPISODE }?.seriesId?.let { id -> row.firstOrNull { it.id == id } ?: lib.details(id)?.item }
-            ForYou(hero, hero != null && resume.firstOrNull() === hero, row, series)
+    /**
+     * Für dich of [kind]: the row to continue and "Neu hinzugefügt" side by side (two requests), then, when the hero is
+     * an episode, its series (from the new row, else its details: cached for the series page). Null when "Neu
+     * hinzugefügt" did not answer (the library is down: the page says so and offers to try again); a row to continue
+     * that failed is empty.
+     */
+    fun forYou(ctx: Context, kind: MediaKind, cb: (ForYou?) -> Unit) {
+        var cont: List<MediaItem>? = null
+        var news: List<MediaItem>? = null
+        var left = 2
+        fun both() {
+            val row = news ?: return cb(null)
+            val c = cont.orEmpty()
+            val hero = c.firstOrNull() ?: row.firstOrNull()
+            val resume = hero != null && hero === c.firstOrNull()
+            val sid = hero?.takeIf { it.kind == MediaKind.EPISODE }?.seriesId ?: return cb(ForYou(hero, resume, c, row))
+            row.firstOrNull { it.id == sid }?.let { return cb(ForYou(hero, resume, c, row, it)) }
+            details(ctx, sid) { d -> cb(ForYou(hero, resume, c, row, d?.item)) }
         }
+        continueRow(ctx, kind) { cont = it; if (--left == 0) both() }
+        fetch(ctx, "new:$kind", { news = it; if (--left == 0) both() }) { it.items(MediaQuery(kind, sort = MediaSort.ADDED, limit = ROW)).items }
+    }
+
+    /** Movies: every started one, the last watched first ("Weiterschauen"); series: "Als Nächstes" ([MediaLibrary.nextUpList]). */
+    fun continueRow(ctx: Context, kind: MediaKind, cb: (List<MediaItem>?) -> Unit) = fetch(ctx, "continue:$kind", cb) { lib ->
+        if (kind == MediaKind.SERIES) lib.nextUpList(CONTINUE_ROW)
+        else lib.items(MediaQuery(kind, sort = MediaSort.PLAYED, resumable = true, limit = CONTINUE_ROW)).items
     }
 
     /** One page of [q], cached per query (every field: sort, filters, facts, picture; the A–Z jump's counts too). */
@@ -168,16 +183,37 @@ object MediaRepo {
     fun nextUp(ctx: Context, seriesId: String, cb: (MediaItem?) -> Unit) = fetch(ctx, "nextup:$seriesId", cb) { it.nextUp(seriesId) }
 
     /** Adds or removes [id] from the person's list ("Merken"); [cb] gets whether it worked. */
-    fun setFavorite(ctx: Context, id: String, favorite: Boolean, cb: (Boolean) -> Unit) {
+    fun setFavorite(ctx: Context, id: String, favorite: Boolean, cb: (Boolean) -> Unit) =
+        change(ctx, "favorite", cb) { it.setFavorite(id, favorite) }
+
+    /** Marks [id] watched or not (a season or a series: all its episodes); [cb] gets whether it worked. */
+    fun setPlayed(ctx: Context, id: String, played: Boolean, cb: (Boolean) -> Unit) =
+        change(ctx, "played", cb) { it.setPlayed(id, played) }
+
+    /** "Aus Weiterschauen entfernen": [id]'s resume position goes. */
+    fun resetProgress(ctx: Context, id: String, cb: (Boolean) -> Unit) = change(ctx, "progress", cb) { it.resetProgress(id) }
+
+    /** "Aus „Als Nächstes“ entfernen": [seriesId] leaves the row while [episodeId] is its next episode. */
+    fun hideNextUp(ctx: Context, seriesId: String, episodeId: String, cb: (Boolean) -> Unit) =
+        change(ctx, "next up", cb) { it.hideNextUp(seriesId, episodeId) }
+
+    /**
+     * [block] changes the library on a worker; then (main thread) the answers it makes stale go, [changes] counts up and
+     * the [listen]ers ask again (Start's card); [cb] gets whether it worked. The page that asked updates itself in [cb].
+     */
+    private fun change(ctx: Context, what: String, cb: (Boolean) -> Unit, block: (MediaLibrary) -> Unit) {
         val lib = current(ctx) ?: return cb(false)
         Bg.io.execute {
-            val ok = try { lib.setFavorite(id, favorite); true } catch (e: Exception) { Log.w(TAG, "favorite: ${e.message}"); false }
-            Bg.main.post {
-                // Lists and details show the new state at their next request.
-                cache.drop { it.startsWith("items:") || it.startsWith("details:") }
-                cb(ok)
-            }
+            val ok = try { block(lib); true } catch (e: Exception) { Log.w(TAG, "$what: ${e.message}"); false }
+            Bg.main.post { changed(); cb(ok) }
         }
+    }
+
+    /** Something the pages show changed: the stale answers go, [changes] counts up, the [listen]ers ask again. Main thread. */
+    private fun changed() {
+        cache.drop { k -> STALE.any { k.startsWith(it) } }
+        changes++
+        listeners.toList().forEach { it() }
     }
 
     // ---- blocking, for the API's library tools (a worker thread; docs/api.md → Library) --------------------------------
@@ -195,6 +231,16 @@ object MediaRepo {
     fun detailsBlocking(ctx: Context, id: String): MediaDetails? = await(ctx, "details:$id") { it.details(id) }
 
     fun nextUpBlocking(ctx: Context, seriesId: String): MediaItem? = await(ctx, "nextup:$seriesId") { it.nextUp(seriesId) }
+
+    /**
+     * [MediaLibrary.setPlayed] or [MediaLibrary.setFavorite] for the API, on the caller's worker thread (never the main
+     * thread); what it throws comes through. The pages' answers about it go afterwards, as for theirs.
+     */
+    fun changeBlocking(ctx: Context, block: (MediaLibrary) -> Unit) {
+        val lib = library(ctx) ?: throw IOException("No media library.")
+        block(lib)
+        Bg.main.post { changed() }
+    }
 
     /** The library's search, up to [limit] hits (`POST /play` with a query; the text only as a digest in the key). */
     fun searchBlocking(ctx: Context, text: String, limit: Int): List<MediaItem>? =
@@ -225,8 +271,11 @@ object MediaRepo {
         cache.get(key, cb) { block(lib) }
     }
 
-    /** Cards in a row ("Deine Auswahl"): five on screen, the rest scroll sideways. */
+    /** Cards in a row ("Neu hinzugefügt"): five on screen, the rest scroll sideways. */
     const val ROW = 20
+
+    /** "Weiterschauen" and "Als Nächstes" show every title to continue (owner 2026-11-29: „alle, nicht nur 6“), up to this. */
+    const val CONTINUE_ROW = 100
 
     /** Items to continue that one request asks for (Für dich, Start's card, the API's short lists). */
     private const val CONTINUE = 6

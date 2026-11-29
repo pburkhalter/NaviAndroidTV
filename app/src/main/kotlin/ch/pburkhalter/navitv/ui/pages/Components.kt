@@ -20,14 +20,14 @@ import kotlin.math.max
  * before the label. [inverse]: a secondary pill on a dark picture (light text; ink on the light seam when focused).
  */
 @SuppressLint("ViewConstructor")
-class TextButton(ctx: Context, th: Theme, label: String, val primary: Boolean, private val play: Boolean = false, private val inverse: Boolean = false) :
-    FocusItem(ctx, th, seam = true) {
+class TextButton(ctx: Context, th: Theme, label: String, val primary: Boolean, private val play: Boolean = false, private val inverse: Boolean = false,
+                 glyph: Int = -1) : FocusItem(ctx, th, seam = true) {
     private val idleInk = if (inverse && !primary) th.light else th.ink
     private val text = textPaint(th.body, idleInk, 600)
     private val bg = fillPaint(if (primary) th.primary else if (inverse) th.inverse else th.surface)
     private val bgAlpha = bg.alpha
     private val icon = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = th.px(2.2f); strokeJoin = Paint.Join.ROUND; color = text.color
+        style = Paint.Style.STROKE; strokeWidth = th.px(2.2f); strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND; color = text.color
     }
     private val tri = Path()
 
@@ -35,6 +35,10 @@ class TextButton(ctx: Context, th: Theme, label: String, val primary: Boolean, p
         set(v) { if (v == field) return; field = v; contentDescription = v; invalidate() }
     /** On a dark full-screen view (HDMI, player) an idle pill is drawn a little dimmer, so the focused one stands out. */
     var onDark = false
+    /** A line icon before the label like the ▷ ([Glyphs] kind; „✓ Gesehen“, draft b), -1 = none. */
+    var glyph: Int = glyph
+        set(v) { if (v == field) return; field = v; glyphPath.rewind(); invalidate() }
+    private val glyphPath = Path()
 
     init {
         radius = th.buttonHeight / 2
@@ -49,8 +53,9 @@ class TextButton(ctx: Context, th: Theme, label: String, val primary: Boolean, p
      * never narrower than the drawn label needs.
      */
     fun widthFor(label: String = this.label): Float {
-        val drawn = text.measureText(label) + (if (play) th.px(PLAY) else 0f)
-        val design = designWidth(if (play) "▷  $label" else label, text.textSize)
+        val icon = play || glyph >= 0
+        val drawn = text.measureText(label) + (if (icon) th.px(PLAY) else 0f)
+        val design = designWidth(if (icon) "▷  $label" else label, text.textSize)
         return max(th.px(160), max(drawn, design) + th.px(64))
     }
 
@@ -68,6 +73,11 @@ class TextButton(ctx: Context, th: Theme, label: String, val primary: Boolean, p
             tri.reset()
             tri.moveTo(x + th.px(1), cy - h / 2); tri.lineTo(x + th.px(1) + h * 0.82f, cy); tri.lineTo(x + th.px(1), cy + h / 2); tri.close()
             canvas.drawPath(tri, icon)
+            x += th.px(PLAY)
+        } else if (glyph >= 0) {
+            val size = text.textSize * 0.9f
+            if (glyphPath.isEmpty) Glyphs.add(glyphPath, glyph, x - th.px(2f), base - text.textSize * 0.36f - size / 2, size)
+            canvas.drawPath(glyphPath, icon)
             x += th.px(PLAY)
         }
         canvas.drawText(label, x, base, text)
@@ -255,6 +265,18 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
         set(v) { if (v == field) return; field = v; invalidate() }
     var image: Bitmap? = null
         set(v) { if (v === field) return; field = v; invalidate() }
+    /** Watched: the ✓ disc at the top right (owner 2026-11-29, drafts b and c1). */
+    var watched = false
+        set(v) { if (v == field) return; field = v; invalidate() }
+    /**
+     * Its row has progress bars (drafts a1/a2): the texts sit above the bar's line, so a card without a bar of its own
+     * keeps the same lines as its neighbours.
+     */
+    var barRoom = false
+        set(v) { if (v == field) return; field = v; invalidate() }
+    /** A dark chip at the top left with ▷ before it („Weiterschauen“ on the series details' card, c1); "" = none. */
+    var chip = ""
+        set(v) { if (v == field) return; field = v; chipW = if (v.isEmpty()) 0f else chipText.measureText(v); invalidate() }
 
     private val round = RoundImage()
     private val placeholder = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -267,6 +289,12 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
     private val track = fillPaint(th.calm)
     private val bar = fillPaint(th.light)
     private val pic = RectF()
+    private val marks = Marks(th)
+    private val chipFill = fillPaint(th.panelDark)
+    private val chipText = textPaint(th.px(18f), th.light, 600)
+    private val chipIcon = Glyphs.paint(th.px(17f), th.light)
+    private val chipPath = Path()
+    private var chipW = 0f
 
     init {
         fairyX = if (shape == ROUND) 0.8f else 0.95f
@@ -308,7 +336,17 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
     override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {
         val titlePaint = titleFit.paint
         when (shape) {
-            PICTURE -> return
+            PICTURE -> {
+                // A started episode's picture (draft b): the cards' bar, 24 in, 6 high, 16 above the bottom.
+                if (progress < 0f) return
+                val x = r.left + th.px(24)
+                val w = r.width() - th.px(48)
+                val y = r.bottom - th.px(16)
+                val h = th.px(6)
+                canvas.drawRoundRect(x, y - h, x + w, y, h / 2, h / 2, track)
+                canvas.drawRoundRect(x, y - h, x + w * progress.coerceIn(0f, 1f), y, h / 2, h / 2, bar)
+                return
+            }
             PLAIN -> {
                 canvas.drawRoundRect(r, radius, radius, surface)
                 canvas.drawText(titleFit.of(title, r.width() - th.px(48)), r.left + th.px(24), r.top + r.height() / 2 + titlePaint.textSize * 0.36f, titlePaint)
@@ -321,13 +359,21 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
         }
         canvas.drawRoundRect(r, radius, radius, shade)
         // render.py: a grid card's title at y + 167 (y + 151 with a second line at y + 182), a row card's at 165 (155 and
-        // 185); 20 px in, both ellipsized at w − 40.
+        // 185); 20 px in, both ellipsized at w − 40. With bars in the row (drafts a1/a2) the lines sit 58 and 30 (one: 40)
+        // above the bottom, clear of the bar.
         val x = r.left + th.px(20)
         val w = r.width() - th.px(40)
-        if (subtitle.isEmpty()) canvas.drawText(titleFit.of(title, w), x, r.top + r.height() * (if (row) 165 else 167) / 200, titlePaint)
-        else {
-            canvas.drawText(titleFit.of(title, w), x, r.top + r.height() * (if (row) 155 else 151) / 200, titlePaint)
-            canvas.drawText(subFit.of(subtitle, w), x, r.top + r.height() * (if (row) 185 else 182) / 200, subFit.paint)
+        when {
+            barRoom && subtitle.isEmpty() -> canvas.drawText(titleFit.of(title, w), x, r.bottom - th.px(40), titlePaint)
+            barRoom -> {
+                canvas.drawText(titleFit.of(title, w), x, r.bottom - th.px(58), titlePaint)
+                canvas.drawText(subFit.of(subtitle, w), x, r.bottom - th.px(30), subFit.paint)
+            }
+            subtitle.isEmpty() -> canvas.drawText(titleFit.of(title, w), x, r.top + r.height() * (if (row) 165 else 167) / 200, titlePaint)
+            else -> {
+                canvas.drawText(titleFit.of(title, w), x, r.top + r.height() * (if (row) 155 else 151) / 200, titlePaint)
+                canvas.drawText(subFit.of(subtitle, w), x, r.top + r.height() * (if (row) 185 else 182) / 200, subFit.paint)
+            }
         }
         if (progress >= 0f) {
             val y = r.bottom - th.px(12)
@@ -335,6 +381,22 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
             canvas.drawRoundRect(x, y - h, x + w, y, h / 2, h / 2, track)
             canvas.drawRoundRect(x, y - h, x + w * progress.coerceIn(0f, 1f), y, h / 2, h / 2, bar)
         }
+        if (watched) marks.check(canvas, r.right - th.px(30), r.top + th.px(30), th.px(15))
+        if (chip.isNotEmpty()) drawChip(canvas, r)
+    }
+
+    /** c1's chip: dark glass (the player's panel colour), ▷ and the label, 16 px in from the top left. */
+    private fun drawChip(canvas: Canvas, r: RectF) {
+        val h = th.px(34f)
+        val l = r.left + th.px(16f)
+        val t = r.top + th.px(16f)
+        val iconW = th.px(22f)
+        canvas.drawRoundRect(l, t, l + th.px(28f) + iconW + chipW, t + h, h / 2, h / 2, chipFill)
+        chipPath.rewind()
+        val size = th.px(17f)
+        Glyphs.add(chipPath, Glyphs.PLAY, l + th.px(14f), t + (h - size) / 2, size)
+        canvas.drawPath(chipPath, chipIcon)
+        canvas.drawText(chip, l + th.px(14f) + iconW, t + h / 2 + chipText.textSize * 0.36f, chipText)
     }
 
     companion object {
@@ -344,5 +406,31 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
         const val PLAIN = 3
         /** Room under a round picture for its label (render.py: label baseline 35 px below the circle). */
         const val ROUND_LABEL = 39f
+    }
+}
+
+/**
+ * The watched mark (owner 2026-11-29, drafts b, c1): a light disc with a drawn tick (no font glyph, so it is the same
+ * everywhere); [dark] the season pill's ink disc with a light tick. Paints made once; nothing allocates while drawing.
+ */
+internal class Marks(private val th: Theme) {
+    private val disc = fillPaint(withAlpha(th.primary, 245))
+    private val darkDisc = fillPaint(th.ink)
+    private val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = th.ink
+    }
+    private val path = Path()
+
+    /** The disc of radius [r] around [cx], [cy] with its tick (render: 6.5/4.5/8.5 of 15, 2.6 wide). */
+    fun check(canvas: Canvas, cx: Float, cy: Float, r: Float, dark: Boolean = false) {
+        canvas.drawCircle(cx, cy, r, if (dark) darkDisc else disc)
+        val k = r / 15f
+        tick.strokeWidth = 2.6f * k
+        tick.color = if (dark) th.light else th.ink
+        path.rewind()
+        path.moveTo(cx - 6.5f * k, cy + 0.5f * k)
+        path.rLineTo(4.5f * k, 4.5f * k)
+        path.rLineTo(8.5f * k, -9.5f * k)
+        canvas.drawPath(path, tick)
     }
 }

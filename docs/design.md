@@ -504,8 +504,10 @@ a service with playlists but no albums shows its playlists as the library's row.
   · Album öffnen. A new kind of hero puts the focus on its primary. **The rows:** Zuletzt gehört (`recentContexts`: square
   covers with two lines under them, `MediaCard.SQUARE`; an artist round), Deine Top-Künstler (round, 7 a row), Deine
   Playlists, each with „Alle ansehen ›“ (the first two open their list in `MusicGridPage.showList`); first row title at
-  682, rows 325 / 281 apart; nothing editorial. **Scrolled** (focus in the second or third row): the view moves so the
-  first row's title stands at 170 (drafts' „weiter unten“), the title, tabs and Gäste give way to „·  Musik · Für dich“
+  682, from a row's last line to the next heading the room of Ansehen's Für dich (team-lead 2026-11-29: 72 + the
+  line's descent; rows 365 / 307 apart); nothing editorial. **Scrolled** (focus in the second or third row): the view
+  moves so the row above the focused one has its title at 170 (the first row's place in the drafts' „weiter unten“;
+  the first row keeps whatever scroll there is), the title, tabs and Gäste give way to „·  Musik · Für dich“
   beside „‹ Zurück“, and while something plays a slim strip stays in the header line: cover, „Titel · Künstler“ and ⏯
   beside it (owner: „ja streifen stehen lassen“). Up from the first row reaches the strip; **OK on the strip scrolls back
   up to the hero** (its ⏯ takes the focus): the hero has every control and the output, the full player is one more

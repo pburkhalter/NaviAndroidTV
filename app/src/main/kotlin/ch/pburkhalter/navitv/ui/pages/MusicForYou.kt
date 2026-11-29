@@ -502,11 +502,15 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
 
     // ---- scrolling and the strip --------------------------------------------------------------------------------
 
-    /** The focus in the second or third row scrolls the view; in the hero or the header it goes back to the top. */
+    /**
+     * The focus in a lower row scrolls the view so the row above it has its title at [SCROLLED_TITLE] (the second row:
+     * the first one above it, the third peeking in; the third: the second above it); in the first row the view stays
+     * where it is (it shows at the top and scrolled); in the hero or the header it goes back to the top.
+     */
     private fun follow(focused: View?) {
         val k = rows.indexOfFirst { r -> focused?.parent === r.row || focused === r.all }
         when {
-            k >= 1 -> scroll(px(rowTitle(0) - SCROLLED_TITLE).toInt())
+            k >= 1 -> scroll(px(rowTitle(k - 1) - SCROLLED_TITLE).toInt())
             k == 0 -> {}
             else -> scroll(0)
         }
@@ -578,12 +582,22 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
         const val TIMES = 532f
         const val LINE = 512f
         const val ACTIONS = 556f
-        /** The rows (drafts musik-a-*): the first title's baseline, the cards 32 below it, the next row after a cover row or an artist row. */
+        /** The rows (drafts musik-a-*): the first title's baseline, the cards 32 below it. */
         const val ROW0 = 682f
         const val CARDS_BELOW = 32f
-        const val PITCH_SQUARE = 325f
-        const val PITCH_ROUND = 281f
         const val ROUND_D = 160f
+        /** A cover row's cover (8 a row, 24 apart, over the 1696 of content) and its second line's baseline under it. */
+        const val COVER_CELL = (1696f - 7 * 24f) / 8
+        const val COVER_LAST_LINE = 62f
+        /** An artist row's name: its baseline under the circle (MediaCard.ROUND_LABEL − 4). */
+        const val ROUND_LAST_LINE = ROUND_D + 35f
+        /**
+         * From a row's last line to the next heading (team-lead 2026-11-29: the room of Ansehen's Für dich, 72 from a
+         * row's cards to the next title; + 8 for the line's descent).
+         */
+        const val ROW_GAP = 80f
+        const val PITCH_SQUARE = CARDS_BELOW + COVER_CELL + COVER_LAST_LINE + ROW_GAP
+        const val PITCH_ROUND = CARDS_BELOW + ROUND_LAST_LINE + ROW_GAP
         /** Scrolled (musik-a-weiter-unten): the first row's title here, nothing drawn above [SCROLL_CLIP]. */
         const val SCROLLED_TITLE = 170f
         const val SCROLL_CLIP = 120f

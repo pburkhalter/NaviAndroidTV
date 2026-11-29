@@ -30,6 +30,17 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   (re-resolve), speed, fit/fill/stretch, chapters with stills, the season's episodes, playback info. Defaults in
   Einstellungen → Ansehen (audio and subtitle language, subtitle mode, „Auswahl pro Serie merken“), applied by Navi,
   never written to the server. Every new stream of an item (track, quality, fallback) goes one way (`restream`).
+- **Ansehen, phase 1 (owner 2026-11-29; drafts and decisions in `docs/design/ansehen/`, spec docs/design.md →
+  Ansehen; the Tizen app the same):** Für dich with a row to continue („Weiterschauen“: every started film;
+  „Als Nächstes“: `MediaLibrary.nextUpList`) above „Neu hinzugefügt“ (series by `DateLastContentAdded`); watched marks
+  (`setPlayed`: a film, an episode, a season, a series), ✓ and bars on cards, episode rows and season pills; a long OK
+  (≥ 500 ms, `FocusItem.onLongPress`) on every media card or row opens the options sheet (Abspielen „ab 39:10“, Von
+  vorne, gesehen/ungesehen, Merken, „Aus Weiterschauen entfernen“ = `resetProgress`, „Aus „Als Nächstes“ entfernen“ =
+  `hideNextUp`, a local hidden list in `plugins.jellyfin.nextUpHidden`, Zur Serie ›, Details ›); a series opens its
+  details first (`SeriesPage`: meta with the status chip, „Nächste Folge“ badge, ★, the „Weiterschauen“ card, tabs
+  Staffeln · Folgen · Ähnlich); film and series details have the compact action bar (`ActionBar`: round buttons, the
+  focused one a pill with its whole label, „⌄ Mehr“ with Trailer and Zufällige Folge) and „★ 7.8 · ab 12“. REST
+  `POST /library/item/<id>/played|favorite`, MCP `navi_set_played`/`navi_set_favorite`, new item facts (docs/api.md).
 - **Spotify plays in Navi itself (owner, 2026-11-25: „Navi direkt der Audioplayer, Spotify eines der Backends“):**
   Spotify's Web Playback SDK in a hidden system WebView in its own process `:spotify` (`WebPlayerService`, bound by
   `WebPlayer`; on Navi's UI thread it made the Musik page lag) is the Connect device „Navi“;
@@ -243,7 +254,7 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
 - **Pages (spec `docs/design.md`):** `theme/` (Theme: the design's tokens from `assets/design/design.json`, parsed once,
   px × screen/canvas, Navi's own colours and radii in `tokens.colors/radii` — nothing in `ui/pages` writes its own;
   ThemeArt: page backgrounds baked once, gradient + art at 24 %). `ui/pages/PageKit`: which page a key is, the
-  background behind it, the header tools. Start, Ansehen (library, Alle, Genres, details, episodes, Liste, Live-TV,
+  background behind it, the header tools. Start, Ansehen (library, Alle, Genres, film and series details, episodes, Liste, Live-TV,
   Apps), Musik (library, grids, album/playlist/artist, full-screen player), Spielen (consoles in the scene with their
   games — owner's renderings 16/17 —, sources, details, HDMI view), Zuhause (Übersicht: up to six favourites, the
   scenes as picture cards — owner 2026-11-28: „Können wir die Szenen auch einfügen?“; OK runs one, a `confirm` one asks

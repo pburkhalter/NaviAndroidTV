@@ -38,3 +38,16 @@ What the emulator cannot show and still needs the real box (the Swisscom IP1800)
 - Home Assistant through a reverse proxy stays under the limits (60 requests per 10 s and 20 failed logins per
   minute count per address, and every proxied request has the proxy's address);
 - the phone page through the reverse proxy's name: its forms and uploads still pass the Origin check.
+
+## Ansehen phase 1 (2026-11-29)
+
+- **Long OK on the box's remote:** held OK opens a card's options after 500 ms and its release does not also click
+  (the Wingo remote's OK repeats while held, or sends one down and one up: both must work); a short OK still opens or
+  plays; a keyboard's Enter held does the same.
+- **The real library:** „Als gesehen markieren“ on a season and on a series (all episodes), „Aus Weiterschauen
+  entfernen“ (the film leaves `/UserItems/Resume`, its played state stays), „Aus „Als Nächstes“ entfernen“ (the hidden
+  list in `plugins.jellyfin.nextUpHidden`; the series comes back after the next episode was watched), what other Jellyfin
+  apps show afterwards.
+- **First openings on the box:** the series details (built ahead with Ansehen) and Für dich's two rows while
+  „Neu hinzugefügt“ scrolls in (`gfxinfo`); the options sheet's dim with its hole over a card.
+

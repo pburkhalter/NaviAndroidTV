@@ -210,6 +210,11 @@ The owner asked (2026-11-25): „für Bedienung mit Maus/Tastatur: sollte Escape
 nicht, Absicht?“ Navi stays a remote-control UI; keyboard and mouse drive the same focus (every page, the fairy
 follows):
 
+- **Long OK** (owner 2026-11-29, Ansehen phase 1): the confirm key held 500 ms (`FocusItem.onLongPress`, Navi's own
+  timer, not the platform's 400 ms long press) opens a media card's options (docs/design.md → Ansehen); a shorter press
+  stays OK, the key's repeats are swallowed. The remote's OK, Enter or Space held on a keyboard; a mouse click is always
+  a short OK. Testing on the emulator: `adb shell settings put secure long_press_timeout 1000`, then `input keyevent
+  --longpress DPAD_CENTER` holds long enough.
 - **Keyboard:** arrows = D-pad, Enter = OK, **Escape = Back** (`MainActivity.dispatchKeyEvent`, on its release like the
   remote's Back; Android 12's key maps give Escape no fallback to Back). The player takes Escape itself. Suche's
   keyboard also takes typed letters.

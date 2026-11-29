@@ -146,9 +146,11 @@ bounds.
 
 - `FixedLayer` (children at absolute positions), `BaselineText`, `Fitted` (ellipsized once per text and width),
   `FocusItem` (every focusable element: its shape inside the view, the room for its focus).
-- `TextButton` (primary, secondary, inverse; ▷), `ChoicePill` (tabs, the section switch, seasons), `IconPill`,
-  `BackButton`, `HeaderTool`, `HeaderClock`; `MediaCard` (16:10 with the shade, title, second line, progress; a
-  picture alone; round for artists; plain), `RoundImage`.
+- `TextButton` (primary, secondary, inverse; ▷ or a line icon), `ChoicePill` (tabs, the section switch), `IconPill`,
+  `BackButton`, `HeaderTool`, `HeaderClock`; `MediaCard` (16:10 with the shade, title, second line, progress, the ✓
+  of a watched title, a chip; a picture alone with its bar; round for artists; plain), `RoundImage`; Ansehen's
+  `ActionBar` + `BarButton`, `MetaLine`, `SeasonPill` + `PillRow`, and the sheets (`OptionsSheet`, `ConfirmSheet` on
+  `Sheet`: the page dimmed except the item, the focus kept inside, Back closes; `StackPage.openSheet`).
 - `ListRow` (every list row: settings, choice, search, profile, episodes, tracks), `SlotText`, `PanelSurface`,
   `ScrollList` (short lists that scroll with the focus, Up/Down in order), `Slider`, `KeyButton`, `RoomCard`,
   `HomeDeviceCard`.
@@ -254,28 +256,71 @@ design's art cards (`design`). Fewer entries make the cards wider. Both ask the 
 ## Ansehen
 
 `ui/pages/Watch.kt` (`WatchScreen`; design 01/02 library, 21/22 Alle, 23/24 Genres, 11 details, 12/58/59 episodes, 19
-empty, 43 loading). Data only through `content/MediaRepo` (worker, 5 min cache, one request per key); every ▷ calls
-`player/Player.play`. No view goes blank when the library does not answer (review 2026-11-28): the library, the
+empty, 43 loading; phase 1 of the owner's improvements, 2026-11-29: the approved drafts and decisions in
+`docs/design/ansehen/`). Data only through `content/MediaRepo` (worker, 5 min cache, one request per key); every ▷
+calls `player/Player.play`. No view goes blank when the library does not answer (review 2026-11-28): the library, the
 overviews, the episodes and seasons and the genres show the page's `LoadingBlock` until the first answer and the
 `StatusBlock` on a failure (`error.hero`, `MediaRepo.lastError` in plain words, „Erneut versuchen“ asks again).
 
 - **The library** (`LibraryPage`): the section switch on the title line, centred however many show (owner 2026-11-27;
   `StackPage.centred`): Filme · Serien · Live-TV · Apps, those that exist (`Nav.watchSections`, docs/navigation.md →
   Areas; followed on every show), title and subtitle the section's. Filme and Serien have the tabs Für dich · Alle ·
-  Genres · Liste. Für dich = the hero (the item to continue, else the newest; ▷ „Weiterschauen“ / „Film ansehen“ /
-  „Folge ansehen“ and „Details“ / „Folgen“) and the row „Deine Auswahl“ / „Serienauswahl“ (up to 20, sideways beyond
-  five) with „Alle ansehen ›“. Alle and Liste open the overview, Genres the genre cards (`GenresPage`), Live-TV the
-  guide, Apps a grid of every app's banner (the operator's TV app resumes live TV).
-- **Focus:** opened from Start, the row's first card; the switch and tabs Down → ▷ (else the row); ▷ Up → the chosen
-  section, Down → the row; Back from the content → the switch.
-- **Details** (`DetailsPage`, 11): the title, „2025 · Drama · 2 Std. 36 Min.“, the overview, ▷ with the focus and
-  „Merken“, then „Ähnliche Filme“. **Episodes** (`EpisodesPage`, 12/58/59): season pills (more scroll sideways), the
-  focused episode on the left, the list on the right; the focus starts on the episode to continue.
+  Genres · Liste. Für dich (drafts a1/a2) = the hero (the item to continue, else the newest; ▷ „Weiterschauen“ /
+  „Film ansehen“ / „Folge ansehen“ and „Details“ / „Folgen“), the row to continue — „Weiterschauen“ (every started
+  film, the last watched first, `MediaQuery(resumable, sort PLAYED)`, cards „noch 42 Min.“ with the bar) or „Als
+  Nächstes“ (`MediaLibrary.nextUpList`: the next episode of each series being watched, „S2 · F4 · Titel“, a bar when
+  started) — at 642/670, and „Neu hinzugefügt“ (up to 20, sideways beyond five; series by the date an episode was last
+  added) at 942/970 with „Alle ansehen ›“: it peeks in, and while it has the focus the layer (`ScrollLayer`) scrolls
+  both rows up by 342 under the tabs. Without anything to continue „Neu hinzugefügt“ sits where the one row always was
+  (707/735). Alle and Liste open the overview, Genres the genre cards (`GenresPage`), Live-TV the guide, Apps a grid of
+  every app's banner (the operator's TV app resumes live TV).
+- **Focus:** opened from Start, the first row's first card; the switch and tabs Down → ▷ (else the first row); ▷ Up →
+  the chosen section, Down → the first row; the row to continue Up → ▷; Back from the content → the switch.
+- **Long OK** (≥ 500 ms, `FocusItem.onLongPress`, `LONG_PRESS_MS`; a shorter press stays OK): on every media card and
+  row of Ansehen (Für dich's rows, the details' rows and tabs, the overviews' four views, the episode list, Suche's
+  hits) the options sheet (`showOptions`, draft d1): the light `sheet` beside the card (right of it, its bottom on the
+  card's; else left of it, else on the content's other side), the page dimmed (`dim`) except the card, the item's title
+  and a line about it, then Abspielen (with „ab 39:10“ when it resumes; resumes without the question) · Von vorne (when
+  started) · Als gesehen / ungesehen markieren · Merken / Nicht mehr merken (an episode: its series', the label
+  corrected when the series' details answer) · „Aus Weiterschauen entfernen“ / „Aus „Als Nächstes“ entfernen“ (only in
+  those rows) · a hairline · Zur Serie › (an episode) · Details ›. The focus stays inside; Back closes it and the focus
+  goes back to the card. A change asks the library and the view shows it at once (`MediaRepo` drops the answers it makes
+  stale and counts `changes`); a failure the fairy says.
+- **Film details** (`DetailsPage`, 11 with draft c2): the title, `MetaLine` „2025 · ab 12 · 2 Std. 36 Min. · Drama ·
+  ★ 7.4“ (the age as „ab 12“ where it is one, `MediaText.age`; any other rating as the library has it; „NR“ none), the
+  overview, the compact action bar (below), then „Ähnliche Filme“ with their progress and ✓.
+- **The compact action bar** (`ActionBar`, K1, drafts c1/c2): round 64 px buttons 16 apart with the header tools' line
+  icons (`Glyphs`), the primary light; the focused one grows into a pill with its whole label and the light seam, the
+  others move aside (translationX: a focus step lays out nothing). Row 1: ▷ Abspielen / Weiterschauen (S2 · F4) /
+  Erneut abspielen (resumes without the question) · |◁ Von vorne beginnen · Merken (bookmark, filled when on the list)
+  · ✓ Als gesehen / ungesehen markieren (an ink disc when watched) · ⌄ Mehr. Row 2 (⌄ Mehr / ⌃ Weniger): Trailer (the
+  library's own trailers only; phase 1) · Zufällige Folge (series). No row 2, no „Mehr“.
+- **Series details** (`SeriesPage`, `SeriesDetails.kt`, E1, drafts c1/c1-mehr; built ahead with Ansehen): a series
+  card, the hero's series, the API's item and „Zur Serie ›“ open it first. „Seriendetails“, the title (330), the meta
+  line „2023– · ab 12 · 3 Staffeln · [Fortlaufend] · Drama · Science-Fiction“ (374; „Beendet“ and „2019–2023“ when it
+  ended), the badges „📅 Nächste Folge: 14. Jan. (S4 · F1)“ (the library's next unaired episode) and „★ 7.8“ (423),
+  the overview (two lines, 472), the bar (540; row 2 moves everything under it down by 84), the „Weiterschauen“ card at
+  the right (480 × 300, its bottom on the bar's line: the next episode's still, „▷ Weiterschauen“ chip, „S2 · F4 ·
+  Titel“, „noch 12 Min.“, its bar; OK resumes), the hairline (36 under the bar), the tabs (32 under it, left in their
+  capsule) and their cards (28 under the tabs): Staffeln („5 Folgen · gesehen“ ✓ / „5 Folgen · 2 ungesehen“ with the
+  share watched as a bar; OK opens the season's episodes, a long OK marks the whole season after a question) · Folgen
+  (from the next episode on, up to 20; OK plays) · Ähnlich. Tabs without content are left out; Besetzung, Studios and
+  Anfragen come in later phases. Focus: the bar's ▷ first; bar Down → the chosen tab, Right past its end → the card;
+  tabs Up → the bar's lowest row, Down → the cards; cards Up → the tab; Back from the cards → the tab.
+- **Episodes** (`EpisodesPage`, 12/58/59, draft b): season pills of their own widths (`SeasonPill` in a `PillRow`:
+  „Staffel 2  2 ungesehen“, a watched season ✓; a long OK marks the season after a small question, `ConfirmSheet`), the
+  focused episode on the left (its picture with the bar, „Staffel 2 · Folge 4 · noch 12 Min.“, ▷ and „✓ Gesehen“ for
+  that episode, „Ungesehen“ when it is watched), the list on the right (✓ on a watched thumbnail; a started one's bar
+  and „noch 12 Min.“ in ink); the focus starts on the episode to continue. A mark keeps the focus where it is and the
+  list on the same episode.
 - **Back from playback** (`MediaRepo.afterPlayback`): the answers about progress are dropped and the library, details
   and episodes ask again (`MediaRepo.changes`), so „Weiterschauen“ and the next episode follow.
 - **Deviations:** card pictures are centre-cropped; details focus ▷ first; the switch and tabs stay while loading;
-  hero titles keep the library's case (as 9 of the design's 12 hero views do); no rating, age rating or cast (`:core`
-  has none).
+  hero titles keep the library's case (as 9 of the design's 12 hero views do); no cast yet. Phase 1 against its drafts:
+  a1's hero shows the film to continue like a2's (the hero's rule stays: the item to continue, else the newest); „Alle
+  ansehen“ only on „Neu hinzugefügt“ (the row to continue already has every title); the options sheet leaves the header
+  tools undimmed (they lie above the pages); „Teilweise verfügbar“, „Fehlt“ and „Demnächst“ on seasons wait for Seerr
+  (only seasons the library has are shown); the episodes' and seasons' long OK asks before it marks a season (B3).
 
 ### Overview views
 
@@ -607,10 +652,11 @@ menu: it is built from the video template's parts (the tokens, the rim, the musi
 
 All with defaults, so a plugin that lacks something still compiles; the UI hides what is missing.
 
-- `MediaLibrary`: `items(MediaQuery)`, `genres`, `years`, `details`, `seasons`, `episodes`, `nextUp`, `setFavorite`,
+- `MediaLibrary`: `items(MediaQuery)`, `genres`, `years`, `details` (+ `upcoming`, `trailers`), `seasons` (+ a card
+  picture), `episodes`, `nextUp`, `nextUpList`, `setFavorite`, `setPlayed`, `resetProgress`, `hideNextUp`,
   `continueWatching`, `search`, `playback`, `report`; `MediaItem` (kind, year, runtime, series, favourite, played,
-  rating, counts, added, genres, last played); `MediaQuery` (sort and direction, filters, `nameLessThan`, `search`, the
-  `facts` and `image` a view shows).
+  rating, age rating, resume position, a series' status and last year, premiere, trailers, counts, added, genres, last
+  played); `MediaQuery` (sort and direction, filters, `nameLessThan`, `search`, the `facts` and `image` a view shows).
 - `MusicService`: `features`, `albums`, `artists`, `playlists`, `stations`, `tracks`, `artist`, `queue`, `seek`,
   `shuffle`, `count`, `devices`/`transfer`, `search`, `loginExpires`. Several services may be ready at once: Musik
   merges them and shows a switch.

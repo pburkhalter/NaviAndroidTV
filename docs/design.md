@@ -684,13 +684,14 @@ no hints that state the obvious).
 Owner 2026-11-29, I1 (drafts i1-profile, i1-profile-pin, i1-profil-wechseln; `content/Profiles`,
 `ui/pages/ProfilesPage.kt`): a profile is an account of the media library signed in on this box
 (`MediaLibrary.accounts`; Jellyfin keeps one login per account). „Wer sieht gerade fern?“ (`ProfilesScreen`, full
-screen): the title and its line centred, the profiles' circles of 200 in a row (the account's picture, else its initial
+screen): the title centred (300; its line under it went, owner 2026-11-29), the profiles' circles of 200 in a row
+(from 388) (the account's picture, else its initial
 on #7899BD, #34466A or light), the name under each with a lock when it has a PIN; the guest (`profiles.guest`) last as
 „Gast“. OK switches the library's account (a PIN first: the sheet with four dots and the keypad, the remote's digits;
 „Falsche PIN“ clears), drops every cached answer (`MediaRepo.accountChanged`) and opens Start: continue watching, the
 list and Für dich follow the account; Spotify, Zuhause and the consoles stay shared. It asks at a cold start and after
 standby (the screen-on receiver) while „Beim Start fragen“ is on and there are two or more profiles, never on the Menu
-key; the header's profile tool shows the active profile's initial and opens it (without a media library: Einstellungen →
+key; the header's profile tool shows the active profile's initial and opens it (the accounts row at 738) (without a media library: Einstellungen →
 Dienste & Zugänge). The picker replaced the accounts page „Profil“ (owner 2026-11-29): the accounts are in Dienste &
 Zugänge, one row „Konten und Dienste ›“ under the profiles leads there. PINs are Navi's own (four digits, set
 on the phone page, kept as SHA-256 in the secrets); accounts are added and signed out on the phone page (section

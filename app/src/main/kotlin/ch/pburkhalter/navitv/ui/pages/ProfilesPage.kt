@@ -118,20 +118,19 @@ class ProfileAvatar(ctx: Context, th: Theme) : FocusItem(ctx, th) {
 }
 
 /**
- * „Wer sieht gerade fern?“ (i1-profile): the title and the line under it, centred; the profiles' circles in a row,
- * centred, 280 apart, the active one focused first. OK: a profile with a PIN asks for it ([PinSheet]); then its account
+ * „Wer sieht gerade fern?“ (i1-profile): the title, centred (no line under it: owner 2026-11-29); the profiles' circles
+ * in a row, centred, 280 apart, the active one focused first. OK: a profile with a PIN asks for it ([PinSheet]); then its account
  * becomes the library's and Start opens. Back keeps the profile as it is.
  */
 @SuppressLint("ViewConstructor")
 class ProfilePickerPage(host: StackHost) : StackPage(host) {
-    private val title = text(textPaint(th.title, th.ink, 700, Paint.Align.CENTER), px(960f), px(300f), px(1600f), text = t("profiles.title"))
-    private val sub = text(textPaint(th.bodyLarge, th.ink, 400, Paint.Align.CENTER), px(960f), px(342f), px(1600f), text = t("profiles.subtitle"))
+    private val title = text(textPaint(th.title, th.ink, 700, Paint.Align.CENTER), px(960f), px(TITLE_Y), px(1600f), text = t("profiles.title"))
     private val cells = ArrayList<ProfileAvatar>()
     private var shown: List<Profiles.Profile> = emptyList()
     private val status = StatusBlock(this, th)
     /** The accounts and services (Einstellungen → Dienste & Zugänge), under the profiles. */
     private val accounts = item(ListRow(context, th, th.calm).apply { title = t("profiles.accounts"); link = true },
-        px(960f - 260f), px(780f), px(520f), px(76f))
+        px(960f - 260f), px(ACCOUNTS_Y), px(520f), px(76f))
 
     init {
         addView(status, LayoutParams(-1, -1))
@@ -177,11 +176,11 @@ class ProfilePickerPage(host: StackHost) : StackPage(host) {
         val step = px(280f)
         val x0 = px(960f) - (list.size - 1) * step / 2
         list.forEachIndexed { i, p ->
-            val c = cells.getOrNull(i) ?: item(ProfileAvatar(context, th), 0f, px(430f), px(260f), px(ProfileAvatar.HEIGHT)).also { a ->
+            val c = cells.getOrNull(i) ?: item(ProfileAvatar(context, th), 0f, px(AVATARS_Y), px(260f), px(ProfileAvatar.HEIGHT)).also { a ->
                 cells += a
                 a.onClick = { (a.payload as? Profiles.Profile)?.let { chosen(it, a) } }
             }
-            move(c, x0 + i * step - px(130f), px(430f))
+            move(c, x0 + i * step - px(130f), px(AVATARS_Y))
             c.visibility = VISIBLE
             c.payload = p
             c.name = nameOf(p)
@@ -210,6 +209,13 @@ class ProfilePickerPage(host: StackHost) : StackPage(host) {
     override fun dismiss(): Boolean {
         Profiles.askDue = false
         return false
+    }
+
+    private companion object {
+        /** i1 without the line under the title (its 42 px gone): the title, the circles and the accounts row. */
+        const val TITLE_Y = 300f
+        const val AVATARS_Y = 388f
+        const val ACCOUNTS_Y = 738f
     }
 }
 

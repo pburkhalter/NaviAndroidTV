@@ -66,3 +66,15 @@ What the emulator cannot show and still needs the real box (the Swisscom IP1800)
 - **Skipping:** a real episode with media segments (Intro Skipper / Jellyfin 10.10+): „Intro überspringen“, a recap,
   the credits of a film with „Automatisch“, Back keeping the picture; the box's remote OK on the pill.
 - **„Schaust du noch?“:** three real episodes without a key (or 2 h): the card, „Weiter“ and the countdown's pause.
+
+## Ansehen phase 3 (2026-11-29)
+
+- **Spulen-Vorschau:** the owner's server had no trickplay data on 2026-11-29; once it has (Jellyfin: library →
+  „Trickplay-Bildextraktion“), scrub a film on the box and measure PSS before and while scrubbing (`dumpsys meminfo`;
+  emulator: 69.8 MB playing, 58.0 MB after scrubbing through two tiles) and `gfxinfo` over the scrubbing.
+- **Sprechen:** whether the box has a speech recognition service (`settings get secure voice_recognition_service`)
+  and an audio input (the Wingo remote: is there a microphone?); without one „Sprechen“ opens the phone page — check
+  that path with a real phone (dictation on its keyboard).
+- **Profile:** a second Jellyfin account added on the phone page, the picker after a cold start and after standby
+  (screen off and on with the remote), a PIN, switching and Weiterschauen/Liste following the account, Für dich's
+  settings per account, signing an account out.

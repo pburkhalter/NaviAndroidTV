@@ -612,6 +612,31 @@ OK on a hit opens it in the search's own stack (details, episodes, an album or a
 Deviation: the hits and „Keine Treffer“ stand beside the keyboard (16 shows only the recent searches, 42 replaces the
 keyboard).
 
+**Sprechen** (owner 2026-11-29, H1, draft h1-sprachsuche; `VoiceInput`): the bottom row is Leerzeichen · Löschen ·
+Sprechen. With a speech recognition service and an audio input on the box (asked once on a worker), the first press
+asks for the microphone (`RECORD_AUDIO`); listening, the field shows the microphone, „Ich höre zu …“ over the words so
+far and nine loudness bars, the keys fade; OK ends and searches the words as if typed, Back cancels; nothing understood:
+the fairy says so. Without a recognizer, a microphone or the permission, „Sprechen“ opens „Suche auf dem Telefon“ (the
+phone page's search field; `PhoneDictation`): the phone's keyboard types or dictates, the words arrive in Suche, which
+closes the phone page and searches. Left out: the draft's bubble „Sprich jetzt. OK beendet, Zurück bricht ab.“ (owner:
+no hints that state the obvious).
+
+## Profile
+
+Owner 2026-11-29, I1 (drafts i1-profile, i1-profile-pin, i1-profil-wechseln; `content/Profiles`,
+`ui/pages/ProfilesPage.kt`): a profile is an account of the media library signed in on this box
+(`MediaLibrary.accounts`; Jellyfin keeps one login per account). „Wer sieht gerade fern?“ (`ProfilesScreen`, full
+screen): the title and its line centred, the profiles' circles of 200 in a row (the account's picture, else its initial
+on #7899BD, #34466A or light), the name under each with a lock when it has a PIN; the guest (`profiles.guest`) last as
+„Gast“. OK switches the library's account (a PIN first: the sheet with four dots and the keypad, the remote's digits;
+„Falsche PIN“ clears), drops every cached answer (`MediaRepo.accountChanged`) and opens Start: continue watching, the
+list and Für dich follow the account; Spotify, Zuhause and the consoles stay shared. It asks at a cold start and after
+standby (the screen-on receiver) while „Beim Start fragen“ is on and there are two or more profiles, never on the Menu
+key; the header's profile tool shows the active profile's initial and opens it. PINs are Navi's own (four digits, set
+on the phone page, kept as SHA-256 in the secrets); accounts are added and signed out on the phone page (section
+Profile; the password is not stored). Einstellungen → Allgemein → Profile: „Beim Start fragen“, Gast, „Profile auf dem
+Telefon“. Left out: the draft's hint line under the circles.
+
 ## Profil
 
 `ui/pages/Profile.kt` (`ProfileScreen`, the header's profile tool; design 51): Navi has one user, so instead of viewer
@@ -671,8 +696,12 @@ menu: it is built from the video template's parts (the tokens, the rim, the musi
   Pausen) and after two hours without a key, the dark card in the middle asks: „▷ Weiter“ (focused; Back too), „Stopp“
   and „Hält in 1:00 an“ counting down, then the player pauses. „Weiter“ after the episode ended starts the next one. A
   key or a `POST /player` command counts as someone there.
-- Not built: trickplay thumbnails (≈ 20 MB per Jellyfin tile grid as a bitmap; needs a region decoder), audio delay, a
-  second subtitle line, a bandwidth test.
+- **Spulen-Vorschau** (G3, draft g3; `TrickplayPreview`, `PreviewView`): while scrubbing, the library's trickplay
+  picture at the target above the knob (320 px, rounded, a light rim, inside the margins) and the target's time above
+  the knob instead of „Spulen“; the floaters step aside. A tile (Jellyfin: 10 × 10 pictures) is fetched once and only
+  the wanted picture decoded from it (`BitmapRegionDecoder`, RGB 565, ≤ 2 tiles kept, the newest position wins on one
+  thread). No trickplay data: the bar as before.
+- Not built: audio delay, a second subtitle line, a bandwidth test.
 
 ### Structure and threads
 

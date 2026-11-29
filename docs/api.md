@@ -177,6 +177,8 @@ curl -s $B/api/v1/state -H "Authorization: Bearer $T"
 | POST | `/api/v1/tv/keys` | `{"keys":["KEY_VOLUP"]}` | Samsung remote keys: 1–20 of `KEY_…` or `WAIT:<ms>` (pauses), else `400` (the Tizen app's rule) |
 | GET / POST | `/api/v1/clients` | – / `{"name":"Home Assistant"}` | admin token only: the paired clients / a new client token without the TV prompt (see Authentication) |
 | DELETE | `/api/v1/clients/<id>` | – | admin token only: removes a client (its token stops working at once) |
+| GET | `/api/v1/profiles` | – | the profiles (I1): `id`, `name`, `active`, `pin`, `guest`; `ask` (Navi asks after switching on) |
+| POST | `/api/v1/profiles/active` | `{"id":"…"}` | makes a profile active (admin token only: it passes the PIN; `403` else, `404` unknown) |
 | POST | `/api/v1/fairy/say` | `{"text":"Die Wäsche ist fertig","seconds":8}` | fairy speech bubble (text ≤ 200 characters, `seconds` 1–60, default 6, else `400`); over other apps as an overlay |
 | POST | `/api/v1/home/scene` | `{"name":"Moodlight"}` | runs a configured Zuhause scene (by label or entity) |
 | GET | `/api/v1/home` | – | `{ready, weather, favorites, scenes}`: Start's weather (`{entity, label, display, value, active, available, canActivate}` or null) and the favourites with their state, the scenes `{label, icon}` (for other frontends and agents; `tiles` is gone since 2026-11-28) |
@@ -697,7 +699,11 @@ Weather pictures) and Hintergrundmusik (own file, only on the box). After a save
 („<Dienst> ist verbunden.“ when the save connected the service). Routes: `POST /setup` (PIN), `POST /setup/input` (`plugin`, `key`, `value`), `POST /setup/home`
 (`weather`; `scene` checkboxes; `fav` in page order with `favs=1`, else the favourites stay), `POST /setup/wake`
 (`wake.<source id>` = entity id or "" per source), `PUT /setup/weather/<id>` (one scaled JPEG), `POST /setup/weather/remove`,
-`PUT /setup/music` (raw file, header `X-Name`), `POST /setup/music/remove`.
+`PUT /setup/music` (raw file, header `X-Name`), `POST /setup/music/remove`, `POST /setup/search` (`q` ≤ 100 characters:
+Suche's dictation, H1; answers that nobody waits when Suche did not ask), `POST /setup/profiles/add` (`name`,
+`password`: an account signed in as a profile; the password is not stored), `POST /setup/profiles/pin` (`account`,
+`pin`: four digits, empty removes it), `POST /setup/profiles/remove` (`account`: signed out on this box). Sections
+Profile (I1) and Suche (H1) follow the others.
 
 An agent session does the same through MCP (`navi_setup_list`, `navi_setup_input`): it reads the steps, hands login
 links to the human, and writes the values it gets back — plain values and actions with its paired token, secrets,

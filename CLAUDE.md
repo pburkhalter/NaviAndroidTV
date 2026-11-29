@@ -50,6 +50,12 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   filter), the tab Studios / Sender; the player skips intro, recap, credits and preview as `watch.skip.<type>` says
   (Fragen / Automatisch with 5 s / Nie; `Marks`, `SkipPill`) and asks „Schaust du noch?“ after n quiet episodes or 2 h
   without a key (`StillWatching`, `watch.stillWatching`). API item details add cast, collection, extras, trailer.
+- **Ansehen, phase 3 (owner 2026-11-29; same docs, same in the Tizen app):** the player's Spulen-Vorschau from the
+  library's trickplay tiles (`TrickplayPreview`: region decode, ≤ 2 tiles); Suche's „Sprechen“ (`VoiceInput`: the box's
+  SpeechRecognizer with `RECORD_AUDIO`, else the phone page's field, `PhoneDictation`); profiles (`content/Profiles`,
+  `ProfilesScreen`): „Wer sieht gerade fern?“ with the library's accounts (`MediaLibrary.accounts/switchAccount`, Jellyfin
+  one login per account), Navi-local PINs (secret `profiles.pins`), the guest, asking at a cold start and after standby
+  (`profiles.ask`), `GET/POST /api/v1/profiles…` (switching: admin token).
 - **Spotify plays in Navi itself (owner, 2026-11-25: „Navi direkt der Audioplayer, Spotify eines der Backends“):**
   Spotify's Web Playback SDK in a hidden system WebView in its own process `:spotify` (`WebPlayerService`, bound by
   `WebPlayer`; on Navi's UI thread it made the Musik page lag) is the Connect device „Navi“;

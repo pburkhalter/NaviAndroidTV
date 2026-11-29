@@ -67,3 +67,20 @@ not a measurement of the PNGs (docs/design.md → Ansehen).
 - **„Schaust du noch?“ (G2)** asks at the next episode's offer of the third quiet episode (the card takes the next
   episode's card's place) and after two hours without a key; „Hält in 1:00 an“ counts down, then the player pauses.
 - **Skip rows (G1)** show only for the kinds of parts the library has delivered so far.
+
+## Phase 3
+
+| Draft | Shows |
+|---|---|
+| `g3-spulen-vorschau.jpg` | the picture at the target above the knob while scrubbing, its time under it |
+| `h1-sprachsuche.jpg` | Suche listening: „Ich höre zu …“, the words so far, the loudness bars; „Sprechen“ in the keyboard's bottom row |
+| `i1-profile.jpg` | „Wer sieht gerade fern?“: the profiles' circles, a lock for a PIN, „Gast“ last |
+| `i1-profile-pin.jpg` | the PIN: four dots and the keypad |
+| `i1-profil-wechseln.jpg` | the header's profile tool with the active profile's initial |
+
+### Built differently from the drafts (phase 3)
+
+- No hint bubble in H1 („Sprich jetzt. OK beendet, Zurück bricht ab.“) and no hint line under the profiles in I1
+  (owner: no hints that state the obvious).
+- H1 without a recognizer or microphone on the box: „Sprechen“ opens the phone page's search field (QR code).
+- I1's picker is a page of its own without the header's tools and clock.

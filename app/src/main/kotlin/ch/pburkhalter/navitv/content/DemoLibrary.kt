@@ -353,6 +353,8 @@ object DemoLibrary : MediaLibrary {
         val isSeries = item.kind == MediaKind.SERIES
         return MediaDetails(item, item.genres, similar, if (isSeries) seasons(id) else emptyList(),
             upcoming = auroraNext.takeIf { id == series[0].id }, trailers = if (item.trailerCount > 0) listOf(trailer) else emptyList(),
+            // The Orion films' trailer is on the web (E4): row 2 under „Mehr“ beside the collection's pill.
+            trailerUrls = if (collectionRef(item) != null) listOf("https://www.example.com/trailer/orion") else emptyList(),
             people = castOf(item), extras = if (item.id == movies[0].id) extras else emptyList(), collection = collectionRef(item))
     }
 

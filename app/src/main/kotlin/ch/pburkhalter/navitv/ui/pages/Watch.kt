@@ -797,7 +797,7 @@ class DetailsPage(host: StackHost) : StackPage(host) {
     init {
         addView(body, LayoutParams(-1, -1))
         place.visibility = INVISIBLE
-        body.item(collectionPill, m, px(590f), px(400f), th.buttonHeight)
+        body.item(collectionPill, m, px(PILL_Y), px(400f), th.buttonHeight)
         collectionPill.visibility = GONE
         collectionPill.onClick = { collection?.let { c -> openCollection(host, c.id, c.name) } }
         keys(collectionPill) { code ->
@@ -824,6 +824,7 @@ class DetailsPage(host: StackHost) : StackPage(host) {
         rows = listOf(extrasRow, castRow, similarRow)
         keys(seeAll) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && similarCards.focusCurrent() }
         bar.down = { collectionPill.visibility == VISIBLE && collectionPill.requestFocus() || firstRowFocus() }
+        bar.onOpen = { placeLower() }
     }
 
     override val art: String? get() = itemArt
@@ -888,9 +889,20 @@ class DetailsPage(host: StackHost) : StackPage(host) {
             (similarRow.content as RecyclingRow<*>).let { row -> row.setCount(similar.size, keepFocus = same); row.rebind() }
             (extrasRow.content as RecyclingRow<*>).let { row -> row.setCount(extras.size); row.rebind() }
             (castRow.content as RecyclingRow<*>).let { row -> row.setCount(castCount(people)); row.rebind() }
-            shelves.place(rows, rows.filter { (it.content as Recycling).count > 0 }, if (d.collection != null) FIRST_ROW + PILL_SHIFT else FIRST_ROW)
+            placeLower()
             requestDetails(this, d.item) { rd -> if (r == req && rd != null) { rq = rd; item?.let { i -> facts(i) } } }
         }
+    }
+
+    /**
+     * The collection's pill and the rows under the bar: a row lower while „Mehr“ shows row 2 (like the series details,
+     * c1-mehr), so row 2 never lies on the pill.
+     */
+    private fun placeLower() {
+        val shift = if (bar.open) (th.buttonHeight + px(20f)) / px(1f) else 0f
+        body.move(collectionPill, m, px(PILL_Y + shift))
+        val first = (if (collectionPill.visibility == VISIBLE) FIRST_ROW + PILL_SHIFT else FIRST_ROW) + shift
+        shelves.place(rows, rows.filter { (it.content as Recycling).count > 0 }, first)
     }
 
     /** The meta line and the bar for [movie]'s state (c2); „Mehr“: the trailer (its own, else one on the web, E4). */
@@ -944,6 +956,8 @@ class DetailsPage(host: StackHost) : StackPage(host) {
         /** The rows' first title (render.py 707); 30 lower under the collection's pill (e5). */
         const val FIRST_ROW = 707f
         const val PILL_SHIFT = 30f
+        /** The collection's pill (e5), under row 1 of the bar. */
+        const val PILL_Y = 590f
     }
 }
 

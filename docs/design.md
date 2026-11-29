@@ -302,7 +302,8 @@ overviews, the episodes and seasons and the genres show the page's `LoadingBlock
   none), the overview, the compact action bar (below), the pill „Teil der Sammlung „…“ · Film 2 von 3 ›“ at 590 when
   it is part of one (`CollectionPill`, the Lichtsaum), then the rows (`Shelves`) Extras · n (a ▷ disc on each card, the
   runtime; OK plays it from the start), Besetzung (portraits) and „Ähnliche Filme“ (progress and ✓) from 707 (737
-  under the pill), 300 apart (the cast's 340); in a lower row the page scrolls like Für dich („·   Filmdetails · Titel“
+  under the pill), 300 apart (the cast's 340); while „Mehr“ shows row 2 the pill and the rows are a row lower (button
+  height + 20, like the series details); in a lower row the page scrolls like Für dich („·   Filmdetails · Titel“
   beside „‹ Zurück“), Back goes up to the bar first.
 - **Cast and people** (E2, drafts e2; `People.kt`): `PersonCell` = a round 160 px portrait (the rim around it), the
   name, „als <Rolle>“ (the crew: „Regie“, „Drehbuch“ …); beyond seven people the seventh cell is „+n · Alle ansehen ›“

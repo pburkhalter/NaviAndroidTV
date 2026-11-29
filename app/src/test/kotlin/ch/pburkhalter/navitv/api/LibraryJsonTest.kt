@@ -7,6 +7,7 @@ import ch.pburkhalter.navitv.core.MediaItem
 import ch.pburkhalter.navitv.core.MediaKind
 import ch.pburkhalter.navitv.core.MediaPage
 import ch.pburkhalter.navitv.core.Season
+import ch.pburkhalter.navitv.core.SeriesStatus
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -27,9 +28,10 @@ class LibraryJsonTest {
         override val genres: List<String> = emptyList(), override val played: Boolean = false, override val unplayedCount: Int = 0,
         override val lastPlayedAt: Long = 0L, override val name: String = title, override val seriesName: String? = null,
         override val seasonNumber: Int = 0, override val episodeNumber: Int = 0,
+        override val ageRating: String? = null, override val favorite: Boolean = false, override val remainingMinutes: Int = 0,
+        override val status: SeriesStatus = SeriesStatus.UNKNOWN, override val endYear: Int = 0, override val premiereAt: Long = 0L,
     ) : MediaItem {
         override val subtitle = ""
-        override val remainingMinutes = 0
         override fun image(kind: ImageKind, maxWidth: Int): String? = "http://server/must-not-show"
     }
 
@@ -47,8 +49,8 @@ class LibraryJsonTest {
         assertEquals(setOf("total", "items"), o.keySet())
         assertEquals(42, o.getInt("total"))
         val m = o.getJSONArray("items").getJSONObject(0)
-        assertEquals(setOf("itemId", "kind", "title", "year", "genres", "rating", "runtimeMinutes", "overview", "played",
-            "progressPercent", "unplayedEpisodes", "lastPlayed"), m.keySet())
+        assertEquals(setOf("itemId", "kind", "title", "year", "genres", "rating", "ageRating", "runtimeMinutes", "overview", "played",
+            "favorite", "progressPercent", "remainingMinutes", "unplayedEpisodes", "lastPlayed"), m.keySet())
         assertEquals("m1", m.getString("itemId"))
         assertEquals("movie", m.getString("kind"))
         assertEquals("Orion", m.getString("title"))
@@ -71,7 +73,8 @@ class LibraryJsonTest {
 
     @Test fun unknownFactsAreNull() {
         val bare = LibraryJson.item(Item("x", "X", MediaKind.MOVIE), zurich, LibraryJson.OVERVIEW)
-        for (k in listOf("year", "rating", "runtimeMinutes", "overview", "progressPercent", "lastPlayed", "unplayedEpisodes")) {
+        for (k in listOf("year", "rating", "ageRating", "runtimeMinutes", "overview", "progressPercent", "remainingMinutes", "lastPlayed",
+            "unplayedEpisodes")) {
             assertTrue("$k is null", bare.has(k) && bare.isNull(k))
         }
         assertEquals(0, bare.getJSONArray("genres").length())
@@ -110,20 +113,24 @@ class LibraryJsonTest {
             Season("se3", "s1", 3, "Staffel 3"),
         ))
         val o = LibraryJson.details(d, episode, zurich)
-        assertEquals(setOf("itemId", "kind", "title", "year", "genres", "rating", "runtimeMinutes", "overview", "played",
-            "progressPercent", "unplayedEpisodes", "seasons", "nextUp"), o.keySet())
+        assertEquals(setOf("itemId", "kind", "title", "year", "genres", "rating", "ageRating", "runtimeMinutes", "overview", "played",
+            "favorite", "progressPercent", "remainingMinutes", "unplayedEpisodes", "seasons", "status", "endYear", "nextUp", "upcoming"),
+            o.keySet())
         assertEquals(2, o.getJSONArray("genres").length())
         val seasons = o.getJSONArray("seasons")
         assertEquals(3, seasons.length())
         val s2 = seasons.getJSONObject(1)
-        assertEquals(setOf("id", "number", "episodeCount", "unplayed"), s2.keySet())
+        assertEquals(setOf("id", "number", "episodeCount", "unplayed", "played"), s2.keySet())
+        assertFalse(s2.getBoolean("played"))
+        assertTrue(seasons.getJSONObject(0).getBoolean("played"))
         assertEquals("se2", s2.getString("id"))
         assertEquals(2, s2.getInt("number"))
         assertEquals(5, s2.getInt("episodeCount"))
         assertEquals(2, s2.getInt("unplayed"))
         assertEquals(0, seasons.getJSONObject(0).getInt("unplayed"))
         // Counts the library does not know: null, not 0.
-        assertTrue(seasons.getJSONObject(2).isNull("episodeCount") && seasons.getJSONObject(2).isNull("unplayed"))
+        assertTrue(seasons.getJSONObject(2).isNull("episodeCount") && seasons.getJSONObject(2).isNull("unplayed") &&
+            seasons.getJSONObject(2).isNull("played"))
         val next = o.getJSONObject("nextUp")
         assertEquals(setOf("itemId", "season", "episode", "title"), next.keySet())
         assertEquals("e1", next.getString("itemId"))
@@ -145,5 +152,39 @@ class LibraryJsonTest {
         val g = o.getJSONArray("genres").getJSONObject(0)
         assertEquals(setOf("id", "name"), g.keySet())
         assertEquals("Komödie", g.getString("name"))
+    }
+
+    @Test fun phaseOneFacts() {
+        val started = Item("m2", "Nebelpfad", MediaKind.MOVIE, progress = 0.25f, ageRating = "CH-12", favorite = true, remainingMinutes = 72)
+        val m = LibraryJson.item(started, zurich, LibraryJson.OVERVIEW)
+        assertEquals("CH-12", m.getString("ageRating"))
+        assertTrue(m.getBoolean("favorite"))
+        assertEquals(72, m.getInt("remainingMinutes"))
+        // Not started: nothing left to say.
+        assertTrue(LibraryJson.item(Item("m3", "X", MediaKind.MOVIE, remainingMinutes = 90), zurich, null).isNull("remainingMinutes"))
+
+        val running = Item("s2", "Aurora", MediaKind.SERIES, status = SeriesStatus.CONTINUING)
+        val upcoming = Item("e9", "Aurora", MediaKind.EPISODE, name = "Neue Ufer", seriesName = "Aurora", seasonNumber = 4, episodeNumber = 1,
+            premiereAt = Instant.parse("2027-01-14T08:00:00Z").toEpochMilli())
+        val o = LibraryJson.details(MediaDetails(running, upcoming = upcoming), null, zurich)
+        assertEquals("continuing", o.getString("status"))
+        assertTrue(o.isNull("endYear"))
+        val u = o.getJSONObject("upcoming")
+        assertEquals(setOf("itemId", "season", "episode", "title", "date"), u.keySet())
+        assertEquals(4, u.getInt("season"))
+        assertEquals("2027-01-14T09:00:00+01:00", u.getString("date"))
+        val ended = LibraryJson.details(MediaDetails(Item("s3", "Rotfels", MediaKind.SERIES, status = SeriesStatus.ENDED, endYear = 2024)), null, zurich)
+        assertEquals("ended", ended.getString("status"))
+        assertEquals(2024, ended.getInt("endYear"))
+        // A movie has no series facts.
+        val film = LibraryJson.details(MediaDetails(movie), null, zurich)
+        for (k in listOf("status", "endYear", "upcoming")) assertTrue("$k of a movie is null", film.has(k) && film.isNull(k))
+    }
+
+    @Test fun whatAChangeAnswers() {
+        val o = LibraryJson.changed(episode, "played", true)
+        assertEquals(setOf("ok", "itemId", "title", "played"), o.keySet())
+        assertEquals("Ferne Sterne", o.getString("title"))
+        assertTrue(o.getBoolean("ok") && o.getBoolean("played"))
     }
 }

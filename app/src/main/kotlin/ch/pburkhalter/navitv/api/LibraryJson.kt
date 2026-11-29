@@ -5,6 +5,7 @@ import ch.pburkhalter.navitv.core.MediaDetails
 import ch.pburkhalter.navitv.core.MediaItem
 import ch.pburkhalter.navitv.core.MediaKind
 import ch.pburkhalter.navitv.core.MediaPage
+import ch.pburkhalter.navitv.core.SeriesStatus
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -44,9 +45,9 @@ internal object LibraryJson {
     }
 
     /**
-     * `GET /library/item/<id>`: [item]'s facts with the whole overview; a series also its seasons and [nextUp] (the
-     * episode `/play` plays for it), others `null` there. No `lastPlayed`: a series' details do not know it (the
-     * library search does).
+     * `GET /library/item/<id>`: [item]'s facts with the whole overview; a series also its seasons (with `played`), its
+     * status and last year, [nextUp] (the episode `/play` plays for it) and `upcoming` (its next episode not aired yet,
+     * with its date); others `null` there. No `lastPlayed`: a series' details do not know it (the library search does).
      */
     fun details(d: MediaDetails, nextUp: MediaItem?, zone: ZoneId = ZoneId.systemDefault()): JSONObject {
         val i = d.item
@@ -59,15 +60,25 @@ internal object LibraryJson {
                 val counted = s.episodeCount > 0
                 put(JSONObject().put("id", s.id).put("number", s.number)
                     .put("episodeCount", if (counted) s.episodeCount else JSONObject.NULL)
-                    .put("unplayed", if (counted) s.unplayedCount else JSONObject.NULL))
+                    .put("unplayed", if (counted) s.unplayedCount else JSONObject.NULL)
+                    .put("played", if (counted) s.played else JSONObject.NULL))
             }
         })
-        o.put("nextUp", nextUp?.takeIf { series }?.let { n ->
-            JSONObject().put("itemId", n.id).put("season", n.seasonNumber.takeIf { it > 0 } ?: JSONObject.NULL)
-                .put("episode", n.episodeNumber.takeIf { it > 0 } ?: JSONObject.NULL).put("title", n.name)
-        } ?: JSONObject.NULL)
+        o.put("status", when (i.status) {
+            SeriesStatus.CONTINUING -> "continuing"
+            SeriesStatus.ENDED -> "ended"
+            SeriesStatus.UNKNOWN -> JSONObject.NULL
+        }.takeIf { series } ?: JSONObject.NULL)
+        o.put("endYear", i.endYear.takeIf { series && it > 0 } ?: JSONObject.NULL)
+        o.put("nextUp", nextUp?.takeIf { series }?.let { n -> episodeRef(n) } ?: JSONObject.NULL)
+        o.put("upcoming", d.upcoming?.takeIf { series }?.let { u -> episodeRef(u).put("date", date(u.premiereAt, zone)) } ?: JSONObject.NULL)
         return o
     }
+
+    /** An episode named by its id, numbers and title (a series' next-up or upcoming episode). */
+    private fun episodeRef(n: MediaItem): JSONObject = JSONObject().put("itemId", n.id)
+        .put("season", n.seasonNumber.takeIf { it > 0 } ?: JSONObject.NULL)
+        .put("episode", n.episodeNumber.takeIf { it > 0 } ?: JSONObject.NULL).put("title", n.name)
 
     /** One title; [overviewMax] null = the whole overview. An episode also names its series, season and episode. */
     fun item(i: MediaItem, zone: ZoneId, overviewMax: Int?): JSONObject {
@@ -79,11 +90,18 @@ internal object LibraryJson {
             .put("rating", if (i.rating > 0f) (i.rating * 10f).roundToInt() / 10.0 else JSONObject.NULL)
             .put("runtimeMinutes", i.runtimeMinutes.takeIf { it > 0 } ?: JSONObject.NULL)
             .put("overview", overview?.let { if (overviewMax == null) it else cut(it, overviewMax) } ?: JSONObject.NULL)
+            .put("ageRating", i.ageRating?.trim()?.ifEmpty { null } ?: JSONObject.NULL)
             .put("played", i.played)
+            .put("favorite", i.favorite)
             .put("progressPercent", percent(i) ?: JSONObject.NULL)
+            .put("remainingMinutes", i.remainingMinutes.takeIf { it > 0 && percent(i) != null && i.kind != MediaKind.SERIES } ?: JSONObject.NULL)
             .put("unplayedEpisodes", if (i.kind == MediaKind.SERIES) i.unplayedCount else JSONObject.NULL)
             .put("lastPlayed", date(i.lastPlayedAt, zone))
     }
+
+    /** `POST /library/item/<id>/played|favorite`: what is now so, `{ok, itemId, title, <key>: value}`. */
+    fun changed(i: MediaItem, key: String, value: Boolean): JSONObject =
+        JSONObject().put("ok", true).put("itemId", i.id).put("title", i.name).put(key, value)
 
     /** series, season, episode: for an episode; [always] also for the others (as `null`). */
     private fun episodeFacts(o: JSONObject, i: MediaItem, always: Boolean) {

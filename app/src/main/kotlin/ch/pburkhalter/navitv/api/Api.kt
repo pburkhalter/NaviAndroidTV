@@ -144,6 +144,16 @@ class Api(private val app: Context) {
 
     private fun body(req: Request): JSONObject = if (req.body.isEmpty()) JSONObject() else JSONObject(req.text())
 
+    /**
+     * A body for `/library/item/<itemId><suffix>`: the body's arguments with the path's item id (a body naming another
+     * item is refused by [ApiArgs.itemFlag] as an unknown argument: it may name only the state).
+     */
+    private fun itemBody(req: Request, p: String, suffix: String): JSONObject {
+        val b = body(req)
+        if (b.has("itemId")) throw ApiError(400, "itemId goes in the path, not the body")
+        return b.put("itemId", p.removePrefix("/api/v1/library/item/").removeSuffix(suffix))
+    }
+
     /** A GET's query parameters as arguments (texts: [ApiArgs] reads "true" and "30" too). */
     private fun params(req: Request): JSONObject = JSONObject(req.query)
 
@@ -175,6 +185,11 @@ class Api(private val app: Context) {
             p == "/api/v1/library/continue" && m == "GET" -> Response.json(200, actions.continueWatching(ApiArgs.continueLimit(params(req))))
             p.startsWith("/api/v1/library/item/") && m == "GET" ->
                 Response.json(200, actions.libraryItem(ApiArgs.libraryItem(JSONObject().put("itemId", p.removePrefix("/api/v1/library/item/")))))
+            // Watched and the list („Merken“), as the pages mark them (owner 2026-11-29: Ansehen phase 1).
+            p.startsWith("/api/v1/library/item/") && p.endsWith("/played") && m == "POST" ->
+                ApiArgs.itemFlag(itemBody(req, p, "/played"), "played").let { (id, v) -> Response.json(200, actions.setPlayed(id, v)) }
+            p.startsWith("/api/v1/library/item/") && p.endsWith("/favorite") && m == "POST" ->
+                ApiArgs.itemFlag(itemBody(req, p, "/favorite"), "favorite").let { (id, v) -> Response.json(200, actions.setFavorite(id, v)) }
             // Clients without the TV's prompt: admin token only (Access.mayManageClients).
             (p == "/api/v1/clients" || p.startsWith("/api/v1/clients/")) && !Access.mayManageClients(who) ->
                 Response.json(403, JSONObject().put("ok", false).put("error", "clients are managed only with the admin token"))

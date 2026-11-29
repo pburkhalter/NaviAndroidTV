@@ -254,6 +254,17 @@ class ApiArgsTest {
         refused("itemId") { ApiArgs.libraryItem(j("""{"itemId":"a b"}""")) }
     }
 
+    @Test fun playedAndFavorite() {
+        assertEquals("s0" to true, ApiArgs.itemFlag(j("""{"itemId":"s0","played":true}"""), "played"))
+        assertEquals("s0:2" to false, ApiArgs.itemFlag(j("""{"itemId":"s0:2","played":"false"}"""), "played"))
+        assertEquals("m1" to true, ApiArgs.itemFlag(j("""{"itemId":"m1","favorite":true}"""), "favorite"))
+        refused("played") { ApiArgs.itemFlag(j("""{"itemId":"s0"}"""), "played") }
+        refused("played") { ApiArgs.itemFlag(j("""{"itemId":"s0","played":"ja"}"""), "played") }
+        refused("itemId") { ApiArgs.itemFlag(j("""{"played":true}"""), "played") }
+        refused("itemId") { ApiArgs.itemFlag(j("""{"itemId":"../x","played":true}"""), "played") }
+        refused("unknown") { ApiArgs.itemFlag(j("""{"itemId":"s0","favorite":true}"""), "played") }
+    }
+
     @Test fun genresByIdOrNameUmlautsAsTheyCome() {
         val genres = listOf(Genre("g1", "Drama"), Genre("g2", "Komödie"), Genre("g3", "Science-Fiction"), Genre("g4", "Abenteuer"))
         assertEquals("g2", ApiArgs.genreOf("g2", genres)?.id)

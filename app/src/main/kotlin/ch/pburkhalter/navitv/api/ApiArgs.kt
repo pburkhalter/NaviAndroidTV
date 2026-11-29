@@ -337,9 +337,23 @@ internal object ApiArgs {
     /** `GET /library/item/<itemId>` (MCP: the argument itemId). */
     fun libraryItem(raw: JSONObject): String {
         known(raw, "itemId")
+        return itemId(raw)
+    }
+
+    private fun itemId(raw: JSONObject): String {
         val id = text(raw, "itemId") ?: bad("itemId: the item's id (from navi_library_search or navi_continue_watching)")
         if (!ID.matches(id)) bad("itemId: letters, digits and : _ . - only (at most 128)")
         return id
+    }
+
+    /**
+     * `POST /library/item/<itemId>/played` (body `{played}`) and MCP `navi_set_played` (itemId, played), likewise
+     * [flag] "favorite": the item and the wanted state, both required.
+     */
+    fun itemFlag(raw: JSONObject, flag: String): Pair<String, Boolean> {
+        known(raw, "itemId", flag)
+        val id = itemId(raw)
+        return id to (bool(raw, flag) ?: bad("$flag: true or false"))
     }
 
     /**

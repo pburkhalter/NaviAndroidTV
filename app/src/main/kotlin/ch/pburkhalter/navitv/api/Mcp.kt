@@ -31,6 +31,8 @@ class Mcp(private val actions: Actions) {
         "navi_library_genres" to { a, _ -> actions.libraryGenres(ApiArgs.libraryKind(a)) },
         "navi_continue_watching" to { a, _ -> actions.continueWatching(ApiArgs.continueLimit(a)) },
         "navi_item_details" to { a, _ -> actions.libraryItem(ApiArgs.libraryItem(a)) },
+        "navi_set_played" to { a, _ -> ApiArgs.itemFlag(a, "played").let { (id, v) -> actions.setPlayed(id, v) } },
+        "navi_set_favorite" to { a, _ -> ApiArgs.itemFlag(a, "favorite").let { (id, v) -> actions.setFavorite(id, v) } },
         "navi_player_state" to { _, _ -> actions.playerState() },
         "navi_player_control" to { a, _ -> actions.playerControl(ApiArgs.player(a)) },
         "navi_keys" to { a, _ -> actions.keys(ApiArgs.keys(a)) },

@@ -339,6 +339,25 @@ class Actions(private val app: Context) {
         return LibraryJson.details(d, next)
     }
 
+    /**
+     * `POST /library/item/<id>/played`: marks the item watched or not (a series or a season: all its episodes) on the
+     * server, as the pages' „Als gesehen markieren“ does; the pages show it at their next look. 404 when unknown.
+     */
+    internal fun setPlayed(id: String, played: Boolean): JSONObject {
+        readyLibrary()
+        val item = details(id)?.item ?: throw ApiError(404, t("api.play.unknown_item"))
+        MediaRepo.changeBlocking(app) { it.setPlayed(item.id, played) }
+        return LibraryJson.changed(item, "played", played)
+    }
+
+    /** `POST /library/item/<id>/favorite`: puts the item on the person's list („Merken“) or takes it off. 404 when unknown. */
+    internal fun setFavorite(id: String, favorite: Boolean): JSONObject {
+        readyLibrary()
+        val item = details(id)?.item ?: throw ApiError(404, t("api.play.unknown_item"))
+        MediaRepo.changeBlocking(app) { it.setFavorite(item.id, favorite) }
+        return LibraryJson.changed(item, "favorite", favorite)
+    }
+
     private fun noAnswer() = IOException("The media library did not answer.")
 
     /**

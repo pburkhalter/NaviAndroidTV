@@ -62,7 +62,11 @@ class ApiService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_STICKY
 
     private val wake = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) { PowerOn.bringNavi(c, "wake") }
+        override fun onReceive(c: Context, i: Intent) {
+            // After standby „Wer sieht gerade fern?“ asks again (I1), when Navi is next in front.
+            ch.pburkhalter.navitv.content.Profiles.askDue = true
+            PowerOn.bringNavi(c, "wake")
+        }
     }
 
     override fun onDestroy() {

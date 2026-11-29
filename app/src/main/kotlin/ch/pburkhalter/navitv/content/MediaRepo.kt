@@ -252,6 +252,13 @@ object MediaRepo {
         listeners.toList().forEach { it() }
     }
 
+    /** Another profile's account is active (I1): every answer belonged to the one before. Main thread. */
+    fun accountChanged() {
+        cache.drop()
+        changes++
+        listeners.toList().forEach { it() }
+    }
+
     // ---- blocking, for the API's library tools (a worker thread; docs/api.md → Library) --------------------------------
 
     /** [page], waited for. */

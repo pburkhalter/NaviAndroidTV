@@ -19,7 +19,7 @@ class McpToolsTest {
             "navi_keys", "navi_tv_power", "navi_tv_volume", "navi_tv_state", "navi_tv_source", "navi_launch_app", "navi_list_apps",
             "navi_fairy_say", "navi_home_scene", "navi_tv_guide", "navi_setup_list", "navi_setup_input",
             "navi_library_search", "navi_library_genres", "navi_continue_watching", "navi_item_details", "navi_set_played",
-            "navi_set_favorite")) {
+            "navi_set_favorite", "navi_profiles", "navi_switch_profile")) {
             assertTrue("$n is offered", n in names)
         }
         for (t in tools) assertTrue("${t.name} starts with navi_", t.name.startsWith("navi_"))
@@ -54,6 +54,7 @@ class McpToolsTest {
             "navi_item_details" to { o: JSONObject -> ApiArgs.libraryItem(o) },
             "navi_set_played" to { o: JSONObject -> ApiArgs.itemFlag(o, "played") },
             "navi_set_favorite" to { o: JSONObject -> ApiArgs.itemFlag(o, "favorite") },
+            "navi_switch_profile" to { o: JSONObject -> ApiArgs.profileId(o) },
         )
         for ((name, parse) in samples) for (k in props(name).keys()) {
             try { parse(JSONObject().put(k, JSONObject.NULL)) } catch (e: ApiError) {

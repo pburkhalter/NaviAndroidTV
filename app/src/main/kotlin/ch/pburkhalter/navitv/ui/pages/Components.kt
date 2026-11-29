@@ -168,6 +168,11 @@ class HeaderTool(ctx: Context, th: Theme, private val kind: Int, desc: String) :
         style = Paint.Style.STROKE; strokeWidth = th.px(2.5f); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = th.ink
     }
     private val path = Path()
+    /** The profile tool with several profiles (I1, draft i1-profil-wechseln): the active one's initial in a circle. */
+    var initial = ""
+        set(v) { if (v == field) return; field = v; invalidate() }
+    private val disc = fillPaint(th.primary)
+    private val letter = textPaint(th.caption, th.ink, 700, Paint.Align.CENTER)
 
     init {
         contentDescription = desc
@@ -183,6 +188,12 @@ class HeaderTool(ctx: Context, th: Theme, private val kind: Int, desc: String) :
         val cx = r.centerX()
         val cy = r.centerY()
         fun p(v: Float) = th.px(v)
+        if (kind == PROFILE && initial.isNotEmpty()) {
+            canvas.drawCircle(cx, cy, p(15f), disc)
+            canvas.drawCircle(cx, cy, p(15f), stroke)
+            canvas.drawText(initial, cx, cy + letter.textSize * 0.36f, letter)
+            return
+        }
         when (kind) {
             SEARCH -> {
                 // The design centres the magnifier 2.5 px below the other tools (70.5); its box sits on their line

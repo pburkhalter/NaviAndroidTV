@@ -25,6 +25,7 @@ import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.AppRef
 import ch.pburkhalter.navitv.data.Apps
 import ch.pburkhalter.navitv.data.Backgrounds
+import ch.pburkhalter.navitv.content.Profiles
 import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.data.Images
 import ch.pburkhalter.navitv.debug.DevTools
@@ -413,6 +414,26 @@ class MainActivity : PageActivity() {
         background.load(fade = false)
         // The page hidden in onStop (or one switched to while Navi was stopped) shows again: it polls again.
         nav.started()
+        askProfile()
+    }
+
+    /**
+     * „Wer sieht gerade fern?“ (I1) at a cold start and after standby ([Profiles.askDue]), when asking is on and there
+     * are several profiles; never on the Menu key. The header's initial follows the profiles read here.
+     */
+    private fun askProfile() {
+        val cfg = Config.get(this)
+        if (!Profiles.askDue || !cfg.setupDone || !cfg.profilesAsk) {
+            if (Profiles.askDue && (!cfg.profilesAsk)) Profiles.askDue = false
+            if (Profiles.known.isEmpty()) Profiles.list(this) { kit.profileInitial() }
+            return
+        }
+        Profiles.list(this) { list ->
+            kit.profileInitial()
+            if (!Profiles.askDue || list == null) return@list
+            Profiles.askDue = false
+            if (list.size >= 2 && isVisible && current?.key != "profiles") open("profiles")
+        }
     }
 
     override fun onStop() {

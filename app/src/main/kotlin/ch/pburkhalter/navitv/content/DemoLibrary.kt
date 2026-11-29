@@ -352,7 +352,38 @@ object DemoLibrary : MediaLibrary {
 
     // ---- phase 2: similar, the last finished, people, collections, studios, ratings -------------------------------------
 
-    override val account: String get() = "demo"
+    override val account: String get() = activeAccount
+
+    // ---- profiles (I1): three demo accounts, one with the design's picture ----
+
+    @Volatile private var activeAccount = "demo"
+    private val demoAccounts = mutableListOf(
+        ch.pburkhalter.navitv.core.LibraryAccount("demo", "Anna"),
+        ch.pburkhalter.navitv.core.LibraryAccount("demo-ben", "Ben"),
+        ch.pburkhalter.navitv.core.LibraryAccount("demo-kids", t("demo.profile.kids"), Images.ART + "aurora"),
+    )
+
+    override fun accounts(): List<ch.pburkhalter.navitv.core.LibraryAccount> = synchronized(demoAccounts) { demoAccounts.toList() }
+
+    override fun publicAccounts(): List<ch.pburkhalter.navitv.core.LibraryAccount> =
+        accounts() + ch.pburkhalter.navitv.core.LibraryAccount("demo-guest", t("demo.profile.visit"))
+
+    override fun signIn(name: String, password: String): String? {
+        val a = publicAccounts().firstOrNull { it.name.equals(name, ignoreCase = true) } ?: return t("demo.profile.unknown")
+        synchronized(demoAccounts) { if (demoAccounts.none { it.id == a.id }) demoAccounts += a }
+        return null
+    }
+
+    override fun switchAccount(id: String): Boolean {
+        if (accounts().none { it.id == id }) return false
+        activeAccount = id
+        return true
+    }
+
+    override fun signOutAccount(id: String) {
+        synchronized(demoAccounts) { demoAccounts.removeAll { it.id == id } }
+        if (activeAccount == id) activeAccount = accounts().firstOrNull()?.id ?: "demo"
+    }
 
     override fun lastFinished(kind: MediaKind): MediaItem? = if (kind == MediaKind.MOVIE)
         movies.filter { it.played }.maxByOrNull { it.lastPlayedAt }

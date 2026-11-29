@@ -84,7 +84,7 @@ abstract class Sheet(protected val page: StackPage, private val from: View?) : F
 
     /** The focus back on the item it belongs to (a recycled cell: its row's current item, wherever it scrolled). */
     fun restoreFocus() {
-        val v = from ?: return
+        val v = from ?: return page.focusDefault()
         (v.parent as? Recycling)?.let { if (it.focusCurrent()) return }
         if (v.isAttachedToWindow && v.isShown && v.requestFocus()) return
         page.focusDefault()

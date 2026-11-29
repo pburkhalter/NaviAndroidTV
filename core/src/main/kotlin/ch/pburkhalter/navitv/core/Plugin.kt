@@ -229,6 +229,23 @@ interface MediaLibrary : Plugin {
     /** Whose library this is (Jellyfin: the user's id), for settings kept per account (Für dich's rows); null = none. */
     val account: String? get() = null
 
+    // ---- Profiles (owner 2026-11-29, I1): each person their own account and login on this box ----
+
+    /** The accounts signed in on this box, in the order they were added; [account] is the active one. */
+    fun accounts(): List<LibraryAccount> = emptyList()
+
+    /** The server's accounts a profile can be added for (its login page's list: names and pictures). */
+    fun publicAccounts(): List<LibraryAccount> = emptyList()
+
+    /** Signs [name] in with [password] (the phone page); kept beside the others. Null when done, else why not. */
+    fun signIn(name: String, password: String): String? = t("core.profiles.unsupported")
+
+    /** Makes [id] (one of [accounts]) the active account; false when the box has no login for it. */
+    fun switchAccount(id: String): Boolean = false
+
+    /** Forgets [id]'s login on this box (the active one: another becomes active, else none). */
+    fun signOutAccount(id: String) {}
+
     /**
      * The title of [kind] finished last („Weil du … geschaut hast“): a movie watched to its end; for series the series
      * of the episode finished last. Null when none.

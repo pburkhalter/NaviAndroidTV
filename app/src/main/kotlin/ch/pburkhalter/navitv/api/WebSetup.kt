@@ -10,6 +10,8 @@ import ch.pburkhalter.navitv.core.I18n
 import ch.pburkhalter.navitv.core.PhoneStep
 import ch.pburkhalter.navitv.core.SetupFlow
 import ch.pburkhalter.navitv.core.t
+import ch.pburkhalter.navitv.content.Profiles
+import ch.pburkhalter.navitv.content.MediaRepo
 import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.data.HomeScene
 import ch.pburkhalter.navitv.data.WeatherArt
@@ -48,7 +50,10 @@ object WebSetup {
     const val ANCHOR_WEATHER = "weather"
     /** The search's dictation field (H1: Suche's „Sprechen“ without a microphone on the box). */
     const val ANCHOR_SEARCH = "search"
+    /** Profiles (I1): accounts added, PINs, signing out. */
+    const val ANCHOR_PROFILES = "profiles"
     private const val SEARCH_MAX = 100
+    private const val NAME_MAX = 200
 
     fun open(): String {
         val p = (100000 + rnd.nextInt(900000)).toString()
@@ -172,6 +177,41 @@ object WebSetup {
                 if (q.isEmpty()) back(t("web.search.empty"), false, ANCHOR_SEARCH)
                 else if (ch.pburkhalter.navitv.ui.pages.PhoneDictation.deliver(q)) back(t("web.search.sent"), true, ANCHOR_SEARCH)
                 else back(t("web.search.nobody"), false, ANCHOR_SEARCH)
+            }
+            path == "/setup/profiles/add" && req.method == "POST" -> {
+                val f = parseForm(req.text())
+                val lib = MediaRepo.library(app) ?: return back(t("web.unknown_service"), false, ANCHOR_PROFILES)
+                val name = f["name"].orEmpty().trim().take(NAME_MAX)
+                if (name.isEmpty()) return back(t("web.profiles.no_name"), false, ANCHOR_PROFILES)
+                val err = try { lib.signIn(name, f["password"].orEmpty().take(NAME_MAX)) } catch (e: Exception) { e.message ?: "?" }
+                saves++
+                if (err == null) Profiles.read(app)
+                back(err ?: t("web.profiles.added", name), err == null, ANCHOR_PROFILES)
+            }
+            path == "/setup/profiles/pin" && req.method == "POST" -> {
+                val f = parseForm(req.text())
+                val id = f["account"].orEmpty()
+                val lib = MediaRepo.library(app)
+                if (lib == null || lib.accounts().none { it.id == id }) return back(t("web.unknown_service"), false, ANCHOR_PROFILES)
+                val pin = f["pin"].orEmpty().trim()
+                if (pin.isNotEmpty() && !Profiles.PIN.matches(pin)) return back(t("web.profiles.pin_format"), false, ANCHOR_PROFILES)
+                Profiles.setPin(app, id, pin)
+                Profiles.read(app)
+                saves++
+                back(t(if (pin.isEmpty()) "web.profiles.pin_removed" else "web.profiles.pin_set"), true, ANCHOR_PROFILES)
+            }
+            path == "/setup/profiles/remove" && req.method == "POST" -> {
+                val id = parseForm(req.text())["account"].orEmpty()
+                val lib = MediaRepo.library(app)
+                if (lib == null || lib.accounts().none { it.id == id }) return back(t("web.unknown_service"), false, ANCHOR_PROFILES)
+                val wasActive = lib.account == id
+                lib.signOutAccount(id)
+                Profiles.setPin(app, id, null)
+                if (Config.get(app).profilesGuest == id) Config.get(app).profilesGuest = ""
+                Profiles.read(app)
+                if (wasActive) Bg.main.post { MediaRepo.accountChanged() }
+                saves++
+                back(t("web.profiles.removed"), true, ANCHOR_PROFILES)
             }
             path == "/setup/home" && req.method == "POST" -> { saveHome(app, parseMulti(req.text())); saves++; back(t("web.home.saved"), true, ANCHOR_HOME) }
             path == "/setup/wake" && req.method == "POST" -> { saveWake(app, parseForm(req.text())); saves++; back(t("web.wake.saved"), true, ANCHOR_WAKE) }
@@ -324,6 +364,7 @@ small{color:#9aa5c8;display:block;margin-top:4px}.copy{display:flex;align-items:
         homeSection(app, sb, note)?.let { (all, offered) -> wakeSection(app, sb, note, all, offered) }
         weatherSection(sb, note)
         musicSection(app, sb, note)
+        profilesSection(app, sb, note)
         // Suche's field (H1): the phone's keyboard types or dictates, the TV searches.
         sb.append("<section id=\"").append(ANCHOR_SEARCH).append("\"><h2>").append(esc(t("web.search.title"))).append("</h2>")
         note.put(sb, ANCHOR_SEARCH)
@@ -418,6 +459,46 @@ next()}
             sb.append("</select>")
         }
         sb.append("<button>").append(esc(t("web.save"))).append("</button></form></section>")
+    }
+
+    // ---- Profiles (I1) --------------------------------------------------------------------------------------------
+
+    /**
+     * The profiles: each account signed in on the box with its PIN (four digits, empty removes it) and „Abmelden“; then
+     * „Profil hinzufügen“ (one of the server's accounts or a typed name, and its password).
+     */
+    private fun profilesSection(app: Context, sb: StringBuilder, note: Note) {
+        val lib = MediaRepo.library(app) ?: return
+        if (!lib.status().ready) return
+        val accounts = try { lib.accounts() } catch (e: Exception) { emptyList() }
+        val public = try { lib.publicAccounts() } catch (e: Exception) { emptyList() }
+        if (accounts.isEmpty() && public.isEmpty()) return
+        val active = lib.account
+        sb.append("<section id=\"$ANCHOR_PROFILES\"><h2>").append(esc(t("web.profiles.title"))).append("</h2>")
+        note.put(sb, ANCHOR_PROFILES)
+        sb.append("<p>").append(esc(t("web.profiles.intro"))).append("</p>")
+        for (a in accounts) {
+            val pin = Profiles.hasPin(app, a.id)
+            sb.append("<h3>").append(esc(a.name)).append(if (a.id == active) " <span class=\"badge ok\">${esc(t("web.profiles.active"))}</span>" else "")
+                .append(if (pin) " <span class=\"badge\">${esc(t("web.profiles.has_pin"))}</span>" else "").append("</h3>")
+                .append("<form method=\"post\" action=\"/setup/profiles/pin\"><input type=\"hidden\" name=\"account\" value=\"").append(esc(a.id))
+                .append("\"><label>").append(esc(t("web.profiles.pin_label"))).append("</label><input name=\"pin\" type=\"password\" inputmode=\"numeric\" ")
+                .append("pattern=\"[0-9]{4}\" maxlength=\"4\" autocomplete=\"off\"><button>").append(esc(t(if (pin) "web.profiles.pin_change" else "web.profiles.pin_save")))
+                .append("</button></form><form method=\"post\" action=\"/setup/profiles/remove\"><input type=\"hidden\" name=\"account\" value=\"")
+                .append(esc(a.id)).append("\"><button>").append(esc(t("web.profiles.remove"))).append("</button></form>")
+        }
+        val addable = public.filter { p -> accounts.none { it.id == p.id } }
+        sb.append("<h3>").append(esc(t("web.profiles.add"))).append("</h3><form method=\"post\" action=\"/setup/profiles/add\">")
+            .append("<label for=\"pname\">").append(esc(t("web.profiles.user"))).append("</label>")
+        if (addable.isNotEmpty()) {
+            sb.append("<select id=\"pname\" name=\"name\">")
+            for (p in addable) option(sb, p.name, p.name, false)
+            sb.append("</select>")
+        } else sb.append("<input id=\"pname\" name=\"name\" autocomplete=\"off\" autocapitalize=\"none\" required>")
+        sb.append("<label for=\"ppw\">").append(esc(t("web.profiles.password"))).append("</label>")
+            .append("<input id=\"ppw\" name=\"password\" type=\"password\" autocomplete=\"off\">")
+            .append("<small>").append(esc(t("web.profiles.password_hint"))).append("</small>")
+            .append("<button>").append(esc(t("web.profiles.sign_in"))).append("</button></form></section>")
     }
 
     private fun option(sb: StringBuilder, value: String, label: String, selected: Boolean) {

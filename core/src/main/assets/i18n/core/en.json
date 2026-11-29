@@ -16,5 +16,6 @@
   "net.refused": "The service refused the request (HTTP {0}).",
   "net.server_error": "The service reports an error (HTTP {0}). Please try again later.",
   "net.login_refused": "The login was refused. Please sign in again.",
-  "net.bad_answer": "The service gave an unexpected answer."
+  "net.bad_answer": "The service gave an unexpected answer.",
+  "core.profiles.unsupported": "This library has no profiles."
 }

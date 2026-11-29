@@ -196,6 +196,11 @@ class Api(private val app: Context) {
             p == "/api/v1/clients" && m == "GET" -> Response.json(200, JSONObject().put("clients", actions.clients()))
             p == "/api/v1/clients" && m == "POST" -> Response.json(200, actions.mintClient(ApiArgs.clientName(body(req))))
             p.startsWith("/api/v1/clients/") && m == "DELETE" -> ok(actions.removeClient(ApiArgs.clientId(p.removePrefix("/api/v1/clients/"))))
+            // Profiles (I1): who is watching; switching passes the PIN, so only with the admin token.
+            p == "/api/v1/profiles" && m == "GET" -> Response.json(200, actions.profiles())
+            p == "/api/v1/profiles/active" && m == "POST" -> if (who != Principal.ADMIN)
+                Response.json(403, JSONObject().put("ok", false).put("error", "profiles are switched only with the admin token (a PIN may guard them)"))
+                else ok(actions.useProfile(ApiArgs.profileId(body(req))))
             p == "/api/v1/fairy/say" && m == "POST" -> ApiArgs.fairySay(body(req)).let { (text, sec) -> ok(actions.fairySay(text, sec)) }
             p == "/api/v1/home/scene" && m == "POST" -> ok(actions.homeScene(ApiArgs.homeScene(body(req))))
             // Data for other frontends (a dashboard, a script) and agents.

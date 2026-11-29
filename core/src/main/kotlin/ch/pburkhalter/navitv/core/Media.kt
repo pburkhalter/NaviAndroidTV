@@ -100,6 +100,9 @@ class PersonDetails(
     val roles: Map<String, String> = emptyMap(),
 )
 
+/** A profile's account on the library (I1): its [id], [name] and picture ([image], null = its initial). */
+class LibraryAccount(val id: String, val name: String, val image: String? = null)
+
 /** A studio or network (F5): its [count] of titles of the kind asked and up to three stills of them ([images]). */
 class Studio(val id: String, val name: String, val count: Int, val images: List<String> = emptyList())
 

@@ -25,5 +25,8 @@
   "jellyfin.quick_connect.hint": "Open Jellyfin on your phone or in a browser → Settings → Quick Connect → enter the code.",
   "jellyfin.quick_connect.done": "Connected as {0}.",
   "jellyfin.quick_connect.expired": "Code expired.",
-  "jellyfin.quick_connect.expired_hint": "Open the page again for a new code."
+  "jellyfin.quick_connect.expired_hint": "Open the page again for a new code.",
+  "jellyfin.profiles.wrong": "User or password is wrong.",
+  "jellyfin.profiles.failed": "Signing in failed (error {0}).",
+  "jellyfin.profiles.unreachable": "The Jellyfin server does not answer."
 }

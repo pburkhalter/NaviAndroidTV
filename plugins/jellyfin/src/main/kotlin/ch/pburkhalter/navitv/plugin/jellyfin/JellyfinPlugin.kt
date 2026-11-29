@@ -7,6 +7,7 @@ import android.util.Log
 import ch.pburkhalter.navitv.core.CollectionRef
 import ch.pburkhalter.navitv.core.Field
 import ch.pburkhalter.navitv.core.Genre
+import ch.pburkhalter.navitv.core.LibraryAccount
 import ch.pburkhalter.navitv.core.MediaDetails
 import ch.pburkhalter.navitv.core.MediaFact
 import ch.pburkhalter.navitv.core.MediaItem
@@ -96,8 +97,9 @@ class JellyfinPlugin : MediaLibrary {
         made
     }
 
-    private fun auth(withToken: Boolean = true): Map<String, String> {
-        val t = if (withToken) token else ""
+    private fun auth(withToken: Boolean = true): Map<String, String> = authWith(if (withToken) token else "")
+
+    private fun authWith(t: String): Map<String, String> {
         // Device name as Jellyfin lists it (a fixed identifier, not UI text).
         return mapOf(
             "Authorization" to "MediaBrowser Client=\"Navi\", Device=\"TV-Box\", DeviceId=\"${deviceId()}\", Version=\"1\"" +
@@ -431,11 +433,9 @@ class JellyfinPlugin : MediaLibrary {
                 val r = Http.requireOk(transport("POST", "$base/Users/AuthenticateWithQuickConnect", auth(false), body, 8000), "Login").json()
                 val tok = r.getString("AccessToken")
                 val user = r.getJSONObject("User")
-                val uid = user.getString("Id")
-                // The user first, then the token: status() is ready only once both belong to this login.
-                host.editSettings(id) { it.put("userId", uid) }
-                host.setSecret("$id.token", tok)
-                login.succeeded()
+                // A login beside the others (profiles, I1), and the active one.
+                keep(user, tok)
+                activate(user.getString("Id"), tok)
                 ui.show(t("jellyfin.quick_connect.done", user.optString("Name")), "✓")
                 return@SetupFlow
             }
@@ -448,11 +448,121 @@ class JellyfinPlugin : MediaLibrary {
      * and the user; the status reads not connected until Quick Connect connects an account again.
      */
     private fun signOut() {
-        if (token.isNotEmpty() && base.isNotEmpty()) {
-            try { transport("POST", "$base/Sessions/Logout", auth(), ByteArray(0), 5000) } catch (e: Exception) { Log.w(TAG, "logout: ${e.message}") }
-        }
+        if (userId.isNotEmpty()) return signOutAccount(userId)
         host.setSecret("$id.token", null)
-        host.editSettings(id) { it.remove("userId") }
+    }
+
+    // ---- profiles (owner 2026-11-29, I1) ----
+
+    /** Every account's login (secret `jellyfin.tokens`: {userId: token}); the active one is also `jellyfin.token`. */
+    private fun tokens(): JSONObject = try { JSONObject(host.secret("$id.tokens").ifEmpty { "{}" }) } catch (e: Exception) { JSONObject() }
+
+    private fun saveTokens(o: JSONObject) = host.setSecret("$id.tokens", if (o.length() == 0) null else o.toString())
+
+    /** The accounts' names and picture tags (config `accounts`: {userId: {name, imageTag}}). */
+    private fun known(): JSONObject = s.optJSONObject("accounts") ?: JSONObject()
+
+    private val accountLock = Any()
+
+    /** A login from before profiles becomes the first account. */
+    private fun adopt() {
+        val uid = userId
+        val tok = token
+        if (uid.isEmpty() || tok.isEmpty()) return
+        synchronized(accountLock) {
+            val t = tokens()
+            if (t.has(uid)) return
+            t.put(uid, tok)
+            saveTokens(t)
+        }
+        if (!known().has(uid)) try {
+            val u = json("/Users/$uid")
+            remember(uid, u.optString("Name"), u.optString("PrimaryImageTag"))
+        } catch (e: Exception) { Log.w(TAG, "account: ${e.message}") }
+    }
+
+    private fun remember(uid: String, name: String, tag: String?) = host.editSettings(id) { st ->
+        val a = st.optJSONObject("accounts") ?: JSONObject().also { st.put("accounts", it) }
+        a.put(uid, JSONObject().put("name", name).put("imageTag", tag.orEmpty()))
+    }
+
+    /** [user]'s login kept beside the others; the first one is the active one too. */
+    private fun keep(user: JSONObject, tok: String) {
+        adopt()
+        val uid = user.getString("Id")
+        synchronized(accountLock) { saveTokens(tokens().put(uid, tok)) }
+        remember(uid, user.optString("Name"), user.optString("PrimaryImageTag"))
+        if (userId.isEmpty() || token.isEmpty()) activate(uid, tok)
+    }
+
+    /** The user first, then the token: status() is ready only once both belong to this login. */
+    private fun activate(uid: String, tok: String) {
+        host.editSettings(id) { it.put("userId", uid) }
+        host.setSecret("$id.token", tok)
+        login.succeeded()
+    }
+
+    private fun avatar(uid: String, tag: String?): String? =
+        if (tag.isNullOrEmpty() || base.isEmpty()) null else "$base/Users/$uid/Images/Primary?tag=$tag&maxWidth=$AVATAR_WIDTH"
+
+    override fun accounts(): List<LibraryAccount> {
+        adopt()
+        val k = known()
+        return tokens().keys().asSequence().map { uid ->
+            val o = k.optJSONObject(uid)
+            LibraryAccount(uid, o?.optString("name").orEmpty().ifEmpty { "?" }, avatar(uid, o?.optString("imageTag")))
+        }.toList()
+    }
+
+    override fun publicAccounts(): List<LibraryAccount> {
+        if (base.isEmpty()) return emptyList()
+        val r = Http.requireOk(transport("GET", "$base/Users/Public", auth(false), null, 8000), "Users")
+        return r.jsonArray().objects().mapNotNull { u ->
+            val uid = u.optString("Id").takeIf { ID.matches(it) } ?: return@mapNotNull null
+            LibraryAccount(uid, u.optString("Name"), avatar(uid, u.optString("PrimaryImageTag")))
+        }
+    }
+
+    override fun signIn(name: String, password: String): String? {
+        if (base.isEmpty()) return t("jellyfin.setup.no_address")
+        val body = JSONObject().put("Username", name).put("Pw", password).toString().toByteArray()
+        val r = try { transport("POST", "$base/Users/AuthenticateByName", auth(false), body, 10_000) }
+            catch (e: Exception) { return t("jellyfin.profiles.unreachable") }
+        if (r.code == 401 || r.code == 400) return t("jellyfin.profiles.wrong")
+        if (!r.ok) return t("jellyfin.profiles.failed", r.code)
+        val j = r.json()
+        keep(j.getJSONObject("User"), j.getString("AccessToken"))
+        return null
+    }
+
+    override fun switchAccount(id: String): Boolean {
+        adopt()
+        val tok = tokens().optString(id).ifEmpty { return false }
+        activate(id, tok)
+        return true
+    }
+
+    /** The server forgets this device's login of [id] (`/Sessions/Logout`, best effort), the box forgets it too. */
+    override fun signOutAccount(id: String) {
+        adopt()
+        val left = synchronized(accountLock) {
+            val t = tokens()
+            val tok = t.optString(id)
+            if (tok.isNotEmpty() && base.isNotEmpty()) {
+                try { transport("POST", "$base/Sessions/Logout", authWith(tok), ByteArray(0), 5000) } catch (e: Exception) { Log.w(TAG, "logout: ${e.message}") }
+            }
+            t.remove(id)
+            saveTokens(t)
+            t
+        }
+        host.editSettings(this.id) { st -> st.optJSONObject("accounts")?.remove(id) }
+        if (userId != id && userId.isNotEmpty()) return
+        val next = left.keys().asSequence().firstOrNull()
+        if (next != null) activate(next, left.getString(next))
+        else {
+            host.setSecret("${this.id}.token", null)
+            host.editSettings(this.id) { it.remove("userId") }
+        }
     }
 
     /** The phone page: the address, and while connected the account with „Abmelden“ (Quick Connect runs on the TV). */
@@ -483,6 +593,8 @@ class JellyfinPlugin : MediaLibrary {
         const val MAX_HIDDEN = 200
         /** How long the movie → collection map is kept. */
         const val BOX_SETS_MS = 10 * 60_000L
+        /** A profile's picture (the picker's circles are 200 px). */
+        const val AVATAR_WIDTH = 400
         /** A studio tile's stills are 64 px; twice that stays sharp. */
         const val STUDIO_IMAGE_WIDTH = 160
     }

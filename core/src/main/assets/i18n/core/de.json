@@ -16,5 +16,6 @@
   "net.refused": "Der Dienst hat die Anfrage abgelehnt (HTTP {0}).",
   "net.server_error": "Der Dienst meldet einen Fehler (HTTP {0}). Bitte später nochmals versuchen.",
   "net.login_refused": "Die Anmeldung wurde abgelehnt. Bitte neu anmelden.",
-  "net.bad_answer": "Der Dienst hat unerwartet geantwortet."
+  "net.bad_answer": "Der Dienst hat unerwartet geantwortet.",
+  "core.profiles.unsupported": "Diese Mediathek kennt keine Profile."
 }

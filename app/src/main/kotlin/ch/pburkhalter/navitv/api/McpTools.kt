@@ -98,6 +98,11 @@ internal object McpTools {
             "off (false). Answers itemId, title and favorite.",
             obj("itemId" to str("The item's id"), "favorite" to bool("true: on the list, false: off it"),
                 required = listOf("itemId", "favorite"))),
+        ToolSpec("navi_profiles", "The household's profiles (each person's own account on the media library): id, name, " +
+            "active, pin (Navi asks a PIN on the TV), guest; and ask (Navi asks 'who is watching' after switching on).", obj()),
+        ToolSpec("navi_switch_profile", "Makes a profile (its id from navi_profiles) the active one: continue watching, the " +
+            "list and recommendations are then that person's. Admin token only (it passes the profile's PIN).",
+            obj("id" to str("The profile's id"), required = listOf("id"))),
         ToolSpec("navi_player_state", "What Navi's video player plays now: active (false = no player), itemId, title, " +
             "series/season/episode, positionMs, durationMs, paused, method (direct, remux, transcode), audio and " +
             "subtitle tracks (index, language, label) with the current index, speed, quality, fit.", obj()),

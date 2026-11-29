@@ -53,8 +53,9 @@ object SettingsModel {
      */
     fun categories(host: SettingsHost): List<SettingsCategory> = listOf(
         SettingsCategory("general", t("settings.cat.general"), R.drawable.ic_settings, {
-            listOf(t("settings.section.language"), t("settings.section.controls"), t("settings.section.areas"),
-                t("settings.section.box"), t("settings.cat.setup"))
+            listOfNotNull(t("settings.section.language"), t("settings.section.controls"), t("settings.section.areas"),
+                t("settings.section.box"), t("settings.section.profiles").takeIf { ch.pburkhalter.navitv.content.Profiles.known.isNotEmpty() },
+                t("settings.cat.setup"))
         }) { general(host) },
         // Only the fairy (the design and its background are gone): named after her; the id stays for the API's navigate.
         SettingsCategory("look", t("settings.cat.look"), R.drawable.ic_auto_awesome, { emptyList() }) { look(host) },
@@ -117,10 +118,31 @@ object SettingsModel {
         }
         out += Toggle(t("settings.power_on"), "", { cfg.showOnPower }) { on -> cfg.obj("power").put("showNavi", on); cfg.changed() }
 
+        out += profiles(host)
+
         out += Heading(t("settings.cat.setup"))
         out += Action(t("settings.setup.wizard")) { host.open(Routes.WIZARD) }
         // Addresses and tokens are typed on a phone: QR code to the phone setup page.
         out += Action(t("phone.title")) { host.open(Routes.PHONE) }
+        return out
+    }
+
+    /**
+     * Profile (owner 2026-11-29, I1): „Beim Start fragen“, the guest (one of the accounts, or none) and the phone page,
+     * where accounts are added, PINs set and accounts signed out. Shown once the library has an account.
+     */
+    private fun profiles(host: SettingsHost): List<SettingItem> {
+        val cfg = Config.get(host.context)
+        val known = ch.pburkhalter.navitv.content.Profiles.known
+        if (known.isEmpty()) return emptyList()
+        val out = ArrayList<SettingItem>()
+        out += Heading(t("settings.section.profiles"))
+        out += Toggle(t("settings.profiles.ask"), t("settings.profiles.ask_sub"), { cfg.profilesAsk }) { cfg.profilesAsk = it }
+        out += Choice(t("settings.profiles.guest"), listOf("" to t("settings.profiles.guest_none")) + known.map { it.id to it.account.name },
+            { cfg.profilesGuest.takeIf { g -> known.any { it.id == g } } ?: "" }, { cfg.profilesGuest = it; ch.pburkhalter.navitv.content.Profiles.list(host.context) {} }) { v ->
+            if (v.isEmpty()) t("settings.profiles.guest_none_sub") else t("settings.profiles.guest_sub")
+        }
+        out += Action(t("settings.profiles.phone"), t("settings.profiles.phone_sub")) { host.open(Routes.phone(WebSetup.ANCHOR_PROFILES)) }
         return out
     }
 

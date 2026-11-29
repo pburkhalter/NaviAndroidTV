@@ -5,6 +5,7 @@ import android.content.Context
 import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
+import ch.pburkhalter.navitv.content.Profiles
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.Backgrounds
 import ch.pburkhalter.navitv.data.Images
@@ -39,6 +40,7 @@ class PageKit(val theme: Theme) {
         "play" -> PlayScreen(act, theme)
         "search" -> SearchScreen(act, theme)
         "profile" -> ProfileScreen(act, theme)
+        "profiles" -> ProfilesScreen(act, theme)
         else -> null
     }
 
@@ -56,12 +58,17 @@ class PageKit(val theme: Theme) {
         // Search (16) and the accounts (51) are pages of their own; Back returns to the page they were opened on.
         t.search.onClick = { if (act.current?.key != "search") act.open("search") }
         t.settings.onClick = { act.navigate("settings") }
-        t.profile.onClick = { if (act.current?.key != "profile") act.open("profile") }
+        // Several profiles (I1): the picker; else the accounts page.
+        t.profile.onClick = {
+            val key = if (Profiles.several()) "profiles" else "profile"
+            if (act.current?.key != key) act.open(key)
+        }
         // Down goes to the page's chosen pill under the tools, not whichever pill the geometry finds (V6).
         for (tool in listOf(t.search, t.settings, t.profile)) keys(tool) { code ->
             code == KeyEvent.KEYCODE_DPAD_DOWN && act.current?.headerDown()?.requestFocus() == true
         }
         tools = t
+        profileInitial()
         // Without a focus the fairy hovers in the free sky right of Start's title, not over the cards, a quarter smaller
         // than at full size (owner 2026-11-27: she looked big there).
         act.fairy.homeX = theme.px(1330f)
@@ -74,6 +81,15 @@ class PageKit(val theme: Theme) {
         val t = tools ?: return
         val v = if (s.fullscreen) View.INVISIBLE else View.VISIBLE
         if (t.visibility != v) t.visibility = v
+        profileInitial()
+    }
+
+    /** The profile tool: the active profile's initial while there are several (I1), else the person glyph. */
+    fun profileInitial() {
+        val t = tools ?: return
+        val p = Profiles.known
+        val active = Profiles.active(t.context)
+        t.profile.initial = if (p.size < 2) "" else p.firstOrNull { it.id == active }?.let { initialOf(it) }.orEmpty()
     }
 
     /** [s] shows over [loaded]: a subpage's glass samples it (the design's pages sample no glass, D9). */

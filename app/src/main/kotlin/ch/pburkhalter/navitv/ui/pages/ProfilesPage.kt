@@ -1,0 +1,270 @@
+package ch.pburkhalter.navitv.ui.pages
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.view.KeyEvent
+import android.view.View
+import ch.pburkhalter.navitv.content.Profiles
+import ch.pburkhalter.navitv.core.t
+import ch.pburkhalter.navitv.host.PageActivity
+import ch.pburkhalter.navitv.theme.Theme
+
+/*
+ * Profiles (owner 2026-11-29, I1, drafts i1-profile, i1-profile-pin, i1-profil-wechseln): „Wer sieht gerade fern?“ —
+ * the profiles' circles; a PIN where one is set; the choice switches the library's account and opens Start.
+ */
+
+/** The picker as a page of its own (no header tools: the choice comes first). */
+class ProfilesScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
+    override val key = "profiles"
+    override val fullscreen: Boolean get() = true
+
+    init { begin(ProfilePickerPage(this)) }
+}
+
+/** A profile's initial: the first letter of its name (the guest's „G“ of „Gast“). */
+internal fun initialOf(p: Profiles.Profile): String =
+    (if (p.guest) t("profiles.guest") else p.account.name).trim().take(1).uppercase()
+
+/** The name a profile shows: its account's, the guest's „Gast“. */
+internal fun nameOf(p: Profiles.Profile): String = if (p.guest) t("profiles.guest") else p.account.name
+
+/**
+ * A profile's circle (i1: 200 px): its picture, else its initial on one of three calm colours; the name under it with a
+ * lock when it has a PIN; the rim around the circle when focused.
+ */
+@SuppressLint("ViewConstructor")
+class ProfileAvatar(ctx: Context, th: Theme) : FocusItem(ctx, th) {
+    var name = ""
+        set(v) { if (v == field) return; field = v; contentDescription = v; invalidate() }
+    var initial = ""
+        set(v) { if (v == field) return; field = v; invalidate() }
+    var lock = false
+        set(v) { if (v == field) return; field = v; invalidate() }
+    /** Which of the calm colours an initial sits on. */
+    var tone = 0
+        set(v) { if (v == field) return; field = v; invalidate() }
+    var image: Bitmap? = null
+        set(v) { if (v === field) return; field = v; invalidate() }
+    private val round = RoundImage()
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val letter = textPaint(th.px(84f), th.light, 700, Paint.Align.CENTER)
+    private val namePaint = textPaint(th.px(26f), th.ink, 700, Paint.Align.CENTER)
+    private val lockPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = th.px(2.2f); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = th.ink
+    }
+    private val lockPath = Path()
+    private val circle = RectF()
+
+    init { fairyX = 0.85f; fairyY = 0.08f; fairyScale = 0.5f }
+
+    override fun sized() {
+        val r = th.px(RADIUS)
+        circle.set(box.centerX() - r, box.top, box.centerX() + r, box.top + 2 * r)
+        radius = r
+    }
+
+    /** The rim goes around the circle; the name stays under it. */
+    override fun onDraw(canvas: Canvas) {
+        val f = isFocused
+        if (f) rimOuter(canvas, circle, radius)
+        val bmp = image
+        if (bmp != null) round.draw(canvas, bmp, circle, radius)
+        else {
+            fill.color = TONES[tone % TONES.size]
+            canvas.drawOval(circle, fill)
+            letter.color = if (tone % TONES.size == 2) th.ink else th.light
+        }
+        if (f) rimInner(canvas, circle, radius)
+        if (bmp != null || initial.isNotEmpty()) canvas.drawText(initial, circle.centerX(), circle.centerY() + letter.textSize * 0.36f, letter)
+        drawOver(canvas, box, f)
+    }
+
+    override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {
+        val base = circle.bottom + th.px(52f)
+        val w = namePaint.measureText(name)
+        val lockW = if (lock) th.px(26f) else 0f
+        val x = circle.centerX() - lockW / 2
+        canvas.drawText(name, x, base, namePaint)
+        if (lock) {
+            val lx = x + w / 2 + th.px(12f)
+            val ly = base - th.px(17f)
+            lockPath.rewind()
+            lockPath.addRoundRect(RectF(lx, ly + th.px(7f), lx + th.px(14f), ly + th.px(18f)), th.px(2f), th.px(2f), Path.Direction.CW)
+            lockPath.addArc(RectF(lx + th.px(3f), ly, lx + th.px(11f), ly + th.px(12f)), 180f, 180f)
+            canvas.drawPath(lockPath, lockPaint)
+        }
+    }
+
+    companion object {
+        const val RADIUS = 100f
+        /** The cell: the circle and the name under it. */
+        const val HEIGHT = 270f
+        /** i1's calm colours for an initial (the last one light, with ink letters). */
+        private val TONES = intArrayOf(0xFF7899BD.toInt(), 0xFF34466A.toInt(), 0xFFF4F6FB.toInt())
+    }
+}
+
+/**
+ * „Wer sieht gerade fern?“ (i1-profile): the title and the line under it, centred; the profiles' circles in a row,
+ * centred, 280 apart, the active one focused first. OK: a profile with a PIN asks for it ([PinSheet]); then its account
+ * becomes the library's and Start opens. Back keeps the profile as it is.
+ */
+@SuppressLint("ViewConstructor")
+class ProfilePickerPage(host: StackHost) : StackPage(host) {
+    private val title = text(textPaint(th.title, th.ink, 700, Paint.Align.CENTER), px(960f), px(300f), px(1600f), text = t("profiles.title"))
+    private val sub = text(textPaint(th.bodyLarge, th.ink, 400, Paint.Align.CENTER), px(960f), px(342f), px(1600f), text = t("profiles.subtitle"))
+    private val cells = ArrayList<ProfileAvatar>()
+    private var shown: List<Profiles.Profile> = emptyList()
+    private val status = StatusBlock(this, th)
+
+    init {
+        addView(status, LayoutParams(-1, -1))
+        status.visibility = GONE
+    }
+
+    override val art: String? get() = th.pages["profile"] ?: th.pages["settings"]
+
+    override fun defaultFocus(): View? {
+        val active = Profiles.active(act)
+        return cells.getOrNull(shown.indexOfFirst { it.id == active }.coerceAtLeast(0))?.takeIf { it.visibility == VISIBLE }
+            ?: status.primary.takeIf { status.visibility == VISIBLE }
+    }
+
+    override fun onShown() {
+        Profiles.list(act) { list ->
+            if (!isAttachedToWindow) return@list
+            if (list == null) {
+                status.bindUnreachable(ch.pburkhalter.navitv.content.MediaRepo.status(act)?.name.orEmpty(),
+                    ch.pburkhalter.navitv.content.MediaRepo.lastError) { onShown() }
+                status.visibility = VISIBLE
+                cells.forEach { it.visibility = GONE }
+                if (isShown && unchosen()) status.primary.requestFocus()
+                return@list
+            }
+            status.visibility = GONE
+            bind(list)
+            if (isShown && unchosen()) defaultFocus()?.requestFocus()
+        }
+    }
+
+    private fun bind(list: List<Profiles.Profile>) {
+        shown = list
+        val step = px(280f)
+        val x0 = px(960f) - (list.size - 1) * step / 2
+        list.forEachIndexed { i, p ->
+            val c = cells.getOrNull(i) ?: item(ProfileAvatar(context, th), 0f, px(430f), px(260f), px(ProfileAvatar.HEIGHT)).also { a ->
+                cells += a
+                a.onClick = { (a.payload as? Profiles.Profile)?.let { chosen(it, a) } }
+            }
+            move(c, x0 + i * step - px(130f), px(430f))
+            c.visibility = VISIBLE
+            c.payload = p
+            c.name = nameOf(p)
+            c.initial = initialOf(p)
+            c.lock = p.pin
+            c.tone = if (p.guest) 2 else i % 2
+            c.loadPicture(p.account.image, px(200f).toInt(), px(200f).toInt()) { b -> c.image = b }
+        }
+        for (i in list.size until cells.size) cells[i].visibility = GONE
+    }
+
+    private fun chosen(p: Profiles.Profile, from: View) {
+        if (p.pin) openSheet(PinSheet(this, from, p) { use(p) }) else use(p)
+    }
+
+    private fun use(p: Profiles.Profile) {
+        Profiles.use(act, p.id) { ok ->
+            if (!ok) { act.say(t("profiles.failed"), 4); return@use }
+            Profiles.askDue = false
+            act.goHome()
+        }
+    }
+
+    /** Back: the picker goes, the profile stays. */
+    override fun dismiss(): Boolean {
+        Profiles.askDue = false
+        return false
+    }
+}
+
+/**
+ * The PIN (i1-profile-pin): the profile's circle small, its name and „PIN eingeben“, four dots and the keypad
+ * (1–9, ⌫, 0, OK); the remote's digits type too. Four digits are checked at once; a wrong PIN says so and clears.
+ */
+@SuppressLint("ViewConstructor")
+class PinSheet(page: StackPage, from: View?, private val p: Profiles.Profile, private val ok: () -> Unit) : Sheet(page, null) {
+    private val keys = ArrayList<KeyButton>()
+    private var digits = ""
+    private val line: BaselineText
+    private val dots = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val dotsY: Float
+    private val avatarFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF34466A.toInt() }
+    private val avatarLetter = textPaint(px(32f), th.light, 700, Paint.Align.CENTER)
+    private val avatar = RectF()
+
+    init {
+        val w = px(560f)
+        val h = px(640f)
+        place(w, h)
+        val x = box.left
+        val y = box.top
+        avatar.set(x + px(36f), y + px(36f), x + px(116f), y + px(116f))
+        text(textPaint(px(30f), th.ink, 700), x + px(136f), y + px(70f), px(380f), text = nameOf(p))
+        line = text(textPaint(th.body, th.ink), x + px(136f), y + px(104f), px(380f), text = t("profiles.pin"))
+        dotsY = y + px(172f)
+        val labels = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK")
+        labels.forEachIndexed { i, l ->
+            val k = KeyButton(context, th, if (l == "⌫") "" else l, th.calm, th.focusFill, th.bodyLarge, th.keyRadius, backspace = l == "⌫")
+            item(k, x + px(72f) + (i % 3) * px(144f), y + px(222f) + (i / 3) * px(92f), px(128f), px(76f))
+            k.onClick = { press(l) }
+            keys += k
+        }
+    }
+
+    override fun first(): View = keys[4]
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        canvas.drawOval(avatar, avatarFill)
+        canvas.drawText(initialOf(p), avatar.centerX(), avatar.centerY() + avatarLetter.textSize * 0.36f, avatarLetter)
+        val cx = box.centerX()
+        for (i in 0 until 4) {
+            dots.color = if (i < digits.length) th.ink else 0x40101D39
+            canvas.drawCircle(cx - px(72f) + i * px(48f), dotsY, px(10f), dots)
+        }
+    }
+
+    /** The remote's digits type, Del erases. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            val c = event.keyCode
+            if (c in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) { press(('0' + (c - KeyEvent.KEYCODE_0)).toString()); return true }
+            if (c == KeyEvent.KEYCODE_DEL) { press("⌫"); return true }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun press(k: String) {
+        when (k) {
+            "⌫" -> digits = digits.dropLast(1)
+            "OK" -> if (digits.length == 4) check()
+            else -> if (digits.length < 4) digits += k
+        }
+        line.text = t("profiles.pin")
+        invalidate()
+        if (k != "OK" && k != "⌫" && digits.length == 4) check()
+    }
+
+    private fun check() {
+        if (Profiles.pinOk(context, p.id, digits)) { page.closeSheet(focusBack = false); ok(); return }
+        digits = ""
+        line.text = t("profiles.pin_wrong")
+        invalidate()
+    }
+}

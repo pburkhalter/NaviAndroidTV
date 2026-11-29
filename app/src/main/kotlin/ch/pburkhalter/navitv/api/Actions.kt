@@ -13,6 +13,7 @@ import ch.pburkhalter.navitv.content.GamesRepo
 import ch.pburkhalter.navitv.content.HomeRepo
 import ch.pburkhalter.navitv.content.LiveTvRepo
 import ch.pburkhalter.navitv.content.MediaRepo
+import ch.pburkhalter.navitv.content.Profiles
 import ch.pburkhalter.navitv.content.MusicRepo
 import ch.pburkhalter.navitv.core.Bg
 import ch.pburkhalter.navitv.core.Genre
@@ -467,6 +468,29 @@ class Actions(private val app: Context) {
     }
 
     /** In Navi: the fairy's bubble. Over other apps: the overlay fairy. [text] and [seconds] as [ApiArgs.fairySay] checks them. */
+    // ---- profiles (I1) ----
+
+    /** `GET /profiles`: the profiles (id, name, active, pin, guest) and whether Navi asks at a start. */
+    fun profiles(): JSONObject {
+        val list = try { Profiles.read(app) } catch (e: Exception) { throw ApiError(503, scrub(e.message ?: "the library does not answer")) }
+        val active = Profiles.active(app)
+        return JSONObject().put("ask", Config.get(app).profilesAsk).put("profiles", org.json.JSONArray().apply {
+            for (p in list) put(JSONObject().put("id", p.id).put("name", p.account.name).put("active", p.id == active)
+                .put("pin", p.pin).put("guest", p.guest))
+        })
+    }
+
+    /** `POST /profiles/active` (admin token: it passes the PIN): [id]'s account becomes the library's; every page asks anew. */
+    fun useProfile(id: String): String {
+        val lib = MediaRepo.library(app) ?: throw ApiError(409, "No media library is set up.")
+        val p = Profiles.read(app).firstOrNull { it.id == id } ?: throw ApiError(404, "No such profile.")
+        if (lib.account != id) {
+            if (!lib.switchAccount(id)) throw ApiError(409, "The profile has no login on this box.")
+            ui { MediaRepo.accountChanged(); MainActivity.live?.kit?.profileInitial() }
+        }
+        return "Profile '${p.account.name}' is active."
+    }
+
     fun fairySay(text: String, seconds: Int = 6): String {
         ui {
             val a = MainActivity.live

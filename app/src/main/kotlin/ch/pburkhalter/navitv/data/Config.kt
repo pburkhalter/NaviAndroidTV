@@ -184,6 +184,16 @@ class Config private constructor(private val file: File, src: JSONObject) {
         save()
     }
 
+    /** Profiles (I1): „Wer sieht gerade fern?“ at a cold start and after standby (`profiles.ask`, default on). */
+    var profilesAsk: Boolean
+        get() = obj("profiles").optBoolean("ask", true)
+        set(v) { obj("profiles").put("ask", v); changed() }
+
+    /** The account shown as „Gast“ (`profiles.guest`), "" = none. */
+    var profilesGuest: String
+        get() = obj("profiles").optString("guest")
+        set(v) { obj("profiles").put("guest", v); changed() }
+
     /** „Schaust du noch?“ after this many episodes in a row without a key (`watch.stillWatching`, 0 = off, default 3). */
     var stillWatching: Int
         get() = obj("watch").optInt("stillWatching", 3).takeIf { it == 0 || it in 2..5 } ?: 3

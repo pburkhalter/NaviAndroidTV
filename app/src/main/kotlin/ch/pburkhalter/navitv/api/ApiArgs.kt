@@ -504,6 +504,15 @@ internal object ApiArgs {
 
     fun clientId(raw: String): String = raw.takeIf { CLIENT_ID.matches(it) } ?: bad("unknown client id")
 
+    /** `POST /profiles/active` (I1): `{"id": "<account>"}`, one of `GET /profiles`. */
+    fun profileId(raw: JSONObject): String {
+        known(raw, "id")
+        val id = raw.optString("id").trim()
+        if (id.isEmpty() || id.length > 64 || !PROFILE_ID.matches(id)) bad("id: a profile's id from GET /api/v1/profiles")
+        return id
+    }
+    private val PROFILE_ID = Regex("^[A-Za-z0-9_-]+$")
+
     // ---- values -----------------------------------------------------------------------------------------------------
 
     /** Unknown keys are refused (a typo must not pass as "nothing to change"). */

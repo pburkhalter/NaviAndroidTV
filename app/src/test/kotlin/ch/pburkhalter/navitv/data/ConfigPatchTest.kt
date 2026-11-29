@@ -26,8 +26,10 @@ class ConfigPatchTest {
 
     /** Start shows pages only: a section (`live`) or an unknown key would be dropped without a word. */
     @Test fun startListsPagesOnly() {
-        assertEquals("start: 'live' is not a page Start can show (sections such as live open from Ansehen); possible: watch, music, play, home, settings",
-            problem("""{"start":["watch","live"]}"""))
+        assertEquals("start: 'live' is not a page Start can show (sections but movies and series open from Ansehen); possible: " +
+            "watch, movies, series, music, play, home, settings", problem("""{"start":["watch","live"]}"""))
+        // Filme and Serien may be cards of their own (owner 2026-11-29).
+        assertNull(problem("""{"start":["watch","movies","series","music"]}"""))
         assertNotNull(problem("""{"start":["start"]}"""))
         assertNotNull(problem("""{"start":["nope"]}"""))
         assertNotNull(problem("""{"start":"watch"}"""))

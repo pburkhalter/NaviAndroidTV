@@ -1258,5 +1258,15 @@
   "start.greeting.morning_name": "Guten Morgen, {0}.",
   "start.greeting.day_name": "Guten Tag, {0}.",
   "start.greeting.evening_name": "Guten Abend, {0}.",
-  "start.greeting.night_name": "Guten Abend, {0}."
+  "start.greeting.night_name": "Guten Abend, {0}.",
+  "start.card.movies.resume": "Weiterschauen",
+  "start.card.movies.new": "Neu hinzugefügt",
+  "start.card.series.next": "Als Nächstes",
+  "start.card.series.new": "Neue Folgen",
+  "start.card.section.resume": "Weiterschauen",
+  "start.card.section.open": "Ansehen",
+  "settings.start_cards.label": "Karten auf der Startseite",
+  "settings.start_cards.title": "Karten auf der Startseite",
+  "settings.start_cards.text": "OK schaltet eine Karte ein oder aus. Mit ⇅ rechts in der Zeile nimmst du sie auf, ▲▼ schieben sie an ihren Platz, OK legt sie ab, Zurück bricht ab.",
+  "settings.start_cards.meta": "{0} Karten · {1} sichtbar"
 }

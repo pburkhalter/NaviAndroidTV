@@ -13,6 +13,8 @@ import ch.pburkhalter.navitv.content.MusicSource
 import ch.pburkhalter.navitv.core.DeviceKind
 import ch.pburkhalter.navitv.core.I18n
 import ch.pburkhalter.navitv.core.ImageKind
+import ch.pburkhalter.navitv.core.MediaKind
+import ch.pburkhalter.navitv.ui.pages.MediaText
 import ch.pburkhalter.navitv.core.MusicControl
 import ch.pburkhalter.navitv.core.WeatherCondition
 import ch.pburkhalter.navitv.core.t
@@ -52,6 +54,8 @@ object Summaries {
         val app = ctx.applicationContext
         return when (key) {
             "watch" -> WatchSummary(app)
+            "movies" -> SectionSummary(app, MediaKind.MOVIE)
+            "series" -> SectionSummary(app, MediaKind.SERIES)
             "music" -> MusicSummary(app)
             "play" -> PlaySummary(app)
             "home" -> HomeSummary(app)
@@ -93,6 +97,49 @@ class WatchSummary(private val ctx: Context) : SummarySource {
          * playMedia: Navi's player or the library's app); the summary only names it.
          */
         const val RESUME = "resume:"
+
+        /** „Ansehen ›“: [SummaryAction.id] = this + the item's id; Start opens its details on the card's section. */
+        const val DETAILS = "details:"
+    }
+}
+
+/**
+ * Filme or Serien as a card of their own (owner 2026-11-29, beside Ansehen's): Filme the film to continue („noch 42
+ * Min.“ and its bar, „Weiterschauen ›“ resumes at once), else the newest film („Ansehen ›“ opens its details); Serien the
+ * next episode of „Als Nächstes“ („S2 · F4 · Titel“, „Weiterschauen ›“), else the series with the newest episodes. The
+ * picture is the item's backdrop. Für dich's own answers ([MediaRepo.continueRow], [MediaRepo.newest]).
+ */
+class SectionSummary(private val ctx: Context, private val kind: MediaKind) : SummarySource {
+    override val refreshMs = 5 * 60_000L
+
+    override fun watch(onChange: () -> Unit): AutoCloseable = MediaRepo.listen(onChange)
+
+    override fun load(cb: (DestinationSummary?, Boolean) -> Unit) {
+        if (!MediaRepo.ready(ctx)) return cb(null, false)
+        val series = kind == MediaKind.SERIES
+        MediaRepo.continueRow(ctx, kind) { cont ->
+            val next = cont?.firstOrNull()
+            if (next != null) return@continueRow cb(DestinationSummary(
+                status = t(if (series) "start.card.series.next" else "start.card.movies.resume"),
+                title = if (series) next.seriesName ?: next.title else next.title,
+                detail = if (series) MediaText.episodeLine(next) else MediaText.left(next),
+                image = next.image(ImageKind.BACKDROP, 480),
+                progress = if (next.progress in 0.01f..0.95f) next.progress else -1f,
+                actions = listOf(SummaryAction(WatchSummary.RESUME + next.id, t("start.card.section.resume"), "chevron_right")),
+            ), false)
+            MediaRepo.newest(ctx, kind) { list ->
+                // Neither answered (the library is down): the card keeps what it shows.
+                list ?: return@newest cb(null, cont == null)
+                val item = list.firstOrNull() ?: return@newest cb(null, false)
+                cb(DestinationSummary(
+                    status = t(if (series) "start.card.series.new" else "start.card.movies.new"),
+                    title = item.title,
+                    detail = item.subtitle,
+                    image = item.image(ImageKind.BACKDROP, 480),
+                    actions = listOf(SummaryAction(WatchSummary.DETAILS + item.id, t("start.card.section.open"), "chevron_right")),
+                ), false)
+            }
+        }
     }
 }
 

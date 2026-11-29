@@ -39,14 +39,14 @@ object ConfigPatch {
         return null
     }
 
-    /** Start's entries (config `start`): a list of top-level pages ([Nav.startKeys]); sections and unknown keys are not. */
+    /** Start's entries (config `start`): top-level pages and Filme/Serien ([Nav.startKeys]); other sections and unknown keys are not. */
     private fun startProblem(v: Any?): String? {
         if (v == null || v == JSONObject.NULL) return null
         val pages = Nav.startKeys.joinToString()
         val a = v as? JSONArray ?: return "must be a list of pages ($pages)"
         for (i in 0 until a.length()) {
             val k = a.opt(i) as? String ?: return "must be a list of pages ($pages)"
-            if (k !in Nav.startKeys) return "'$k' is not a page Start can show (sections such as live open from Ansehen); possible: $pages"
+            if (k !in Nav.startKeys) return "'$k' is not a page Start can show (sections but movies and series open from Ansehen); possible: $pages"
         }
         return null
     }

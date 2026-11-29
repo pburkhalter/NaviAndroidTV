@@ -1258,5 +1258,15 @@
   "start.greeting.morning_name": "Good morning, {0}.",
   "start.greeting.day_name": "Hello, {0}.",
   "start.greeting.evening_name": "Good evening, {0}.",
-  "start.greeting.night_name": "Good evening, {0}."
+  "start.greeting.night_name": "Good evening, {0}.",
+  "start.card.movies.resume": "Continue watching",
+  "start.card.movies.new": "Recently added",
+  "start.card.series.next": "Up next",
+  "start.card.series.new": "New episodes",
+  "start.card.section.resume": "Continue",
+  "start.card.section.open": "View",
+  "settings.start_cards.label": "Cards on Start",
+  "settings.start_cards.title": "Cards on Start",
+  "settings.start_cards.text": "OK switches a card on or off. With ⇅ at the row's right you pick it up, ▲▼ move it, OK puts it down, Back cancels.",
+  "settings.start_cards.meta": "{0} cards · {1} shown"
 }

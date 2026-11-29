@@ -61,6 +61,8 @@ sealed class SettingItem {
     class Order(
         val label: String, val title: String, val text: String, val what: String, val names: (String) -> Pair<String, String>,
         val get: () -> List<Pair<String, Boolean>>, val set: (List<Pair<String, Boolean>>?) -> Unit,
+        /** The panel's count line for (parts, parts on); null: Für dich's („6 Reihen · 4 sichtbar · Filme“). */
+        val meta: ((Int, Int) -> String)? = null,
     ) : SettingItem()
 
     /** Which apps a page (watch, music) shows: all apps, each on or off; [toggle] returns the new state. */

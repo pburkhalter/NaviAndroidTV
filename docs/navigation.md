@@ -79,8 +79,11 @@ A **destination** is a place the user can go to: a page, or a section of a page 
 
 ## Start
 
-Start (`ui/pages/Start.kt`) shows the greeting, the title and the subtitle, and Start's entries (config `start`,
-`Nav.startEntries`: top-level pages only, those available) across the content width, as **live cards** (`cards`, the
+Start (`ui/pages/Start.kt`) shows the greeting as its title and the subtitle, and Start's entries (config `start`,
+`Nav.startEntries`: top-level pages and Ansehen's Filme and Serien (`Nav.START_SECTIONS`, owner 2026-11-29: cards of
+their own beside Ansehen's, off by default, only with a media library), those available; chosen and ordered in
+Einstellungen → Allgemein → Bedienung → „Karten auf der Startseite“, on/off and ⇅ like Für dich's rows) across the
+content width, as **live cards** (`cards`, the
 default) or the design's **art cards** (`design`), config `ui.startStyle`, Einstellungen → Allgemein → Bedienung →
 Startseite („Live-Karten“ / „Karten“). It applies at once, also while Start shows; the focused entry keeps the focus.
 Fewer entries make the cards wider; more than four share the width the same way. Both looks get their data from the
@@ -139,9 +142,9 @@ section shown gone: the first one).
 
 - `ui.navHide`: keys to hide (Einstellungen → Allgemein → Bereiche writes it; `start` and `settings` are never hidden,
   see [Areas](#areas)).
-- `start`: Start's entries, top-level pages only (`Nav.startKeys`: `watch`, `music`, `play`, `home`, `settings`;
-  default `["watch","music","play","home"]`); a patch that lists a section such as `live` or an unknown key is refused
-  with `400`.
+- `start`: Start's entries, top-level pages and Filme/Serien (`Nav.startKeys`: `watch`, `movies`, `series`, `music`,
+  `play`, `home`, `settings`; default `["watch","music","play","home"]`); a patch that lists another section such as
+  `live` or an unknown key is refused with `400`.
 - `ui.startStyle`: `"cards"` (default, also when empty) or `"design"`; any other value reads as `"design"`. `ui.demo`:
   made-up data for every area whose plugin is not ready (adb/API only, [Live data](#live-data)).
 - `POST /api/v1/navigate {"screen":"<key>"}` and MCP `navi_open_screen`: any destination key, plus `phone`, `share`,

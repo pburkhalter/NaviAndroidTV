@@ -103,7 +103,13 @@ class Config private constructor(private val file: File, src: JSONObject) {
     val fairyAwayMs: Long get() = fairy.optLong("awayAfter", 120).coerceAtLeast(10) * 1000
 
     /** Entries on Start (its cards), in order: watch, music, play, home. */
-    val startPages: List<String> get() = strings(json.optJSONArray("start")) .ifEmpty { listOf("watch", "music", "play", "home") }
+    val startPages: List<String> get() = strings(json.optJSONArray("start")) .ifEmpty { START_DEFAULT }
+
+    /** Start's entries in order (Einstellungen → Allgemein → Bedienung → Karten auf der Startseite); null: the default. */
+    fun setStartPages(keys: List<String>?) {
+        synchronized(lock) { if (keys == null) json.remove("start") else json.put("start", JSONArray(keys)) }
+        changed()
+    }
 
     /**
      * Video player (`watch.player`, docs/design.md → player): "navi" = Navi's own player (default; used when the
@@ -678,6 +684,9 @@ class Config private constructor(private val file: File, src: JSONObject) {
             """
             )
         }
+
+        /** Start's entries when config `start` names none. */
+        val START_DEFAULT = listOf("watch", "music", "play", "home")
 
         fun strings(a: JSONArray?): List<String> =
             if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }

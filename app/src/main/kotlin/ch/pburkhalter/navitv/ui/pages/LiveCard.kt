@@ -199,7 +199,7 @@ class LiveCard(
         }
 
         /** The destination's own art whole (the design's `start_art`), else its Start card's crop, else the card cycle. */
-        private fun art(): String? = (th.startArt[entry.key]?.let { th.art[it] } ?: th.startCards[entry.key])?.let { Images.ASSET + it }
+        private fun art(): String? = (th.startArtOf(entry.key)?.let { th.art[it] } ?: th.startCardOf(entry.key))?.let { Images.ASSET + it }
             ?: th.tileArtUrl(index)
 
         /** The card left Start (another look or other entries): nothing is fetched for it any more. */

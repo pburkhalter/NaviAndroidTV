@@ -105,6 +105,7 @@ object SettingsModel {
             { cfg.startStyle }, { cfg.startStyle = it }) { k ->
             if (k == Config.START_CARDS) t("settings.start_style.cards_sub") else t("settings.start_style.design_sub")
         }
+        out += startCards(cfg)
 
         out += areas({ cfg.navHidden }) { cfg.navHidden = it }
 
@@ -144,6 +145,21 @@ object SettingsModel {
         }
         out += Action(t("settings.profiles.phone"), t("settings.profiles.phone_sub")) { host.open(Routes.phone(WebSetup.ANCHOR_PROFILES)) }
         return out
+    }
+
+    /**
+     * Start's cards (config `start`, owner 2026-11-29): every page Start can show and Ansehen's Filme and Serien
+     * ([Nav.startKeys]), on or off and in order like Für dich's rows; one that does not exist on this box says why.
+     */
+    private fun startCards(cfg: Config): SettingItem {
+        fun get(): List<Pair<String, Boolean>> {
+            val on = cfg.startPages.filter { it in Nav.startKeys }
+            return on.map { it to true } + Nav.startKeys.filter { it !in on }.map { it to false }
+        }
+        return SettingItem.Order(t("settings.start_cards.label"), t("settings.start_cards.title"), t("settings.start_cards.text"), "",
+            { k -> val d = Nav.get(k); (d?.title?.invoke() ?: k) to (if (d != null && !d.available()) d.missing() else "") },
+            ::get, { rows -> cfg.setStartPages(rows?.filter { it.second }?.map { it.first }?.takeIf { it.isNotEmpty() }) },
+            meta = { n, on -> t("settings.start_cards.meta", n, on) })
     }
 
     /**
@@ -289,7 +305,7 @@ object SettingsModel {
         }
         return listOf(Heading(t("settings.section.for_you"))) + listOf("movies" to t("watch.tab.movies"), "series" to t("watch.tab.series")).map { (kind, what) ->
             SettingItem.Order(t("settings.for_you.row", what), t("settings.for_you.title"), t("settings.for_you.text"), what, names(kind),
-                { cfg.forYouRows(account, kind) }) { cfg.setForYouRows(account, kind, it) }
+                { cfg.forYouRows(account, kind) }, set = { cfg.setForYouRows(account, kind, it) })
         }
     }
 

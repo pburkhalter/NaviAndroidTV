@@ -244,6 +244,15 @@ design's art cards (`design`). Fewer entries make the cards wider. Both ask the 
   are gone, and every live card keeps its action row; an old config's other tiles became the favourites once). One
   display list per card; the picture decoded at the stage's
   size; a data change redraws the card, a control only when its action changed.
+- **Filme and Serien cards** (owner 2026-11-29; `SectionSummary` on Für dich's own answers; off by default, chosen in
+  „Karten auf der Startseite“, only with a media library): the same layout. Filme: the film to continue („Weiterschauen“,
+  the title, „noch 42 Min.“ and its bar, „Weiterschauen ›“ resumes without asking), else the newest film („Neu
+  hinzugefügt“, „Ansehen ›“ opens its details on Filme). Serien: the next episode of „Als Nächstes“ („Als Nächstes“, the
+  series, „S2 · F4 · Titel“, „Weiterschauen ›“), else the series with the newest episodes („Neue Folgen“, „Ansehen ›“).
+  The picture is the item's backdrop; OK on the card opens Ansehen on its section. Without their own art in the design
+  (no `start_cards`/`start_art` for them): Serien takes its page's art (`watch.series`: lake), Filme Ansehen's card
+  (`Theme.startArtOf`/`startCardOf`); the art cards' live line is „Weiterschauen · Titel“ like Ansehen's. With six
+  cards each is 264 px wide and the wide buttons' labels are cut („Weiterschau…“).
 - **Zuhause's weather:** the stage shows the picture for the condition by day or night (`data/WeatherArt`:
   `day-`/`night-` + `clear`, `partly-cloudy`, `cloudy`, `fog`, `rain`, `sleet`, `snow`, `thunder` from core
   `EntityState.weather`; night = Navi's sun at config `location` below the horizon, or the home's own clear-night), the

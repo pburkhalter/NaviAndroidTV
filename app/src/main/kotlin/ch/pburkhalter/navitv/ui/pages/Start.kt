@@ -152,6 +152,8 @@ class StartScreen(act: PageActivity, private val th: Theme) : Screen(act) {
                         id == HomeSummary.PICK -> pickFavorites()
                         // „Weiter ansehen ›“ resumes at once (no „Fortsetzen ab …“ question), the pages' own way to play.
                         id.startsWith(WatchSummary.RESUME) -> act.playMedia(id.removePrefix(WatchSummary.RESUME), act.root.findFocus(), Player.RESUME)
+                        // Filme's or Serien's „Ansehen ›“: the title's details on that section.
+                        id.startsWith(WatchSummary.DETAILS) -> { act.navigate(key); act.current?.showItem(id.removePrefix(WatchSummary.DETAILS)) }
                         else -> poller.perform(key, id) { msg -> act.say(msg, 5) }
                     }
                 }, ::loadChanged)
@@ -164,7 +166,7 @@ class StartScreen(act: PageActivity, private val th: Theme) : Screen(act) {
             cards = list.mapIndexed { i, e ->
                 layer.item(StartCard(act, th, e), m + i * (w + th.cardGap), y, w, h).apply {
                     onClick = { act.navigate(e.key) }
-                    val url = th.startCards[e.key]?.let { Images.ASSET + it } ?: th.tileArtUrl(i)
+                    val url = th.startCardOf(e.key)?.let { Images.ASSET + it } ?: th.tileArtUrl(i)
                     if (url != null) {
                         artPending++
                         Images.load(url, w.toInt(), h.toInt()) { b ->
@@ -219,7 +221,7 @@ class StartScreen(act: PageActivity, private val th: Theme) : Screen(act) {
         s ?: return e.subtitle
         fun join(a: String, b: String) = listOf(a, b).filter { it.isNotEmpty() }.joinToString(" · ")
         return when (e.key) {
-            "watch" -> join(s.status, s.title)
+            "watch", "movies", "series" -> join(s.status, s.title)
             "music" -> if (s.actions.any { it.icon == "pause" }) t("start.now_playing", s.title) else join(s.status, s.title)
             "play" -> s.title.ifEmpty { s.status }
             "home" -> join(s.title, s.detail)

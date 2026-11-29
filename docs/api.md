@@ -237,7 +237,7 @@ curl -s -X PATCH $B/api/v1/config -H "Authorization: Bearer $T" \
 
 Start's entries (config `start`) are shown as live cards (`ui.startStyle` = `cards`, the default) or as the design's
 art cards (`design`; any other value reads as it, docs/design.md → Start). Applies at once (Einstellungen: Allgemein →
-Bedienung → Startseite).
+Bedienung → Startseite; the entries: „Karten auf der Startseite“).
 
 `watch.views.<library>` (`movies`, `series`) is how the overview grids (Alle, a genre's titles, Liste) show that
 library, as its „Darstellung“ panel sets it (docs/design.md → Overview views): `view` = `wide` | `poster` (default) |
@@ -495,8 +495,8 @@ curl -s $B/api/v1/tv/state -H "Authorization: Bearer $T"
 `PATCH` deep-merges: objects merge, other values replace, `null` removes. Refused before anything changes: the
 protected keys above (`403`), `version` (Navi's own; an older number would put the config aside at the next start),
 a `keys.map` that is not a list of `{code, short, long, longMs, double}` with known actions, and a `start` that lists
-anything but top-level pages (`watch`, `music`, `play`, `home`, `settings`; a section such as `live` opens from
-Ansehen) (`400`). Navi writes the file shortly after the last change (coalesced, durable: a power cut leaves the old or
+anything but top-level pages and Filme/Serien (`watch`, `movies`, `series`, `music`, `play`, `home`, `settings`; another
+section such as `live` opens from Ansehen) (`400`). Navi writes the file shortly after the last change (coalesced, durable: a power cut leaves the old or
 the new file); a file that does not parse is kept as `config.json.bad-<time>`, never overwritten.
 
 Keys without a switch in Einstellungen (API or adb only):

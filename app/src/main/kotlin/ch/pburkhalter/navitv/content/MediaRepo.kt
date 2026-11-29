@@ -155,7 +155,7 @@ object MediaRepo {
             details(ctx, sid) { d -> cb(ForYou(hero, resume, c, row, d?.item, because, a)) }
         }
         continueRow(ctx, kind) { cont = it; if (--left == 0) all() }
-        fetch(ctx, "new:$kind", { news = it; if (--left == 0) all() }) { it.items(MediaQuery(kind, sort = MediaSort.ADDED, limit = ROW)).items }
+        newest(ctx, kind) { news = it; if (--left == 0) all() }
         if ("because" in rows) fetch(ctx, "because:$kind", { b: Because? -> because = b; if (--left == 0) all() }) { lib ->
             lib.lastFinished(kind)?.let { src -> Because(src, lib.similar(src.id, ROW).filter { it.id != src.id }) }?.takeIf { it.items.isNotEmpty() }
         }
@@ -164,6 +164,10 @@ object MediaRepo {
                 facts = setOf(MediaFact.SEASONS, MediaFact.LAST_PLAYED))).items
         }
     }
+
+    /** „Neu hinzugefügt“ of [kind] (Für dich's row; Start's Filme and Serien cards share its answer). */
+    fun newest(ctx: Context, kind: MediaKind, cb: (List<MediaItem>?) -> Unit) =
+        fetch(ctx, "new:$kind", cb) { it.items(MediaQuery(kind, sort = MediaSort.ADDED, limit = ROW)).items }
 
     /** Titles like [id] (a details page's „Ähnlich“ beyond its row, A5's row). */
     fun similar(ctx: Context, id: String, cb: (List<MediaItem>?) -> Unit) = fetch(ctx, "similar:$id", cb) { it.similar(id, ROW) }

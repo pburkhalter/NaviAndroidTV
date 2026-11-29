@@ -67,4 +67,9 @@ class NavAreasTest {
         assertFalse(available("for_you", "apps"))
         assertFalse(available("for_you", "watch"))
     }
+
+    /** Start's cards (owner 2026-11-29): the pages and Ansehen's Filme and Serien, no other section. */
+    @Test fun startMayShowFilmeAndSerien() {
+        assertEquals(listOf("watch", "movies", "series", "music", "play", "home", "settings"), Nav.startKeys)
+    }
 }

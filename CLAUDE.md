@@ -118,6 +118,9 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   `content/` repositories; one `SummaryPoller`), only while Start shows, each at its rhythm, none 10 min after the
   last key (`util/Idle`). Inner controls: Down from the card, Up/Back to it, Left/Right past the ends to the next card.
   `ui.demo = true` (adb/API only): `PluginRegistry` hands out demo stand-ins for every area whose plugin is not ready.
+- **Filme and Serien on Start (owner 2026-11-29):** live cards of their own beside Ansehen's (`SectionSummary`), off by
+  default; Einstellungen → Allgemein → Bedienung → „Karten auf der Startseite“ chooses and orders Start's entries
+  (config `start`, `Nav.START_SECTIONS`). Start's title greets the active profile („Guten Abend, Patrik.“).
 - **Live cards, one layout (owner, 2026-11-28: „sauberes Layout“; renders/wetter-serie, card_varianten.py):** 550 px
   from y 318, every card header · picture stage · two lines · action row („Weiter ansehen ›“ resumes without asking,
   ⏮ ⏯ ⏭, „Konsole öffnen ›“, two mini tiles: the first two Zuhause favourites, else „Favoriten wählen ›“ to Zuhause's
@@ -472,7 +475,7 @@ scripts/                   env.sh (shared), setup, emulator, deploy, measure, in
 Config v6 (`files/config.json`, `GET/PATCH /api/v1/config`): `ui.language`, `ui.navHide` (destination keys),
 `ui.startStyle` (`cards`/`design`), `watch.views.movies`/`watch.views.series` (the overviews per library: view, size,
 sort, filters; set in the Darstellung panel), `ui.demo` (demo stand-ins for every area whose plugin is not ready),
-`ui.demoMedia` (the demo streams' base URL), `fairy`, `start` (Start's entries: top-level pages only, `Nav.startKeys`; a patch with a section or an unknown key is
+`ui.demoMedia` (the demo streams' base URL), `fairy`, `start` (Start's entries: top-level pages and Filme/Serien, `Nav.startKeys`; a patch with another section or an unknown key is
 `400`), `location.lat/lon/name` (sun; `name` = the place on the Zuhause card),
 `watch.apps`, `watch.library`, `music.apps`, `sources[]` (`category`, `source` = `"<plugin>:<id>"` e.g.
 `samsungtv:HDMI3`, `caption`, `hint`, `wake` = a Home device that wakes it first), `tv.plugin`,

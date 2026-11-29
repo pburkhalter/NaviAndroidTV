@@ -141,6 +141,19 @@ class Theme(json: JSONObject, screenW: Int) {
     /** Start entry → the art of its card whole (an art name of [art]): a live card's picture without live data. */
     val startArt: Map<String, String> = strings(json.optJSONObject("start_art"))
 
+    /**
+     * A Start entry's art name whole ([startArt]); Filme and Serien (owner 2026-11-29: the design has no cards of their
+     * own) take their page's background art when the design has one (Serien: `watch.series`), else Ansehen's.
+     */
+    fun startArtOf(key: String): String? = startArt[key] ?: if (key == "movies" || key == "series") pages["watch.$key"] ?: startArt["watch"] else null
+
+    /**
+     * A Start entry's card picture (asset path, [startCards]); Filme and Serien: their page's art whole when the design
+     * has one (Serien), else Ansehen's card.
+     */
+    fun startCardOf(key: String): String? = startCards[key]
+        ?: if (key == "movies" || key == "series") pages["watch.$key"]?.let { art[it] } ?: startCards["watch"] else null
+
     /** The [tileArt] picture for the [i]-th card without its own (an [Images] url), or null without tile art. */
     fun tileArtUrl(i: Int): String? = tileArt.takeIf { it.isNotEmpty() }?.let { art[it[i % it.size]] }?.let { Images.ASSET + it }
 

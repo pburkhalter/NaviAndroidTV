@@ -515,7 +515,8 @@ class OrderPage(host: StackHost) : SettingsSplitPage(host) {
             val (name, hint) = o.names(id)
             views[i].bind(i + 1, name, hint, on, lifted == i)
         }
-        panel(o.title, t("settings.for_you.meta", rows.size, rows.count { it.second }, o.what), o.text, t("settings.order.reset")) {
+        panel(o.title, o.meta?.invoke(rows.size, rows.count { it.second }) ?: t("settings.for_you.meta", rows.size, rows.count { it.second }, o.what),
+            o.text, t("settings.order.reset")) {
             o.set(null)
             rows = o.get()
             lifted = -1

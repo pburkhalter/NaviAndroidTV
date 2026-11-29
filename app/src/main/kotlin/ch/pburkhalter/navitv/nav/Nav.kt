@@ -127,10 +127,19 @@ object Nav {
     /** Ansehen's own sections that exist now, in the order of its switch ([WATCH_SECTIONS]). */
     fun watchSections(cfg: Config): List<Destination> = WATCH_SECTIONS.mapNotNull { get(it) }.filter { available(it, cfg) }
 
-    /** What config `start` may list: the top-level pages but Start (a `PATCH` with anything else is refused). */
-    val startKeys: List<String> get() = all.filter { it.parent == null && it.key != START }.map { it.key }
+    /**
+     * Ansehen's sections Start may show as cards of their own (owner 2026-11-29: Filme and Serien beside the Ansehen
+     * card, chosen by the person; off by default).
+     */
+    val START_SECTIONS = setOf("movies", "series")
 
-    /** Start's entries (its cards, config `ui.startStyle`): config `start`, top-level pages only. */
+    /**
+     * What config `start` may list: the top-level pages but Start, and [START_SECTIONS] (a `PATCH` with anything else
+     * is refused).
+     */
+    val startKeys: List<String> get() = all.filter { it.parent == null && it.key != START || it.key in START_SECTIONS }.map { it.key }
+
+    /** Start's entries (its cards, config `ui.startStyle`): config `start`, top-level pages and [START_SECTIONS] only. */
     fun startEntries(cfg: Config): List<StartEntry> =
         cfg.startPages.mapNotNull { k -> get(k)?.takeIf { it.key in startKeys && available(it, cfg) } }
             .map { StartEntry(it.key, it.title(), it.startSubtitle()) }

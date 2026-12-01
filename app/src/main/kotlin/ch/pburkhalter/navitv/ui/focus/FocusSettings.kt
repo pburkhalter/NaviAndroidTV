@@ -381,7 +381,7 @@ class FRow(ctx: Context, th: Theme) : FocusItem(ctx, th) {
     private val titleFit = Fitted(textPaint(th.px(24f), th.ink, 400))
     private val valuePaint = textPaint(th.px(21f), th.muted, 400, Paint.Align.RIGHT)
     private val chevron = textPaint(th.px(26f), th.muted, 400, Paint.Align.RIGHT)
-    private val lit = fillPaint(th.ink)
+    private val lit = fillPaint(th.focusSolid ?: th.ink)
     private val trackOff = fillPaint(0x33FFFFFF)
     private val trackOn = fillPaint(th.on)
     private val knob = fillPaint(th.ink)

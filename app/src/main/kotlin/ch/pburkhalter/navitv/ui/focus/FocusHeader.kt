@@ -89,7 +89,7 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
     private class Part(ctx: Context, th: Theme, private val label: String, here: Boolean) : View(ctx) {
         private val idle = textPaint(th.px(28f), if (here) th.ink else th.muted, 500)
         private val lit = textPaint(th.px(28f), FOCUS_INK, 500)
-        private val fill = fillPaint(th.ink)
+        private val fill = fillPaint(th.focusSolid ?: th.ink)
         private val inset = th.px(INSET)
         val wantedWidth = idle.measureText(label) + 2 * inset
         var onGo: () -> Unit = {}
@@ -122,7 +122,7 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
     @SuppressLint("ViewConstructor")
     class ViewsTool(ctx: Context, th: Theme) : FocusItem(ctx, th) {
         private val sign = ctx.getDrawable(ch.pburkhalter.navitv.R.drawable.ic_apps)!!.mutate()
-        private val fill = fillPaint(th.ink)
+        private val fill = fillPaint(th.focusSolid ?: th.ink)
         private val ink = th.ink
 
         init { contentDescription = t("view.panel"); sign.setTint(ink) }

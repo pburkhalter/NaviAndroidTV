@@ -68,7 +68,7 @@ class FocusSourcesPage(host: StackHost) : StackPage(host) {
         private val nameFit = Fitted(namePaint)
         private val noteFit = Fitted(notePaint)
         private val lit = fillPaint(FocusHeader.FOCUS_INK)
-        private val fill = fillPaint(th.ink)
+        private val fill = fillPaint(th.focusSolid ?: th.ink)
         private var input = ""
         private var name = ""
         private var note = ""

@@ -241,7 +241,7 @@ class TrackRow(ctx: Context, th: Theme) : FocusItem(ctx, th) {
     private val num = textPaint(th.px(21f), th.muted, 400, Paint.Align.RIGHT)
     private val name = textPaint(th.px(24f), th.ink, 400)
     private val len = textPaint(th.px(21f), th.muted, 400, Paint.Align.RIGHT)
-    private val lit = fillPaint(th.ink)
+    private val lit = fillPaint(th.focusSolid ?: th.ink)
     private val fit = Fitted(name)
 
     init { tint() }

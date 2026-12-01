@@ -63,7 +63,7 @@ private const val INK_ON_WHITE = FocusHeader.FOCUS_INK
 internal class FChip(ctx: Context, th: Theme, label: String) : FocusItem(ctx, th) {
     private val text = textPaint(th.px(22f), th.ink, 500, Paint.Align.CENTER)
     private val idle = fillPaint(th.calm)
-    private val lit = fillPaint(th.ink)
+    private val lit = fillPaint(th.focusSolid ?: th.ink)
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = th.px(2f); color = th.on }
     var chosen = false
         set(v) { if (v == field) return; field = v; tint(); invalidate() }
@@ -772,7 +772,7 @@ internal class DevRow(ctx: Context, th: Theme, val id: String) : FocusItem(ctx, 
     private val namePaint = textPaint(th.px(23f), th.ink, 400)
     private val valuePaint = textPaint(th.px(20f), th.muted, 400, Paint.Align.RIGHT)
     private val nameFit = Fitted(namePaint)
-    private val lit = fillPaint(th.ink)
+    private val lit = fillPaint(th.focusSolid ?: th.ink)
     private var sign: Drawable? = null
     private var icon = 0
     private var name = ""
@@ -945,7 +945,7 @@ internal class FavRow(ctx: Context, th: Theme) : FocusItem(ctx, th) {
     private val namePaint = textPaint(th.px(25f), th.ink, 500)
     private val wherePaint = textPaint(th.px(19f), th.muted, 400)
     private val actPaint = textPaint(th.px(19f), INK_ON_WHITE, 400, Paint.Align.RIGHT)
-    private val lit = fillPaint(th.ink)
+    private val lit = fillPaint(th.focusSolid ?: th.ink)
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = th.px(2.5f); color = th.on }
     private val dots = fillPaint(th.muted)
     private val actions = t("focus.home.fav_row_actions")

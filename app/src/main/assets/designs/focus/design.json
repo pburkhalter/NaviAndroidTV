@@ -89,21 +89,21 @@
       "light": "#ffffff",
       "primary": "#ffffff",
       "surface": "#0000000d",
-      "top": "#f4f5f7",
-      "bottom": "#e6e8ec",
+      "top": "#e8eaee",
+      "bottom": "#d8dbe1",
       "dark_top": "#101114",
       "dark_bottom": "#050506",
       "focus_color": "#16181d",
       "focus_outer": "#ffffff",
       "colors": {
-        "calm": "#0000000a",
+        "calm": "#00000014",
         "focus_fill": "#0000001a",
-        "chosen": "#00000014",
+        "chosen": "#0000001f",
         "focus_lift": "#16181d24",
         "focus_glow": "#ffffff00",
         "focus_shadow": "#00000000",
-        "panel": "#00000008",
-        "row": "#00000006",
+        "panel": "#0000000a",
+        "row": "#0000000d",
         "inverse": "#ffffff33",
         "veil": "#ffffff26",
         "track": "#00000033",
@@ -130,8 +130,8 @@
         "chip_light": "#0000001a",
         "step_disc": "#0000000f",
         "step_number": "#5d636e",
-        "focus_solid": "#16181d",
-        "focus_ink": "#ffffff"
+        "focus_solid": "#ffffff",
+        "focus_ink": "#0b0c0e"
       }
     }
   },

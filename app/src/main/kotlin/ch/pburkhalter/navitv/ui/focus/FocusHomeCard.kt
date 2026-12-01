@@ -9,7 +9,9 @@ import android.view.KeyEvent
 import android.view.View
 import ch.pburkhalter.navitv.R
 import ch.pburkhalter.navitv.content.HomeRepo
+import ch.pburkhalter.navitv.core.Bg
 import ch.pburkhalter.navitv.core.DeviceKind
+import ch.pburkhalter.navitv.data.Backgrounds
 import ch.pburkhalter.navitv.data.Images
 import ch.pburkhalter.navitv.nav.StartEntry
 import ch.pburkhalter.navitv.summary.ArtShape
@@ -30,7 +32,7 @@ import ch.pburkhalter.navitv.ui.pages.textPaint
  * Fokus's live card (mockup `home_live_einheitlich`): Klar's card system kept minimal: a faint card, the destination
  * and its status (a dot in the accent while something plays), the picture stage, two lines and the action row, where
  * every action has one shape ([FButton] pills with a leading sign, [FRound] for ⏮ ⏯ ⏭). Musik's stage is its cover in
- * the middle of a full-width copy of itself, decoded tiny and stretched (the blur costs nothing per frame). Keys as
+ * the middle of a full-width copy of itself, decoded small, blurred once on a worker and stretched (nothing per frame). Keys as
  * Klar's: Left/Right on the card to the next card, Down into the row, Left/Right along it and past its ends to the
  * neighbouring card, Up back to the card.
  */
@@ -242,7 +244,14 @@ internal class FocusLiveCard(
                 if (pictureKey == key) { pictureReq = null; picture = b; invalidate(); onPicture() }
             }
             if (square) tinyReq = Images.load(u, TINY_W, (TINY_W * stage.height() / stage.width()).toInt().coerceAtLeast(4)) { b ->
-                if (pictureKey == key) { tinyReq = null; tiny = b; invalidate() }
+                if (pictureKey != key || b == null) return@load
+                tinyReq = null
+                // Blurred on a worker (a software copy of the small decode): soft, not blocky, when stretched.
+                Bg.cpu.execute {
+                    val soft = b.copy(Bitmap.Config.ARGB_8888, true)
+                    Backgrounds.blurSmall(soft, 4, 3)
+                    post { if (pictureKey == key) { tiny = soft; invalidate() } }
+                }
             }
             if (isFocused) onFocused(u)
         }
@@ -305,6 +314,6 @@ internal class FocusLiveCard(
         const val ROW_H = 56f
         const val KEY_GAP = 12f
         /** The width a cover's stage copy is decoded at (stretched over the stage: its blur). */
-        const val TINY_W = 6
+        const val TINY_W = 48
     }
 }

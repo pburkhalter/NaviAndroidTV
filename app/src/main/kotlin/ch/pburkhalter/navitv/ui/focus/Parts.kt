@@ -23,7 +23,7 @@ open class FButton(ctx: Context, th: Theme, label: String, icon: Int = 0, privat
     /** The label cut to the pill's room (cached per text and width: nothing is made while drawing). */
     private val fit = Fitted(text)
     private val idle = fillPaint(th.calm)
-    private val lit = fillPaint(th.ink)
+    private val lit = fillPaint(th.focusSolid ?: th.ink)
     /** The sign, placed by [sized] (a subclass may place it elsewhere). */
     protected var sign: Drawable? = null
         private set

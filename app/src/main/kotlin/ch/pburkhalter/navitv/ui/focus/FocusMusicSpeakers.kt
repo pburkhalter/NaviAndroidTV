@@ -61,7 +61,7 @@ class FocusOutputRow(ctx: Context, th: Theme) : FocusItem(ctx, th) {
         set(v) { if (v == field) return; field = v; invalidate() }
 
     private val idle = fillPaint(th.calm)
-    private val lit = fillPaint(th.ink)
+    private val lit = fillPaint(th.focusSolid ?: th.ink)
     private val name = textPaint(th.px(26f), th.ink, 500)
     private val nameFit = Fitted(name)
     private val chipText = textPaint(th.px(19f), th.ink, 600)

@@ -152,8 +152,9 @@ object ThemeArt {
     }
 
     /**
-     * Fokus's background (docs/designs.md → Fokus): the colour field of [art], its picture decoded tiny and stretched
-     * over the screen (the bilinear stretch is the blur, free), under a veil of the design's bottom colour that darkens
+     * Fokus's background (docs/designs.md → Fokus): the colour field of [art], its picture decoded small, blurred there
+     * (a few box passes on 160 × 90 px: smooth transitions, owner 2026-12-01: „sanfte Farbübergänge, nicht verpixelt“)
+     * and stretched over the screen, under a veil of the design's bottom colour that darkens
      * towards the edges; without a picture the design's gradient alone. One bitmap, like Klar's.
      */
     private fun field(ctx: Context, th: Theme, art: String, w: Int, h: Int): Bitmap {
@@ -173,7 +174,7 @@ object ThemeArt {
         if (src != null) try {
             val sw = max(8, w / FIELD_DIV)
             val sh = max(5, h / FIELD_DIV)
-            val tiny = ImageDecoder.decodeBitmap(src) { dec, info, _ ->
+            val decoded = ImageDecoder.decodeBitmap(src) { dec, info, _ ->
                 dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 val s = max(sw / info.size.width.toFloat(), sh / info.size.height.toFloat())
                 val tw = max(sw, ceil(info.size.width * s).toInt())
@@ -183,7 +184,10 @@ object ThemeArt {
                 val y = (th2 - sh) / 2
                 dec.crop = Rect(x, y, x + sw, y + sh)
             }
-            c.drawBitmap(tiny, null, Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = 230 })
+            val tiny = if (decoded.isMutable && decoded.config == Bitmap.Config.ARGB_8888) decoded
+                else decoded.copy(Bitmap.Config.ARGB_8888, true).also { decoded.recycle() }
+            Backgrounds.blurSmall(tiny, FIELD_BLUR, 3)
+            c.drawBitmap(tiny, null, Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG).apply { alpha = 230 })
             tiny.recycle()
         } catch (e: Exception) { Log.w(TAG, "field $art: ${e.message}") }
         // The veil: lighter where the content sits (upper left third), the design's bottom colour at the edges.
@@ -194,8 +198,9 @@ object ThemeArt {
         return out
     }
 
-    /** The colour field's picture is decoded at 1/[FIELD_DIV] of the screen (1080p: 30 × 17 px). */
-    private const val FIELD_DIV = 64
+    /** The colour field's picture is decoded at 1/[FIELD_DIV] of the screen (1080p: 160 × 90 px) and blurred with [FIELD_BLUR]. */
+    private const val FIELD_DIV = 12
+    private const val FIELD_BLUR = 9
 
     private const val TAG = "NaviThemeArt"
 }

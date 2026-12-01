@@ -140,6 +140,7 @@ internal class FocusAnsehenPage(host: StackHost) : StackPage(host) {
             val set: (List<MediaItem>?) -> Unit = { l ->
                 b.items = l.orEmpty()
                 row.setCount(b.items.size)
+                row.rebind()  // cells already placed keep their old item otherwise
                 val vis = if (b.items.isEmpty()) View.GONE else View.VISIBLE
                 b.views.forEach { if (it.visibility != vis) it.visibility = vis }
                 if (art == null) b.items.firstOrNull()?.let { setArt(it) }
@@ -197,7 +198,7 @@ internal class FocusAnsehenPage(host: StackHost) : StackPage(host) {
 internal class RowLink(ctx: Context, th: Theme, private val label: String) : FocusItem(ctx, th) {
     private val idle = textPaint(th.px(24f), th.ink, 500)
     private val lit = textPaint(th.px(24f), FocusHeader.FOCUS_INK, 500)
-    private val fill = fillPaint(th.ink)
+    private val fill = fillPaint(th.focusSolid ?: th.ink)
     val wantedWidth = idle.measureText(label) + th.px(28f)
 
     init { contentDescription = label }

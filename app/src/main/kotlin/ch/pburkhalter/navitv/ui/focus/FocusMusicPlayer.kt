@@ -349,7 +349,7 @@ class RoomLine(ctx: Context, th: Theme) : FocusItem(ctx, th) {
         set(v) { if (v == field) return; field = v; contentDescription = v; invalidate() }
     private val text = textPaint(th.px(22f), th.on, 500)
     private val idle = fillPaint(th.calm)
-    private val lit = fillPaint(th.ink)
+    private val lit = fillPaint(th.focusSolid ?: th.ink)
     private val sign: Drawable? = ctx.getDrawable(R.drawable.ic_volume_up)?.mutate()
 
     init { tint() }

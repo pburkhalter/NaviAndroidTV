@@ -308,7 +308,7 @@ internal class FocusHomeOverview(host: StackHost) : StackPage(host) {
 @SuppressLint("ViewConstructor")
 internal class FavTile(ctx: Context, th: Theme) : FocusItem(ctx, th) {
     private val idle = fillPaint(th.calm)
-    private val lit = fillPaint(th.ink)
+    private val lit = fillPaint(th.focusSolid ?: th.ink)
     private val namePaint = textPaint(th.px(24f), th.ink, 500)
     private val statePaint = textPaint(th.px(19f), th.muted, 400)
     private val nameFit = Fitted(namePaint)

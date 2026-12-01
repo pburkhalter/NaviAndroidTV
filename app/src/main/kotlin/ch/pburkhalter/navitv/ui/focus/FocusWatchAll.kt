@@ -212,6 +212,7 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
             if (r != req) return@page
             b.items = p?.items.orEmpty()
             b.row.setCount(b.items.size)
+            b.row.rebind()  // cells already placed keep their old item otherwise
             b.label.visibility = if (b.items.isEmpty()) GONE else VISIBLE
             if (art == null && i == 0) b.items.firstOrNull()?.let { setArt(it) }
         }

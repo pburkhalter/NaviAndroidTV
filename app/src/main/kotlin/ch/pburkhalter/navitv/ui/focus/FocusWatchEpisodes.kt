@@ -263,7 +263,7 @@ internal class FocusEpisodesPage(host: StackHost) : StackPage(host) {
         private val idle = textPaint(th.px(26f), th.muted, 500)
         private val on = textPaint(th.px(26f), th.ink, 500)
         private val lit = textPaint(th.px(26f), FocusHeader.FOCUS_INK, 500)
-        private val fill = fillPaint(th.ink)
+        private val fill = fillPaint(th.focusSolid ?: th.ink)
         val wantedWidth = idle.measureText(label) + th.px(32f)
         var chosen = false
             set(v) { if (v == field) return; field = v; invalidate() }

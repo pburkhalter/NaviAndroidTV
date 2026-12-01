@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.RectF
 import android.view.KeyEvent
 import android.view.View
@@ -168,6 +169,8 @@ internal class FocusLiveCard(
     inner class Face : FocusItem(context, th) {
         private var s: DestinationSummary? = null
         private val bg = fillPaint(th.panel)
+        /** The glass's light edge (owner 2026-12-01: „beide Glas, helle etwas prägnanter“). */
+        private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = th.px(1.5f); color = th.glassLine }
         private val titleFit = Fitted(textPaint(th.px(28f), th.ink, 600))
         private val statusFit = Fitted(textPaint(th.px(20f), th.muted))
         private val mainFit = Fitted(textPaint(th.px(27f), th.ink, 500))
@@ -272,6 +275,7 @@ internal class FocusLiveCard(
 
         override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {
             canvas.drawRoundRect(r, radius, radius, bg)
+            if (th.glassLine != 0) canvas.drawRoundRect(r, radius, radius, edge)
             val x = r.left + th.px(PAD)
             val tw = r.width() - 2 * th.px(PAD)
             val sum = s

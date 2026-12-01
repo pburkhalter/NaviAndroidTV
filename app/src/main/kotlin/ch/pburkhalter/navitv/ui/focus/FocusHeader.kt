@@ -31,6 +31,7 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
     val clock = Clock(ctx, th)
     /** The page's looks („Darstellung“), left of search; shown only while the page has some ([show]'s views). */
     val views = ViewsTool(ctx, th)
+    private val divider = Divider(ctx, th)
     private val parts = ArrayList<View>()
     private var shown: List<String> = emptyList()
     /** Where Down from the header goes (the page's own choice, else the nearest view below). */
@@ -41,17 +42,39 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
         // a thin divider, then the clock as wide as its longest date.
         val r = th.px(24f)
         val right = th.canvasW * th.scale - th.margin
-        val clockW = clock.wantedWidth()
-        put(clock, right - clockW, th.px(40f), clockW, th.px(64f))
-        val divX = right - clockW - th.px(18f)
-        put(Divider(ctx, th), divX, th.px(58f), th.px(2f), th.px(28f))
-        val first = divX - th.px(30f)
-        item(profile, first - r, th.px(72f) - r, 2 * r, 2 * r)
-        item(settings, first - th.px(TOOL_GAP) - r, th.px(72f) - r, 2 * r, 2 * r)
-        item(search, first - 2 * th.px(TOOL_GAP) - r, th.px(72f) - r, 2 * r, 2 * r)
-        item(views, first - 3 * th.px(TOOL_GAP) - r, th.px(72f) - r, 2 * r, 2 * r)
+        put(clock, right - clock.wantedWidth(), th.px(40f), clock.wantedWidth(), th.px(64f))
+        put(divider, 0f, th.px(58f), th.px(2f), th.px(28f))
+        item(profile, 0f, th.px(72f) - r, 2 * r, 2 * r)
+        item(settings, 0f, th.px(72f) - r, 2 * r, 2 * r)
+        item(search, 0f, th.px(72f) - r, 2 * r, 2 * r)
+        item(views, 0f, th.px(72f) - r, 2 * r, 2 * r)
+        place(clock.wantedWidth())
+        // The date's width changes once a day: the divider and the tools follow it.
+        clock.onWidth = { place(it) }
         views.visibility = GONE
         for (tool in listOf(search, settings, profile, views)) downKey(tool)
+    }
+
+    /**
+     * The tools for a clock text [w] wide: the same room between the profile, the divider and the text (owner
+     * 2026-12-01: „gleich viel wie Uhr zu Strich“); the tools [TOOL_GAP] apart.
+     */
+    private fun place(w: Float) {
+        val right = th.canvasW * th.scale - th.margin
+        val gap = th.px(DIVIDER_GAP)
+        val r = th.px(24f)
+        val divX = right - w - gap
+        setX(divider, divX)
+        val first = divX - gap - r
+        move(profile, first - r, th.px(72f) - r)
+        move(settings, first - th.px(TOOL_GAP) - r, th.px(72f) - r)
+        move(search, first - 2 * th.px(TOOL_GAP) - r, th.px(72f) - r)
+        move(views, first - 3 * th.px(TOOL_GAP) - r, th.px(72f) - r)
+    }
+
+    private fun setX(v: View, x: Float) {
+        val lp = v.layoutParams as LayoutParams
+        if (lp.leftMargin != x.toInt()) { lp.leftMargin = x.toInt(); v.layoutParams = lp }
     }
 
     /** The path [home] + [crumbs]; the last part is where the page is (bright), the others lead back (muted). */
@@ -173,6 +196,9 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
         /** Wide enough for the longest date of the year and the time (measured once). */
         fun wantedWidth(): Float = maxOf(time.measureText("00:00"), date.measureText(LONGEST_DATE)) + th.px(2f)
 
+        /** Told the text's width (time or today's date, the wider) when the day changes. */
+        var onWidth: ((Float) -> Unit)? = null
+
         init { isFocusable = false }
 
         /** Shows the time now (the date's text only when the day changed). */
@@ -187,6 +213,7 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
                 // „Mo., 1. Dezember“ in the UI language (the locale's own order for weekday, day and month).
                 val pattern = android.text.format.DateFormat.getBestDateTimePattern(I18n.locale, "EEEdMMMM")
                 day = java.text.SimpleDateFormat(pattern, I18n.locale).format(cal.time)
+                onWidth?.invoke(maxOf(time.measureText("00:00"), date.measureText(day)))
             }
             contentDescription = String(chars)
             invalidate()
@@ -209,6 +236,8 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
     companion object {
         /** The tools' distance (Klar's header: about 50). */
         private const val TOOL_GAP = 50f
+        /** The room on both sides of the divider. */
+        private const val DIVIDER_GAP = 22f
         /** The widest date the clock shows (German: weekday, day, month). */
         private const val LONGEST_DATE = "Mi., 30. September"
 

@@ -51,7 +51,7 @@
         "focus_lift": "#ffffff38",
         "focus_glow": "#ffffff00",
         "focus_shadow": "#00000000",
-        "panel": "#ffffff0d",
+        "panel": "#ffffff14",
         "row": "#ffffff0a",
         "inverse": "#ffffff1f",
         "veil": "#ffffff1f",
@@ -80,7 +80,8 @@
         "step_disc": "#ffffff1f",
         "step_number": "#9aa0aa",
         "focus_solid": "#f2f3f5",
-        "focus_ink": "#0b0c0e"
+        "focus_ink": "#0b0c0e",
+        "glass_line": "#ffffff21"
       }
     },
     "light": {
@@ -102,7 +103,7 @@
         "focus_lift": "#16181d24",
         "focus_glow": "#ffffff00",
         "focus_shadow": "#00000000",
-        "panel": "#0000000a",
+        "panel": "#ffffff7a",
         "row": "#0000000d",
         "inverse": "#ffffff33",
         "veil": "#ffffff26",
@@ -131,7 +132,8 @@
         "step_disc": "#0000000f",
         "step_number": "#5d636e",
         "focus_solid": "#ffffff",
-        "focus_ink": "#0b0c0e"
+        "focus_ink": "#0b0c0e",
+        "glass_line": "#ffffffd9"
       }
     }
   },

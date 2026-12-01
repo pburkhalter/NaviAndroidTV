@@ -78,6 +78,8 @@ class Theme(json: JSONObject, screenW: Int, val id: String = Designs.CLEAR, val 
     val focusShadow = fill("focus_shadow", 0xFF1B2848.toInt())
     /** A split view's info panel. */
     val panel = fill("panel", 0x44FFFFFF)
+    /** A glass panel's hairline edge (Fokus's cards); transparent where the design has none. */
+    val glassLine = fill("glass_line", 0)
     /** A split list's row (calmer than [calm]). */
     val rowFill = fill("row", 0x3DFFFFFF)
     /** A secondary pill on a dark picture, a past broadcast. */

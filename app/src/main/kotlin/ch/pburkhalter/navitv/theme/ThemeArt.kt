@@ -191,9 +191,13 @@ object ThemeArt {
             tiny.recycle()
         } catch (e: Exception) { Log.w(TAG, "field $art: ${e.message}") }
         // The veil: lighter where the content sits (upper left third), the design's bottom colour at the edges.
+        // Light mode: a lighter veil, or the field all but disappears under the light colour (owner 2026-12-01: „hell fast
+        // nicht bemerkbar“); dark keeps its depth.
         val b = th.bottom and 0xFFFFFF
+        val stops = if (th.mode == Designs.LIGHT) intArrayOf(0x52000000, 0x8C000000.toInt(), 0xCC000000.toInt())
+            else intArrayOf(0x8C000000.toInt(), 0xCC000000.toInt(), 0xF2000000.toInt())
         val veil = RadialGradient(w * .35f, h * .4f, w * .85f,
-            intArrayOf(b or 0x8C000000.toInt(), b or 0xCC000000.toInt(), b or 0xF2000000.toInt()), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
+            intArrayOf(b or stops[0], b or stops[1], b or stops[2]), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = veil; isDither = true })
         return out
     }

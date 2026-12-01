@@ -21,11 +21,12 @@ import java.util.Calendar
 /**
  * Fokus's one header line (docs/designs.md → Fokus): at the left the path from Home to what shows („Home · Serien ·
  * Nordlicht“), every part a place to go back to (Left/Right walk it, OK goes there, no menus); at the right search,
- * profile and the time with the date. Rebuilt only when the path changes ([show]); nothing allocates while drawing.
+ * settings, profile (Klar's three tools, owner 2026-12-01) and the time with the date. Rebuilt only when the path changes ([show]); nothing allocates while drawing.
  */
 @SuppressLint("ViewConstructor")
 class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
     val search = HeaderTool(ctx, th, HeaderTool.SEARCH, t("topbar.search"))
+    val settings = HeaderTool(ctx, th, HeaderTool.SETTINGS, t("settings.title"))
     val profile = HeaderTool(ctx, th, HeaderTool.PROFILE, t("profile"))
     val clock = Clock(ctx, th)
     /** The page's looks („Darstellung“), left of search; shown only while the page has some ([show]'s views). */
@@ -40,10 +41,11 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
         val right = th.canvasW * th.scale - th.margin
         put(clock, right - th.px(240f), th.px(40f), th.px(240f), th.px(64f))
         item(profile, right - th.px(300f) - r, th.px(72f) - r, 2 * r, 2 * r)
-        item(search, right - th.px(392f) - r, th.px(72f) - r, 2 * r, 2 * r)
-        item(views, right - th.px(484f) - r, th.px(72f) - r, 2 * r, 2 * r)
+        item(settings, right - th.px(392f) - r, th.px(72f) - r, 2 * r, 2 * r)
+        item(search, right - th.px(484f) - r, th.px(72f) - r, 2 * r, 2 * r)
+        item(views, right - th.px(576f) - r, th.px(72f) - r, 2 * r, 2 * r)
         views.visibility = GONE
-        for (tool in listOf(search, profile, views)) downKey(tool)
+        for (tool in listOf(search, settings, profile, views)) downKey(tool)
     }
 
     /** The path [home] + [crumbs]; the last part is where the page is (bright), the others lead back (muted). */

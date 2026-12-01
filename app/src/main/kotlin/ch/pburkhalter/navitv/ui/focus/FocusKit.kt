@@ -53,6 +53,7 @@ class FocusKit private constructor(override val theme: Theme, private val base: 
         ticker.listen { h.clock.update() }
         h.clock.update()
         h.search.onClick = { if (act.current?.key != "search") act.open("search") }
+        h.settings.onClick = { act.navigate("settings") }
         // The profiles: the picker; without a media library the accounts in Dienste & Zugänge.
         h.profile.onClick = {
             if (!MediaRepo.ready(act)) openServices(act)

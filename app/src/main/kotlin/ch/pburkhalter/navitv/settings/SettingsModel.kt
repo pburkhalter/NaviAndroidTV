@@ -193,17 +193,14 @@ object SettingsModel {
      */
     private fun look(host: SettingsHost): List<SettingItem> {
         val cfg = Config.get(host.context)
-        val running = Theme.running()
         val out = ArrayList<SettingItem>()
         out += Heading(t("settings.section.design"))
-        out += Choice(t("settings.design.label"), Designs.all.map { it.id to it.name() }, { cfg.design }, { cfg.design = it }) { id ->
+        out += Choice(t("settings.design.label"), Designs.all.map { it.id to it.name() }, { cfg.design }, { if (it != cfg.design) { cfg.design = it; host.restart() } }) { id ->
             Designs.byId(id).description()
         }
         // The brightness of the configured design (rows are built when the category shows: after a design switch, next time).
         val modes = Designs.byId(cfg.design).modes
-        if (modes.size > 1) out += Choice(t("settings.design.mode"), modes.map { it to Designs.modeName(it) }, { cfg.designMode }, { cfg.designMode = it })
-        out += Action(t("settings.restart_now"), t("settings.restart_needed_design"),
-            visible = { running != null && (running.id != cfg.design || running.mode != cfg.designMode) }) { host.restart() }
+        if (modes.size > 1) out += Choice(t("settings.design.mode"), modes.map { it to Designs.modeName(it) }, { cfg.designMode }, { if (it != cfg.designMode) { cfg.designMode = it; host.restart() } })
         out += Heading(t("settings.section.fairy"))
         out += listOf(
             Toggle(t("settings.fairy.show"), t("settings.fairy.sub"), { cfg.fairyEnabled }) { cfg.fairyEnabled = it },

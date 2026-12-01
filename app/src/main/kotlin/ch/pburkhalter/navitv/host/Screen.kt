@@ -6,6 +6,12 @@ import android.view.View
 import android.widget.FrameLayout
 
 /**
+ * A place on the way from Start to what shows ([Screen.crumbs]): its name and how to go back there. The Fokus design
+ * draws them as its path („Home · Serien · Nordlicht“, docs/designs.md → Fokus).
+ */
+class Crumb(val label: String, val go: () -> Unit)
+
+/**
  * A full-screen page: a destination's page under the header's tools, or a subpage
  * ([ch.pburkhalter.navitv.ui.subpages.SubpageScreen]). Built lazily on first show (or ahead, [Prebuilder]), then kept.
  */
@@ -25,6 +31,12 @@ abstract class Screen(val act: PageActivity) : Navigator.Page {
     open val fullscreen: Boolean get() = false
     /** Where Down from the header's tools goes; null: the nearest view below them. */
     open fun headerDown(): View? = null
+
+    /** The way from Start to this page's current view, Start not included (a destination: its title). */
+    open fun crumbs(): List<Crumb> = ch.pburkhalter.navitv.nav.Nav.get(key)?.let { d -> listOf(Crumb(d.title()) {}) }.orEmpty()
+
+    /** The page's looks as they show now (a design's header opens them: Fokus's view tool); null = none. */
+    open fun views(): (() -> Unit)? = null
 
     /** Built ahead of time (idle after start): load data now, so the first opening is instant. */
     open fun prepare() {}

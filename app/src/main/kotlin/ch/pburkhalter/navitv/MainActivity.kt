@@ -46,6 +46,7 @@ import ch.pburkhalter.navitv.host.UserActions
 import ch.pburkhalter.navitv.nav.Nav
 import ch.pburkhalter.navitv.nav.Routes
 import ch.pburkhalter.navitv.player.Player
+import ch.pburkhalter.navitv.theme.Designs
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.BackgroundView
 import ch.pburkhalter.navitv.ui.FairyAnchored
@@ -54,7 +55,7 @@ import ch.pburkhalter.navitv.ui.Glow
 import ch.pburkhalter.navitv.ui.Music
 import ch.pburkhalter.navitv.ui.Sounds
 import ch.pburkhalter.navitv.ui.Ui
-import ch.pburkhalter.navitv.ui.pages.PageKit
+import ch.pburkhalter.navitv.theme.DesignKit
 import ch.pburkhalter.navitv.ui.dp
 import ch.pburkhalter.navitv.util.Idle
 
@@ -62,7 +63,7 @@ import ch.pburkhalter.navitv.util.Idle
  * The launcher's one activity: the window's views (background, pages, the header, the fairy), keys and the Menu key,
  * the lifecycle and what the pages ask of it ([ch.pburkhalter.navitv.host.PageHost]). The page stack is the
  * [Navigator]'s, the picture behind it the [BackgroundController]'s, building ahead the [Prebuilder]'s, the pages and
- * the header the kit's ([PageKit]).
+ * the header the kit's ([DesignKit]).
  */
 class MainActivity : PageActivity() {
     override lateinit var root: FrameLayout
@@ -73,7 +74,7 @@ class MainActivity : PageActivity() {
     override lateinit var fairy: FairyLayer
         private set
     /** Which page a key is, the backgrounds and the header (docs/design.md → Pages). */
-    override lateinit var kit: PageKit
+    override lateinit var kit: DesignKit
         private set
     private lateinit var nav: Navigator<Screen>
     private lateinit var background: BackgroundController
@@ -90,7 +91,7 @@ class MainActivity : PageActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(null)
         // Texts, metrics, images and plugins are the process's ([NaviApp]); here only what belongs to this activity.
-        kit = PageKit(Theme.get(this))
+        kit = Theme.get(this).let { Designs.byId(it.id).kit(it) }
         // The focus glows the pages used last time, baked on a worker before the pages are built (Glow).
         Glow.warm(this)
         bg = BackgroundView(this)
@@ -351,7 +352,7 @@ class MainActivity : PageActivity() {
         override fun park() = parkFocus()
     }
 
-    /** Where a page sits: the kit may widen a page on both sides ([PageKit.pageInset]: the subpages' margin). */
+    /** Where a page sits: the kit may widen a page on both sides ([DesignKit.pageInset]: the subpages' margin). */
     private fun placePage(s: Screen) {
         val lp = s.root.layoutParams as? FrameLayout.LayoutParams ?: return
         val inset = kit.pageInset(s)

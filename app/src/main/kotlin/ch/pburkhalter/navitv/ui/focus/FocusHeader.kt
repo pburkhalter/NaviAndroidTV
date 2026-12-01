@@ -1,0 +1,206 @@
+package ch.pburkhalter.navitv.ui.focus
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.view.KeyEvent
+import android.view.View
+import ch.pburkhalter.navitv.core.I18n
+import ch.pburkhalter.navitv.core.t
+import ch.pburkhalter.navitv.host.Crumb
+import ch.pburkhalter.navitv.theme.Theme
+import ch.pburkhalter.navitv.ui.pages.FixedLayer
+import ch.pburkhalter.navitv.ui.pages.FocusItem
+import ch.pburkhalter.navitv.ui.pages.HeaderTool
+import ch.pburkhalter.navitv.ui.pages.fillPaint
+import ch.pburkhalter.navitv.ui.pages.textPaint
+import java.util.Calendar
+
+/**
+ * Fokus's one header line (docs/designs.md → Fokus): at the left the path from Home to what shows („Home · Serien ·
+ * Nordlicht“), every part a place to go back to (Left/Right walk it, OK goes there, no menus); at the right search,
+ * profile and the time with the date. Rebuilt only when the path changes ([show]); nothing allocates while drawing.
+ */
+@SuppressLint("ViewConstructor")
+class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
+    val search = HeaderTool(ctx, th, HeaderTool.SEARCH, t("topbar.search"))
+    val profile = HeaderTool(ctx, th, HeaderTool.PROFILE, t("profile"))
+    val clock = Clock(ctx, th)
+    /** The page's looks („Darstellung“), left of search; shown only while the page has some ([show]'s views). */
+    val views = ViewsTool(ctx, th)
+    private val parts = ArrayList<View>()
+    private var shown: List<String> = emptyList()
+    /** Where Down from the header goes (the page's own choice, else the nearest view below). */
+    var down: () -> View? = { null }
+
+    init {
+        val r = th.px(26f)
+        val right = th.canvasW * th.scale - th.margin
+        put(clock, right - th.px(240f), th.px(40f), th.px(240f), th.px(64f))
+        item(profile, right - th.px(300f) - r, th.px(72f) - r, 2 * r, 2 * r)
+        item(search, right - th.px(392f) - r, th.px(72f) - r, 2 * r, 2 * r)
+        item(views, right - th.px(484f) - r, th.px(72f) - r, 2 * r, 2 * r)
+        views.visibility = GONE
+        for (tool in listOf(search, profile, views)) downKey(tool)
+    }
+
+    /** The path [home] + [crumbs]; the last part is where the page is (bright), the others lead back (muted). */
+    fun show(home: Crumb, crumbs: List<Crumb>, looks: (() -> Unit)? = null) {
+        views.onClick = looks
+        val vv = if (looks != null) VISIBLE else GONE
+        if (views.visibility != vv) views.visibility = vv
+        val all = listOf(home) + crumbs
+        val labels = all.map { it.label }
+        if (labels == shown) { rebind(all); return }
+        shown = labels
+        for (v in parts) removeView(v)
+        parts.clear()
+        var x = th.margin - th.px(Part.INSET)
+        all.forEachIndexed { i, c ->
+            if (i > 0) {
+                val dot = Dot(context, th)
+                parts += put(dot, x, th.px(46f), th.px(DOT_W), th.px(52f))
+                x += th.px(DOT_W)
+            }
+            val p = Part(context, th, c.label, here = i == all.lastIndex)
+            p.onGo = c.go
+            downKey(p)
+            parts += put(p, x, th.px(46f), p.wantedWidth, th.px(52f))
+            x += p.wantedWidth
+        }
+    }
+
+    /** Same labels: only the actions are new (the stack's views were rebuilt). */
+    private fun rebind(all: List<Crumb>) {
+        var i = 0
+        for (v in parts) if (v is Part) v.onGo = all[i++].go
+    }
+
+    private fun downKey(v: View) = v.setOnKeyListener { _, code, ev ->
+        ev.action == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_DOWN && down()?.requestFocus() == true
+    }
+
+    /** One part of the path: its name; focused it fills white with dark text (the design's focus for controls). */
+    @SuppressLint("ViewConstructor")
+    private class Part(ctx: Context, th: Theme, private val label: String, here: Boolean) : View(ctx) {
+        private val idle = textPaint(th.px(28f), if (here) th.ink else th.muted, 500)
+        private val lit = textPaint(th.px(28f), FOCUS_INK, 500)
+        private val fill = fillPaint(th.ink)
+        private val inset = th.px(INSET)
+        val wantedWidth = idle.measureText(label) + 2 * inset
+        var onGo: () -> Unit = {}
+
+        init {
+            isFocusable = true
+            isClickable = true
+            contentDescription = label
+            setOnClickListener { onGo() }
+        }
+
+        override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
+            super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val h = height.toFloat()
+            if (isFocused) canvas.drawRoundRect(0f, 0f, width.toFloat(), h, h / 2, h / 2, fill)
+            val p = if (isFocused) lit else idle
+            canvas.drawText(label, inset, h / 2 - (p.ascent() + p.descent()) / 2, p)
+        }
+
+        override fun hasOverlappingRendering() = false
+
+        companion object { const val INSET = 16f }
+    }
+
+    /** The view tool: four squares, focused a white disc with them dark (like the path's parts). */
+    @SuppressLint("ViewConstructor")
+    class ViewsTool(ctx: Context, th: Theme) : FocusItem(ctx, th) {
+        private val sign = ctx.getDrawable(ch.pburkhalter.navitv.R.drawable.ic_apps)!!.mutate()
+        private val fill = fillPaint(th.ink)
+        private val ink = th.ink
+
+        init { contentDescription = t("view.panel"); sign.setTint(ink) }
+
+        override fun sized() {
+            val s = (box.width() * 0.54f).toInt()
+            sign.setBounds((box.centerX() - s / 2).toInt(), (box.centerY() - s / 2).toInt(), (box.centerX() + s / 2).toInt(), (box.centerY() + s / 2).toInt())
+        }
+
+        override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
+            sign.setTint(if (gainFocus) FOCUS_INK else ink)
+            super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            if (isFocused) canvas.drawCircle(box.centerX(), box.centerY(), box.width() / 2, fill)
+            sign.draw(canvas)
+        }
+
+        override fun drawOver(canvas: Canvas, r: android.graphics.RectF, focused: Boolean) {}
+    }
+
+    /** The muted dot between two parts. */
+    @SuppressLint("ViewConstructor")
+    private class Dot(ctx: Context, th: Theme) : View(ctx) {
+        private val paint = fillPaint(th.muted)
+        private val r = th.px(3f)
+        override fun onDraw(canvas: Canvas) = canvas.drawCircle(width / 2f, height / 2f, r, paint)
+        override fun hasOverlappingRendering() = false
+    }
+
+    /** The time (big) over the date (small, muted), right-aligned. */
+    @SuppressLint("ViewConstructor")
+    class Clock(ctx: Context, private val th: Theme) : View(ctx) {
+        private val time = textPaint(th.px(26f), th.ink, 400, Paint.Align.RIGHT)
+        private val date = textPaint(th.px(18f), th.muted, 400, Paint.Align.RIGHT)
+        private val cal = Calendar.getInstance()
+        private val chars = CharArray(5)
+        private var day = ""
+        private var dayKey = -1
+
+        init { isFocusable = false }
+
+        /** Shows the time now (the date's text only when the day changed). */
+        fun update() {
+            cal.timeInMillis = System.currentTimeMillis()
+            val h = cal.get(Calendar.HOUR_OF_DAY)
+            val m = cal.get(Calendar.MINUTE)
+            chars[0] = '0' + h / 10; chars[1] = '0' + h % 10; chars[2] = ':'; chars[3] = '0' + m / 10; chars[4] = '0' + m % 10
+            val d = cal.get(Calendar.DAY_OF_YEAR)
+            if (d != dayKey) {
+                dayKey = d
+                // „Mo., 1. Dezember“ in the UI language (the locale's own order for weekday, day and month).
+                val pattern = android.text.format.DateFormat.getBestDateTimePattern(I18n.locale, "EEEdMMMM")
+                day = java.text.SimpleDateFormat(pattern, I18n.locale).format(cal.time)
+            }
+            contentDescription = String(chars)
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            canvas.drawText(chars, 0, 5, width.toFloat(), th.px(28f), time)
+            canvas.drawText(day, width.toFloat(), th.px(54f), date)
+        }
+
+        override fun hasOverlappingRendering() = false
+    }
+
+    companion object {
+        /** The path's last part in the activity's [root] (a page whose Up the geometry would send elsewhere). */
+        fun lastPart(root: android.view.ViewGroup): View? {
+            for (i in 0 until root.childCount) {
+                val h = root.getChildAt(i) as? FocusHeader ?: continue
+                return h.parts.lastOrNull { it is Part && it.isShown }
+            }
+            return null
+        }
+
+        private const val DOT_W = 30f
+        /** Text on a focused (white) control. */
+        const val FOCUS_INK = 0xFF0B0C0E.toInt()
+    }
+}

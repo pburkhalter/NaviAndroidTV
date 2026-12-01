@@ -9,6 +9,7 @@ import android.widget.LinearLayout
 import ch.pburkhalter.navitv.R
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.Backgrounds
+import ch.pburkhalter.navitv.host.Crumb
 import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.host.PageLayout
 import ch.pburkhalter.navitv.host.Screen
@@ -29,6 +30,11 @@ import ch.pburkhalter.navitv.ui.label
 abstract class SubpageScreen(act: PageActivity) : Screen(act) {
     override val art: String get() = ThemeArt.DARK
     override val fullscreen = true
+
+    /** The page's name in a path (a design that shows one over the subpages: Fokus); "" = none. */
+    open val pathTitle: String get() = ""
+
+    override fun crumbs(): List<Crumb> = pathTitle.takeIf { it.isNotEmpty() }?.let { listOf(Crumb(it) {}) }.orEmpty()
 
     /**
      * The blurred copy this page's glass was recorded with (re-record only when it changes). The bitmap, not the
@@ -67,6 +73,8 @@ class SubHeader(ctx: Context, title: String, subtitle: String, iconRes: Int, onB
         }
         addView(titleRow, LayoutParams(-2, -2).apply { topMargin = TITLE_GAP.dp })
         addView(subtitleView, LayoutParams(-2, -2).apply { topMargin = 4.dp; leftMargin = 2.dp })
+        // A design with a path of its own (Fokus) names the page there and leads back; the header keeps its room.
+        if ((ctx as? PageActivity)?.kit?.pageBack == false) { visibility = INVISIBLE; back.isFocusable = false }
     }
 
     companion object {

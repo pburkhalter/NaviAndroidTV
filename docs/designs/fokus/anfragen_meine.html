@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · anfragen_meine</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+.tabs2{position:absolute;left:var(--margin);top:148px;display:flex;gap:44px;font-size:26px;font-weight:500;color:var(--muted)}
+.tabs2 .on{color:var(--ink);position:relative}.tabs2 .on::after{content:"";position:absolute;left:0;right:0;bottom:-12px;height:3px;border-radius:2px;background:var(--ink)}
+.chip{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:16px;font-size:17px;font-weight:500;
+  background:rgba(11,12,14,.72);color:var(--ink);white-space:nowrap}
+.chip.run{color:var(--accent)}.chip.mut{color:#c4c8cf}.chip.add{background:rgba(242,243,245,.92);color:#0b0c0e}
+.sheet{position:absolute;z-index:6;border-radius:22px;background:rgba(24,25,29,.97);box-shadow:0 40px 100px rgba(0,0,0,.6);padding:40px 44px}
+.sheet h2{font-size:40px;font-weight:700;letter-spacing:-.01em}
+.sheet .lead{font-size:22px;color:var(--muted);margin-top:8px}
+.sheet hr{border:0;height:1px;background:var(--line);margin:24px 0}
+.dimpage{filter:brightness(.42)}
+.btnrow{display:flex;gap:16px;justify-content:flex-end;margin-top:30px}
+
+.pills{position:absolute;left:var(--margin);top:232px;display:flex;gap:12px}
+.pills span{height:52px;padding:0 24px;border-radius:26px;background:var(--calm);display:flex;align-items:center;gap:10px;font-size:22px;font-weight:500}
+.pills span b{font-weight:400;color:var(--muted)}
+.pills span.on{background:rgba(255,255,255,.2)}
+.list{position:absolute;left:var(--margin);right:var(--margin);top:322px}
+.rq{display:flex;align-items:center;gap:28px;height:118px;padding:0 20px;border-radius:14px}
+.rq.focus{background:var(--ink);color:#0b0c0e}.rq.focus small,.rq.focus .hint2{color:#3a3d44}
+.rq .pic{width:68px;height:102px;box-shadow:none;border-radius:6px}
+.rq .tt{flex:1;min-width:0}.rq .tt b{display:block;font-size:26px;font-weight:500}.rq .tt small{display:block;font-size:20px;color:var(--muted);margin-top:6px}
+.rq .st{width:520px;text-align:right}.rq .st .s{font-size:22px;font-weight:500}
+.rq .st .s.run{color:var(--accent)}.rq .st .s.warn{color:var(--ink)}
+.rq .hint2{font-size:19px;color:var(--muted);margin-top:6px}
+.rq .bar{margin:10px 0 0 auto;width:320px}
+</style></head>
+<body style="--img:url(../../../app/src/main/assets/designs/clear/kitchen.jpg)">
+  <div class="field"></div><div class="veil"></div>
+  <div class="header"><div class="path"><span class="seg">Home</span><span class="sep">·</span><span class="seg">Anfragen</span><span class="sep">·</span><span class="seg here">Meine Anfragen</span></div><div class="right"><div class="icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></div><div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div><div class="time"><b>20:14</b><small>Mo., 1. Dezember</small></div></div></div>
+<div class="tabs2"><span>Entdecken</span><span class="on">Meine Anfragen</span></div>
+<div class="pills"><span class="on">Alle <b>7</b></span><span>Laufend <b>3</b></span><span>Verfügbar <b>3</b></span><span>Probleme <b>1</b></span></div>
+<div class="list"><div class="rq"><div class="pic" style="background-image:url(../../../app/src/main/assets/weather/day-thunder.jpg)"></div><div class="tt"><b>Gewitterfront</b><small>Film · angefragt am 26. Nov.</small></div><div class="st"><div class="s run">⤓ Wird heruntergeladen · 62 %</div><div class="progress bar"><i style="width:62%"></i></div><div class="hint2">noch 14 Min.</div></div></div><div class="rq focus"><div class="pic" style="background-image:url(../../../app/src/main/assets/designs/clear/kitchen.jpg)"></div><div class="tt"><b>Familienrat</b><small>Serie · Staffel 2 · angefragt am 24. Nov.</small></div><div class="st"><div class="s">🕓 Wartet auf Freigabe</div></div></div><div class="rq"><div class="pic" style="background-image:url(../../../app/src/main/assets/designs/clear/landscape.jpg)"></div><div class="tt"><b>Hochland</b><small>Serie · Staffel 1 · angefragt am 20. Nov.</small></div><div class="st"><div class="s">🔍 Freigegeben · wird gesucht</div><div class="hint2">Noch keine Quelle gefunden</div></div></div><div class="rq"><div class="pic" style="background-image:url(../../../app/src/main/assets/weather/night-fog.jpg)"></div><div class="tt"><b>Die Nebelfrau</b><small>Film · angefragt am 12. Nov.</small></div><div class="st"><div class="s">✓ Verfügbar seit gestern ›</div><div class="hint2">In der Bibliothek</div></div></div><div class="rq"><div class="pic" style="background-image:url(../../../app/src/main/assets/designs/clear/aurora.jpg)"></div><div class="tt"><b>Nordlicht</b><small>Problem · Staffel 2, Folge 4 · gemeldet vor 2 Min.</small></div><div class="st"><div class="s warn">⚠ Problem gemeldet</div><div class="hint2">Ton · offen</div></div></div></div>
+</body></html>

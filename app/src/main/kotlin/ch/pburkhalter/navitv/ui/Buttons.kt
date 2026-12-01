@@ -39,6 +39,12 @@ class PillButton(ctx: Context, text: String, iconRes: Int, private val heightDp:
     }
 
     override fun drawContent(canvas: Canvas, r: RectF, focused: Boolean) = drawIconLabel(canvas, r, icon, iconSize, gap, text, paint)
+
+    override fun inkChanged(dark: Boolean) {
+        val c = if (dark) FLAT_INK else Colors.TEXT
+        paint.color = c
+        icon?.setTint(c)
+    }
 }
 
 /** Small glass chip with a leading icon: the subpages' "‹ Zurück". */
@@ -69,4 +75,10 @@ class ChipButton(ctx: Context, private val text: String, iconRes: Int, sizeSp: F
     }
 
     override fun drawContent(canvas: Canvas, r: RectF, focused: Boolean) = drawIconLabel(canvas, r, icon, iconSize, gap, text, paint)
+
+    override fun inkChanged(dark: Boolean) {
+        val c = if (dark) FLAT_INK else Colors.TEXT
+        paint.color = c
+        icon?.setTint(c)
+    }
 }

@@ -83,8 +83,14 @@ internal class PlayerOverlay(private val ctx: Context, val st: Style) {
 
     /** Shade, breadcrumb, title and progress: shown on a key, while paused or seeking; GONE otherwise. */
     val chrome = object : FrameLayout(ctx) { override fun hasOverlappingRendering() = false }.apply { visibility = View.GONE }
-    val breadcrumb = st.text(ctx, st.body, Fonts.regular)
-    val title = st.text(ctx, st.displaySmall, Fonts.semibold)
+    /** Klar: „‹ Serie · Staffel 2, Folge 4“ at the top; Fokus: the title itself, large, at the top left. */
+    val breadcrumb = if (st.fokus) st.text(ctx, st.displaySmall, Fonts.semibold) else st.text(ctx, st.body, Fonts.regular)
+    /** Klar: the episode's or film's title above the progress; Fokus: its second line under the top title. */
+    val title = if (st.fokus) st.text(ctx, st.body, Fonts.regular, Style.DIM) else st.text(ctx, st.displaySmall, Fonts.semibold)
+    /** Fokus: the time and „endet um 21:02“ at the top right ([ends]). */
+    private val clock = st.text(ctx, st.body, Fonts.regular)
+    private val endsAt = st.text(ctx, st.caption, Fonts.regular, Style.DIM)
+    private var clockKey = -1L
     val progress = ProgressRow(ctx, st)
     /** The picture above the knob while scrubbing (G3; [TrickplayPreview] places and sizes it). */
     val preview = PreviewView(ctx, st).apply { visibility = View.GONE }
@@ -111,12 +117,21 @@ internal class PlayerOverlay(private val ctx: Context, val st: Style) {
         root.addView(subtitles, FrameLayout.LayoutParams(st.ipx(1600f), subtitles.lineHeight * 3 + st.ipx(12f),
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = st.ipx(72f) })
 
-        chrome.addView(ShadeView(ctx), FrameLayout.LayoutParams(match, match))
+        chrome.addView(ShadeView(ctx, st.shadeRgb), FrameLayout.LayoutParams(match, match))
         // The veil and badge lie under the texts (36-film-pausiert); paused means the chrome shows.
         chrome.addView(pause, FrameLayout.LayoutParams(match, match))
-        st.place(breadcrumb, st.margin, 80f)
+        if (st.fokus) {
+            st.place(breadcrumb, st.margin, 92f, 1200f)
+            st.place(title, st.margin, 134f, 1200f)
+            st.place(clock, st.right, 84f, 400f, Gravity.END)
+            st.place(endsAt, st.right, 114f, 400f, Gravity.END)
+            chrome.addView(clock)
+            chrome.addView(endsAt)
+        } else {
+            st.place(breadcrumb, st.margin, 80f)
+            st.place(title, st.margin, 865f - ControlBar.LIFT)
+        }
         chrome.addView(breadcrumb)
-        st.place(title, st.margin, 865f - ControlBar.LIFT)
         chrome.addView(title)
         chrome.addView(progress, FrameLayout.LayoutParams(match, st.ipx(ProgressRow.HEIGHT)).apply {
             topMargin = st.ipx(ProgressRow.TOP - ControlBar.LIFT)
@@ -161,8 +176,43 @@ internal class PlayerOverlay(private val ctx: Context, val st: Style) {
     }
 
     fun bind(crumb: String, name: String) {
-        breadcrumb.text = "‹   $crumb"
-        title.text = name
+        if (st.fokus) {
+            breadcrumb.text = crumb
+            title.text = if (name == crumb) "" else name
+        } else {
+            breadcrumb.text = "‹   $crumb"
+            title.text = name
+        }
+    }
+
+    /**
+     * Fokus: the time now and when the item ends at [posMs] of [durMs] (texts change once a minute: the tick that
+     * calls it allocates nothing else).
+     */
+    fun ends(posMs: Long, durMs: Long) {
+        if (!st.fokus) return
+        val now = System.currentTimeMillis()
+        val end = if (durMs > 0) now + (durMs - posMs).coerceAtLeast(0L) else 0L
+        val key = now / 60_000 * 100_000 + end / 60_000 % 100_000
+        if (key == clockKey) return
+        clockKey = key
+        clock.text = hm(now)
+        endsAt.text = if (end > 0) t("player.ends_at", hm(end)) else ""
+    }
+
+    private fun hm(ms: Long): String {
+        val c = java.util.Calendar.getInstance().apply { timeInMillis = ms }
+        return "%02d:%02d".format(c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE))
+    }
+
+    /** Fokus: under the resume question the picture behind is soft (the item's colour field), else sharp. */
+    fun soften(on: Boolean) {
+        if (!st.fokus) return
+        poster.setRenderEffect(if (on) android.graphics.RenderEffect.createBlurEffect(st.px(60f), st.px(60f),
+            android.graphics.Shader.TileMode.CLAMP) else null)
+        poster.alpha = if (on) 0.7f else 1f
+        // The question names the title itself: the top line steps aside meanwhile.
+        breadcrumb.visibility = if (on) View.INVISIBLE else View.VISIBLE
     }
 
     companion object {
@@ -190,9 +240,25 @@ internal object Crumb {
         if (season > 0 && episode > 0) t("player.crumb.episode", series, season, episode) else series
 }
 
+/** The watched part of an item over its still: a light track and the white part (Fokus's resume question). */
+internal class WatchedBar(ctx: Context, st: Style) : View(ctx) {
+    private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55FFFFFF }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = st.light }
+    var fraction = 0f
+        set(v) { if (v != field) { field = v; invalidate() } }
+
+    override fun onDraw(c: Canvas) {
+        val h = height.toFloat()
+        c.drawRoundRect(0f, 0f, width.toFloat(), h, h / 2, h / 2, track)
+        c.drawRoundRect(0f, 0f, width * fraction.coerceIn(0f, 1f), h, h / 2, h / 2, fill)
+    }
+
+    override fun hasOverlappingRendering() = false
+}
+
 /** A dark, translucent panel of the design (music queue surface "#101d39cc", radius 22). */
 internal fun panelBackground(st: Style) = GradientDrawable().apply {
-    setColor(Style.PANEL)
+    setColor(st.panel)
     cornerRadius = st.px(st.radius)
 }
 
@@ -245,7 +311,7 @@ internal class StillCard(ctx: Context, private val st: Style) : FrameLayout(ctx)
 
     init {
         // The design's panel, nearly opaque: the picture behind does not show through the pills.
-        background = panelBackground(st).apply { setColor((Style.PANEL and 0x00FFFFFF) or 0xF2000000.toInt()) }
+        background = panelBackground(st).apply { setColor((st.panel and 0x00FFFFFF) or 0xF2000000.toInt()) }
         val p = st.ipx(48f)
         setPadding(p, p - st.ipx(8f), p, p)
         message.maxWidth = st.ipx(W - 96f)
@@ -284,16 +350,44 @@ internal class DialogBlock(ctx: Context, private val st: Style) : FrameLayout(ct
     val heading = st.text(ctx, st.displaySmall, Fonts.semibold)
     val message = st.text(ctx, st.body, Fonts.regular, Style.DIM)
     private val actions = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+    /** Fokus: the item's still with how far it was watched, above the question ([picture]). */
+    private val still = ImageView(ctx).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, st.px(12f))
+        }
+        clipToOutline = true
+        visibility = GONE
+    }
+    private val watched = WatchedBar(ctx, st).apply { visibility = GONE }
 
     init {
-        st.place(heading, st.margin, 785f)
-        st.place(message, st.margin, 835f)
-        addView(heading)
-        addView(message)
-        addView(actions, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            leftMargin = st.ipx(st.margin - st.focusWidth)
-            topMargin = st.ipx(897f - st.focusWidth)
-        })
+        if (st.fokus) {
+            // Fokus (weiter_frage): the still, the title, its line and the choices, centred over the item's soft picture.
+            addView(still, LayoutParams(st.ipx(STILL_W), st.ipx(STILL_W * 9 / 16), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = st.ipx(STILL_TOP)
+            })
+            addView(watched, LayoutParams(st.ipx(STILL_W - 32f), st.ipx(4f), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = st.ipx(STILL_TOP + STILL_W * 9 / 16 - 18f)
+            })
+            for ((v, base) in listOf(heading to 640f, message to 686f)) {
+                v.maxWidth = st.ipx(1400f)
+                v.layoutParams = LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = st.ipx(base) + v.paint.fontMetricsInt.ascent }
+                addView(v)
+            }
+            addView(actions, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = st.ipx(730f - st.focusWidth) })
+        } else {
+            st.place(heading, st.margin, 785f)
+            st.place(message, st.margin, 835f)
+            addView(heading)
+            addView(message)
+            addView(actions, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = st.ipx(st.margin - st.focusWidth)
+                topMargin = st.ipx(897f - st.focusWidth)
+            })
+        }
     }
 
     override fun hasOverlappingRendering() = false
@@ -314,9 +408,25 @@ internal class DialogBlock(ctx: Context, private val st: Style) : FrameLayout(ct
         actions.getChildAt(0)?.requestFocus()
     }
 
+    /** Fokus: the still ([d], the item's picture; null = none) and how much was watched ([fraction] 0..1). */
+    fun picture(d: android.graphics.drawable.Drawable?, fraction: Float) {
+        if (!st.fokus) return
+        still.setImageDrawable(d)
+        val v = if (d != null) VISIBLE else GONE
+        still.visibility = v
+        watched.fraction = fraction
+        watched.visibility = if (d != null && fraction > 0f) VISIBLE else GONE
+    }
+
     fun hide() {
         if (visibility == GONE) return
         visibility = GONE
         actions.removeAllViews()
+    }
+
+    companion object {
+        /** Fokus: the still's width and top (canvas px). */
+        const val STILL_W = 560f
+        const val STILL_TOP = 250f
     }
 }

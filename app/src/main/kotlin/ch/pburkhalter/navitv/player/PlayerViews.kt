@@ -46,6 +46,19 @@ internal class Style(val th: Theme) {
     val focusColor: Int = th.focusColor
     val focusOuter: Int = th.focusOuter
 
+    /**
+     * Fokus (docs/designs.md → Fokus): a focused control fills white with dark text instead of the rim, the surfaces are
+     * neutral black instead of the night blue; the transport is centred and the title stands at the top.
+     */
+    val fokus: Boolean = th.id == ch.pburkhalter.navitv.theme.Designs.FOCUS
+    /** The shade's colour (rgb) at the top and the bottom. */
+    val shadeRgb: Int = if (fokus) 0x000000 else 0x071329
+    /** Panels on the picture (menu, next episode, „Schaust du noch?“). */
+    val panel: Int = if (fokus) 0xEB141518.toInt() else PANEL
+    /** The veil while paused and the pause badge. */
+    val veil: Int = if (fokus) 0x59000000 else VEIL
+    val badge: Int = if (fokus) 0x99000000.toInt() else BADGE
+
     fun px(v: Float): Float = v * s
     fun ipx(v: Float): Int = (v * s + 0.5f).toInt()
 
@@ -86,6 +99,9 @@ internal class Style(val th: Theme) {
         const val PANEL = 0xCC101D39.toInt()
         /** "#ffffff33": a secondary pill on dark art. */
         const val SECONDARY = 0x33FFFFFF
+        /** Fokus: a focused control's fill and its text. */
+        const val LIT = 0xFFF2F3F5.toInt()
+        const val LIT_INK = 0xFF0B0C0E.toInt()
 
         /** The design's tokens for the player. */
         fun of(ctx: Context) = Style(Theme.get(ctx))
@@ -107,14 +123,14 @@ internal class Style(val th: Theme) {
  * The design's "videoShade": dark at the top (breadcrumb) and the bottom (title, progress), clear between (23–55 % of
  * the height): two bands, so the clear middle is not filled. Recorded once.
  */
-internal class ShadeView(ctx: Context) : View(ctx) {
+internal class ShadeView(ctx: Context, private val rgb: Int = 0x071329) : View(ctx) {
     private val topPaint = Paint()
     private val bottomPaint = Paint()
     private var topEnd = 0f
     private var bottomStart = 0f
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-        val c = 0x071329
+        val c = rgb
         topEnd = h * 0.23f
         bottomStart = h * 0.55f
         topPaint.shader = LinearGradient(0f, 0f, 0f, topEnd, (199 shl 24) or c, c, Shader.TileMode.CLAMP)
@@ -368,8 +384,8 @@ internal class PauseBadge(ctx: Context, private val st: Style) : View(ctx) {
     private val r = RectF()
 
     override fun onDraw(c: Canvas) {
-        c.drawColor(Style.VEIL)
-        paint.color = Style.BADGE
+        c.drawColor(st.veil)
+        paint.color = st.badge
         c.drawCircle(st.px(960f), st.px(506f), st.px(66f), paint)
         paint.color = st.light
         val bw = st.px(11f)
@@ -469,6 +485,7 @@ internal class Pill(ctx: Context, private val st: Style, text: String, private v
         val focus = isFocused || ring
         r.set(pad, pad, width - pad, height - pad)
         val rad = r.height() / 2
+        if (st.fokus) return drawFokus(c, focus, rad)
         if (focus) {
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = st.px(st.focusWidth + 4)
@@ -492,6 +509,19 @@ internal class Pill(ctx: Context, private val st: Style, text: String, private v
             c.drawRoundRect(r, rad, rad, paint)
         }
         textPaint.color = if (primary) st.ink else st.light
+        val baseline = r.centerY() + baseOffset
+        var x = r.left + st.px(32f)
+        if (checked == true) c.drawText("✓", r.left + st.px(26f), baseline, textPaint)
+        if (checked != null) x = r.left + st.px(64f)
+        c.drawText(fitted.of(text, r.right - st.px(24f) - x), x, baseline, textPaint)
+    }
+
+    /** Fokus: calm when idle, white with dark text when focused (or taken by OK), no rim. */
+    private fun drawFokus(c: Canvas, focus: Boolean, rad: Float) {
+        paint.style = Paint.Style.FILL
+        paint.color = if (focus) Style.LIT else if (checked != null) 0 else Style.SECONDARY
+        if (paint.color != 0) c.drawRoundRect(r, rad, rad, paint)
+        textPaint.color = if (focus) Style.LIT_INK else st.light
         val baseline = r.centerY() + baseOffset
         var x = r.left + st.px(32f)
         if (checked == true) c.drawText("✓", r.left + st.px(26f), baseline, textPaint)

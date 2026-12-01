@@ -5,10 +5,10 @@ Usage: python3 -I tools/design_sync.py [design-repo]      (default: ~/Developmen
 
 Reads design-system/tokens.json, design-system/pages.json (Start's card crops) and design-system/assets/, writes
   art/design/<name>.jpg                          the originals, as the design repo has them
-  app/src/main/assets/design/<name>.jpg          page art at display size (1280 x 720, centre crop): the launcher
+  app/src/main/assets/designs/clear/<name>.jpg          page art at display size (1280 x 720, centre crop): the launcher
                                                  bakes it at 24 % into each page's background
-  app/src/main/assets/design/start_<key>.jpg     Start's tall cards, cropped like render.py crops them
-  app/src/main/assets/design/design.json         tokens + art mapping (the launcher's design file; start_art: which
+  app/src/main/assets/designs/clear/start_<key>.jpg     Start's tall cards, cropped like render.py crops them
+  app/src/main/assets/designs/clear/design.json         tokens + art mapping (the launcher's design file; start_art: which
                                                  art each Start card shows, for the live cards' stage)
 Navi's own token groups that the design's tokens.json does not have (yet), `colors` and `radii` (render.py writes those
 values as literals), are kept from the existing design.json; once the design repo defines them, its values win.
@@ -25,7 +25,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DESIGN = os.path.expanduser(sys.argv[1] if len(sys.argv) > 1 else "~/Development/Navi/Design")
 ORIGINALS = os.path.join(ROOT, "art", "design")
-OUT = os.path.join(ROOT, "app", "src", "main", "assets", "design")
+OUT = os.path.join(ROOT, "app", "src", "main", "assets", "designs", "clear")
 
 # The art render.py places every image in (1672 x 941, "slice"), and what Start's cards show of it.
 ART_W, ART_H = 1672, 941
@@ -86,7 +86,7 @@ def main():
             src = os.path.join(ds, "assets", file)
             shutil.copyfile(src, os.path.join(ORIGINALS, name + os.path.splitext(file)[1].lower()))
             cover(src, os.path.join(OUT, name + ".jpg"), PAGE_W, PAGE_H, 80)
-            art[name] = "design/%s.jpg" % name
+            art[name] = "designs/clear/%s.jpg" % name
 
         # Start's cards: four columns over the content width, 480 px tall (render.py, type "start").
         content = tokens["canvas_width"] - 2 * tokens["margin"]
@@ -100,7 +100,7 @@ def main():
             name = names[i % len(names)]
             src = os.path.join(ds, "assets", tokens["assets"][name])
             start_card(src, os.path.join(OUT, "start_%s.jpg" % key), crops[i], card_w, 480, tmp)
-            start_cards[key] = "design/start_%s.jpg" % key
+            start_cards[key] = "designs/clear/start_%s.jpg" % key
             start_art[key] = name
 
     own_tokens = {k: v for k, v in tokens.items() if k not in ART_TOKENS}

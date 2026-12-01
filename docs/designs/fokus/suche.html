@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · suche</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+.buttons{display:flex;gap:16px}
+.ico svg{width:100%;height:100%;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tile{background:var(--calm);border-radius:14px;padding:22px 22px 20px;display:flex;flex-direction:column}
+.tile .ico{width:38px;height:38px;color:var(--muted)}
+.tile b{font-size:23px;font-weight:500;margin-top:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile small{font-size:19px;color:var(--muted);margin-top:4px}
+.tile.on .ico,.tile.on small{color:var(--accent)}
+.tile.focus{background:var(--ink);color:#0b0c0e}.tile.focus .ico,.tile.focus small{color:#0b0c0e}
+.tile.focus.on small{color:#7a5a12}
+.h{font-size:21px;color:var(--muted);margin-bottom:14px}
+.rowi{display:flex;align-items:center;gap:20px;height:68px;padding:0 20px;border-radius:12px;font-size:23px}
+.rowi .ico{width:30px;height:30px;color:var(--muted);flex:none}
+.rowi .v{margin-left:auto;color:var(--muted);font-size:21px}
+.rowi.on .ico,.rowi.on .v{color:var(--accent)}
+.rowi.focus{background:var(--ink);color:#0b0c0e}.rowi.focus .ico,.rowi.focus .v{color:#0b0c0e}
+.slider{position:relative;height:10px;border-radius:5px;background:rgba(255,255,255,.18)}
+.slider i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--ink)}
+.slider u{position:absolute;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:15px;background:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.ctl{padding:24px 28px 30px;border-radius:16px;margin-bottom:18px}
+.ctl .top{display:flex;font-size:23px;margin-bottom:22px}.ctl .top span{margin-left:auto;color:var(--muted)}
+.ctl.focus{background:rgba(255,255,255,.1);outline:3px solid var(--ink);outline-offset:2px}
+.ctl.focus .top span{color:var(--ink)}
+.dim{position:absolute;inset:0;background:rgba(6,7,9,.35);z-index:4}
+.dialog{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:760px;padding:52px 56px 48px;border-radius:22px;background:rgba(24,25,29,.96);box-shadow:0 40px 120px rgba(0,0,0,.6);z-index:5}
+.dialog h2{font-size:44px;font-weight:700;letter-spacing:-.01em;margin-bottom:14px}
+.dialog p{font-size:23px;line-height:34px;color:#c4c8cf;font-weight:300}
+.dialog .buttons{display:flex;gap:16px;margin-top:40px}
+.dialog .note{font-size:19px;color:var(--muted);margin-top:26px}
+.sub{font-size:24px;color:var(--muted);margin-top:8px;font-weight:300}
+
+.kb{position:absolute;left:var(--margin);top:150px;width:620px}
+.input{font-size:52px;font-weight:500;padding-bottom:16px;border-bottom:2px solid var(--line);margin-bottom:28px;display:flex;align-items:center}
+.input i{width:3px;height:52px;background:var(--ink);margin-left:4px}
+.keys{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
+.keys div{height:66px;border-radius:12px;background:var(--calm);display:flex;align-items:center;justify-content:center;font-size:26px}
+.keys .w2{grid-column:span 2}.keys .w3{grid-column:span 3}
+.keys .focus{background:var(--ink);color:#0b0c0e}
+.keys .ico{width:28px;height:28px}
+.recent{margin-top:34px}.recent .h{margin-bottom:12px}
+.recent span{display:inline-block;height:46px;line-height:46px;padding:0 20px;border-radius:23px;background:var(--calm);font-size:20px;margin:0 8px 10px 0;color:#d9dce1}
+.hits{position:absolute;left:820px;right:var(--margin);top:150px}
+.hits .row{gap:28px;margin-bottom:36px}
+.hits .poster{width:168px;height:252px}
+.hits .wide{width:300px;height:168px}
+.hits .sq{width:168px;height:168px}
+.cap{margin-top:12px;font-size:20px}.cap small{display:block;color:var(--muted);font-size:18px;margin-top:2px}
+</style></head>
+<body style="--img:url(../../../app/src/main/assets/designs/clear/aurora.jpg)">
+  <div class="field"></div><div class="veil"></div>
+  <div class="header"><div class="path"><span class="seg">Home</span><span class="sep">·</span><span class="seg here">Suche</span></div><div class="right"><div class="icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></div><div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div><div class="time"><b>20:14</b><small>Mo., 1. Dezember</small></div></div></div>
+<div class="kb"><div class="input">nor<i></i></div><div class="keys"><div>a</div><div>b</div><div>c</div><div>d</div><div>e</div><div>f</div><div>g</div><div>h</div><div>i</div><div>j</div><div>k</div><div>l</div><div>m</div><div>n</div><div class=focus>o</div><div>p</div><div>q</div><div>r</div><div>s</div><div>t</div><div>u</div><div>v</div><div>w</div><div>x</div><div>y</div><div>z</div><div>ä</div><div>ö</div><div>ü</div><div class="w3">Leerzeichen</div><div class="w2">123</div><div><span class="ico"><svg viewBox="0 0 24 24"><path d="M9 6h11v12H9l-6-6zM12 9l5 6M17 9l-5 6"/></svg></span></div></div>
+<div class="recent"><div class="h">Zuletzt gesucht</div><span>Seenland</span><span>Lina Aurel</span><span>Krimi</span><span>Sternenpfad</span></div></div>
+<div class="hits">
+ <div class="h">Serien und Filme</div><div class="row">
+  <div><div class="pic poster" style="background-image:url(../../../app/src/main/assets/designs/clear/aurora.jpg);background-position:62% 50%"></div><div class="cap">Nordlicht<small>Serie · 2024</small></div></div>
+  <div><div class="pic poster" style="background-image:url(../../../app/src/main/assets/weather/night-snow.jpg)"></div><div class="cap">Nordwand<small>Film · 2021</small></div></div>
+  <div><div class="pic poster" style="background-image:url(../../../app/src/main/assets/weather/day-snow.jpg)"></div><div class="cap">Im Norden<small>Doku · 2023</small></div></div>
+  <div><div class="pic poster" style="background-image:url(../../../app/src/main/assets/designs/clear/start_watch.jpg)"></div><div class="cap">Norden ruft<small>Film · 2019</small></div></div>
+ </div>
+ <div class="h">Musik</div><div class="row">
+  <div><div class="pic sq" style="background-image:url(../../../app/src/main/assets/designs/clear/lake.jpg)"></div><div class="cap">Nordufer<small>Lina Aurel</small></div></div><div><div class="pic sq" style="background-image:url(../../../app/src/main/assets/weather/night-clear.jpg)"></div><div class="cap">Nordstern<small>Orbit Ensemble</small></div></div><div><div class="pic sq" style="background-image:url(../../../app/src/main/assets/weather/day-fog.jpg)"></div><div class="cap">Nordwind<small>Die Halden</small></div></div><div><div class="pic sq" style="background-image:url(../../../app/src/main/assets/designs/clear/start_music.jpg)"></div><div class="cap">Nora Lind<small>Künstlerin</small></div></div>
+ </div>
+</div>
+</body></html>

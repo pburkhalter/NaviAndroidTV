@@ -32,7 +32,7 @@ app/theme/           Theme (the design's tokens, parsed once), ThemeArt (the bak
 app/data/            Config, Images, Backgrounds (the baked backgrounds' cache), Apps, WeatherArt, Sun
 app/host/            page machinery: Screen, PageHost, Navigator, BackgroundController, Prebuilder, CalmWatch, Ticker, Pointer,
                      Subpages, SettingsHost, UserActions (what several places do)
-app/ui/pages/        the design's pages and views: PageKit, StackScreen/StackPage, the components, every page
+app/ui/pages/        the design's pages and views: ClearKit, StackScreen/StackPage, the components, every page
 app/ui/subpages/     SubpageScreen and the subpages (wizard, plugin setup, phone page, sharing, pairing)
 app/ui/              shared pieces: GuideView + GuideController (live TV), Glow, BackgroundView, Glass, GlassCard and
                      Buttons (the subpages' glass), Grid, SetupPanel, Qr, Sounds/Music, Ui
@@ -46,7 +46,7 @@ the main thread. A plugin never knows a page. A new service is a plugin module.
 
 ## Tokens
 
-- **`app/src/main/assets/design/design.json`:** `tokens` (the design repo's tokens.json: margin, the colours ink,
+- **`app/src/main/assets/designs/clear/design.json`:** `tokens` (the design repo's tokens.json: margin, the colours ink,
   muted, light, primary, surface, top/bottom, dark_top/dark_bottom, canvas size, card gap and radius, button height,
   focus colour/width/outer, font, `type_scale` caption 20 · body 24 · body_large 26 · section 30 · symbol 32 ·
   display_small 42 · title 56 · hero 64 · metric 80) plus Navi's own groups `colors` and `radii` — the fills and radii
@@ -62,8 +62,8 @@ the main thread. A plugin never knows a page. A new service is a plugin module.
   `screenWidth / canvas_width` (1 on the box); colours `#rrggbb` or `#rrggbbaa` (alpha last); a missing token takes
   the design's value. `Theme.get` also lets `Images` resolve art names (`art:lake`, `art:tile/3`), so the demo data
   names pictures without knowing the design's files.
-- **Sync:** `python3 -I tools/design_sync.py [design repo]` writes `assets/design/design.json`, the page art
-  (`assets/design/<art>.jpg`, 1280 × 720, centre crop), `assets/design/start_<key>.jpg` and the originals in
+- **Sync:** `python3 -I tools/design_sync.py [design repo]` writes `assets/designs/clear/design.json`, the page art
+  (`assets/designs/clear/<art>.jpg`, 1280 × 720, centre crop), `assets/designs/clear/start_<key>.jpg` and the originals in
   `art/design/`; only macOS `sips`. `colors` and `radii` are kept from the existing file until the design's tokens.json
   defines them. Nothing is written to the design repo.
 - **Type:** the platform's sans-serif (Android ships no Arial), so texts are a little narrower than the PNGs; pills keep
@@ -77,7 +77,7 @@ the main thread. A plugin never knows a page. A new service is a plugin module.
 - **Keys** `theme:<art>`: an art name; `dark` (the dark gradient, no art: subpages, HDMI); `plain`; `img:<url>` (an
   item's own picture through `Images`' resolver and disk cache); or one of these after `dark/` (the dark gradient with
   the art at 24 %: the music player).
-- **Which art:** `PageKit.backgroundKey(screen)` = the shown view's `Screen.art` (a stack screen: its top view's), else
+- **Which art:** `ClearKit.backgroundKey(screen)` = the shown view's `Screen.art` (a stack screen: its top view's), else
   `pages[key]`:
 
   | Page or view | Art |
@@ -90,19 +90,19 @@ the main thread. A plugin never knows a page. A new service is a plugin module.
 
 - **The selected item's picture** (the design's `content_ref`): the library's hero, details, episodes, an album or an
   artist bake their item's picture (`img:<url>`, or the design's art name when it is one of its assets:
-  `PageKit.artOf`) and crossfade to it (`StackHost.artChanged` → `PageHost.refreshBackground`).
+  `ThemeArt.artOf`) and crossfade to it (`StackHost.artChanged` → `PageHost.refreshBackground`).
 - **Sizes and caches** (`data/Backgrounds`): page art baked at two thirds of the screen (1280 × 720 on the box), an
   item's picture at half (960 × 540); one HARDWARE bitmap drawn by `ui/BackgroundView` (320 ms crossfade). Five page
   backgrounds and two item pictures are kept apart, so an item never pushes Start's art out; one bake per key; an
   evicted bitmap is recycled once nothing draws it. Only `dark` gets the 1/8-size blurred copy the subpages' glass
   samples.
-- **The fairy** is drawn normally over the light pages and additively over the dark ones (`PageKit.isBright`); her idle
+- **The fairy** is drawn normally over the light pages and additively over the dark ones (`ClearKit.isBright`); her idle
   exit vanishes where she is (the art has no sun or moon to fly into). She waits while Start loads (owner 2026-11-28:
   she lagged while the cards came in): see docs/navigation.md → Start.
 
 ## Pages
 
-- **The kit** (`ui/pages/PageKit.kt`, one per activity): `start` → `StartScreen`; `screen(key)` → `WatchScreen`,
+- **The kit** (`ui/pages/ClearKit.kt`, one per activity): `start` → `StartScreen`; `screen(key)` → `WatchScreen`,
   `MusicScreen`, `PlayScreen`, `HomeScreen`, `SettingsScreen`, `SearchScreen`, `ProfilesScreen` (key `profile`); any other key is a
   subpage (`host/Subpages`; an unknown key, e.g. an old Menu-key mapping or an API typo, goes to Start and the fairy
   says „Diese Seite gibt es nicht mehr.“, a toast with the fairy off: `GoneScreen`). It also gives the background key, the header
@@ -125,7 +125,7 @@ the main thread. A plugin never knows a page. A new service is a plugin module.
 - **Subpages** (`ui/subpages/`: `WizardScreen`, `SetupScreen` for a plugin's setup, the phone page and sharing,
   `PairScreen`; all `SubpageScreen`) are on the dark gradient so their light text stays readable, with glass cards that
   sample its blurred copy (`Glass`, `GlassCard`, `PillButton`, `ChipButton`, `SetupPanel`), their own Back chip
-  (`SubHeader`) and no header tools: a mode of their own. `PageKit.pageInset` puts their 72 dp grid edge (`ui/Grid`) on
+  (`SubHeader`) and no header tools: a mode of their own. `ClearKit.pageInset` puts their 72 dp grid edge (`ui/Grid`) on
   the design's 112 px margin. Kept from the refactor, not an owner decision: rebuilding them in the design's status
   layout (renders 66–68: page head, hero title, status line, `TextButton`s, `PanelSurface` cards, the light pages) waits
   for the owner (review 2026-11-28, ux 1). The phone's web page (`/setup`, `api/WebSetup`) keeps its own dark mobile

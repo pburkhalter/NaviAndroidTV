@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · home</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+.hello{position:absolute;left:var(--margin);top:150px}
+.hello h1{font-size:64px;font-weight:700;letter-spacing:-.02em}
+.hello p{font-size:26px;color:var(--muted);margin-top:8px;font-weight:300}
+.cards{position:absolute;left:var(--margin);right:var(--margin);top:348px;display:flex;gap:32px}
+.c{flex:1;min-width:0}
+.c .what{font-size:22px;color:var(--muted);margin-bottom:14px;display:flex;align-items:center;gap:10px}
+.c .what i{width:9px;height:9px;border-radius:5px;background:var(--accent)}
+.c .pic{height:400px;box-shadow:0 24px 50px rgba(0,0,0,.4)}
+.c .l1{font-size:27px;font-weight:500;margin-top:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c .l2{font-size:21px;color:var(--muted);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c .act{margin-top:22px}
+.temp{position:absolute;left:22px;bottom:18px;font-size:64px;font-weight:300;text-shadow:0 2px 16px rgba(0,0,0,.45)}
+.mini{display:flex;gap:10px;margin-top:22px}.mini span{height:48px;padding:0 18px;border-radius:24px;background:var(--calm);font-size:20px;display:flex;align-items:center}
+.mini span.on{color:var(--accent)}
+</style></head>
+<body style="--img:url(../../../app/src/main/assets/designs/clear/aurora.jpg)">
+  <div class="field"></div><div class="veil"></div>
+  <div class="header"><div class="path"><span class="seg here">Home</span></div><div class="right"><div class="icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></div><div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div><div class="time"><b>20:14</b><small>Mo., 1. Dezember</small></div></div></div>
+<div class="hello"><h1>Guten Abend.</h1><p>Was möchtest du heute sehen?</p></div>
+<div class="cards">
+  <div class="c"><div class="what">Serien</div><div class="pic focus" style="background-image:url(../../../app/src/main/assets/designs/clear/aurora.jpg);background-position:60% 50%"><div class="progress"><i style="width:58%"></i></div></div><div class="l1">Nordlicht</div><div class="l2">S2 · F4 · 18 Min übrig</div>
+    <div class="act"><div class="btn" style="height:52px;font-size:22px"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>Weiter ansehen</div></div></div>
+  <div class="c"><div class="what">Filme</div><div class="pic" style="background-image:url(../../../app/src/main/assets/designs/clear/landscape.jpg);background-position:30% 50%"></div><div class="l1">Über den Alpen</div><div class="l2">Neu in deiner Bibliothek</div></div>
+  <div class="c"><div class="what"><i></i>Musik</div><div class="pic" style="background-image:url(../../../app/src/main/assets/designs/clear/lake.jpg)"></div><div class="l1">Stille Wasser</div><div class="l2">Lina Aurel · Wohnzimmer</div></div>
+  <div class="c"><div class="what">Spielen</div><div class="pic" style="background-image:url(../../../app/src/main/assets/designs/clear/console.jpg)"></div><div class="l1">Konsole bereit</div><div class="l2">Zuletzt: Sternenpfad</div></div>
+  <div class="c"><div class="what">Zuhause</div><div class="pic" style="background-image:url(../../../app/src/main/assets/weather/night-partly-cloudy.jpg)"><div class="temp">12°</div></div><div class="l1">Leicht bewölkt</div><div class="l2">3 Lichter an</div></div>
+</div>
+</body></html>

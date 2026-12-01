@@ -35,6 +35,8 @@ import ch.pburkhalter.navitv.settings.SettingItem.Slider
 import ch.pburkhalter.navitv.settings.SettingItem.Toggle
 import ch.pburkhalter.navitv.system.HomeApp
 import ch.pburkhalter.navitv.system.SystemSettings
+import ch.pburkhalter.navitv.theme.Designs
+import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.Music
 import ch.pburkhalter.navitv.ui.Sounds
 
@@ -58,7 +60,9 @@ object SettingsModel {
                 t("settings.cat.setup"))
         }) { general(host) },
         // Only the fairy (the design and its background are gone): named after her; the id stays for the API's navigate.
-        SettingsCategory("look", t("settings.cat.look"), R.drawable.ic_auto_awesome, { emptyList() }) { look(host) },
+        SettingsCategory("look", t("settings.cat.look"), R.drawable.ic_auto_awesome, {
+            listOf(t("settings.section.design"), t("settings.section.fairy"))
+        }) { look(host) },
         SettingsCategory("sounds", t("settings.cat.sounds"), R.drawable.ic_volume_up, {
             listOf(t("settings.section.ui"), t("settings.section.start"))
         }) { sounds(host) },
@@ -183,13 +187,30 @@ object SettingsModel {
     // ---- Fee ---------------------------------------------------------------------------------------------------
 
     /** The fairy: shown or not, lively or calm (the category is hers: no heading of its own). */
+    /**
+     * Aussehen: the design (docs/designs.md) and its brightness where it has two, applied after a restart (offered right
+     * below, like the language); the fairy (a design switch hands her back to the new design's default).
+     */
     private fun look(host: SettingsHost): List<SettingItem> {
         val cfg = Config.get(host.context)
-        return listOf(
+        val running = Theme.running()
+        val out = ArrayList<SettingItem>()
+        out += Heading(t("settings.section.design"))
+        out += Choice(t("settings.design.label"), Designs.all.map { it.id to it.name() }, { cfg.design }, { cfg.design = it }) { id ->
+            Designs.byId(id).description()
+        }
+        // The brightness of the configured design (rows are built when the category shows: after a design switch, next time).
+        val modes = Designs.byId(cfg.design).modes
+        if (modes.size > 1) out += Choice(t("settings.design.mode"), modes.map { it to Designs.modeName(it) }, { cfg.designMode }, { cfg.designMode = it })
+        out += Action(t("settings.restart_now"), t("settings.restart_needed_design"),
+            visible = { running != null && (running.id != cfg.design || running.mode != cfg.designMode) }) { host.restart() }
+        out += Heading(t("settings.section.fairy"))
+        out += listOf(
             Toggle(t("settings.fairy.show"), t("settings.fairy.sub"), { cfg.fairyEnabled }) { cfg.fairyEnabled = it },
             Choice(t("settings.fairy.motion"), listOf("lively" to t("settings.fairy.lively"), "calm" to t("settings.fairy.calm")),
                 { if (cfg.fairyLively) "lively" else "calm" }, { cfg.fairyLively = it == "lively" }),
         )
+        return out
     }
 
     // ---- Klänge ------------------------------------------------------------------------------------------------

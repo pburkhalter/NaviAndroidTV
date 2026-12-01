@@ -122,7 +122,7 @@ class ProfileAvatar(ctx: Context, th: Theme) : FocusItem(ctx, th) {
  * becomes the library's and Start opens. Back keeps the profile as it is.
  */
 @SuppressLint("ViewConstructor")
-class ProfilePickerPage(host: StackHost) : StackPage(host) {
+class ProfilePickerPage(host: StackHost, private val accountsRow: Boolean = true) : StackPage(host) {
     private val title = text(textPaint(th.title, th.ink, 700, Paint.Align.CENTER), px(960f), px(TITLE_Y), px(1600f), text = t("profiles.title"))
     private val cells = ArrayList<ProfileAvatar>()
     private var shown: List<Profiles.Profile> = emptyList()
@@ -135,6 +135,8 @@ class ProfilePickerPage(host: StackHost) : StackPage(host) {
         addView(status, LayoutParams(-1, -1))
         status.visibility = GONE
         accounts.onClick = { host.main.kit.openServices(host.main) }
+        // A design that shows the profiles alone (Fokus: the accounts live in Einstellungen → Dienste & Zugänge).
+        if (!accountsRow) { accounts.visibility = GONE; accounts.isFocusable = false }
     }
 
     override val art: String? get() = th.pages["profile"] ?: th.pages["settings"]
@@ -142,7 +144,7 @@ class ProfilePickerPage(host: StackHost) : StackPage(host) {
     override fun defaultFocus(): View? {
         val active = Profiles.active(act)
         return cells.getOrNull(shown.indexOfFirst { it.id == active }.coerceAtLeast(0))?.takeIf { it.visibility == VISIBLE }
-            ?: status.primary.takeIf { status.visibility == VISIBLE } ?: accounts
+            ?: status.primary.takeIf { status.visibility == VISIBLE } ?: accounts.takeIf { accountsRow }
     }
 
     /**

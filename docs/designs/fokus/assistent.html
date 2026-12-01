@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · assistent</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+.buttons{display:flex;gap:16px}
+.ico svg{width:100%;height:100%;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tile{background:var(--calm);border-radius:14px;padding:22px 22px 20px;display:flex;flex-direction:column}
+.tile .ico{width:38px;height:38px;color:var(--muted)}
+.tile b{font-size:23px;font-weight:500;margin-top:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile small{font-size:19px;color:var(--muted);margin-top:4px}
+.tile.on .ico,.tile.on small{color:var(--accent)}
+.tile.focus{background:var(--ink);color:#0b0c0e}.tile.focus .ico,.tile.focus small{color:#0b0c0e}
+.tile.focus.on small{color:#7a5a12}
+.h{font-size:21px;color:var(--muted);margin-bottom:14px}
+.rowi{display:flex;align-items:center;gap:20px;height:68px;padding:0 20px;border-radius:12px;font-size:23px}
+.rowi .ico{width:30px;height:30px;color:var(--muted);flex:none}
+.rowi .v{margin-left:auto;color:var(--muted);font-size:21px}
+.rowi.on .ico,.rowi.on .v{color:var(--accent)}
+.rowi.focus{background:var(--ink);color:#0b0c0e}.rowi.focus .ico,.rowi.focus .v{color:#0b0c0e}
+.slider{position:relative;height:10px;border-radius:5px;background:rgba(255,255,255,.18)}
+.slider i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--ink)}
+.slider u{position:absolute;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:15px;background:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.ctl{padding:24px 28px 30px;border-radius:16px;margin-bottom:18px}
+.ctl .top{display:flex;font-size:23px;margin-bottom:22px}.ctl .top span{margin-left:auto;color:var(--muted)}
+.ctl.focus{background:rgba(255,255,255,.1);outline:3px solid var(--ink);outline-offset:2px}
+.ctl.focus .top span{color:var(--ink)}
+.dim{position:absolute;inset:0;background:rgba(6,7,9,.35);z-index:4}
+.dialog{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:760px;padding:52px 56px 48px;border-radius:22px;background:rgba(24,25,29,.96);box-shadow:0 40px 120px rgba(0,0,0,.6);z-index:5}
+.dialog h2{font-size:44px;font-weight:700;letter-spacing:-.01em;margin-bottom:14px}
+.dialog p{font-size:23px;line-height:34px;color:#c4c8cf;font-weight:300}
+.dialog .buttons{display:flex;gap:16px;margin-top:40px}
+.dialog .note{font-size:19px;color:var(--muted);margin-top:26px}
+.sub{font-size:24px;color:var(--muted);margin-top:8px;font-weight:300}
+
+.steps{position:absolute;left:var(--margin);top:160px;display:flex;align-items:center;gap:12px;font-size:20px;color:var(--muted)}
+.steps i{width:36px;height:6px;border-radius:3px;background:rgba(255,255,255,.18)}.steps i.done{background:var(--ink)}.steps i.cur{background:var(--accent)}
+.steps span{margin-left:12px}
+.txt{position:absolute;left:var(--margin);top:250px;width:820px}
+.txt h1{font-size:68px;font-weight:700;letter-spacing:-.02em;margin-bottom:22px}
+.txt p{font-size:25px;line-height:38px;color:#c4c8cf;font-weight:300}
+.txt ol{margin:30px 0 0 0;padding:0;list-style:none;counter-reset:s}
+.txt li{counter-increment:s;display:flex;gap:18px;font-size:23px;line-height:34px;margin-bottom:14px;color:#d9dce1}
+.txt li::before{content:counter(s);width:34px;height:34px;flex:none;border-radius:17px;background:var(--calm);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--muted)}
+.txt .buttons{margin-top:46px}
+.code{position:absolute;left:1120px;top:250px;width:620px;text-align:center}
+.code .big{font-size:120px;font-weight:300;letter-spacing:.18em;margin:10px 0}
+.code small{font-size:21px;color:var(--muted)}
+.code .url{margin-top:26px;font-size:24px;color:#d9dce1}
+</style></head>
+<body style="--img:url(../../../app/src/main/assets/weather/night-partly-cloudy.jpg)">
+  <div class="field"></div><div class="veil"></div>
+  <div class="header"><div class="path"><span class="seg">Home</span><span class="sep">·</span><span class="seg">Einrichtung</span><span class="sep">·</span><span class="seg here">Fernseher</span></div><div class="right"><div class="icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></div><div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div><div class="time"><b>20:14</b><small>Mo., 1. Dezember</small></div></div></div>
+<div class="steps"><i class="done"></i><i class="done"></i><i class="cur"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><span>Schritt 3 von 7</span></div>
+<div class="txt"><h1>Fernseher koppeln</h1><p>Navi schaltet den Fernseher ein und wählt den Eingang der Box. Dafür muss der Fernseher Navi einmal erlauben.</p>
+<ol><li>Fernseher einschalten, im selben Netz wie die Box.</li><li>Auf dem Fernseher „Zulassen“ wählen, sobald die Frage erscheint.</li><li>Navi prüft die Verbindung und geht weiter.</li></ol>
+<div class="buttons"><div class="btn focus">Koppeln</div><div class="btn">Überspringen</div></div></div>
+<div class="code"><small>Gefunden im Netz</small><div class="big" style="font-size:60px;letter-spacing:0;font-weight:500;margin:18px 0 6px;white-space:nowrap">Wohnzimmer-TV</div><small>Samsung · 192.168.1.40 · wartet auf „Zulassen“</small></div>
+</body></html>

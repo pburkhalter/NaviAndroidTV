@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · live_tv</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+.top{position:absolute;left:var(--margin);top:146px;width:1100px}
+.top .label{color:var(--muted);font-size:21px;margin-bottom:8px}
+.top h2{font-size:52px;font-weight:700;letter-spacing:-.01em;margin-bottom:10px}
+.top .desc{font-size:22px;line-height:32px;width:900px;margin-top:12px}
+.guide{position:absolute;left:var(--margin);right:var(--margin);top:440px}
+.ruler{position:relative;height:34px;margin-left:204px;font-size:19px;color:var(--muted)}.ruler span{position:absolute;top:0}
+.ch{display:flex;height:80px;margin-bottom:8px}
+.mark{width:184px;margin-right:20px;display:flex;align-items:center;gap:14px}
+.mark b{width:76px;height:44px;border-radius:8px;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:15px;letter-spacing:.06em;font-weight:700}
+.mark small{font-size:20px;color:var(--muted)}
+.lane{position:relative;flex:1;overflow:hidden}
+.cell{position:absolute;top:0;height:80px;border-radius:10px;background:rgba(255,255,255,.07);padding:0 18px;display:flex;align-items:center;font-size:22px;white-space:nowrap;overflow:hidden}
+.cell span{overflow:hidden;text-overflow:ellipsis}
+.cell.past{background:rgba(255,255,255,.03);color:var(--dim)}
+.cell.live{background:rgba(255,255,255,.11)}
+.cell.focus{background:var(--ink);color:#0b0c0e;font-weight:500}
+.now{position:absolute;top:400px;bottom:86px;left:461px;width:2px;background:var(--accent);z-index:3}
+.now::before{content:"20:14";position:absolute;top:44px;left:-28px;font-size:17px;font-weight:700;color:#0b0c0e;background:var(--accent);border-radius:6px;padding:2px 6px}
+</style></head>
+<body style="--img:url(../../../app/src/main/assets/designs/clear/aurora.jpg)">
+  <div class="field"></div><div class="veil"></div>
+  <div class="header"><div class="path"><span class="seg">Home</span><span class="sep">·</span><span class="seg here">Live-TV</span></div><div class="right"><div class="icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></div><div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div><div class="time"><b>20:14</b><small>Mo., 1. Dezember</small></div></div></div>
+<div class="top"><div class="label">Alpen TV · 20:35 – 21:40 · Dokumentation</div><h2>Polarnacht</h2>
+<div class="meta"><span>beginnt in 21 Min</span><span>2022</span><span>16:9 HD</span></div>
+<p class="desc">Sechs Monate Dunkelheit in einem Dorf am Ende der Welt: wie man lebt, wenn die Sonne nicht aufgeht.</p></div>
+<div class="guide"><div class="ruler"><span style="left:0px">20:00</span><span style="left:348px">20:30</span><span style="left:696px">21:00</span><span style="left:1044px">21:30</span></div><div class="ch"><div class="mark"><b>ALP</b><small>Alpen TV</small></div><div class="lane"><div class="cell live" style="left:0px;width:398px"><span>Bergwetter</span></div><div class="cell focus" style="left:406px;width:746px"><span>Polarnacht</span></div><div class="cell" style="left:1160px;width:352px"><span>Hüttengeschichten</span></div></div></div><div class="ch"><div class="mark"><b>EINS</b><small>Eins</small></div><div class="lane"><div class="cell live" style="left:0px;width:166px"><span>Tagesschau</span></div><div class="cell" style="left:174px;width:688px"><span>Der Bergdoktor</span></div><div class="cell" style="left:870px;width:642px"><span>Zimmer 12</span></div></div></div><div class="ch"><div class="mark"><b>ZWEI</b><small>Zwei</small></div><div class="lane"><div class="cell live" style="left:0px;width:514px"><span>Nachtzug</span></div><div class="cell" style="left:522px;width:688px"><span>Quizabend</span></div><div class="cell" style="left:1218px;width:294px"><span>Spätnachrichten</span></div></div></div><div class="ch"><div class="mark"><b>KINO</b><small>Kino+</small></div><div class="lane"><div class="cell live" style="left:0px;width:804px"><span>Vor dem Sturm</span></div><div class="cell" style="left:812px;width:700px"><span>Sternwarte</span></div></div></div><div class="ch"><div class="mark"><b>DOKU</b><small>Doku</small></div><div class="lane"><div class="cell live" style="left:0px;width:572px"><span>Ein Jahr im Eis</span></div><div class="cell" style="left:580px;width:688px"><span>Seenland</span></div><div class="cell" style="left:1276px;width:236px"><span>Wolkenbilder</span></div></div></div><div class="ch"><div class="mark"><b>SPORT</b><small>Sport</small></div><div class="lane"><div class="cell live" style="left:0px;width:1036px"><span>Ski alpin: Abfahrt</span></div><div class="cell" style="left:1044px;width:468px"><span>Eishockey live</span></div></div></div></div><div class="now"></div>
+</body></html>

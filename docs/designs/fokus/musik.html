@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · Musik-Player</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+  /* The colour field of the cover (Navi already reads a cover's colour): the cover blurred far, then darkened. */
+  .field { position: absolute; inset: -120px; background: url(../../../app/src/main/assets/designs/clear/lake.jpg) center / cover; filter: blur(100px) saturate(1.5); opacity: .9; }
+  .veil { position: absolute; inset: 0; background: radial-gradient(1400px 1000px at 30% 45%, rgba(11,12,14,.2), rgba(11,12,14,.6) 55%, rgba(11,12,14,.92)); }
+
+  .cover { position: absolute; left: 300px; top: 210px; width: 560px; height: 560px; border-radius: 14px;
+    background: url(../../../app/src/main/assets/designs/clear/lake.jpg) 40% 50% / cover; box-shadow: 0 40px 90px rgba(0,0,0,.55); }
+
+  .now { position: absolute; left: 940px; top: 330px; width: 760px; }
+  .now .label { margin-bottom: 18px; }
+  .now h1 { font-size: 76px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.02; margin-bottom: 18px; }
+  .now .artist { font-size: 32px; color: #d9dce1; margin-bottom: 6px; }
+  .now .album { font-size: 26px; color: var(--muted); margin-bottom: 30px; }
+  .room { display: inline-flex; align-items: center; gap: 12px; height: 48px; padding: 0 20px; border-radius: 24px; background: var(--calm); font-size: 22px; color: var(--accent); }
+  .room svg { width: 22px; height: 22px; fill: var(--accent); }
+  .room b { color: var(--muted); font-weight: 400; }
+  .ctl { display: flex; align-items: center; gap: 22px; margin-top: 44px; }
+  .ctl span { width: 72px; height: 72px; border-radius: 36px; background: var(--calm); display: flex; align-items: center; justify-content: center; }
+  .ctl span.play { width: 88px; height: 88px; border-radius: 44px; background: var(--ink); }
+  .ctl svg { width: 30px; height: 30px; fill: var(--ink); }
+  .ctl .play svg { fill: #0b0c0e; width: 34px; height: 34px; }
+  .ctl .side { margin-left: 18px; }
+
+  .bar { position: absolute; left: 300px; right: 220px; top: 880px; }
+  .bar .progress { height: 5px; }
+  .bar .progress i { background: var(--ink); }
+  .times { display: flex; justify-content: space-between; margin-top: 14px; font-size: 22px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .next { position: absolute; left: 300px; right: 220px; top: 976px; font-size: 22px; color: var(--muted); }
+  .next b { color: #d9dce1; font-weight: 400; }
+</style></head>
+<body>
+  <div class="field"></div><div class="veil"></div>
+
+  <div class="header"><div class="path"><span class="seg">Home</span><span class="sep">·</span><span class="seg">Musik</span><span class="sep">·</span><span class="seg here">Seenland</span></div><div class="right"><div class="icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></div><div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div><div class="time"><b>20:14</b><small>Mo., 1. Dezember</small></div></div></div>
+
+  <div class="cover"></div>
+
+  <div class="now">
+        <h1>Stille Wasser</h1>
+    <div class="artist">Lina Aurel</div>
+    <div class="album">Seenland · 2023</div>
+    <!-- The room line opens the Audioausgabe (where it plays, its volume) -->
+    <div class="room"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="#f5c46b" stroke-width="1.6" fill-rule="evenodd"/></svg>Wohnzimmer <b>· Spotify</b></div>
+    <div class="ctl">
+      <span><svg viewBox="0 0 24 24"><path d="M6 5h3v14H6zM10 12l9-7v14z"/></svg></span>
+      <span class="play"><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></span>
+      <span><svg viewBox="0 0 24 24"><path d="M15 5h3v14h-3zM14 12 5 5v14z"/></svg></span>
+      <span class="side"><svg viewBox="0 0 24 24"><path d="M4 6h12v2H4zM4 11h12v2H4zM4 16h8v2H4zM18 13v6l4-3z"/></svg></span>
+    </div>
+  </div>
+
+  <div class="bar">
+    <div class="progress"><i style="width:37%"></i></div>
+    <div class="times"><span>1:32</span><span>4:05</span></div>
+  </div>
+  <div class="next">Als Nächstes · <b>Nebelbank</b> — Lina Aurel</div>
+</body></html>

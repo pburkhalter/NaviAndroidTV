@@ -14,6 +14,7 @@ import ch.pburkhalter.navitv.core.MediaItem
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.player.Player
 import ch.pburkhalter.navitv.theme.Theme
+import ch.pburkhalter.navitv.theme.ThemeArt
 
 /*
  * Collections (owner 2026-11-29, E5, drafts e5-sammlung and e5-teil-der-sammlung): a film's pill „Teil der Sammlung
@@ -123,7 +124,7 @@ class CollectionPage(host: StackHost) : StackPage(host) {
             cards.rebind()
             facts()
             actions()
-            itemArt = PageKit.artOf(th, list.firstOrNull { it.progress in 0.01f..0.95f }?.image(ImageKind.BACKDROP, 1280)
+            itemArt = ThemeArt.artOf(th, list.firstOrNull { it.progress in 0.01f..0.95f }?.image(ImageKind.BACKDROP, 1280)
                 ?: list.firstOrNull()?.image(ImageKind.BACKDROP, 1280))
             host.artChanged(this)
         }

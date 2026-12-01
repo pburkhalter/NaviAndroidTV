@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · player</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+.video{position:absolute;inset:0;background:url(../../../app/src/main/assets/weather/night-thunder.jpg) center/cover}
+.shade-top{position:absolute;left:0;right:0;top:0;height:260px;background:linear-gradient(180deg,rgba(0,0,0,.7),rgba(0,0,0,0))}
+.shade-bot{position:absolute;left:0;right:0;bottom:0;height:460px;background:linear-gradient(0deg,rgba(0,0,0,.85),rgba(0,0,0,0))}
+.ptitle{position:absolute;left:var(--margin);top:56px}.ptitle b{display:block;font-size:40px;font-weight:700}
+.ptitle span{font-size:24px;color:#c4c8cf}
+.ptime{position:absolute;right:var(--margin);top:56px;text-align:right}.ptime b{font-size:26px;font-weight:400}
+.ptime small{display:block;font-size:18px;color:var(--muted)}
+.pbar{position:absolute;left:var(--margin);right:var(--margin);bottom:200px}
+.pbar .progress{height:6px}.pbar .progress i{position:relative}
+.pbar .knob{position:absolute;top:-7px;width:20px;height:20px;border-radius:10px;background:var(--ink)}
+.pbar .t{display:flex;justify-content:space-between;margin-top:14px;font-size:22px;color:#c4c8cf;font-variant-numeric:tabular-nums}
+.ctl{position:absolute;left:0;right:0;bottom:70px;display:flex;justify-content:center;align-items:center;gap:26px}
+.ctl span{width:76px;height:76px;border-radius:38px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.ctl span svg{width:32px;height:32px;fill:currentColor}
+.ctl span .skip{width:38px;height:38px}
+.ctl span.big{width:96px;height:96px;border-radius:48px}.ctl span.big svg{width:38px;height:38px}
+.ctl span.focus{background:var(--ink);color:#0b0c0e}
+</style></head>
+<body style="--img:url(../../../app/src/main/assets/weather/night-thunder.jpg)">
+  <div class="field"></div><div class="veil"></div>
+  <div class="header"></div>
+<div class="video"></div><div class="shade-top"></div><div class="shade-bot"></div>
+<div class="ptitle"><b>Nordlicht</b><span>Staffel 2 · Folge 4 · Die lange Nacht</span></div>
+<div class="ptime"><b>20:14</b><small>endet um 20:32</small></div>
+<div class="pbar"><div class="progress"><i style="width:62%"></i></div><div class="knob" style="left:calc(62% - 10px)"></div>
+<div class="t"><span>29:46</span><span>−18:14</span></div></div><div class="ctl"><span><svg viewBox="0 0 24 24"><path d="M6 5h3v14H6zM10 12l9-7v14z"/></svg></span><span><svg viewBox="0 0 24 24" class="skip"><path d="M12 5a7 7 0 1 1-7 7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v6L8 5z"/><text x="12" y="15.5" text-anchor="middle" font-size="7" font-weight="700" font-family="Roboto">10</text></svg></span><span class="big focus"><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></span>
+<span><svg viewBox="0 0 24 24" class="skip"><path d="M12 5a7 7 0 1 0 7 7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v6l4-3z"/><text x="12" y="15.5" text-anchor="middle" font-size="7" font-weight="700" font-family="Roboto">30</text></svg></span><span><svg viewBox="0 0 24 24"><path d="M15 5h3v14h-3zM14 12 5 5v14z"/></svg></span></div>
+</body></html>

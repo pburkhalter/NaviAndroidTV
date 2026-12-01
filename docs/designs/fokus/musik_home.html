@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · musik_home</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+.now-line{margin-left:auto;font-size:22px;color:var(--ink);display:flex;align-items:center;gap:12px}
+.now-line i{width:9px;height:9px;border-radius:5px;background:var(--accent)}.now-line span{color:var(--muted)}
+.cap{margin-top:14px;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap small{display:block;font-size:19px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sqr{width:226px;height:226px}
+.tile{width:226px;flex:none}
+.round{border-radius:50%}
+.eq{width:22px;height:22px;fill:var(--accent)}
+.tracks .tr{display:flex;align-items:center;gap:24px;height:64px;padding:0 20px;border-radius:12px;font-size:24px}
+.tracks .tr .n{width:30px;text-align:right;color:var(--muted);font-size:21px}
+.tracks .tr .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tracks .tr .t small{color:var(--muted);font-size:20px;margin-left:12px}
+.tracks .tr .l{color:var(--muted);font-size:21px;font-variant-numeric:tabular-nums}
+.tracks .tr.play .t,.tracks .tr.play .n{color:var(--accent)}
+.tracks .tr.focus{background:var(--ink);color:#0b0c0e}.tracks .tr.focus .n,.tracks .tr.focus .l,.tracks .tr.focus small{color:#3a3d44}
+.tracks .tr .th{width:48px;height:48px;border-radius:6px;background:center/cover;flex:none}
+.cover-l{position:absolute;left:176px;top:170px;width:520px;height:520px;border-radius:12px;background:center/cover;box-shadow:0 40px 90px rgba(0,0,0,.5)}
+.acts{position:absolute;left:176px;top:730px;display:flex;gap:16px}
+.col{position:absolute;left:800px;top:160px;right:var(--margin)}
+.col h1{font-size:72px;font-weight:700;letter-spacing:-.02em;margin-bottom:12px;line-height:1.05}
+.col .tracks{margin-top:40px;margin-left:-20px}
+
+.rows{position:absolute;left:var(--margin);top:150px}.block{margin-bottom:34px}
+.artist{width:180px;flex:none;text-align:center}.artist .pic{width:180px;height:180px}.artist .cap{font-size:21px}
+</style></head>
+<body style="--img:url(../../../app/src/main/assets/designs/clear/lake.jpg)">
+  <div class="field"></div><div class="veil"></div>
+  <div class="header"><div class="path"><span class="seg">Home</span><span class="sep">·</span><span class="seg here">Musik</span></div><div class="now-line"><i></i>Stille Wasser <span>· Lina Aurel</span></div><div class="right" style="margin-left:56px"><div class="icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></div><div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div><div class="time"><b>20:14</b><small>Mo., 1. Dezember</small></div></div></div>
+<div class="rows">
+ <div class="block"><div class="label">Zuletzt gehört</div><div class="row"><div class="tile"><div class="pic sqr focus" style="background-image:url(../../../app/src/main/assets/designs/clear/lake.jpg)"></div><div class="cap">Seenland<small>Lina Aurel</small></div></div><div class="tile"><div class="pic sqr" style="background-image:url(../../../app/src/main/assets/weather/night-clear.jpg)"></div><div class="cap">Sternstunden<small>Orbit Ensemble</small></div></div><div class="tile"><div class="pic sqr" style="background-image:url(../../../app/src/main/assets/designs/clear/start_music.jpg)"></div><div class="cap">Klangräume<small>Mara Wolf</small></div></div><div class="tile"><div class="pic sqr" style="background-image:url(../../../app/src/main/assets/weather/day-fog.jpg)"></div><div class="cap">Nebelbank<small>Lina Aurel</small></div></div><div class="tile"><div class="pic sqr" style="background-image:url(../../../app/src/main/assets/weather/day-clear.jpg)"></div><div class="cap">Sommerlicht<small>Die Halden</small></div></div><div class="tile"><div class="pic sqr" style="background-image:url(../../../app/src/main/assets/designs/clear/living-room.jpg)"></div><div class="cap">Abendruhe<small>Playlist · 42 Titel</small></div></div><div class="tile"><div class="pic sqr" style="background-image:url(../../../app/src/main/assets/weather/night-rain.jpg)"></div><div class="cap">Nachtzug<small>Kollektiv Süd</small></div></div></div></div>
+ <div class="block"><div class="label">Künstler</div><div class="row" style="gap:40px"><div class="artist"><div class="pic round" style="background-image:url(../../../app/src/main/assets/designs/clear/aurora.jpg)"></div><div class="cap">Lina Aurel</div></div><div class="artist"><div class="pic round" style="background-image:url(../../../app/src/main/assets/weather/night-thunder.jpg)"></div><div class="cap">Orbit Ensemble</div></div><div class="artist"><div class="pic round" style="background-image:url(../../../app/src/main/assets/designs/clear/start_watch.jpg)"></div><div class="cap">Mara Wolf</div></div><div class="artist"><div class="pic round" style="background-image:url(../../../app/src/main/assets/weather/day-partly-cloudy.jpg)"></div><div class="cap">Die Halden</div></div><div class="artist"><div class="pic round" style="background-image:url(../../../app/src/main/assets/designs/clear/kitchen.jpg);background-position:60% 50%"></div><div class="cap">Kollektiv Süd</div></div><div class="artist"><div class="pic round" style="background-image:url(../../../app/src/main/assets/weather/day-sleet.jpg)"></div><div class="cap">Jon Brand</div></div><div class="artist"><div class="pic round" style="background-image:url(../../../app/src/main/assets/designs/clear/bedroom.jpg)"></div><div class="cap">Feinstaub</div></div><div class="artist"><div class="pic round" style="background-image:url(../../../app/src/main/assets/weather/night-fog.jpg)"></div><div class="cap">Nora Lind</div></div></div></div>
+ <div class="block"><div class="label">Mixes und Radio</div><div class="row"><div class="tile"><div class="pic sqr" style="background-image:url(../../../app/src/main/assets/weather/day-snow.jpg)"></div><div class="cap">Mix für dich 1<small></small></div></div><div class="tile"><div class="pic sqr" style="background-image:url(../../../app/src/main/assets/designs/clear/landscape.jpg)"></div><div class="cap">Radio · Seenland<small></small></div></div><div class="tile"><div class="pic sqr" style="background-image:url(../../../app/src/main/assets/weather/night-partly-cloudy.jpg)"></div><div class="cap">Zum Einschlafen<small></small></div></div><div class="tile"><div class="pic sqr" style="background-image:url(../../../app/src/main/assets/weather/day-rain.jpg)"></div><div class="cap">Regentage<small></small></div></div><div class="tile"><div class="pic sqr" style="background-image:url(../../../app/src/main/assets/designs/clear/start_home.jpg)"></div><div class="cap">Sonntagmorgen<small></small></div></div><div class="tile"><div class="pic sqr" style="background-image:url(../../../app/src/main/assets/weather/day-thunder.jpg)"></div><div class="cap">Energie<small></small></div></div><div class="tile"><div class="pic sqr" style="background-image:url(../../../app/src/main/assets/weather/night-snow.jpg)"></div><div class="cap">Winterruhe<small></small></div></div></div></div>
+</div>
+</body></html>

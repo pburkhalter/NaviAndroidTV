@@ -126,7 +126,7 @@ class StartScreen(act: PageActivity, private val th: Theme) : Screen(act) {
         }
         title.text = Greeting.title(hour, name)
         val end = m + title.paint.measureText(title.text)
-        // PageKit's spot (1330), moved right when the greeting's name reaches it.
+        // ClearKit's spot (1330), moved right when the greeting's name reaches it.
         act.fairy.homeX = maxOf(th.px(1330f), end + th.px(150f)).coerceAtMost(th.px(1480f))
     }
 
@@ -196,13 +196,13 @@ class StartScreen(act: PageActivity, private val th: Theme) : Screen(act) {
     /** A favourite's mini tile on Zuhause's card: Zuhause with the favourite's control page on top (Back: Zuhause). */
     private fun openFavorite(entity: String) {
         act.navigate("home")
-        (act.current as? HomeScreen)?.openFavorite(entity)
+        (act.current as? ch.pburkhalter.navitv.ui.pages.HomeEntry)?.openFavorite(entity)
     }
 
     /** „Favoriten wählen ›“ on Zuhause's card (none yet): Zuhause with its favourites page on top (Back: Zuhause). */
     private fun pickFavorites() {
         act.navigate("home")
-        (act.current as? HomeScreen)?.openFavorites()
+        (act.current as? ch.pburkhalter.navitv.ui.pages.HomeEntry)?.openFavorites()
     }
 
     /**

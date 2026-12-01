@@ -41,7 +41,7 @@ import ch.pburkhalter.navitv.util.TimeText
  * cover as a colour field ([ThemeArt.COVER]). Data only through [MusicRepo] and [HomeRepo].
  */
 @SuppressLint("ViewConstructor")
-class MusicForYouPage(host: StackHost) : StackPage(host) {
+class MusicForYouPage(host: StackHost) : StackPage(host), MusicStart {
     /** What the hero shows. */
     private sealed class Hero {
         class Now(val n: MusicNow) : Hero() { val out = ActiveOutput.Service(n) }
@@ -230,7 +230,7 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
     }
 
     /** The tabs for what the services offer, then the hero's and the rows' data. */
-    fun load() {
+    override fun load() {
         val svcs = MusicRepo.sources(act)
         buildTabs(listOf(MusicFeature.ALBUMS, MusicFeature.ARTISTS, MusicFeature.PLAYLISTS, MusicFeature.STATIONS).filter { it in MusicRepo.features(act) })
         if (svcs.isEmpty()) {
@@ -308,12 +308,11 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
         else -> host.push(host.page(MusicLibraryPage::class.java) { MusicLibraryPage(host) }.also { it.open(f) })
     }
 
-    private fun openGrid(f: MusicFeature) = host.push(host.page(MusicGridPage::class.java) { MusicGridPage(host) }.also { it.show(f) })
+    private fun openGrid(f: MusicFeature) = MusicViews.grid(host, f)
 
-    private fun openList(title: String, list: List<MusicEntry>) =
-        host.push(host.page(MusicGridPage::class.java) { MusicGridPage(host) }.also { it.showList(title, list) })
+    private fun openList(title: String, list: List<MusicEntry>) = MusicViews.list(host, title, list)
 
-    private fun openOutput() = host.push(host.page(MusicOutputPage::class.java) { MusicOutputPage(host) }.also { it.bind() })
+    private fun openOutput() = MusicViews.output(host)
 
     // ---- the hero -----------------------------------------------------------------------------------------------
 

@@ -8,11 +8,21 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
 
 ## Goal and decisions (owner)
 
-- **Look: one design (owner 2026-11-28: „das alte Design kommt weg, löschen“; spec `docs/design.md`):** from Navi's
-  design repo (not public; `tools/design_sync.py <path>`, default `~/Development/Navi/Design`, read-only; `render.py`
-  holds the exact geometry). The first design (the dusk
-  mockup) and the design switch are deleted; their config keys (`ui.theme`, `ui.themeTokens`, `ui.nav`, `background`,
-  `watch.liveView`) are ignored. **No logo.** UI text in German ("Guten Abend"), code in English.
+- **Looks: designs as modules, real skins (owner 2026-12-01: „ein zweites Design … look und layout, muss modular
+  sein … wirklich Skins wählen“; spec `docs/designs.md`):** `theme/Designs` (registry: id, texts, modes, fairy default,
+  kit) + `theme/DesignKit` (pages, backgrounds, header, hooks per design) + `assets/designs/<id>/design.json` (tokens,
+  `modes.dark|light` laid over them); config `ui.design`/`ui.designMode`, Einstellungen → Aussehen, applies after a
+  restart. **Klar** (`clear`, the default; `ui/pages`, spec `docs/design.md`) is the design from Navi's design repo (not
+  public; `tools/design_sync.py <path>`, default `~/Development/Navi/Design`, read-only; `render.py` holds the exact
+  geometry). **Fokus** (`focus`, owner: „absolut minimal, content steht im Fokus“; `ui/focus`, mockups and generators in
+  `docs/designs/fokus/`): dark (default) and light, fairy off unless switched on, one header line with the path from
+  Home („Home · Serien · Titel“, every part leads back, no menus) plus search, profile, time and date, the colour field of
+  the content behind every page, one control shape (`FButton`/`FRound`: calm fill, focused white with dark text),
+  pictures with the white rim, one accent only for what plays or is on. Fokus has its own pages for every area; Klar's
+  view classes are reused for logic through additive hooks (`StackHost.openItem/openAll/openEpisodes`, `MusicViews`,
+  `HomeEntry`, `Screen.crumbs/views`, `DesignKit.pageBack`). The first design (the dusk mockup, „navi“) stays deleted;
+  its config keys (`ui.theme`, `ui.themeTokens`, `ui.nav`, `background`, `watch.liveView`) are ignored. **No logo.**
+  UI text in German ("Guten Abend"), code in English.
 - **Performance:** "super performant, keine Lags, schlank und effizient", and an animated fairy that stays cheap.
 - **2026-11-21: native Kotlin instead of a FLauncher fork.** The owner reopened the choice ("überlege ob Java oder C++").
   Flutter brings a second renderer and the Dart VM (slow cold start on the A53); C++ would need JNI for everything a
@@ -124,7 +134,7 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   English). The wizard's panel is compact (`SetupPanel(compact)`: the QR code beside the code) and moves up above the
   buttons when tall; choices wrap into lines.
 - **Art in the repo** (owner 2026-11-21: "die Bilder werden fester Teil des Repos"; `TMP/` is only a git-ignored
-  hand-over folder): `art/design/` (the design repo's art; `python3 -I tools/design_sync.py` → `assets/design/`
+  hand-over folder): `art/design/` (the design repo's art; `python3 -I tools/design_sync.py` → `assets/designs/clear/`
   with `design.json`), `art/sources/<id>_4k.png` (console cards, `tools/consolecards` → `assets/sources/<id>_card.jpg`)
   and `<id>_render.png` (`tools/consoleshot` → `assets/sources/<id>_shot.png`), `art/weather/` (`tools/weather_art.sh`),
   `art/music/`.
@@ -296,9 +306,9 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   StrictMode (disk, network, unbuffered I/O; tag `StrictMode`) plus every main-looper message of
   `debug.slowMessageMs` (16; 3 on the emulator, whose CPU is several times the box's) or longer with its stacks sampled
   (tag `NaviStrict`; `debug/StrictChecks`). Release stacks: `retrace` with the build's `mapping.txt`.
-- **Pages (spec `docs/design.md`):** `theme/` (Theme: the design's tokens from `assets/design/design.json`, parsed once,
+- **Pages (spec `docs/design.md`):** `theme/` (Theme: the design's tokens from `assets/designs/<id>/design.json`, parsed once,
   px × screen/canvas, Navi's own colours and radii in `tokens.colors/radii` — nothing in `ui/pages` writes its own;
-  ThemeArt: page backgrounds baked once, gradient + art at 24 %). `ui/pages/PageKit`: which page a key is, the
+  ThemeArt: page backgrounds baked once, gradient + art at 24 %). `ui/pages/ClearKit`: which page a key is, the
   background behind it, the header tools. Start, Ansehen (library, Alle, Genres, film and series details, episodes, Liste, Live-TV,
   Apps), Musik (library, grids, album/playlist/artist, full-screen player), Spielen (consoles in the scene with their
   games — owner's renderings 16/17 —, sources, details, HDMI view), Zuhause (Übersicht: up to six favourites, the
@@ -435,7 +445,8 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
                            launch with the live-TV rule, playback for the API)
   nav/                     Nav.kt (destinations, availability, Ansehen's sections, Start's entries), Routes.kt (subpage
                            keys, Routes.setup / setupOrNull, parse)
-  theme/                   Theme (the design's tokens, Theme.get), ThemeArt (the baked page backgrounds)
+  theme/                   Designs (registry), DesignKit (what a design provides), Theme (the current design's tokens,
+                           modes; Theme.get), ThemeArt (the baked page backgrounds; Fokus's colour field)
   content/                 MediaRepo, MusicRepo, GamesRepo, HomeRepo (rooms, pushed states, optimistic actions, blocking
                            variants for the API), LiveTvRepo, RequestsRepo (Seerr, H2), SearchRepo, AsyncCache (the
                            one cache), AreaStatus, HomeText (device wording by DeviceKind); demo stand-ins DemoLibrary,
@@ -460,7 +471,10 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
   ui/                      shared pieces: Ui (metrics, Fonts, Colors, label), Glow (baked focus glows), GuideView +
                            GuideController (the programme guide), BackgroundView, Sounds/Music, Qr; the subpages'
                            glass: Glass, GlassCard, Buttons (PillButton, ChipButton), Grid, SetupPanel
-  ui/pages/                the design's pages and views: PageKit (page per key, backgrounds, HeaderTools), Basics
+  ui/focus/                Fokus: FocusKit, FocusHeader (path, tools, clock), Parts (FButton, FRound), FocusPages (the
+                           registry) and the pages FocusHome*, FocusWatch*, FocusMusic*, FocusPlay*, FocusZuhause*,
+                           FocusSettings, FocusSearch, FocusProfile, FocusSubpages
+  ui/pages/                Klar's pages and views (their logic reused by Fokus): ClearKit (page per key, backgrounds, HeaderTools), Basics
                            (FocusItem rim/seam, FixedLayer, BaselineText, paints), Components (TextButton, ChoicePill,
                            BackButton, HeaderTool, HeaderClock, MediaCard), Controls (room/device cards, Slider,
                            KeyButton, ListRow, ScrollList), RecyclingGrid, RecyclingRow, CoverGrid, RoundImage,

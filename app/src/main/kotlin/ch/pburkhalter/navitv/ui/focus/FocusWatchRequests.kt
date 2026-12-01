@@ -1,0 +1,121 @@
+package ch.pburkhalter.navitv.ui.focus
+
+import android.annotation.SuppressLint
+import android.view.KeyEvent
+import android.view.View
+import ch.pburkhalter.navitv.R
+import ch.pburkhalter.navitv.content.RequestsRepo
+import ch.pburkhalter.navitv.core.Availability
+import ch.pburkhalter.navitv.core.MediaKind
+import ch.pburkhalter.navitv.core.RequestDetails
+import ch.pburkhalter.navitv.core.RequestTitle
+import ch.pburkhalter.navitv.core.t
+import ch.pburkhalter.navitv.theme.ThemeArt
+import ch.pburkhalter.navitv.ui.pages.MediaCard
+import ch.pburkhalter.navitv.ui.pages.MetaPart
+import ch.pburkhalter.navitv.ui.pages.RequestSheet
+import ch.pburkhalter.navitv.ui.pages.RequestText
+import ch.pburkhalter.navitv.ui.pages.StackHost
+import ch.pburkhalter.navitv.ui.pages.StackPage
+import ch.pburkhalter.navitv.ui.pages.keys
+import ch.pburkhalter.navitv.ui.pages.loadPicture
+import ch.pburkhalter.navitv.ui.pages.metaLine
+import ch.pburkhalter.navitv.ui.pages.openMine
+import ch.pburkhalter.navitv.ui.pages.textPaint
+
+/** A title only the request service knows, in Fokus ([ch.pburkhalter.navitv.theme.DesignKit.openRequestTitle]). */
+internal fun focusOpenRequestTitle(host: StackHost, r: RequestTitle): Boolean {
+    host.push(host.page(FocusRequestTitlePage::class.java) { FocusRequestTitlePage(host) }.also { it.bind(r) })
+    return true
+}
+
+/**
+ * A title at the request service in Fokus (mockup `anfragen_titel.png`), the details' layout: the poster at the left
+ * with the one action under it, as wide as the poster („+ Anfragen“, a series with seasons missing „Fehlende Staffeln
+ * anfragen“, else „Meine Anfragen ›“); at the right the title, „Serie · 2023“ with its state's chip, „Noch nicht in der
+ * Bibliothek.“ and the overview. Klar's logic ([ch.pburkhalter.navitv.ui.pages.RequestTitlePage]): the service's
+ * details, the request sheet; asked anew when a request changed meanwhile.
+ */
+@SuppressLint("ViewConstructor")
+internal class FocusRequestTitlePage(host: StackHost) : StackPage(host) {
+    private val poster = item(MediaCard(context, th, MediaCard.PICTURE).apply { isFocusable = false; radius = px(10f) },
+        px(176f), px(170f), px(POSTER_W), px(630f))
+    private val action = item(FButton(context, th, "", R.drawable.ic_add, centred = true), px(176f), px(840f), px(POSTER_W), px(60f))
+    private val title = text(textPaint(px(76f), th.ink, 700), px(COL), px(228f), right - px(COL))
+    private val meta = metaLine(th, px(COL), px(285f), right - px(COL), px(22f), th.muted)
+    private val note = text(textPaint(px(24f), th.ink, 500), px(COL), px(372f), right - px(COL))
+    private val overview = text(textPaint(px(23f), th.ink, 300), px(COL), px(424f), px(1000f), maxLines = 5)
+    private var r: RequestTitle? = null
+    private var details: RequestDetails? = null
+    private var req = 0
+    private var askedChanges = -1
+
+    override val crumb: String? get() = r?.title
+    override val art: String? get() = r?.backdrop?.let { ThemeArt.artOf(th, it) }
+
+    init {
+        keys(action) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT }
+    }
+
+    override fun defaultFocus(): View = action
+
+    override fun onShown() { if (askedChanges != RequestsRepo.changes) r?.let { load(it) } }
+
+    fun bind(t0: RequestTitle) {
+        r = t0
+        details = null
+        title.text = t0.title
+        overview.text = t0.overview.orEmpty()
+        facts(t0)
+        actions()
+        poster.loadPicture(t0.poster, px(POSTER_W).toInt(), px(630f).toInt()) { poster.image = it }
+        host.artChanged(this)
+        load(t0)
+    }
+
+    private fun load(t0: RequestTitle) {
+        val k = ++req
+        askedChanges = RequestsRepo.changes
+        RequestsRepo.details(act, t0.kind, t0.tmdbId) { d ->
+            if (k != req || d == null) return@details
+            details = d
+            r = d.title
+            title.text = d.title.title
+            d.title.overview?.let { overview.text = it }
+            facts(d.title)
+            actions()
+        }
+    }
+
+    private fun facts(x: RequestTitle) {
+        val chip = RequestText.chip(x)
+        meta.set(listOfNotNull(MetaPart.Text(RequestText.kindYear(x)), if (chip.action) null else MetaPart.Chip(chip.label, chip.icon)))
+        note.text = if (x.status == Availability.AVAILABLE) "" else t("focus.requests.not_in_library")
+    }
+
+    private fun actions() {
+        val x = r ?: return
+        val missing = details?.seasons?.any { it.status == Availability.UNKNOWN } == true
+        when {
+            x.kind == MediaKind.SERIES && missing && x.status != Availability.UNKNOWN -> set(t("requests.action.ask_missing"), R.drawable.ic_add) { ask() }
+            x.status == Availability.UNKNOWN -> set(t("requests.action.request"), R.drawable.ic_add) { ask() }
+            else -> set(t("requests.action.mine") + "  ›", 0) { openMine(act) }
+        }
+    }
+
+    private fun set(label: String, icon: Int, run: () -> Unit) {
+        action.label = label
+        action.icon = icon
+        action.onClick = run
+    }
+
+    private fun ask() {
+        val d = details ?: return act.say(t("requests.loading"), 3)
+        openSheet(RequestSheet(this, action, d) { r?.let { load(it) } })
+    }
+
+    private companion object {
+        const val POSTER_W = 420f
+        const val COL = 720f
+    }
+}

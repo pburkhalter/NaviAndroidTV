@@ -38,8 +38,8 @@ class GuestSheet(page: StackPage, from: View?) : Sheet(page, from) {
     private val ssid = Config.get(act).guestSsid
     private val password = Secrets.get(act, GuestWifi.SECRET)
     private val code = GuestWifi.qrText(ssid, password)?.let { try { QrCode.encode(it) } catch (e: IllegalArgumentException) { null } }
-    private val circle = fillPaint(th.ink)
-    private val number = textPaint(px(22f), th.light, 700, android.graphics.Paint.Align.CENTER)
+    private val circle = fillPaint(th.stepDisc)
+    private val number = textPaint(px(22f), th.stepNumber, 700, android.graphics.Paint.Align.CENTER)
     private val line = fillPaint(th.divider)
     private val rowFill = fillPaint(th.rowFill)
     private val wifi = Glyphs.paint(px(22f), th.ink)

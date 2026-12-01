@@ -44,6 +44,11 @@ internal class ControlBar(ctx: Context, private val st: Style) : View(ctx) {
         ctx.getDrawable(all[i].icon)!!.mutate().apply { setTint(if (all[i] == Button.PLAY) st.ink else st.light) }
     }
     private val pauseIcon: Drawable = ctx.getDrawable(R.drawable.ic_pause)!!.mutate().apply { setTint(st.ink) }
+    /** Fokus: the signs on a focused (white) button, dark; made once, never tinted while drawing. */
+    private val litIcons: Array<Drawable> = if (!st.fokus) icons else Array(all.size) { i ->
+        ctx.getDrawable(all[i].icon)!!.mutate().apply { setTint(Style.LIT_INK) }
+    }
+    private val litPause: Drawable = if (!st.fokus) pauseIcon else ctx.getDrawable(R.drawable.ic_pause)!!.mutate().apply { setTint(Style.LIT_INK) }
     private val names: Array<String> = Array(all.size) { name(all[it]) }
     private val pauseName = t("player.bar.pause")
     /** Shown buttons, in order; their left edges in px. */
@@ -54,9 +59,16 @@ internal class ControlBar(ctx: Context, private val st: Style) : View(ctx) {
         color = st.light; textSize = st.px(st.caption); typeface = Fonts.semibold; textAlign = Paint.Align.CENTER
     }
     private val r = RectF()
+    /** Fokus: the menus as a text row (player_menu): each name's left edge and width, measured in [place]. */
+    private val rowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = st.px(st.body); typeface = Fonts.semibold }
+    private val rowLeft = FloatArray(all.size)
+    private val rowWidth = FloatArray(all.size)
 
     /** The button with the rim; null = none (the progress row or a floater has the focus). */
     var selected: Button? = Button.PLAY
+        set(v) { if (v != field) { field = v; invalidate() } }
+    /** A panel of the [selected] button is open (Fokus: the button is only chosen, the panel's row is the white one). */
+    var panelOpen = false
         set(v) { if (v != field) { field = v; invalidate() } }
     /** ⏯ shows "play" while paused, else "pause". */
     var paused = false
@@ -105,14 +117,28 @@ internal class ControlBar(ctx: Context, private val st: Style) : View(ctx) {
         val size = st.px(SIZE)
         val gap = st.px(GAP)
         var x = st.px(st.margin)
+        // Fokus: the transport in the middle of the picture (its menus stay at the right).
+        if (st.fokus) {
+            val n = all.indices.count { all[it].transport && shown[it] }
+            x = (st.px(Style.CANVAS_W) - n * size - (n - 1) * gap) / 2
+        }
         for (i in all.indices) if (all[i].transport && shown[i]) { left[i] = x; x += size + gap }
         x = st.px(st.right)
         for (i in all.indices.reversed()) if (!all[i].transport && shown[i]) { x -= size; left[i] = x; x -= gap }
+        if (st.fokus) {
+            // The menus' text row, centred: each name with its pill's room around it.
+            val pad = st.px(ROW_PAD)
+            var total = 0f
+            for (i in all.indices) if (!all[i].transport && shown[i]) { rowWidth[i] = rowPaint.measureText(names[i]) + 2 * pad; total += rowWidth[i] }
+            var at = (st.px(Style.CANVAS_W) - total) / 2
+            for (i in all.indices) if (!all[i].transport && shown[i]) { rowLeft[i] = at; at += rowWidth[i] }
+        }
     }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = place()
 
     override fun onDraw(c: Canvas) {
+        if (st.fokus && selected?.transport == false) return drawMenuRow(c)
         val size = st.px(SIZE)
         val top = st.px(BUTTON_TOP - TOP)
         val rad = size / 2
@@ -121,7 +147,28 @@ internal class ControlBar(ctx: Context, private val st: Style) : View(ctx) {
             if (!shown[i]) continue
             val b = all[i]
             val focus = b == selected
+            // Fokus: closed, the bar is the transport alone (Right past ⏭ opens the menus' text row).
+            if (st.fokus && !b.transport) continue
             r.set(left[i], top, left[i] + size, top + size)
+            if (st.fokus) {
+                // One look for every button: calm, the focused one white with its sign dark (only chosen while its
+                // panel is open: one white thing at a time).
+                val lit = focus && !panelOpen
+                paint.style = Paint.Style.FILL
+                paint.color = if (lit) Style.LIT else if (focus) CHOSEN else Style.SECONDARY
+                c.drawRoundRect(r, rad, rad, paint)
+                val set = if (lit) litIcons else icons
+                val d = if (b == Button.PLAY && !paused) (if (lit) litPause else pauseIcon) else set[i]
+                d.setBounds((r.left + inset).toInt(), (r.top + inset).toInt(), (r.right - inset).toInt(), (r.bottom - inset).toInt())
+                d.draw(c)
+                if (focus) {
+                    val text = if (b == Button.PLAY && !paused) pauseName else names[i]
+                    val half = label.measureText(text) / 2
+                    val cx = (r.centerX()).coerceIn(st.px(st.margin) + half, st.px(st.right) - half)
+                    c.drawText(text, cx, st.px(LABEL_BASELINE - TOP), label)
+                }
+                continue
+            }
             if (focus) {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = st.px(st.focusWidth + 4)
@@ -152,9 +199,37 @@ internal class ControlBar(ctx: Context, private val st: Style) : View(ctx) {
         }
     }
 
+    /** Fokus: the left edge (px in this view) of [b]'s name in the menus' text row. */
+    fun rowStart(b: Button): Float = rowLeft[b.ordinal]
+
+    /**
+     * Fokus, a menu chosen (player_menu): the menus' names in one centred row in place of the transport; the chosen one
+     * white with dark text, or only lighter while its panel is open (its row in the panel is the white one).
+     */
+    private fun drawMenuRow(c: Canvas) {
+        val h = st.px(ROW_H)
+        val top = st.px(BUTTON_TOP - TOP) + (st.px(SIZE) - h) / 2
+        val base = top + h / 2 - (rowPaint.ascent() + rowPaint.descent()) / 2
+        for (i in all.indices) {
+            if (!shown[i] || all[i].transport) continue
+            val chosen = all[i] == selected
+            if (chosen) {
+                r.set(rowLeft[i], top, rowLeft[i] + rowWidth[i], top + h)
+                paint.style = Paint.Style.FILL
+                paint.color = if (panelOpen) CHOSEN else Style.LIT
+                c.drawRoundRect(r, h / 2, h / 2, paint)
+            }
+            rowPaint.color = if (chosen && !panelOpen) Style.LIT_INK else if (chosen) st.light else Style.DIM
+            c.drawText(names[i], rowLeft[i] + st.px(ROW_PAD), base, rowPaint)
+        }
+    }
+
     override fun hasOverlappingRendering() = false
 
     companion object {
+        /** Fokus: the menus' text row: a name's pill height and its room left and right (canvas px). */
+        const val ROW_H = 52f
+        const val ROW_PAD = 22f
         /** Canvas y of this view and its height: the button's name above, the round buttons below. */
         const val TOP = 884f
         const val HEIGHT = 124f
@@ -162,7 +237,9 @@ internal class ControlBar(ctx: Context, private val st: Style) : View(ctx) {
         const val LABEL_BASELINE = 916f
         const val SIZE = 64f
         const val GAP = 16f
-        /** How far title and progress move up while the bar shows (canvas px). */
+        /** Fokus: the button whose panel is open. */
+        const val CHOSEN = 0x66FFFFFF
+                /** How far title and progress move up while the bar shows (canvas px). */
         const val LIFT = 76f
     }
 }
@@ -299,6 +376,16 @@ internal class ValueRow(
         val focus = isFocused
         r.set(pad, pad, width - pad, height - pad)
         val rad = r.height() / 2
+        if (st.fokus) {
+            // Fokus: the focused row white with dark text, no rim.
+            if (focus) { paint.style = Paint.Style.FILL; paint.color = Style.LIT; c.drawRoundRect(r, rad, rad, paint) }
+            val base = r.centerY() + baseOffset
+            text.color = if (focus) Style.LIT_INK else st.light
+            c.drawText(label, r.left + st.px(64f), base, text)
+            dim.color = if (focus) Style.LIT_INK else Style.DIM
+            c.drawText(shown, r.right - st.px(28f), base, dim)
+            return
+        }
         if (focus) {
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = st.px(st.focusWidth + 4)
@@ -406,7 +493,7 @@ internal class MenuCard(ctx: Context, private val st: Style) : View(ctx) {
                 r.bottom - st.px(10f), paint)
         }
         if (current) {
-            paint.color = Style.BADGE
+            paint.color = st.badge
             r.set(pad + st.px(10f), pad + st.px(10f), pad + st.px(10f) + nowWidth, pad + st.px(42f))
             c.drawRoundRect(r, r.height() / 2, r.height() / 2, paint)
             linePaint.color = st.light

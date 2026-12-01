@@ -32,7 +32,7 @@ made up or comes from the design's demo catalog.
 - **One design** ([`docs/design.md`](docs/design.md)), light and calm with big pictures: Start, Ansehen with overviews
   and details, Musik with its full-screen player, Spielen with the consoles in their scene, Zuhause with favourites,
   scenes and device controls, Einstellungen, Suche and Profil. Its tokens and art come from Navi's design repo
-  (`assets/design/design.json`); the pages, Start's cards and the API read their data from the same repositories.
+  (`assets/designs/clear/design.json`); the pages, Start's cards and the API read their data from the same repositories.
 - **Start** ([`docs/navigation.md`](docs/navigation.md)): live cards by default (continue watching, the current album
   with ⏮ ⏯ ⏭, the console, weather and favourites, each with its own controls) or the design's picture cards; the pages'
   sections are tabs. Remote, keyboard or mouse.
@@ -165,7 +165,7 @@ DEVICE=emulator-5584 scripts/deploy.sh      # build, sign, install in the emulat
   python3 -I tools/demo_media/demo_media.py serve   # while testing the player (127.0.0.1:8642 = 10.0.2.2 in the emulator)
   ```
   The design's tokens and art come from Navi's design repo, which is not public; its output (`art/design/`,
-  `app/src/main/assets/design/`) is in this repo, so nothing is needed from it to build. `python3 -I
+  `app/src/main/assets/designs/clear/`) is in this repo, so nothing is needed from it to build. `python3 -I
   tools/design_sync.py <design-repo>` imports it again after a change there (macOS `sips` only).
 - **The README's pictures** (`docs/media/*`): `DEVICE=emulator-5594 tools/readmeshots/readmeshots.sh` on a
   throw-away instance with demo data (`PORT=5594 scripts/emulator.sh headless`, then `DEVICE=emulator-5594

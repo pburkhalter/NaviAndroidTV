@@ -25,13 +25,13 @@ import ch.pburkhalter.navitv.theme.ThemeArt
  */
 class MusicScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
     override val key = "music"
-    private val forYou = MusicForYouPage(this)
+    private val forYou = MusicViews.start(this)
 
     init { begin(forYou) }
 
     override fun prepare() {
         MusicRepo.checkAccounts(act)
-        forYou.load()
+        (forYou as? MusicStart)?.load()
     }
 
     override fun onShow() {
@@ -40,10 +40,15 @@ class MusicScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
         MusicRepo.checkAccounts(act)
         MusicRepo.warmUp(act)
         super.onShow()
-        forYou.load()
+        (forYou as? MusicStart)?.load()
     }
 
     override fun showSection(section: String) { popToFirst() }
+}
+
+/** Musik's first view loads its data (when Musik shows, and ahead in idle time). */
+internal interface MusicStart {
+    fun load()
 }
 
 /** Plays [e] and shows the player (the design: a track, an album, a playlist or a station opens 08 / 53). */
@@ -52,15 +57,48 @@ internal fun playAndShow(host: StackHost, e: MusicEntry) {
     showPlayer(host, e.item)
 }
 
-internal fun showPlayer(host: StackHost, hint: MusicItem? = null) =
-    host.push(host.page(MusicPlayerPage::class.java) { MusicPlayerPage(host) }.also { it.expect(hint) })
+internal fun showPlayer(host: StackHost, hint: MusicItem? = null) = MusicViews.player(host, hint)
+
+/**
+ * Musik's views a design draws its own way (Fokus: the player and the album page, `ui/focus/FocusMusic*`); Klar's
+ * otherwise. Set once per process by the design's Musik page, before any of them opens.
+ */
+internal object MusicViews {
+    /** Musik's first view (Für dich). */
+    var start: (StackHost) -> StackPage = { MusicForYouPage(it) }
+    /** An artist's page. */
+    var artist: (StackHost, MusicEntry) -> Unit = { host, e ->
+        host.push(host.page(ArtistMusicPage::class.java) { ArtistMusicPage(host) }.also { it.bind(e) })
+    }
+    /** A library grid ([MusicFeature]) and a list as it is (Für dich's rows). */
+    var grid: (StackHost, MusicFeature) -> Unit = { host, f ->
+        MusicViews.grid(host, f)
+    }
+    var list: (StackHost, String, List<MusicEntry>) -> Unit = { host, title, l ->
+        host.push(host.page(MusicGridPage::class.java) { MusicGridPage(host) }.also { it.showList(title, l) })
+    }
+    /** An artist's „Alle Titel“. */
+    var allTracks: (StackHost, String, MusicEntry, List<MusicEntry>) -> Unit = { host, title, artist, list ->
+        host.push(host.page(TrackListPage::class.java) { TrackListPage(host) }.also { it.bindTracks(title, artist, list) })
+    }
+    /** The Audioausgabe. */
+    var output: (StackHost) -> Unit = { host ->
+        host.push(host.page(MusicOutputPage::class.java) { MusicOutputPage(host) }.also { it.bind() })
+    }
+    var player: (StackHost, MusicItem?) -> Unit = { host, hint ->
+        host.push(host.page(MusicPlayerPage::class.java) { MusicPlayerPage(host) }.also { it.expect(hint) })
+    }
+    var trackList: (StackHost, MusicEntry) -> Unit = { host, e ->
+        host.push(host.page(TrackListPage::class.java) { TrackListPage(host) }.also { it.bind(e) })
+    }
+}
 
 /** An album, playlist, station or artist opens its view. */
 internal fun openMusic(host: StackHost, e: MusicEntry) {
     when (e.item.kind) {
-        MusicKind.ARTIST -> host.push(host.page(ArtistMusicPage::class.java) { ArtistMusicPage(host) }.also { it.bind(e) })
+        MusicKind.ARTIST -> MusicViews.artist(host, e)
         MusicKind.STATION, MusicKind.TRACK -> playAndShow(host, e)
-        else -> host.push(host.page(TrackListPage::class.java) { TrackListPage(host) }.also { it.bind(e) })
+        else -> MusicViews.trackList(host, e)
     }
 }
 
@@ -404,7 +442,7 @@ class MusicLibraryPage(host: StackHost) : StackPage(host) {
     }
 
     private fun image(url: String?) {
-        val newArt = PageKit.artOf(th, url)
+        val newArt = ThemeArt.artOf(th, url)
         if (newArt != heroArt) { heroArt = newArt; host.artChanged(this) }
         // The same cover again (every now-playing answer): nothing to load.
         if (cover.payload == url && (url == null || cover.image != null || cover.request != null)) return
@@ -422,7 +460,7 @@ class MusicLibraryPage(host: StackHost) : StackPage(host) {
     private fun heroMore() {
         val n = nowShown
         val e = if (n != null && tab != Tab.ARTISTS) album(n) else hero
-        e?.let { if (tab == Tab.ARTISTS) host.push(host.page(ArtistMusicPage::class.java) { ArtistMusicPage(host) }.also { p -> p.bind(it) }) else openMusic(host, it) }
+        e?.let { if (tab == Tab.ARTISTS) MusicViews.artist(host, it) else openMusic(host, it) }
     }
 
     private fun openGrid(f: MusicFeature) =
@@ -584,7 +622,7 @@ class TrackListPage(host: StackHost) : SplitPage(host, playIcon = true) {
             showPlayer(host, e.item)
         }
         listLabel.text = t("music.tracks")
-        coverArt = PageKit.artOf(th, e.item.largeImageUrl ?: e.item.imageUrl)
+        coverArt = ThemeArt.artOf(th, e.item.largeImageUrl ?: e.item.imageUrl)
         reset()
         if (e.item.tracksHidden) { note.text = t("music.as_whole"); more = false; return }
         next()
@@ -603,7 +641,7 @@ class TrackListPage(host: StackHost) : SplitPage(host, playIcon = true) {
         action.onClick = { playAndShow(host, artist) }
         secondLabel("")
         listLabel.text = t("music.tracks")
-        coverArt = PageKit.artOf(th, artist.item.largeImageUrl ?: artist.item.imageUrl)
+        coverArt = ThemeArt.artOf(th, artist.item.largeImageUrl ?: artist.item.imageUrl)
         reset()
         more = false
         tracks.addAll(list)
@@ -700,7 +738,7 @@ class ArtistMusicPage(host: StackHost) : StackPage(host) {
         }) { c, i -> bindMusicCard(c, items.getOrNull(i), cardW.toInt(), px(200f).toInt()) }
         put(row, m - pad, px(735f) - pad, contentW + 2 * pad, px(200f) + 2 * pad)
         play.onClick = { entry?.let { playAndShow(host, it) } }
-        all.onClick = { entry?.let { e -> host.push(host.page(TrackListPage::class.java) { TrackListPage(host) }.also { it.bindTracks(t("music.all_tracks"), e, top) }) } }
+        all.onClick = { entry?.let { e -> MusicViews.allTracks(host, t("music.all_tracks"), e, top) } }
         addView(status, LayoutParams(-1, -1))
         status.visibility = GONE
     }
@@ -766,7 +804,7 @@ class ArtistMusicPage(host: StackHost) : StackPage(host) {
     }
 
     private fun image(url: String?) {
-        coverArt = PageKit.artOf(th, url)
+        coverArt = ThemeArt.artOf(th, url)
         host.artChanged(this)
         cover.payload = url
         val s = px(350f).toInt()
@@ -838,7 +876,7 @@ class MusicPlayerPage(host: StackHost) : StackPage(host) {
         item(cover, dx(200f), px(260f), px(500f), px(500f))
         // The body line at baseline 478 as before, the pill around it (48 px, text 16 px in).
         item(output, dx(800f) - px(16f), px(478f) - th.body * 0.36f - px(24f), px(200f), px(48f))
-        output.onClick = { host.push(host.page(MusicOutputPage::class.java) { MusicOutputPage(host) }.also { it.bind() }) }
+        output.onClick = { MusicViews.output(host) }
         // The design's glyphs "◀◀   ❚❚   ▶▶" at y 605 as three round buttons centred on them.
         val d = px(76f)
         item(prev, dx(830f) - d / 2, px(592f) - d / 2, d, d)

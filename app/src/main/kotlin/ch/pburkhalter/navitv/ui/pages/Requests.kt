@@ -588,9 +588,10 @@ internal fun openRequestTitle(host: StackHost, r: RequestTitle) {
     if (id != null && ch.pburkhalter.navitv.content.MediaRepo.ready(host.main)) {
         ch.pburkhalter.navitv.content.MediaRepo.details(host.main, id) { d ->
             if (d != null) openItem(host, d.item)
-            else host.push(host.page(RequestTitlePage::class.java) { RequestTitlePage(host) }.also { it.bind(r) })
+            else if (!host.main.kit.openRequestTitle(host, r)) host.push(host.page(RequestTitlePage::class.java) { RequestTitlePage(host) }.also { it.bind(r) })
         }
         return
     }
+    if (host.main.kit.openRequestTitle(host, r)) return
     host.push(host.page(RequestTitlePage::class.java) { RequestTitlePage(host) }.also { it.bind(r) })
 }

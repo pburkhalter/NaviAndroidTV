@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · zuhause_heizung</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+.buttons{display:flex;gap:16px}
+.ico svg{width:100%;height:100%;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tile{background:var(--calm);border-radius:14px;padding:22px 22px 20px;display:flex;flex-direction:column}
+.tile .ico{width:38px;height:38px;color:var(--muted)}
+.tile b{font-size:23px;font-weight:500;margin-top:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile small{font-size:19px;color:var(--muted);margin-top:4px}
+.tile.on .ico,.tile.on small{color:var(--accent)}
+.tile.focus{background:var(--ink);color:#0b0c0e}.tile.focus .ico,.tile.focus small{color:#0b0c0e}
+.tile.focus.on small{color:#7a5a12}
+.h{font-size:21px;color:var(--muted);margin-bottom:14px}
+.rowi{display:flex;align-items:center;gap:20px;height:68px;padding:0 20px;border-radius:12px;font-size:23px}
+.rowi .ico{width:30px;height:30px;color:var(--muted);flex:none}
+.rowi .v{margin-left:auto;color:var(--muted);font-size:21px}
+.rowi.on .ico,.rowi.on .v{color:var(--accent)}
+.rowi.focus{background:var(--ink);color:#0b0c0e}.rowi.focus .ico,.rowi.focus .v{color:#0b0c0e}
+.slider{position:relative;height:10px;border-radius:5px;background:rgba(255,255,255,.18)}
+.slider i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--ink)}
+.slider u{position:absolute;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:15px;background:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.ctl{padding:24px 28px 30px;border-radius:16px;margin-bottom:18px}
+.ctl .top{display:flex;font-size:23px;margin-bottom:22px}.ctl .top span{margin-left:auto;color:var(--muted)}
+.ctl.focus{background:rgba(255,255,255,.1);outline:3px solid var(--ink);outline-offset:2px}
+.ctl.focus .top span{color:var(--ink)}
+.dim{position:absolute;inset:0;background:rgba(6,7,9,.35);z-index:4}
+.dialog{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:760px;padding:52px 56px 48px;border-radius:22px;background:rgba(24,25,29,.96);box-shadow:0 40px 120px rgba(0,0,0,.6);z-index:5}
+.dialog h2{font-size:44px;font-weight:700;letter-spacing:-.01em;margin-bottom:14px}
+.dialog p{font-size:23px;line-height:34px;color:#c4c8cf;font-weight:300}
+.dialog .buttons{display:flex;gap:16px;margin-top:40px}
+.dialog .note{font-size:19px;color:var(--muted);margin-top:26px}
+.sub{font-size:24px;color:var(--muted);margin-top:8px;font-weight:300}
+
+.sign{position:absolute;left:176px;top:250px;width:420px;height:420px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.sign .ico{width:150px;height:150px}
+.acts{position:absolute;left:176px;top:760px;display:flex;gap:16px}
+.col{position:absolute;left:720px;top:220px;right:var(--margin)}
+.col h1{font-size:72px;font-weight:700;letter-spacing:-.02em}
+.col .sub{margin-bottom:44px}
+.col .sub b{color:var(--accent);font-weight:400}
+.segm{display:flex;gap:10px}.segm div{height:56px;padding:0 30px;border-radius:28px;background:var(--calm);display:flex;align-items:center;font-size:22px}
+.segm .cur{box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent)}
+.btn .ico{width:24px;height:24px}
+
+.ring{position:absolute;left:176px;top:240px;width:420px;height:420px}
+.ring .val{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .val b{font-size:104px;font-weight:300;letter-spacing:-.03em}.ring .val small{font-size:22px;color:var(--muted);margin-top:4px}
+.pm{display:flex;align-items:center;gap:30px}.pm .btn{width:72px;height:72px;padding:0;justify-content:center;border-radius:36px}
+.pm .btn .ico{width:30px;height:30px}.pm b{font-size:44px;font-weight:300}
+</style></head>
+<body style="--img:url(../../../app/src/main/assets/designs/clear/living-room.jpg)">
+  <div class="field"></div><div class="veil"></div>
+  <div class="header"><div class="path"><span class="seg">Home</span><span class="sep">·</span><span class="seg">Zuhause</span><span class="sep">·</span><span class="seg">Wohnzimmer</span><span class="sep">·</span><span class="seg here">Heizung</span></div><div class="right"><div class="icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></div><div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div><div class="time"><b>20:14</b><small>Mo., 1. Dezember</small></div></div></div>
+<div class="ring"><svg width="420" height="420"><path d="M75.6 344.4 A190 190 0 1 1 344.4 344.4" stroke="rgba(255,255,255,.16)" stroke-width="16" fill="none" stroke-linecap="round"/><path d="M75.6 344.4 A190 190 0 0 1 275.8 31.7" stroke="#f5c46b" stroke-width="16" fill="none" stroke-linecap="round"/></svg><div class="val"><b>21,5°</b><small>Im Raum 20,8°</small></div></div>
+<div class="acts"><div class="btn"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.5 6 .7-4.4 4.1 1.2 5.9L12 16.8 6.6 19.7l1.2-5.9L3.4 9.7l6-.7z"/></svg>Zu Favoriten</div></div>
+<div class="col"><h1>Heizung</h1><div class="sub">Wohnzimmer · <b>heizt</b></div>
+ <div class="ctl"><div class="top">Zieltemperatur</div><div class="pm"><div class="btn"><span class="ico"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></span></div><b>21,5°</b><div class="btn focus"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></div></div></div>
+ <div class="ctl"><div class="top">Betrieb</div><div class="segm"><div class="cur">Heizen</div><div>Auto</div><div>Eco</div><div>Aus</div></div></div>
+</div>
+</body></html>

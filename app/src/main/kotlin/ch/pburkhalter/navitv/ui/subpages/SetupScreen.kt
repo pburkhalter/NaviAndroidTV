@@ -29,6 +29,7 @@ class SetupScreen(
     /** The phone page for one service (`phone:<anchor>`): one per request, not kept. */
     override val oneShot = key.startsWith("phone:")
 
+    override val pathTitle: String = title
     private val header = SubHeader(act, title, subtitle, icon) { act.back() }
     private val panel = SetupPanel(act) { act.fairy.wake() }
     private val again = PillButton(act, t("common.again"), R.drawable.ic_refresh, 52, 17f).apply {

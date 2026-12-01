@@ -24,7 +24,8 @@ class TextButton(ctx: Context, th: Theme, label: String, val primary: Boolean, p
                  glyph: Int = -1) : FocusItem(ctx, th, seam = true) {
     private val idleInk = if (inverse && !primary) th.light else th.ink
     private val text = textPaint(th.body, idleInk, 600)
-    private val bg = fillPaint(if (primary) th.primary else if (inverse) th.inverse else th.surface)
+    private val idleFill = if (primary) th.primary else if (inverse) th.inverse else th.surface
+    private val bg = fillPaint(idleFill)
     private val bgAlpha = bg.alpha
     private val icon = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = th.px(2.2f); strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND; color = text.color
@@ -62,7 +63,9 @@ class TextButton(ctx: Context, th: Theme, label: String, val primary: Boolean, p
     override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {
         bg.alpha = if (onDark && !focused) bgAlpha * 3 / 4 else bgAlpha
         canvas.drawRoundRect(r, radius, radius, bg)
-        val ink = if (focused) th.ink else idleInk
+        val solid = th.focusSolid
+        if (focused && solid != null) { bg.color = solid; canvas.drawRoundRect(r, radius, radius, bg); bg.color = idleFill }
+        val ink = if (focused) th.focusInk else idleInk
         if (text.color != ink) { text.color = ink; icon.color = ink }
         // Baseline as render.py: y + (height + 0.82 × size) / 2.
         val base = r.top + (r.height() + text.textSize * 0.82f) / 2

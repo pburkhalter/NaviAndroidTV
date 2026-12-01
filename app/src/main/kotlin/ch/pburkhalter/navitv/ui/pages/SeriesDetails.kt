@@ -11,6 +11,7 @@ import ch.pburkhalter.navitv.core.Season
 import ch.pburkhalter.navitv.core.SeriesStatus
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.player.Player
+import ch.pburkhalter.navitv.theme.ThemeArt
 
 /**
  * A series' details (owner 2026-11-29, E1, drafts c1/c1-mehr): "Seriendetails", the title, „2023– · ab 12 · 3 Staffeln ·
@@ -118,7 +119,7 @@ class SeriesPage(host: StackHost) : StackPage(host) {
         if (bar.open) bar.set(emptyList(), emptyList())
         setTabs(listOf(SEASONS))
         row.setCount(0, keepFocus = false)
-        itemArt = PageKit.artOf(th, item.image(ImageKind.BACKDROP, 1280))
+        itemArt = ThemeArt.artOf(th, item.image(ImageKind.BACKDROP, 1280))
         actions()
         reload()
     }
@@ -143,7 +144,7 @@ class SeriesPage(host: StackHost) : StackPage(host) {
                 SIMILAR.takeIf { d.similar.isNotEmpty() }).ifEmpty { listOf(SEASONS) })
             actions()
             showRow()
-            itemArt = PageKit.artOf(th, d.item.image(ImageKind.BACKDROP, 1280))
+            itemArt = ThemeArt.artOf(th, d.item.image(ImageKind.BACKDROP, 1280))
             host.artChanged(this)
             requestDetails(this, d.item) { rd ->
                 if (r != req || rd == null) return@requestDetails

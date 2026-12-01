@@ -739,6 +739,11 @@ class HdmiPage(host: StackHost) : StackPage(host) {
 
     init {
         item(change, m, px(685f), change.widthFor(), th.buttonHeight)
+        // Fokus (spielen_hdmi): the lines and the button centred on the page, the path leads back (no „‹ Quelle“).
+        if (th.id == ch.pburkhalter.navitv.theme.Designs.FOCUS) {
+            for (v in listOf(input, title, status, hint)) v.paint.textAlign = android.graphics.Paint.Align.CENTER
+            move(change, (th.canvasW * th.scale - change.widthFor()) / 2, px(685f))
+        }
         change.onDark = true
         change.onClick = { host.push(host.page(SourcesPage::class.java) { SourcesPage(host) }.also { p -> GamesRepo.consoles(act) { p.bind(it) } }) }
     }

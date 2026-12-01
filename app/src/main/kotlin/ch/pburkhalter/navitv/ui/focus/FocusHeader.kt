@@ -37,13 +37,19 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
     var down: () -> View? = { null }
 
     init {
-        val r = th.px(26f)
+        // Klar's spacing (owner 2026-12-01: „näher zusammen und näher an der Uhr, wie altes Design“): the tools 50 apart,
+        // a thin divider, then the clock as wide as its longest date.
+        val r = th.px(24f)
         val right = th.canvasW * th.scale - th.margin
-        put(clock, right - th.px(240f), th.px(40f), th.px(240f), th.px(64f))
-        item(profile, right - th.px(300f) - r, th.px(72f) - r, 2 * r, 2 * r)
-        item(settings, right - th.px(392f) - r, th.px(72f) - r, 2 * r, 2 * r)
-        item(search, right - th.px(484f) - r, th.px(72f) - r, 2 * r, 2 * r)
-        item(views, right - th.px(576f) - r, th.px(72f) - r, 2 * r, 2 * r)
+        val clockW = clock.wantedWidth()
+        put(clock, right - clockW, th.px(40f), clockW, th.px(64f))
+        val divX = right - clockW - th.px(18f)
+        put(Divider(ctx, th), divX, th.px(58f), th.px(2f), th.px(28f))
+        val first = divX - th.px(30f)
+        item(profile, first - r, th.px(72f) - r, 2 * r, 2 * r)
+        item(settings, first - th.px(TOOL_GAP) - r, th.px(72f) - r, 2 * r, 2 * r)
+        item(search, first - 2 * th.px(TOOL_GAP) - r, th.px(72f) - r, 2 * r, 2 * r)
+        item(views, first - 3 * th.px(TOOL_GAP) - r, th.px(72f) - r, 2 * r, 2 * r)
         views.visibility = GONE
         for (tool in listOf(search, settings, profile, views)) downKey(tool)
     }
@@ -164,6 +170,9 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
         private var day = ""
         private var dayKey = -1
 
+        /** Wide enough for the longest date of the year and the time (measured once). */
+        fun wantedWidth(): Float = maxOf(time.measureText("00:00"), date.measureText(LONGEST_DATE)) + th.px(2f)
+
         init { isFocusable = false }
 
         /** Shows the time now (the date's text only when the day changed). */
@@ -191,7 +200,18 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
         override fun hasOverlappingRendering() = false
     }
 
+    /** The thin line between the tools and the clock (Klar's divider). */
+    @SuppressLint("ViewConstructor")
+    private class Divider(ctx: Context, th: Theme) : View(ctx) {
+        init { setBackgroundColor((th.muted and 0xFFFFFF) or 0x80000000.toInt()) }
+    }
+
     companion object {
+        /** The tools' distance (Klar's header: about 50). */
+        private const val TOOL_GAP = 50f
+        /** The widest date the clock shows (German: weekday, day, month). */
+        private const val LONGEST_DATE = "Mi., 30. September"
+
         /** The path's last part in the activity's [root] (a page whose Up the geometry would send elsewhere). */
         fun lastPart(root: android.view.ViewGroup): View? {
             for (i in 0 until root.childCount) {

@@ -51,7 +51,7 @@ internal class FocusRequestTitlePage(host: StackHost) : StackPage(host) {
     private var askedChanges = -1
 
     override val crumb: String? get() = r?.title
-    override val art: String? get() = r?.backdrop?.let { ThemeArt.artOf(th, it) }
+    override val art: String? get() = r?.let { ThemeArt.artOf(th, it.backdrop ?: it.poster) }
 
     init {
         keys(action) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT }

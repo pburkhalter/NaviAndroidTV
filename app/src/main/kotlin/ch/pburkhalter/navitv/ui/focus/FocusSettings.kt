@@ -65,7 +65,7 @@ abstract class FocusSplitPage(host: StackHost) : StackPage(host) {
     protected val rimRoom = FRow.room(th)
     private val textX = m + px(864f)
     private val textW = px(760f)
-    private val hero = text(textPaint(th.px(52f), th.ink, 700), textX, px(195f), textW)
+    private val hero = text(textPaint(th.px(52f), th.ink, 700), textX, px(195f), textW, maxLines = 2)
     private val meta = text(textPaint(th.px(24f), th.muted), textX, px(240f), textW)
     private val desc = text(textPaint(th.px(24f), th.ink, 300), textX, px(292f), textW, maxLines = 5)
     /** A choice's values under the explanation: name, description, the current one's dot. */
@@ -92,8 +92,12 @@ abstract class FocusSplitPage(host: StackHost) : StackPage(host) {
         hero.text = label
         meta.text = value
         desc.text = text
+        val headingLines = wrap(label, hero.paint, textW, 2).size
+        val headingShift = (headingLines - 1).coerceAtLeast(0) * hero.lineHeight
+        meta.translationY = headingShift
+        desc.translationY = headingShift
         val lines = if (text.isEmpty()) 0 else wrap(text, desc.paint, textW, 5).size
-        val shift = px(36f) * (lines - 2).coerceAtLeast(0)
+        val shift = headingShift + desc.lineHeight * (lines - 2).coerceAtLeast(0)
         for (v in optNames) v.translationY = shift
         for (v in optDots) v.translationY = shift
         for (i in optDescs.indices) optDescs[i].translationY = shift
@@ -257,7 +261,7 @@ class FocusCategoryPage(host: StackHost) : FocusSplitPage(host) {
             is SettingItem.Slider -> { r.title = item.label; r.value = t("format.percent", item.get()); r.level = item.get(); r.link = false }
             is SettingItem.Action -> { r.title = item.label; r.value = item.value; r.link = item.run != null && item.chevron }
             is SettingItem.Removable -> { r.title = item.label; r.value = item.sub; r.link = false }
-            is SettingItem.Info -> { r.title = item.label; r.value = item.value.replace("​", ""); r.link = false; r.isFocusable = item.stacked }
+            is SettingItem.Info -> { r.title = item.label; r.value = if (item.stacked) "" else item.value; r.link = false; r.isFocusable = item.stacked }
             is SettingItem.Apps -> { r.title = t("settings.apps_row"); r.value = ""; r.link = true; countApps(r, item) }
             is SettingItem.Order -> { r.title = item.label; r.value = orderValue(item); r.link = true }
             is SettingItem.Note -> { r.title = item.text; r.value = ""; r.link = false }
@@ -289,7 +293,7 @@ class FocusCategoryPage(host: StackHost) : FocusSplitPage(host) {
             is SettingItem.Slider -> explainText(item.label, t("format.percent", item.get()), t("settings.slider_text"))
             is SettingItem.Action -> explainText(item.label, item.value, item.sub.ifEmpty { note })
             is SettingItem.Removable -> explainText(item.label, if (armed === r) t("settings.remove_confirm") else item.sub, note)
-            is SettingItem.Info -> explainText(item.label, "", item.value)
+            is SettingItem.Info -> explainText(item.label, "", item.value.replace('\u200B', ' '))
             is SettingItem.Apps -> explainText(t("settings.apps_row"), r.value, note)
             is SettingItem.Order -> explainText(item.label, orderValue(item), item.text)
             is SettingItem.Note -> explainText(b.section.ifEmpty { category?.label.orEmpty() }, "", item.text)
@@ -380,6 +384,7 @@ class FRow(ctx: Context, th: Theme) : FocusItem(ctx, th) {
 
     private val titleFit = Fitted(textPaint(th.px(24f), th.ink, 400))
     private val valuePaint = textPaint(th.px(21f), th.muted, 400, Paint.Align.RIGHT)
+    private val valueFit = Fitted(valuePaint)
     private val chevron = textPaint(th.px(26f), th.muted, 400, Paint.Align.RIGHT)
     private val lit = fillPaint(th.focusSolid ?: th.ink)
     private val trackOff = fillPaint(0x33FFFFFF)
@@ -459,13 +464,14 @@ class FRow(ctx: Context, th: Theme) : FocusItem(ctx, th) {
             canvas.drawRoundRect(right - w, cy - h / 2, right - w + w * level / 100f, cy + h / 2, h / 2, h / 2, bar)
             right -= w + th.px(20f)
         }
-        if (value.isNotEmpty()) {
-            canvas.drawText(value, right, base, valuePaint)
-            right -= valuePaint.measureText(value) + th.px(24f)
+        val x = r.left + th.px(20f)
+        if (value.isNotEmpty() && right > x) {
+            val shown = valueFit.of(value, (right - x) * .66f)
+            canvas.drawText(shown, right, base, valuePaint)
+            right -= valuePaint.measureText(shown) + th.px(24f)
         }
         val p = titleFit.paint
         p.alpha = if (faded) 0x80 else 0xFF
-        val x = r.left + th.px(20f)
         canvas.drawText(titleFit.of(title, right - x), x, r.centerY() - (p.ascent() + p.descent()) / 2, p)
     }
 

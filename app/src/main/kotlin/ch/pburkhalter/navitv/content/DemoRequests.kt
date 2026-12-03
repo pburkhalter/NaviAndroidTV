@@ -123,6 +123,8 @@ object DemoRequests : MediaRequests {
             DiscoverList.TRENDING -> listOf(lib[2], extras[3], extras[0], extras[2], lib.first { it.kind == MediaKind.SERIES }, lib[5], extras[8], lib[9])
             DiscoverList.UPCOMING_MOVIES -> extras.filter { it.kind == MediaKind.MOVIE && it.year >= 2026 }
             DiscoverList.UPCOMING_SERIES -> extras.filter { it.kind == MediaKind.SERIES && it.status == Availability.UNKNOWN }
+            DiscoverList.POPULAR_MOVIES -> (lib + extras).filter { it.kind == MediaKind.MOVIE }.take(20)
+            DiscoverList.POPULAR_SERIES -> (lib + extras).filter { it.kind == MediaKind.SERIES }.take(20)
         }
     }
 

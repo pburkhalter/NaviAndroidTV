@@ -12,6 +12,7 @@ import ch.pburkhalter.navitv.core.MediaSort
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.theme.ThemeArt
+import ch.pburkhalter.navitv.ui.pages.CONTENT_BOTTOM
 import ch.pburkhalter.navitv.ui.pages.BaselineText
 import ch.pburkhalter.navitv.ui.pages.FocusItem
 import ch.pburkhalter.navitv.ui.pages.LetterBar
@@ -19,6 +20,7 @@ import ch.pburkhalter.navitv.ui.pages.Letters
 import ch.pburkhalter.navitv.ui.pages.LibraryView
 import ch.pburkhalter.navitv.ui.pages.LibraryView.Look
 import ch.pburkhalter.navitv.ui.pages.MediaCard
+import ch.pburkhalter.navitv.ui.pages.MediaText
 import ch.pburkhalter.navitv.ui.pages.OverviewPage
 import ch.pburkhalter.navitv.ui.pages.PosterCard
 import ch.pburkhalter.navitv.ui.pages.Recycling
@@ -51,6 +53,9 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
     private var view = LibraryView()
     private var req = 0
     private var pending: MediaItem? = null
+    private var selected: MediaItem? = null
+    private val selectionTitle = text(textPaint(px(44f), th.ink, 650), m, px(181f), contentW - px(96f))
+    private val selectionMeta = text(textPaint(px(24f), th.muted), m, px(220f), contentW - px(96f))
     private val settle = Runnable { pending?.let { setArt(it) } }
     private var menu: Menu? = null
 
@@ -100,7 +105,7 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         }
         val pad = rimPad(th)
         put(grid, m - pad, px(TOP) - pad, contentW + 2 * pad, px(1080f) - px(TOP) + pad)
-        item(letters, right - px(LibraryView.BAR_W), px(TOP), px(LibraryView.BAR_W), px(820f))
+        item(letters, right - px(LibraryView.BAR_W), px(TOP), px(LibraryView.BAR_W), px(CONTENT_BOTTOM - TOP))
         letters.onMove = { removeCallbacks(jump); postDelayed(jump, 400L) }
         letters.onClick = { grid.focusCurrent() }
         grid.visibility = GONE
@@ -128,18 +133,25 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
     /** The API's look: kept for the library, applied at once. */
     fun setLook(look: Look) = change(view.copy(look = look))
 
-    private fun key() = if (kind == MediaKind.SERIES) "series" else "movies"
+    internal val sectionKey: String get() = if (kind == MediaKind.SERIES) "series" else "movies"
+
+    private fun key() = sectionKey
 
     private fun change(v: LibraryView) {
         if (v == view) return
+        val onlySelectionInfo = v == view.copy(selectionInfo = v.selectionInfo)
         view = v
         cfg.setLibraryView(key(), v.toJson())
-        apply()
+        if (onlySelectionInfo) layoutSelection() else apply()
     }
 
     private fun apply() {
         req++
         art = null
+        pending = null
+        selected = null
+        removeCallbacks(settle)
+        layoutSelection()
         if (byGenre) {
             grid.visibility = GONE; letters.visibility = GONE; empty.visibility = GONE
             list.visibility = VISIBLE
@@ -208,13 +220,13 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         if (b.asked) return
         b.asked = true
         val r = req
-        MediaRepo.page(act, MediaQuery(k, genre = b.genre.id, limit = ROW_LIMIT, image = ImageKind.POSTER)) { p ->
+        MediaRepo.page(act, MediaQuery(k, genre = b.genre.id, limit = ROW_LIMIT, image = ImageKind.POSTER, facts = LibraryView.facts(Look.COMPACT, k))) { p ->
             if (r != req) return@page
             b.items = p?.items.orEmpty()
             b.row.setCount(b.items.size)
             b.row.rebind()  // cells already placed keep their old item otherwise
             b.label.visibility = if (b.items.isEmpty()) GONE else VISIBLE
-            if (art == null && i == 0) b.items.firstOrNull()?.let { setArt(it) }
+            if (i == 0 && selected == null) b.items.firstOrNull()?.let { follow(it) }
         }
     }
 
@@ -305,8 +317,11 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
             grid.rebind()
             empty.text = if (total == 0) t("overview.none_meta") else ""
             empty.visibility = if (total == 0) VISIBLE else GONE
+            (grid.findFocus() as? FocusItem)?.let { c ->
+                (c.payload as? MediaItem)?.let { follow(it) }
+            }
             if (start == 0) {
-                items.firstOrNull()?.let { if (art == null) setArt(it) }
+                items.firstOrNull()?.let { if (selected == null) follow(it) }
                 if (isShown && grid.count > 0 && !grid.hasFocus() && menu == null) claimFocus(if (holder.isFocused) holder else null)
             }
         }
@@ -344,6 +359,10 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         val yearList = listOf(0) + years.sortedDescending()
         val entries = listOf(
             Menu.Entry(t("view.look"), lookName(view.look), step = { d -> change(view.copy(look = next(looks, view.look, d))); lookName(view.look) }),
+            Menu.Entry(t("focus.view.selection_info"), onOff(view.selectionInfo), step = {
+                change(view.copy(selectionInfo = !view.selectionInfo))
+                onOff(view.selectionInfo)
+            }),
             Menu.Entry(t("view.sort"), OverviewPage.sortName(view.sort), step = { d -> change(view.copy(sort = next(sorts, view.sort, d))); OverviewPage.sortName(view.sort) }),
             Menu.Entry(t("focus.view.way"), OverviewPage.sortWay(view.sort, view.reversed), step = { _ -> change(view.copy(reversed = !view.reversed)); OverviewPage.sortWay(view.sort, view.reversed) }),
             Menu.Entry(null),
@@ -386,7 +405,32 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
 
     // ---- the colour field ------------------------------------------------------------------------------------------
 
+    private fun layoutSelection() {
+        val offset = if (view.selectionInfo) 98f else 0f
+        selectionTitle.visibility = if (view.selectionInfo) VISIBLE else GONE
+        selectionMeta.visibility = selectionTitle.visibility
+        moveY(list, px(offset))
+        val top = px(TOP + offset)
+        val pad = rimPad(th)
+        val lp = grid.layoutParams as LayoutParams
+        lp.topMargin = (top - pad).toInt()
+        lp.height = (px(1080f) - top + pad).toInt()
+        grid.layoutParams = lp
+        moveY(holder, top + px(LABEL_H))
+        moveY(empty, px(260f + offset) - empty.ascent)
+        bindSelection(selected)
+    }
+
+    private fun bindSelection(item: MediaItem?) {
+        selectionTitle.text = item?.title.orEmpty()
+        selectionMeta.text = item?.let { MediaText.join(MediaText.posterLine(it), it.genres.firstOrNull().orEmpty(), MediaText.age(it.ageRating)) }.orEmpty()
+    }
+
     private fun follow(item: MediaItem) {
+        if (selected !== item) {
+            selected = item
+            bindSelection(item)
+        }
         pending = item
         removeCallbacks(settle)
         postDelayed(settle, ART_DELAY_MS)

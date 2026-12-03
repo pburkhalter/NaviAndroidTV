@@ -5,8 +5,14 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.transition.ChangeBounds
+import android.transition.Fade
+import android.transition.TransitionManager
+import android.transition.TransitionSet
 import android.view.KeyEvent
+import android.view.animation.DecelerateInterpolator
 import android.view.View
+import android.view.ViewTreeObserver
 import ch.pburkhalter.navitv.core.I18n
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.host.Crumb
@@ -34,6 +40,27 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
     private val divider = Divider(ctx, th)
     private val parts = ArrayList<View>()
     private var shown: List<String> = emptyList()
+    private val sections = ArrayList<Part>()
+    private var sectionLabels: List<String> = emptyList()
+    private var sectionIndex = -1
+    private var pathCollapsed = false
+    private var middleCollapsed = true
+    private val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, focus ->
+        if (sections.isNotEmpty()) arrange(focus, animate = true)
+    }
+
+    internal class Section(val label: String, val go: (View) -> Unit)
+    internal class Selection(val entries: List<Section>, val active: Int)
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        viewTreeObserver.addOnGlobalFocusChangeListener(focusListener)
+    }
+
+    override fun onDetachedFromWindow() {
+        viewTreeObserver.removeOnGlobalFocusChangeListener(focusListener)
+        super.onDetachedFromWindow()
+    }
     /** Where Down from the header goes (the page's own choice, else the nearest view below). */
     var down: () -> View? = { null }
 
@@ -78,35 +105,91 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
     }
 
     /** The path [home] + [crumbs]; the last part is where the page is (bright), the others lead back (muted). */
-    fun show(home: Crumb, crumbs: List<Crumb>, looks: (() -> Unit)? = null) {
+    internal fun show(home: Crumb, crumbs: List<Crumb>, looks: (() -> Unit)? = null, selection: Selection? = null) {
         views.onClick = looks
         val vv = if (looks != null) VISIBLE else GONE
         if (views.visibility != vv) views.visibility = vv
         val all = listOf(home) + crumbs
         val labels = all.map { it.label }
-        if (labels == shown) { rebind(all); return }
-        shown = labels
-        for (v in parts) removeView(v)
-        parts.clear()
-        var x = th.margin - th.px(Part.INSET)
-        all.forEachIndexed { i, c ->
-            if (i > 0) {
-                val dot = Dot(context, th)
-                parts += put(dot, x, th.px(46f), th.px(DOT_W), th.px(52f))
-                x += th.px(DOT_W)
+        if (labels != shown) {
+            shown = labels
+            for (v in parts) removeView(v)
+            parts.clear()
+            all.forEachIndexed { i, c ->
+                if (i > 0) parts += put(Dot(context, th), 0f, th.px(46f), th.px(DOT_W), th.px(52f))
+                val p = Part(context, th, c.label)
+                p.here = i == all.lastIndex
+                downKey(p)
+                parts += put(p, 0f, th.px(46f), p.wantedWidth, th.px(52f))
             }
-            val p = Part(context, th, c.label, here = i == all.lastIndex)
-            p.onGo = c.go
-            downKey(p)
-            parts += put(p, x, th.px(46f), p.wantedWidth, th.px(52f))
-            x += p.wantedWidth
+        }
+        parts.filterIsInstance<Part>().forEachIndexed { i, part -> part.onGo = all[i].go }
+        bindSections(selection)
+        arrange(findFocus())
+    }
+
+    private fun bindSections(selection: Selection?) {
+        val entries = selection?.entries.orEmpty()
+        val labels = entries.map { it.label }
+        sectionIndex = selection?.active ?: -1
+        if (labels != sectionLabels) {
+            sectionLabels = labels
+            for (view in sections) removeView(view)
+            sections.clear()
+            for (label in labels) {
+                val part = Part(context, th, label, centered = true)
+                downKey(part)
+                sections += put(part, 0f, th.px(46f), part.wantedWidth, th.px(52f))
+            }
+        }
+        sections.forEachIndexed { i, part ->
+            part.here = i == sectionIndex
+            part.onGo = { entries[i].go(part) }
         }
     }
 
-    /** Same labels: only the actions are new (the stack's views were rebuilt). */
-    private fun rebind(all: List<Crumb>) {
-        var i = 0
-        for (v in parts) if (v is Part) v.onGo = all[i++].go
+    private fun arrange(focus: View?, animate: Boolean = false) {
+        val compactPath = sections.isNotEmpty() && focus !in parts
+        val compactSections = focus !in sections
+        if (animate) {
+            if (compactPath == pathCollapsed && compactSections == middleCollapsed) return
+            if (isLaidOut) animateNavigation()
+        }
+        pathCollapsed = compactPath
+        middleCollapsed = compactSections
+        var x = th.margin - th.px(Part.INSET)
+        parts.forEachIndexed { i, part ->
+            val visible = !compactPath || i == parts.lastIndex
+            part.visibility = if (visible) VISIBLE else GONE
+            if (visible) {
+                setX(part, x)
+                val action = part as? Part
+                action?.hint = compactPath
+                x += action?.wantedWidth ?: th.px(DOT_W)
+            }
+        }
+        val visibleSections = if (compactSections) listOfNotNull(sections.getOrNull(sectionIndex)) else sections
+        x = (th.canvasW * th.scale - visibleSections.sumOf { it.wantedWidth.toDouble() }.toFloat()) / 2
+        for (part in sections) {
+            val visible = part in visibleSections
+            part.visibility = if (visible) VISIBLE else GONE
+            if (visible) {
+                part.hint = compactSections
+                setX(part, x)
+                x += part.wantedWidth
+            }
+        }
+    }
+
+    private fun animateNavigation() {
+        val transition = TransitionSet()
+            .addTransition(ChangeBounds())
+            .addTransition(Fade())
+            .addTarget(Part::class.java)
+            .addTarget(Dot::class.java)
+            .setDuration(160)
+            .setInterpolator(DecelerateInterpolator())
+        TransitionManager.beginDelayedTransition(this, transition)
     }
 
     private fun downKey(v: View) = v.setOnKeyListener { _, code, ev ->
@@ -115,12 +198,18 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
 
     /** One part of the path: its name; focused it fills white with dark text (the design's focus for controls). */
     @SuppressLint("ViewConstructor")
-    private class Part(ctx: Context, th: Theme, private val label: String, here: Boolean) : View(ctx) {
-        private val idle = textPaint(th.px(28f), if (here) th.ink else th.muted, 500)
+    private class Part(ctx: Context, private val th: Theme, private val label: String, private val centered: Boolean = false) : View(ctx) {
+        private val idle = textPaint(th.px(28f), th.muted, 500)
+        var here = false
+            set(value) { if (field != value) { field = value; idle.color = if (value) th.ink else th.muted; invalidate() } }
+        var hint = false
+            set(value) { if (field != value) { field = value; invalidate() } }
         private val lit = textPaint(th.px(28f), FOCUS_INK, 500)
         private val fill = fillPaint(th.focusSolid ?: th.ink)
         private val inset = th.px(INSET)
-        val wantedWidth = idle.measureText(label) + 2 * inset
+        private val labelWidth = idle.measureText(label)
+        val wantedWidth = labelWidth + 2 * inset
+        private val caret = fillPaint(th.muted).apply { strokeWidth = th.px(2f) }
         var onGo: () -> Unit = {}
 
         init {
@@ -140,6 +229,18 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
             if (isFocused) canvas.drawRoundRect(0f, 0f, width.toFloat(), h, h / 2, h / 2, fill)
             val p = if (isFocused) lit else idle
             canvas.drawText(label, inset, h / 2 - (p.ascent() + p.descent()) / 2, p)
+            if (hint) {
+                val gap = th.px(8f)
+                val size = th.px(4f)
+                drawChevron(canvas, inset + labelWidth + gap, h / 2, size)
+                if (centered) drawChevron(canvas, inset - gap, h / 2, -size)
+            }
+        }
+
+        private fun drawChevron(canvas: Canvas, x: Float, y: Float, dx: Float) {
+            val dy = th.px(4f)
+            canvas.drawLine(x, y - dy, x + dx, y, caret)
+            canvas.drawLine(x + dx, y, x, y + dy, caret)
         }
 
         override fun hasOverlappingRendering() = false
@@ -246,6 +347,14 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
             for (i in 0 until root.childCount) {
                 val h = root.getChildAt(i) as? FocusHeader ?: continue
                 return h.parts.lastOrNull { it is Part && it.isShown }
+            }
+            return null
+        }
+
+        internal fun sectionPart(root: android.view.ViewGroup): View? {
+            for (i in 0 until root.childCount) {
+                val h = root.getChildAt(i) as? FocusHeader ?: continue
+                return h.sections.getOrNull(h.sectionIndex)?.takeIf { it.isShown }
             }
             return null
         }

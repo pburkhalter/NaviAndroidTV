@@ -226,8 +226,7 @@ internal fun StackPage.askScene(sc: HomeRepo.Scene, room: Room?) =
 // ---- a room ----------------------------------------------------------------------------------------------------------
 
 /**
- * A room (zuhause_raum.png): its picture, name and „2 von 6 an“ at the left; its devices as tiles (three across) and its
- * scenes as pills at the right. OK on a device opens its control, on a scene its question.
+ * A room's picture and status on the left, its scenes and device tiles on the right.
  */
 @SuppressLint("ViewConstructor")
 internal class FocusRoomPage(host: StackHost) : StackPage(host) {
@@ -239,26 +238,26 @@ internal class FocusRoomPage(host: StackHost) : StackPage(host) {
     private val devLabel = text(textPaint(px(21f), th.muted, 500), x0, px(168f), px(400f), text = t("focus.home.devices"))
     private val tileW = (right - x0 - 2 * gap) / 3
     private val grid: RecyclingGrid<FavTile>
-    private val sceneLabel = text(textPaint(px(21f), th.muted, 500), x0, px(700f), px(400f), text = t("focus.home.scenes"))
-    private val pills = List(MAX_SCENES) { item(FButton(context, th, ""), x0, px(724f), px(10f), px(56f)) }
+    private val sceneRow = FocusSceneRow(act, th, right - x0, columns = 4, cardHeight = 112f, openScene = { askScene(it, room) }) {
+        host.push(host.page(FocusScenesPage::class.java) { FocusScenesPage(host) }.also { it.bind(room) })
+    }
     private var room: Room? = null
     private var ids: List<String> = emptyList()
-    private var scenes: List<HomeRepo.Scene> = emptyList()
     private var watch: AutoCloseable? = null
     private var req = 0
 
     init {
         val pad = rimPad(th)
-        grid = RecyclingGrid(context, 3, tileW, px(210f), gap, px(234f), { FavTile(context, th).also { c -> c.onClick = { open(c) } } }) { c, i -> bindTile(c, i) }
-        put(grid, x0 - pad, px(190f) - pad, right - x0 + 2 * pad, px(234f * 2) + 2 * pad)
-        pills.forEachIndexed { i, p -> p.onClick = { scenes.getOrNull(i)?.let { askScene(it, room) } }; p.visibility = GONE }
+        sceneRow.addTo(this, x0, px(150f))
+        grid = RecyclingGrid(context, 3, tileW, px(DEVICE_H), gap, px(DEVICE_H + 24f), { FavTile(context, th).also { c -> c.onClick = { open(c) } } }) { c, i -> bindTile(c, i) }
+        put(grid, x0 - pad, px(190f) - pad, right - x0 + 2 * pad, rowsHeight(th, px(190f), px(DEVICE_H), px(DEVICE_H + 24f)) + 2 * pad)
     }
 
     override val crumb: String? get() = room?.name
     override val art: String? get() = fokusRoomArt(th, room?.name)
     override val content: Recycling get() = grid
 
-    override fun defaultFocus(): View? = grid.cellFor(grid.focusIndex)?.takeIf { grid.ready() } ?: pills.firstOrNull { it.visibility == VISIBLE }
+    override fun defaultFocus(): View? = grid.cellFor(grid.focusIndex)?.takeIf { grid.ready() } ?: sceneRow.first()
 
     fun bind(r: Room) {
         val same = r.id == room?.id
@@ -270,14 +269,12 @@ internal class FocusRoomPage(host: StackHost) : StackPage(host) {
         pic.loadPicture(art?.let { Images.ART + it }, px(560f).toInt(), px(470f).toInt()) { pic.image = it }
         bindLine()
         val n = ++req
-        if (!same) scenes = emptyList()
+        if (!same) bindScenes(emptyList())
         grid.setCount(ids.size, keepFocus = same)
         grid.rebind()
-        bindScenes()
         HomeRepo.scenes(act, r.id) { s ->
             if (n != req || s == null) return@scenes
-            scenes = HomeRepo.roomScenes(s, r.id)
-            bindScenes()
+            bindScenes(HomeRepo.roomScenes(s, r.id))
         }
     }
 
@@ -289,22 +286,15 @@ internal class FocusRoomPage(host: StackHost) : StackPage(host) {
         line.text = listOfNotNull(if (on > 0) t("home.n_of_m_on", on, ids.size) else t("home.all_off"), temp).joinToString(" · ")
     }
 
-    private fun bindScenes() {
-        val has = scenes.isNotEmpty()
-        sceneLabel.visibility = if (has) VISIBLE else INVISIBLE
-        var x = x0
-        val h = px(56f)
-        pills.forEachIndexed { i, p ->
-            val sc = scenes.getOrNull(i)
-            p.visibility = if (sc != null && x < right - px(120f)) VISIBLE else GONE
-            if (sc != null) {
-                p.label = sc.name
-                val w = p.wantedWidth(h) - 2 * p.pad
-                resize(p, w)
-                move(p, x, px(724f))
-                x += w + px(14f)
-            }
-        }
+    private fun bindScenes(scenes: List<HomeRepo.Scene>) {
+        sceneRow.bind(scenes)
+        val offset = if (sceneRow.hasScenes) sceneRow.heightUnits + 22f else 0f
+        val top = px(190f + offset)
+        moveY(devLabel, px(168f + offset) - devLabel.ascent)
+        val lp = grid.layoutParams as LayoutParams
+        lp.topMargin = (top - rimPad(th)).toInt()
+        lp.height = (rowsHeight(th, top, px(DEVICE_H), px(DEVICE_H + 24f)) + 2 * rimPad(th)).toInt()
+        grid.layoutParams = lp
     }
 
     override fun onShown() {
@@ -330,7 +320,7 @@ internal class FocusRoomPage(host: StackHost) : StackPage(host) {
         openDeviceIn(listOf(r), id)
     }
 
-    companion object { private const val MAX_SCENES = 6 }
+    private companion object { const val DEVICE_H = 166f }
 }
 
 // ---- a device ----------------------------------------------------------------------------------------------------------
@@ -680,7 +670,11 @@ internal class FocusHomeAllPage(host: StackHost) : StackPage(host) {
     override val art: String? get() = fokusRoomArt(th, null)
     override fun defaultFocus(): View? = firstRow ?: sortBtn
 
-    fun bind(list: List<Room>) { rooms = list; build() }
+    fun bind(list: List<Room>, byRoom: Boolean = false) {
+        rooms = list
+        if (byRoom) sort = HomeBoard.Sort.ROOM
+        build()
+    }
 
     override fun onShown() {
         HomeRepo.rooms(act) { r -> if (r != null && r != rooms) { rooms = r; build() } }

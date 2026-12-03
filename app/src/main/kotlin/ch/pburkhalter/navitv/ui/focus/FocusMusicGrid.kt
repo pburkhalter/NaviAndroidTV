@@ -29,6 +29,8 @@ import ch.pburkhalter.navitv.ui.pages.withCount
 @SuppressLint("ViewConstructor")
 class FocusMusicGridPage(host: StackHost) : StackPage(host) {
     private var feature = MusicFeature.ALBUMS
+    internal var libraryFeature: MusicFeature? = null
+        private set
     private var title = ""
     private val label = text(textPaint(px(22f), th.muted, 500), m, px(LABEL_Y), contentW)
     private val note = text(textPaint(px(24f), th.muted), m, px(LABEL_Y + 70f), contentW)
@@ -78,6 +80,7 @@ class FocusMusicGridPage(host: StackHost) : StackPage(host) {
 
     /** A list as it is (Für dich's rows): no further pages. */
     fun showList(t0: String, list: List<MusicEntry>) {
+        libraryFeature = null
         req++
         title = t0
         items = ArrayList(list)
@@ -92,6 +95,7 @@ class FocusMusicGridPage(host: StackHost) : StackPage(host) {
     }
 
     fun show(f: MusicFeature) {
+        libraryFeature = f
         feature = f
         req++
         items = ArrayList()

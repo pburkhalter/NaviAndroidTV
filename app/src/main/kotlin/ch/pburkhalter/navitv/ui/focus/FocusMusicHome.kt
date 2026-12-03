@@ -10,6 +10,7 @@ import ch.pburkhalter.navitv.content.MusicNow
 import ch.pburkhalter.navitv.content.MusicRepo
 import ch.pburkhalter.navitv.content.MusicSource
 import ch.pburkhalter.navitv.core.LastPlayed
+import ch.pburkhalter.navitv.core.MusicControl
 import ch.pburkhalter.navitv.core.MusicFeature
 import ch.pburkhalter.navitv.core.MusicKind
 import ch.pburkhalter.navitv.core.t
@@ -31,12 +32,8 @@ import ch.pburkhalter.navitv.ui.pages.showPlayer
 import ch.pburkhalter.navitv.ui.pages.textPaint
 
 /**
- * Fokus's Musik start, Für dich (docs/designs.md → Fokus; mockup docs/designs/fokus/musik_home.png): the library as a line
- * of quiet pills (Alben · Interpreten · Playlists · Radio, those some service offers, and Gäste), what plays as one line
- * at the right of it (its accent sign; OK opens the player; with nothing playing what played last), then the rows
- * Zuletzt gehört (covers), Deine Top-Künstler (round) and Deine Playlists, pictures with a caption. A lower row scrolls
- * the page up; the colour field is the cover of what plays, else of the focused card. Data like Klar's Für dich
- * ([ch.pburkhalter.navitv.ui.pages.MusicForYouPage]), only through [MusicRepo].
+ * Fokus's Musik start: the current cover and playback controls sit directly above the discovery rows.
+ * The library and the guest sheet are reached through the header chooser. Data comes through [MusicRepo].
  */
 @SuppressLint("ViewConstructor")
 class FocusMusicHomePage(host: StackHost) : StackPage(host), MusicStart {
@@ -46,22 +43,33 @@ class FocusMusicHomePage(host: StackHost) : StackPage(host), MusicStart {
             follow(focused)
         }
     }
-    private val chips = ArrayList<FButton>()
-    private var chipKey = ""
-    private val guests = FButton(context, th, t("music.guests"), centred = true)
-    private val nowLine = FButton(context, th, "", R.drawable.ic_music_note).apply { on = true }
+    private val coverSize = px(PLAY_COVER)
+    private val cover = MediaCard(context, th, MediaCard.PICTURE).apply {
+        isFocusable = false
+        radius = px(9f)
+    }
+    private val textX = m + coverSize + px(44f)
+    private val title = layer.text(textPaint(px(50f), th.ink, 650), textX, px(236f), right - textX)
+    private val artist = layer.text(textPaint(px(30f), th.muted), textX, px(279f), right - textX)
+    private val previous = FRound(context, th, R.drawable.ic_skip_previous, t("music.previous"))
+    private val toggle = FRound(context, th, R.drawable.ic_play_fill, t("music.play"))
+    private val next = FRound(context, th, R.drawable.ic_skip_next, t("music.next"))
+    private val player = FButton(context, th, t("music.open_player") + "  ›", centred = true, flat = true)
+    private val playbackControls = listOf(previous, toggle, next, player)
+    private var hasPlayback = false
+    private var coverUrl: String? = null
     private val status = StatusBlock(this, th)
     private var now: MusicNow? = null
     private var last: Pair<MusicSource, LastPlayed>? = null
     private var focusArt: String? = null
-    private var showing = false
     private var req = 0
 
     /** One row: its title and its recycled cards. */
     private inner class Row(val k: Int, val round: Boolean, val titleText: String, val open: () -> Unit) {
         var items: List<MusicEntry> = emptyList()
-        val y = px(ROW0 + ROW_AT[k])
-        val title = layer.text(textPaint(px(22f), th.muted, 500), m, y, contentW * 0.7f, text = titleText)
+        val y get() = px((if (hasPlayback) ROW0 else ROW0_NO_PLAYBACK) + ROW_AT[k])
+        private val title = layer.text(textPaint(px(22f), th.muted, 500), m, y, contentW * 0.7f, text = titleText)
+        val link = RowLink(context, th, titleText + "  ›")
         val note = layer.text(textPaint(px(22f), th.muted), m, y + px(60f), contentW)
         private val n = if (round) 8 else 7
         val cellW = (contentW - (n - 1) * px(GAP)) / n
@@ -70,6 +78,7 @@ class FocusMusicHomePage(host: StackHost) : StackPage(host), MusicStart {
         val row: RecyclingRow<MediaCard> = RecyclingRow(context, cellW, cellH, px(GAP), {
             MediaCard(context, th, if (round) MediaCard.ROUND else MediaCard.SQUARE, row = true).also { c ->
                 c.onClick = { (c.payload as? MusicEntry)?.let { openMusic(host, it) } }
+                keys(c) { code -> code == KeyEvent.KEYCODE_DPAD_UP && link.requestFocus() }
             }
         }) { c, i ->
             val e = items.getOrNull(i)
@@ -83,23 +92,33 @@ class FocusMusicHomePage(host: StackHost) : StackPage(host), MusicStart {
             }
         }
 
-        /** „Alle ansehen ›“ at the end of the title's line: the whole list or grid. */
-        val all = FButton(context, th, t("see_all") + "  ›", centred = true)
-
         init {
             val pad = rimPad(th)
             layer.put(row, m - pad, y + px(CARDS_BELOW) - pad, contentW + 2 * pad, cellH + 2 * pad)
-            val h = px(40f)
-            val w = all.wantedWidth(h) - 2 * all.pad
-            layer.item(all, right - w, y - px(30f), w, h)
-            all.onClick = open
-            all.visibility = INVISIBLE
-            keys(all) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && row.count > 0 && row.focusCurrent() }
+            layer.item(link, m - px(14f), y - px(31f), link.wantedWidth, px(44f))
+            link.onClick = open
+            link.visibility = INVISIBLE
+            keys(link) { code ->
+                when {
+                    code == KeyEvent.KEYCODE_DPAD_DOWN -> row.focusCurrent()
+                    code == KeyEvent.KEYCODE_DPAD_UP && this === firstShelf() ->
+                        playbackFocus()?.requestFocus() ?: focusSelector()
+                    else -> false
+                }
+            }
+        }
+
+        fun position() {
+            layer.moveY(title, y - title.ascent)
+            layer.moveY(note, y + px(60f) - note.ascent)
+            layer.move(link, m - px(14f), y - px(31f))
+            layer.moveY(row, y + px(CARDS_BELOW) - rimPad(th))
         }
 
         fun bind(list: List<MusicEntry>?) {
             items = list.orEmpty()
-            all.visibility = if (items.isEmpty()) INVISIBLE else VISIBLE
+            title.visibility = if (items.isEmpty()) VISIBLE else INVISIBLE
+            link.visibility = if (items.isEmpty()) INVISIBLE else VISIBLE
             note.text = if (list != null && list.isEmpty()) t("music.empty") else ""
             row.setCount(items.size, keepFocus = row.findFocus() != null)
             row.rebind()
@@ -115,51 +134,74 @@ class FocusMusicHomePage(host: StackHost) : StackPage(host), MusicStart {
             Row(1, round = true, titleText = t("music.top_artists")) { MusicViews.list(host, t("music.top_artists"), rows[1].items) },
             Row(2, round = false, titleText = t("music.your_playlists")) { MusicViews.grid(host, MusicFeature.PLAYLISTS) },
         )
-        guests.onClick = { openSheet(FocusGuestSheet(this, guests)) }
-        nowLine.onClick = { showPlayer(host) }
-        nowLine.visibility = INVISIBLE
+        layer.item(cover, m, px(PLAY_Y), coverSize, coverSize)
+        val d = px(ACTION_H)
+        for (button in listOf(previous, toggle, next)) layer.item(button, textX, px(ACTION_Y), d, d)
+        layer.item(player, textX, px(ACTION_Y), player.wantedWidth(d) - 2 * player.pad, d)
+        previous.onClick = { skip(MusicControl.PREVIOUS) }
+        toggle.onClick = { togglePlayback() }
+        next.onClick = { skip(MusicControl.NEXT) }
+        player.onClick = { showPlayer(host, last?.second?.track?.takeIf { now?.np?.title.isNullOrEmpty() }) }
+        for (button in playbackControls) {
+            button.visibility = INVISIBLE
+            keys(button) { code ->
+                when (code) {
+                    KeyEvent.KEYCODE_DPAD_UP -> focusSelector()
+                    KeyEvent.KEYCODE_DPAD_DOWN -> firstShelf()?.row?.focusCurrent() == true
+                    else -> false
+                }
+            }
+        }
         addView(status, FrameLayout.LayoutParams(-1, -1))
         status.visibility = GONE
     }
 
-    override val art: String? get() = now?.np?.let { ThemeArt.COVER + (it.largeImageUrl ?: it.imageUrl) }?.takeIf { now?.np?.imageUrl != null } ?: focusArt
+    override val art: String?
+        get() = focusArt ?: now?.np?.let { it.largeImageUrl ?: it.imageUrl }?.let { ThemeArt.COVER + it }
     override val crumb: String? get() = t("music.title")
 
     /** The focused card's cover tints the page (the grids keep their own focus listeners). */
     override fun requestChildFocus(child: View?, focused: View?) {
         super.requestChildFocus(child, focused)
-        (focused as? MediaCard)?.let { focused(it.payload as? MusicEntry) }
+        val entry = (focused as? MediaCard)?.payload as? MusicEntry
+        val cover = entry?.item?.imageUrl?.let { ThemeArt.COVER + it }
+        if (focusArt != cover) {
+            focusArt = cover
+            host.artChanged(this)
+        }
     }
+
+    private fun firstShelf() = rows.firstOrNull { it.items.isNotEmpty() }
+
+    private fun focusSelector() = FocusHeader.sectionPart(act.root)?.requestFocus() == true
 
     override fun defaultFocus(): View? = when {
         status.visibility == VISIBLE -> status.primary
-        else -> rows.firstOrNull { it.items.isNotEmpty() }?.row?.let { r -> r.cellFor(r.focusIndex)?.takeIf { r.ready() } } ?: chips.firstOrNull() ?: guests
+        else -> firstShelf()?.row?.let { r -> r.cellFor(r.focusIndex)?.takeIf { r.ready() } } ?: playbackFocus()
     }
 
-    override fun headerDown(): View? = chips.firstOrNull() ?: defaultFocus()
+    override fun headerDown(): View? = playbackFocus() ?: defaultFocus()
+
+    override fun chooser(): View? = FocusHeader.sectionPart(act.root) ?: headerDown()
+
+    private fun playbackFocus(): View? = toggle.takeIf { it.visibility == VISIBLE } ?: player.takeIf { it.visibility == VISIBLE }
 
     override fun onShown() {
-        showing = true
         MusicRepo.watch(act, this) { n -> now = n; bindNow() }
     }
 
-    override fun onHidden() {
-        showing = false
-        MusicRepo.unwatch(this)
-    }
+    override fun onHidden() { MusicRepo.unwatch(this) }
 
-    /** Back from a lower row: up to the top first. */
     override fun dismiss(): Boolean {
         if (layer.scrollY == 0) return false
         rows.forEach { it.row.toStart() }
         layer.to(0, animate = true)
-        (chips.firstOrNull() ?: guests).requestFocus()
+        (playbackFocus() ?: defaultFocus())?.requestFocus() ?: focusSelector()
         return true
     }
 
     override fun load() {
         val svcs = MusicRepo.sources(act)
-        buildChips(listOf(MusicFeature.ALBUMS, MusicFeature.ARTISTS, MusicFeature.PLAYLISTS, MusicFeature.STATIONS).filter { it in MusicRepo.features(act) })
         if (svcs.isEmpty()) {
             val m0 = MusicRepo.toConnect()
             if (m0 != null) status.bind(t("music.none"), m0.text, t("music.none_text"), t("status.setup", m0.name), { act.open(m0.setupRoute) })
@@ -183,77 +225,86 @@ class FocusMusicHomePage(host: StackHost) : StackPage(host), MusicStart {
         if (isShown && unchosen() && rows[k].items.isNotEmpty() && rows.take(k).none { it.items.isNotEmpty() }) rows[k].row.focusCurrent(0)
     }
 
-    /** The library's pills, then Gäste; their line ends where „what plays“ starts. */
-    private fun buildChips(features: List<MusicFeature>) {
-        val key = features.joinToString(",")
-        if (key == chipKey && guests.parent != null) return
-        chipKey = key
-        for (c in chips) layer.removeView(c)
-        chips.clear()
-        val h = px(CHIP_H)
-        var x = m
-        for (f in features) {
-            val c = FButton(context, th, label(f), centred = true)
-            c.onClick = { openGrid(f) }
-            downKey(c)
-            val w = c.wantedWidth(h) - 2 * c.pad
-            layer.item(c, x, px(CHIP_Y), w, h)
-            chips += c
-            x += w + px(12f)
-        }
-        val gw = guests.wantedWidth(h) - 2 * guests.pad
-        if (guests.parent == null) layer.item(guests, x + px(12f), px(CHIP_Y), gw, h) else layer.move(guests, x + px(12f), px(CHIP_Y))
-        downKey(guests)
-        if (nowLine.parent == null) layer.item(nowLine, right - px(NOW_W), px(CHIP_Y), px(NOW_W), h)
-        downKey(nowLine)
+    private fun skip(action: MusicControl) {
+        val source = now?.service ?: return
+        MusicRepo.control(source, action) { it?.let(act::toast) }
     }
 
-    private fun downKey(v: View) = keys(v) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && rows.firstOrNull { it.items.isNotEmpty() }?.row?.focusCurrent() == true }
-
-    private fun label(f: MusicFeature) = when (f) {
-        MusicFeature.ARTISTS -> t("music.artists")
-        MusicFeature.PLAYLISTS -> t("music.playlists")
-        MusicFeature.STATIONS -> t("music.radio")
-        else -> t("music.albums")
+    private fun togglePlayback() {
+        val live = now?.takeIf { it.np.title.isNotEmpty() }
+        if (live != null) MusicRepo.control(live.service, MusicControl.TOGGLE) { it?.let(act::toast) }
+        else last?.let { (source, played) -> MusicRepo.resume(source, played) { it?.let(act::toast) } }
     }
 
-    private fun openGrid(f: MusicFeature) = MusicViews.grid(host, f)
-
-    /** What plays (its accent sign), else what played last; nothing when neither. */
     private fun bindNow() {
-        val n = now?.np
-        val l = last?.second
-        nowLine.label = when {
-            n != null && n.title.isNotEmpty() -> if (n.artist.isEmpty()) n.title else n.title + "  ·  " + n.artist
-            l != null -> t("focus.music.last", l.context.title)
-            else -> ""
+        val live = now?.np?.takeIf { it.title.isNotEmpty() }
+        val lastTrack = last?.second?.track
+        val song = live?.title ?: lastTrack?.title.orEmpty()
+        val performer = live?.artist ?: lastTrack?.subtitle.orEmpty()
+        val image = if (live != null) live.largeImageUrl ?: live.imageUrl else lastTrack?.let { it.largeImageUrl ?: it.imageUrl }
+        title.text = song
+        artist.text = performer
+        val hasTrack = song.isNotEmpty()
+        val canSkip = hasTrack && (live?.durationMs ?: 0L) > 0L
+        val hadPlaybackFocus = playbackControls.any { it.isFocused }
+        if (hasPlayback != hasTrack) {
+            hasPlayback = hasTrack
+            rows.forEach { it.position() }
         }
-        nowLine.on = n?.playing == true
-        nowLine.visibility = if (nowLine.label.isEmpty()) INVISIBLE else VISIBLE
-        if (n != null) host.artChanged(this)
+        toggle.visibility = if (hasTrack) VISIBLE else INVISIBLE
+        player.visibility = toggle.visibility
+        if (!canSkip && hasTrack && (previous.isFocused || next.isFocused)) toggle.requestFocus()
+        previous.visibility = if (canSkip) VISIBLE else INVISIBLE
+        next.visibility = previous.visibility
+        cover.visibility = if (hasTrack && image != null) VISIBLE else INVISIBLE
+        if (image != coverUrl) {
+            coverUrl = image
+            loadCover()
+        }
+        if (hasTrack) {
+            val playing = live?.playing == true
+            toggle.contentDescription = t(if (playing) "music.pause" else "music.play")
+            toggle.icon = if (playing) R.drawable.ic_pause else R.drawable.ic_play_fill
+            positionPlayback(canSkip)
+        } else if (hadPlaybackFocus) {
+            defaultFocus()?.requestFocus() ?: focusSelector()
+        }
+        host.artChanged(this)
     }
 
-    /** The focused card's cover tints the page while nothing plays. */
-    private fun focused(e: MusicEntry?) {
-        val a = e?.item?.imageUrl?.let { ThemeArt.COVER + it } ?: return
-        if (a == focusArt) return
-        focusArt = a
-        if (now?.np?.imageUrl == null) host.artChanged(this)
+    private fun positionPlayback(canSkip: Boolean) {
+        val y = px(ACTION_Y)
+        val step = px(ACTION_H + 16f)
+        layer.move(previous, textX, y)
+        layer.move(toggle, textX + if (canSkip) step else 0f, y)
+        layer.move(next, textX + 2 * step, y)
+        layer.move(player, textX + step * (if (canSkip) 3 else 1), y)
+    }
+
+    private fun loadCover() {
+        cover.loadPicture(coverUrl, coverSize.toInt(), coverSize.toInt()) { cover.image = it }
+    }
+
+    override fun reloadPictures() {
+        super.reloadPictures()
+        loadCover()
     }
 
     /** A lower row in view: the page scrolls so the row's title sits where the first one did. */
     private fun follow(focused: View?) {
-        val i = rows.indexOfFirst { r -> focused != null && (focused.parent === r.row || focused === r.all) }
+        val i = rows.indexOfFirst { r -> focused != null && (focused.parent === r.row || focused === r.link) }
         val y = if (i <= 0) 0 else (rows[i].y - rows[0].y).toInt()
         if (y != layer.scrollY) layer.to(y, animate = isShown)
     }
 
     private companion object {
         const val CLIP = 120f
-        const val CHIP_Y = 140f
-        const val CHIP_H = 52f
-        const val NOW_W = 560f
-        const val ROW0 = 268f
+        const val PLAY_Y = 166f
+        const val PLAY_COVER = 220f
+        const val ACTION_Y = 302f
+        const val ACTION_H = 60f
+        const val ROW0 = 468f
+        const val ROW0_NO_PLAYBACK = 165f
         /** Each row's title below the first one's: a cover row is taller than the artists' round row. */
         val ROW_AT = floatArrayOf(0f, 372f, 672f)
         const val CARDS_BELOW = 22f

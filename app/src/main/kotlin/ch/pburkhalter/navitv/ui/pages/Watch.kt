@@ -575,9 +575,9 @@ class LibraryPage(host: StackHost) : StackPage(host) {
             appsGrid = g
             g.grid
         }
-        Apps.all(act) { all ->
-            apps = all
-            grid.setCount(all.size)
+        Apps.configured(act, "watch") { selected ->
+            apps = selected
+            grid.setCount(selected.size)
             grid.rebind()
         }
     }

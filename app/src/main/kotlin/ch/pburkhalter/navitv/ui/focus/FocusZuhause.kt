@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.View
 import ch.pburkhalter.navitv.R
 import ch.pburkhalter.navitv.content.HomeBoard
@@ -22,12 +23,13 @@ import ch.pburkhalter.navitv.host.Screen
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.pages.FavoriteBinder
 import ch.pburkhalter.navitv.ui.pages.Fitted
+import ch.pburkhalter.navitv.ui.pages.FixedLayer
 import ch.pburkhalter.navitv.ui.pages.FocusItem
 import ch.pburkhalter.navitv.ui.pages.HomeEntry
 import ch.pburkhalter.navitv.ui.pages.LoadingBlock
 import ch.pburkhalter.navitv.ui.pages.MediaCard
 import ch.pburkhalter.navitv.ui.pages.RecyclingGrid
-import ch.pburkhalter.navitv.ui.pages.Recycling
+import ch.pburkhalter.navitv.ui.pages.RecyclingRow
 import ch.pburkhalter.navitv.ui.pages.StackHost
 import ch.pburkhalter.navitv.ui.pages.StackPage
 import ch.pburkhalter.navitv.ui.pages.StackScreen
@@ -35,6 +37,7 @@ import ch.pburkhalter.navitv.ui.pages.StatusBlock
 import ch.pburkhalter.navitv.ui.pages.deviceValue
 import ch.pburkhalter.navitv.ui.pages.fillPaint
 import ch.pburkhalter.navitv.ui.pages.homeIcon
+import ch.pburkhalter.navitv.ui.pages.keys
 import ch.pburkhalter.navitv.ui.pages.loadPicture
 import ch.pburkhalter.navitv.ui.pages.openServices
 import ch.pburkhalter.navitv.ui.pages.rimPad
@@ -82,10 +85,7 @@ internal class FocusZuhauseScreen(act: PageActivity, th: Theme) : StackScreen(ac
 internal fun fokusRoomArt(th: Theme, name: String?): String? = roomArt(th, name) ?: "living-room".takeIf { it in th.art }
 
 /**
- * Zuhause's Übersicht in Fokus (mockup zuhause.png): „Favoriten“ with up to six calm tiles (the device's sign, its name,
- * its state; on = the accent), then „Räume“ as large pictures with the room's name and how many devices are on, and at
- * the right of the labels the ways on: „Bearbeiten“, „Szenen“, „Alle Geräte“. Watches the favourites and the rooms'
- * devices while shown (pushed states bind the one tile or card that shows them); nothing is polled.
+ * Zuhause's overview: favorite devices, scenes and rooms. Pushed device states update the affected tile or room.
  */
 @SuppressLint("ViewConstructor")
 internal class FocusHomeOverview(host: StackHost) : StackPage(host) {
@@ -106,11 +106,12 @@ internal class FocusHomeOverview(host: StackHost) : StackPage(host) {
     private val edit = FButton(context, th, t("focus.home.edit"))
     private val tileW = (contentW - (HomeFavorites.MAX - 1) * gap) / HomeFavorites.MAX
     private val tiles = List(HomeFavorites.MAX) { i ->
-        item(FavTile(context, th).apply { onClick = { openTile(i) } }, m + i * (tileW + gap), px(200f), tileW, px(150f))
+        item(FavTile(context, th).apply { onClick = { openTile(i) } }, m + i * (tileW + gap), px(200f), tileW, px(136f))
     }
-    private val roomsLabel = text(textPaint(px(21f), th.muted, 500), m, px(418f), contentW * 0.5f, text = t("focus.home.rooms"))
-    private val scenesBtn = FButton(context, th, t("focus.home.scenes"), R.drawable.ic_home_scene)
-    private val allBtn = FButton(context, th, t("home.all"), R.drawable.ic_home_device)
+    private val roomsLink = RowLink(context, th, t("focus.home.rooms") + "  ›")
+    private val sceneRow = FocusSceneRow(act, th, contentW, columns = 5, cardHeight = 172f, openScene = { openScene(it) }) {
+        host.push(host.page(FocusScenesPage::class.java) { FocusScenesPage(host) }.also { it.bind(null) })
+    }
     private val cardW = (contentW - 3 * gap) / 4
     private val grid: RecyclingGrid<MediaCard>
     private val loading = LoadingBlock(this, th)
@@ -118,18 +119,18 @@ internal class FocusHomeOverview(host: StackHost) : StackPage(host) {
 
     init {
         val bh = px(44f)
-        fun right(b: FButton, x: Float, y: Float): Float { val w = b.wantedWidth(bh) - 2 * b.pad; item(b, x - w, y, w, bh); return x - w - px(12f) }
-        right(edit, this.right, px(146f))
-        // „Szenen“ right-most, „Alle Geräte“ left of it.
-        right(allBtn, right(scenesBtn, this.right, px(386f)), px(386f))
+        val editWidth = edit.wantedWidth(bh) - 2 * edit.pad
+        item(edit, right - editWidth, px(146f), editWidth, bh)
         edit.onClick = { openEdit() }
-        scenesBtn.onClick = { host.push(host.page(FocusScenesPage::class.java) { FocusScenesPage(host) }.also { it.bind(null) }) }
-        allBtn.onClick = { openAll() }
+        sceneRow.addTo(this, m, px(373f))
+        item(roomsLink, m - px(14f), px(366f), roomsLink.wantedWidth, px(44f))
+        roomsLink.onClick = { openAll(byRoom = true) }
+        keys(roomsLink) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && grid.focusCurrent() }
         val pad = rimPad(th)
-        grid = RecyclingGrid(context, 4, cardW, px(320f), gap, px(344f),
+        grid = RecyclingGrid(context, 4, cardW, px(ROOM_H), gap, px(ROOM_H + 24f),
             { MediaCard(context, th).also { c -> c.radius = th.px(12f); c.onClick = { open(c) } } }) { c, i -> bindCard(c, i) }
         grid.onFocusIndex = { i -> rooms.getOrNull(i)?.let { r -> if (r !== focusedRoom) { focusedRoom = r; host.artChanged(this) } } }
-        put(grid, m - pad, px(440f) - pad, contentW + 2 * pad, rowsHeight(th, px(440f), px(320f), px(344f)))
+        put(grid, m - pad, px(419f) - pad, contentW + 2 * pad, rowsHeight(th, px(419f), px(ROOM_H), px(ROOM_H + 24f)))
         addView(loading, LayoutParams(-1, -1))
         addView(status, LayoutParams(-1, -1))
         loading.visibility = GONE
@@ -142,13 +143,7 @@ internal class FocusHomeOverview(host: StackHost) : StackPage(host) {
     /** The colour field of the room in focus (the living room before any). */
     override val art: String? get() = fokusRoomArt(th, focusedRoom?.name)
 
-    override val content: Recycling? get() = grid.takeIf { status.visibility != VISIBLE && favs.isEmpty() }
-
-    override fun defaultFocus(): View? = when {
-        status.visibility == VISIBLE -> status.primary
-        favs.isNotEmpty() || rooms.isEmpty() -> tiles[0]
-        else -> grid.takeIf { it.count > 0 && it.ready() }?.let { it.cellFor(it.focusIndex) } ?: tiles[0]
-    }
+    override fun defaultFocus(): View = if (status.visibility == VISIBLE) status.primary else tiles.first()
 
     override fun onShown() {
         shown = true
@@ -188,7 +183,22 @@ internal class FocusHomeOverview(host: StackHost) : StackPage(host) {
             grid.rebind()
             bindFavorites()
             if (shown) subscribe()
+            HomeRepo.scenes(act, null) { scenes ->
+                if (r != req) return@scenes
+                sceneRow.bind(scenes.orEmpty())
+                layoutRows()
+            }
         }
+    }
+
+    private fun layoutRows() {
+        val offset = if (sceneRow.visibility == VISIBLE) sceneRow.heightUnits else 0f
+        move(roomsLink, m - px(14f), px(366f + offset))
+        val top = px(419f + offset)
+        val lp = grid.layoutParams as LayoutParams
+        lp.topMargin = (top - rimPad(th)).toInt()
+        lp.height = rowsHeight(th, top, px(ROOM_H), px(ROOM_H + 24f)).toInt()
+        grid.layoutParams = lp
     }
 
     private fun showLoading() {
@@ -208,15 +218,20 @@ internal class FocusHomeOverview(host: StackHost) : StackPage(host) {
 
     private fun chrome(on: Boolean) {
         val v = if (on) VISIBLE else INVISIBLE
-        for (x in listOf(favLabel, edit, roomsLabel, scenesBtn, allBtn, grid)) x.visibility = v
-        if (on) bindFavorites() else tiles.forEach { it.visibility = INVISIBLE }
+        for (x in listOf(favLabel, grid)) x.visibility = v
+        roomsLink.visibility = if (on && rooms.isNotEmpty()) VISIBLE else INVISIBLE
+        if (!on) edit.visibility = INVISIBLE
+        sceneRow.visibility = if (on && sceneRow.hasScenes) VISIBLE else GONE
+        if (on) { layoutRows(); bindFavorites() } else tiles.forEach { it.visibility = INVISIBLE }
     }
 
     private fun bindFavorites() {
         favs = HomeRepo.favorites(act)
+        val ready = status.visibility != VISIBLE && loading.visibility != VISIBLE
+        edit.visibility = if (ready && favs.isNotEmpty()) VISIBLE else INVISIBLE
         tiles.forEachIndexed { i, tile ->
             val id = favs.getOrNull(i)
-            val v = if (status.visibility == VISIBLE) INVISIBLE else if (id != null || i == 0) VISIBLE else INVISIBLE
+            val v = if (ready && (id != null || i == 0)) VISIBLE else INVISIBLE
             if (tile.visibility != v) tile.visibility = v
             if (id != null) bindTile(tile, id) else if (i == 0) tile.bind(R.drawable.ic_home_star_outline, t("home.fav_choose"), t("home.fav_choose_line"), false)
         }
@@ -245,7 +260,7 @@ internal class FocusHomeOverview(host: StackHost) : StackPage(host) {
         if (shownArt[c] != art || c.image == null) {
             shownArt[c] = art
             c.image = null
-            c.loadPicture(art?.let { Images.ART + it }, cardW.toInt(), px(320f).toInt()) { c.image = it }
+            c.loadPicture(art?.let { Images.ART + it }, cardW.toInt(), px(ROOM_H).toInt()) { c.image = it }
         }
     }
 
@@ -288,10 +303,10 @@ internal class FocusHomeOverview(host: StackHost) : StackPage(host) {
     fun openEdit() = host.push(host.page(FocusFavoritesPage::class.java) { FocusFavoritesPage(host) })
 
     /** Alle Geräte ([FocusHomeAllPage]). */
-    fun openAll() {
+    fun openAll(byRoom: Boolean = false) {
         val p = host.page(FocusHomeAllPage::class.java) { FocusHomeAllPage(host) }
+        p.bind(rooms, byRoom)
         host.push(p)
-        p.bind(rooms)
     }
 
     private fun open(c: MediaCard) {
@@ -299,6 +314,8 @@ internal class FocusHomeOverview(host: StackHost) : StackPage(host) {
         if (room.entityIds.size == 1) return openDevice(room.entityIds[0], listOf(room))
         host.push(host.page(FocusRoomPage::class.java) { FocusRoomPage(host) }.also { it.bind(room) })
     }
+
+    private companion object { const val ROOM_H = 288f }
 }
 
 /**
@@ -363,4 +380,64 @@ internal class FavTile(ctx: Context, th: Theme) : FocusItem(ctx, th) {
     }
 
     override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {}
+}
+
+
+/** A horizontal shelf of scenes. The heading opens the complete scene list for this scope. */
+@SuppressLint("ViewConstructor")
+internal class FocusSceneRow(
+    ctx: Context,
+    private val th: Theme,
+    private val width: Float,
+    columns: Int,
+    cardHeight: Float,
+    openScene: (HomeRepo.Scene) -> Unit,
+    openList: () -> Unit,
+) : FixedLayer(ctx) {
+    private var scenes: List<HomeRepo.Scene> = emptyList()
+    val hasScenes: Boolean get() = scenes.isNotEmpty()
+
+    init { clipChildren = false; clipToPadding = false; visibility = GONE }
+
+    private val title = RowLink(ctx, th, t("focus.home.scenes") + "  ›")
+    private val gap = th.px(16f)
+    val heightUnits = cardHeight + 56f
+    private val cellH = th.px(cardHeight)
+    private val cellW = (width - (columns - 1) * gap) / columns
+    private val pad = rimPad(th)
+    private val sideInset = th.px(14f) + pad
+    private val row = RecyclingRow(ctx, cellW, cellH, gap, {
+        MediaCard(ctx, th, row = true).also { card ->
+            card.radius = th.px(10f)
+            card.onClick = { (card.payload as? HomeRepo.Scene)?.let(openScene) }
+            keys(card) { code -> code == KeyEvent.KEYCODE_DPAD_UP && title.requestFocus() }
+        }
+    }) { card, i ->
+        val scene = scenes.getOrNull(i)
+        card.payload = scene
+        card.title = scene?.name.orEmpty()
+        card.visibility = if (scene == null) INVISIBLE else VISIBLE
+        card.loadPicture(th.tileArtUrl(i).takeIf { scene != null }, cellW.toInt(), cellH.toInt()) { card.image = it }
+    }
+
+    init {
+        item(title, sideInset - th.px(14f), pad.toFloat(), title.wantedWidth, th.px(42f))
+        title.onClick = openList
+        keys(title) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && row.focusCurrent() }
+        put(row, sideInset - pad, th.px(48f), width + 2 * pad, cellH + 2 * pad)
+    }
+
+    fun addTo(parent: FixedLayer, x: Float, y: Float) {
+        parent.put(this, x - sideInset, y - pad, width + 2 * sideInset, th.px(heightUnits) + 2 * pad)
+    }
+
+    fun first(): View? = title.takeIf { hasScenes }
+
+    fun bind(items: List<HomeRepo.Scene>) {
+        scenes = items
+        row.setCount(items.size)
+        row.rebind()
+        visibility = if (hasScenes) VISIBLE else GONE
+    }
+
 }

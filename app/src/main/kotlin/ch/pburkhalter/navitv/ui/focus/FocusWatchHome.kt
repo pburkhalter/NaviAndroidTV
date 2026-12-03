@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.RectF
+import android.view.KeyEvent
 import android.view.View
 import ch.pburkhalter.navitv.content.MediaRepo
 import ch.pburkhalter.navitv.core.ImageKind
@@ -24,6 +25,7 @@ import ch.pburkhalter.navitv.ui.pages.ScrollLayer
 import ch.pburkhalter.navitv.ui.pages.StackHost
 import ch.pburkhalter.navitv.ui.pages.StackPage
 import ch.pburkhalter.navitv.ui.pages.fillPaint
+import ch.pburkhalter.navitv.ui.pages.keys
 import ch.pburkhalter.navitv.ui.pages.loadPicture
 import ch.pburkhalter.navitv.ui.pages.openItem
 import ch.pburkhalter.navitv.ui.pages.rimPad
@@ -33,8 +35,7 @@ import ch.pburkhalter.navitv.ui.pages.textPaint
 /**
  * Ansehen in Fokus (mockup `ansehen.png`): rows of pictures, each named by what it holds. „Weiterschauen“ (16:9 with the
  * progress), then a row per library section, its name a link („Filme ›“) that opens the section; the sections without
- * a row of their own (Live-TV, Apps, Anfragen) as links in a last row „Mehr“. Rows are recycled; the focused row moves
- * up; the colour field follows the focused picture a moment after the focus rests.
+ * a row of their own are available from the header. Rows are recycled and the colour field follows the focused picture.
  */
 @SuppressLint("ViewConstructor")
 internal class FocusAnsehenPage(host: StackHost) : StackPage(host) {
@@ -66,7 +67,7 @@ internal class FocusAnsehenPage(host: StackHost) : StackPage(host) {
 
     override val content: Recycling? get() = blocks.firstOrNull { it.row != null && it.items.isNotEmpty() }?.row
 
-    override fun defaultFocus(): View? = content?.let { it.cellFor(it.focusIndex) } ?: blocks.firstOrNull()?.views?.firstOrNull { it.isFocusable }
+    override fun defaultFocus(): View? = content?.let { it.cellFor(it.focusIndex) } ?: FocusHeader.sectionPart(act.root)
 
     /** The sections that exist now; the rows are rebuilt when they changed. */
     fun syncSections() {
@@ -85,20 +86,6 @@ internal class FocusAnsehenPage(host: StackHost) : StackPage(host) {
         for (k in sections.filter { it == FocusWatchScreen.MOVIES || it == FocusWatchScreen.SERIES }) {
             blocks += cardRow(k, Nav.get(k)?.title?.invoke().orEmpty() + "  ›", k, y, px(POSTER_W), px(POSTER_H)).also { y += px(LABEL_H + POSTER_H + GAP) }
         }
-        val more = sections.filter { it != FocusWatchScreen.MOVIES && it != FocusWatchScreen.SERIES }
-        if (more.isNotEmpty()) {
-            val label = list.text(textPaint(px(21f), th.muted), m, y + px(21f), contentW, text = t("focus.watch.more"))
-            var x = m
-            val links = more.map { k ->
-                val b = FButton(context, th, Nav.get(k)?.title?.invoke().orEmpty() + "  ›")
-                b.onClick = { (host as? FocusWatchScreen)?.openSection(k) }
-                val w = b.wantedWidth(px(56f)) - 2 * b.pad
-                list.item(b, x, y + px(LABEL_H), w, px(56f))
-                x += w + px(16f)
-                b
-            }
-            blocks += Block(MORE, y, listOf<View>(label) + links, null)
-        }
     }
 
     /** A row of [w] × [h] pictures under its label; [section]: the label is a link to it. */
@@ -107,7 +94,7 @@ internal class FocusAnsehenPage(host: StackHost) : StackPage(host) {
             val l = RowLink(context, th, title)
             l.onClick = { (host as? FocusWatchScreen)?.openSection(section) }
             list.item(l, m - px(14f), y - px(6f), l.wantedWidth, px(44f))
-        } else list.text(textPaint(px(21f), th.muted), m, y + px(21f), contentW, text = title)
+        } else list.text(textPaint(px(24f), th.ink, 500), m, y + px(24f), contentW, text = title)
         val pad = rimPad(th)
         lateinit var block: Block
         val wide = section == null
@@ -116,6 +103,7 @@ internal class FocusAnsehenPage(host: StackHost) : StackPage(host) {
                 c.radius = px(10f)
                 c.onClick = { (c.payload as? MediaItem)?.let { if (wide) act.playMedia(it.id, c) else openItem(host, it) } }
                 c.onLongPress = { (c.payload as? MediaItem)?.let { showOptions(this, c, it) { load() } } }
+                keys(c) { code -> code == KeyEvent.KEYCODE_DPAD_UP && focusAbove(block) }
             }
         }) { c, j -> bind(c, block.items.getOrNull(j), wide, w, h) }
         list.put(row, m - pad, y + px(LABEL_H) - pad, contentW + 2 * pad, h + 2 * pad)
@@ -156,6 +144,11 @@ internal class FocusAnsehenPage(host: StackHost) : StackPage(host) {
     /** Back on the page (after playing): the rows follow. */
     fun refresh() = load()
 
+    private fun focusAbove(block: Block): Boolean {
+        val previous = blocks.lastOrNull { it.top < block.top && it.items.isNotEmpty() }?.row
+        return previous?.focusCurrent() ?: (FocusHeader.sectionPart(act.root)?.requestFocus() == true)
+    }
+
     private fun rowFocused(i: Int) {
         val b = blocks[i]
         list.to((b.top - px(TOP)).toInt().coerceAtLeast(0), animate = true)
@@ -181,7 +174,6 @@ internal class FocusAnsehenPage(host: StackHost) : StackPage(host) {
 
     private companion object {
         const val CONTINUE = "continue"
-        const val MORE = "more"
         const val TOP = 150f
         const val LABEL_H = 44f
         const val CARD_W = 402f

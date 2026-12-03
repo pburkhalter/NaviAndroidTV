@@ -84,7 +84,7 @@ class MediaIssue(
 )
 
 /** The service's suggestion lists. */
-enum class DiscoverList { TRENDING, UPCOMING_MOVIES, UPCOMING_SERIES }
+enum class DiscoverList { TRENDING, UPCOMING_MOVIES, UPCOMING_SERIES, POPULAR_MOVIES, POPULAR_SERIES }
 
 /**
  * A request service (Seerr). Every call is blocking (a worker) and per the active profile's own login. Errors throw

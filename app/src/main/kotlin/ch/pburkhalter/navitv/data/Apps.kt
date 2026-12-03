@@ -99,6 +99,18 @@ object Apps {
         return out
     }
 
+    /** The selected shortcuts for [page], in the order chosen in Settings. */
+    fun configured(ctx: Context, page: String, cb: (List<AppEntry>) -> Unit) {
+        val cfg = Config.get(ctx)
+        val refs = cfg.apps(page)
+        if (refs.isEmpty()) { cb(emptyList()); return }
+        val app = ctx.applicationContext
+        Bg.io.execute {
+            val selected = refs.distinctBy { it.pkg }.mapNotNull { resolve(app, it) }
+            Bg.main.post { if (refs == cfg.apps(page)) cb(selected) }
+        }
+    }
+
     /** Resolves a configured shortcut (works for apps outside the launcher categories, e.g. the Wingo home). A worker. */
     fun resolve(ctx: Context, ref: AppRef): AppEntry? {
         all?.firstOrNull { it.ref.pkg == ref.pkg && ref.activity == null }?.let { return AppEntry(ref, ref.label ?: it.label) }

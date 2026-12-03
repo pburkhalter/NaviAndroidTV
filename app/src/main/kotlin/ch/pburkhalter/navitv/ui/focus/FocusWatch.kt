@@ -3,10 +3,12 @@ package ch.pburkhalter.navitv.ui.focus
 import ch.pburkhalter.navitv.content.MediaRepo
 import ch.pburkhalter.navitv.core.MediaItem
 import ch.pburkhalter.navitv.core.MediaKind
+import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.host.Crumb
 import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.host.Screen
+import ch.pburkhalter.navitv.nav.Nav
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.pages.LibraryView
 import ch.pburkhalter.navitv.ui.pages.StackHost
@@ -19,8 +21,8 @@ internal fun focusWatch(act: PageActivity, th: Theme): Screen? = FocusWatchScree
 /**
  * Ansehen in Fokus: its first view is the page of rows ([FocusAnsehenPage]) whose labels open the sections; a section
  * is a view of its own over it — Filme and Serien their titles by genre ([FocusAllPage]), Live-TV the guide
- * ([FocusLivePage]), Apps ([FocusAppsPage]), Anfragen ([FocusRequestsPage]). The path leaves Ansehen out once a section
- * shows („Home · Serien · Nordlicht“, owner 2026-12-01); Back still goes through it.
+ * ([FocusLivePage]), Apps ([FocusAppsPage]), Anfragen ([FocusRequestsPage]). The header chooser switches between
+ * sections. On their detail pages the breadcrumb path continues from the section.
  */
 internal class FocusWatchScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
     override val key = "watch"
@@ -29,7 +31,13 @@ internal class FocusWatchScreen(act: PageActivity, th: Theme) : StackScreen(act,
     init {
         begin(rows)
         // A section switched on or off while Ansehen shows (the API): the rows follow at once.
-        Config.get(act).onChange(act) { if (act.current === this) rows.syncSections() }
+        Config.get(act).onChange(act) {
+            if (act.current === this) {
+                rows.syncSections()
+                (top as? FocusAppsPage)?.loadApps()
+                act.kit.onShow(this)
+            }
+        }
     }
 
     override fun prepare() = rows.load()
@@ -44,7 +52,40 @@ internal class FocusWatchScreen(act: PageActivity, th: Theme) : StackScreen(act,
     override fun crumbs(): List<Crumb> {
         val all = super.crumbs()
         val section = stack.getOrNull(1).let { it is FocusAllPage || it is FocusLivePage || it is FocusAppsPage || it is FocusRequestsPage }
-        return if (section && all.size > 1) all.drop(1) else all
+        return if (section && stack.size > 2 && all.size > 1) all.drop(1) else all
+    }
+
+    internal fun focusSelection(): FocusHeader.Selection? {
+        if (stack.size > 2) return null
+        val active = when (val page = top) {
+            is FocusAnsehenPage -> null
+            is FocusAllPage -> page.sectionKey
+            is FocusLivePage -> LIVE
+            is FocusAppsPage -> APPS
+            is FocusRequestsPage -> REQUESTS
+            else -> return null
+        }
+        val destinations = Nav.watchSections(Config.get(act))
+        if (destinations.isEmpty()) return null
+        val index = destinations.indexOfFirst { it.key == active } + 1
+        val start = FocusHeader.Section(t("watch.tab.for_you")) {
+            popToFirst()
+            rows.focusDefault()
+        }
+        val items = listOf(start) + destinations.map { destination ->
+            FocusHeader.Section(destination.title()) {
+                if (destination.key == active) top.focusDefault()
+                else switchSection(destination.key)
+            }
+        }
+        return FocusHeader.Selection(items, index)
+    }
+
+    override fun headerDown() = top.headerDown() ?: top.defaultFocus()
+
+    private fun switchSection(section: String) {
+        val page = sectionPage(section) ?: return
+        if (top === rows) push(page) else replace(page)
     }
 
     override fun showSection(section: String) {
@@ -53,15 +94,20 @@ internal class FocusWatchScreen(act: PageActivity, th: Theme) : StackScreen(act,
         if (act.current === this) act.refreshBackground()
     }
 
-    /** Pushes [section]'s view over the rows; Für dich (or Ansehen itself) is the rows. */
+    /** Opens a section from Ansehen or the API. */
     fun openSection(section: String) {
-        when (section) {
-            MOVIES, SERIES -> focusOpenAll(this, if (section == SERIES) MediaKind.SERIES else MediaKind.MOVIE)
-            LIVE -> push(page(FocusLivePage::class.java) { FocusLivePage(this) })
-            APPS -> push(page(FocusAppsPage::class.java) { FocusAppsPage(this) })
-            REQUESTS -> push(page(FocusRequestsPage::class.java) { FocusRequestsPage(this) })
-            else -> rows.focusDefault()
+        val page = sectionPage(section)
+        if (page != null) push(page) else rows.focusDefault()
+    }
+
+    private fun sectionPage(section: String) = when (section) {
+        MOVIES, SERIES -> page(FocusAllPage::class.java) { FocusAllPage(this) }.also {
+            it.show(if (section == SERIES) MediaKind.SERIES else MediaKind.MOVIE)
         }
+        LIVE -> page(FocusLivePage::class.java) { FocusLivePage(this) }
+        APPS -> page(FocusAppsPage::class.java) { FocusAppsPage(this) }
+        REQUESTS -> page(FocusRequestsPage::class.java) { FocusRequestsPage(this) }
+        else -> null
     }
 
     override fun home(section: String) = showSection(section)

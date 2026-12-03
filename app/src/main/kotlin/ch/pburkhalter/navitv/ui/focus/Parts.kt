@@ -18,7 +18,7 @@ import ch.pburkhalter.navitv.ui.pages.textPaint
  * Tints change only when the focus or the state changes, never while drawing.
  */
 @SuppressLint("ViewConstructor")
-open class FButton(ctx: Context, th: Theme, label: String, icon: Int = 0, private val centred: Boolean = false) : FocusItem(ctx, th) {
+open class FButton(ctx: Context, th: Theme, label: String, icon: Int = 0, private val centred: Boolean = false, private val flat: Boolean = false) : FocusItem(ctx, th) {
     private val text = textPaint(th.px(24f), th.ink, 500)
     /** The label cut to the pill's room (cached per text and width: nothing is made while drawing). */
     private val fit = Fitted(text)
@@ -73,7 +73,7 @@ open class FButton(ctx: Context, th: Theme, label: String, icon: Int = 0, privat
     }
 
     override fun onDraw(canvas: Canvas) {
-        canvas.drawRoundRect(box, radius, radius, if (isFocused) lit else idle)
+        if (isFocused || !flat) canvas.drawRoundRect(box, radius, radius, if (isFocused) lit else idle)
         sign?.draw(canvas)
         val x = if (centred && sign == null) box.centerX() - text.measureText(label) / 2
             else box.left + box.height() * (if (sign != null) 1.0f else 0.5f)

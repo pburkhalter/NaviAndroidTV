@@ -30,7 +30,7 @@ import ch.pburkhalter.navitv.ui.pages.textPaint
 
 /**
  * Fokus's Gäste (docs/designs.md → Fokus; mockup docs/designs/fokus/musik_gaeste.png): a centred panel over the dimmed
- * page: the title and its line, the Wi-Fi as a QR code (its name and the password as dots under it), the three steps
+ * page: the title and its line, the Wi-Fi as a QR code (its name below it), the three steps
  * beside it, and „Läuft gerade bei Gästen“: the first speaker that plays with its cover, title · artist, the room in the
  * accent, ⏯ and − 40 % + (a group: its quietest member, every member set; [SpeakerVolume]). Without the Wi-Fi's data the
  * steps take the width and „WLAN auf dem Handy einrichten ›“ follows. The same data and actions as Klar's
@@ -81,8 +81,7 @@ class FocusGuestSheet(page: StackPage, from: View?) : Sheet(page, from) {
             qrBox.set(x, qy, x + px(QR), qy + px(QR))
             val inset = px(16f)
             put(QrView(context).also { it.code = code }, x + inset, qy + inset, px(QR) - 2 * inset, px(QR) - 2 * inset)
-            val wifiLine = ssid + "  ·  " + if (password.isEmpty()) t("music.guests.open") else t("music.guests.password", "•".repeat(8))
-            text(textPaint(px(20f), th.muted, 400, Paint.Align.CENTER), x + px(QR) / 2, qy + px(QR + 40f), px(QR + 80f), text = wifiLine)
+            text(textPaint(px(20f), th.muted, 400, Paint.Align.CENTER), x + px(QR) / 2, qy + px(QR + 40f), px(QR + 80f), text = ssid)
         } else {
             val by = top + px(430f)
             val h = px(56f)

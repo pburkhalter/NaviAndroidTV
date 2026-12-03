@@ -134,8 +134,19 @@ class SeerrPlugin : MediaRequests {
             DiscoverList.TRENDING -> "/discover/trending"
             DiscoverList.UPCOMING_MOVIES -> "/discover/movies/upcoming"
             DiscoverList.UPCOMING_SERIES -> "/discover/tv/upcoming"
+            DiscoverList.POPULAR_MOVIES -> "/discover/movies"
+            DiscoverList.POPULAR_SERIES -> "/discover/tv"
         }
-        return SeerrParse.titles(get("$path?page=1&language=${lang()}"), images(), clock()).onEach(::remember)
+        val kind = when (list) {
+            DiscoverList.UPCOMING_MOVIES, DiscoverList.POPULAR_MOVIES -> MediaKind.MOVIE
+            DiscoverList.UPCOMING_SERIES, DiscoverList.POPULAR_SERIES -> MediaKind.SERIES
+            DiscoverList.TRENDING -> null
+        }
+        val sort = when (list) {
+            DiscoverList.POPULAR_MOVIES, DiscoverList.POPULAR_SERIES -> "&sortBy=popularity.desc"
+            else -> ""
+        }
+        return SeerrParse.titles(get("$path?page=1&language=${lang()}$sort"), images(), clock(), kind).onEach(::remember)
     }
 
     override fun details(kind: MediaKind, tmdbId: Int): RequestDetails? {

@@ -74,15 +74,13 @@ class GuestSheet(page: StackPage, from: View?) : Sheet(page, from) {
         val top = box.top
         text(textPaint(th.section, th.ink, 700), x, top + px(62f), px(W - 2 * PAD), text = t("music.guests.title"))
         text(textPaint(th.body, th.muted), x, top + px(106f), px(W - 2 * PAD), text = t("music.guests.sub"))
-        // The Wi-Fi: the code with its name and the password as dots, or the way to set it up.
+        // The Wi-Fi: the code with its name, or the way to set it up.
         val qx = x
         val qy = top + px(150f)
         if (code != null) {
             put(QrView(context).also { it.code = code }, qx, qy, px(QR), px(QR))
             text(textPaint(th.body, th.ink, 700), qx + px(32f), qy + px(QR + 40f), px(QR + 60f), text = ssid)
             Glyphs.add(wifiPath, Glyphs.WIFI, qx, qy + px(QR + 22f), px(22f))
-            text(textPaint(th.caption, th.muted), qx, qy + px(QR + 70f), px(QR + 60f),
-                text = if (password.isEmpty()) t("music.guests.open") else t("music.guests.password", "•".repeat(8)))
         } else {
             val by = top + px(470f)
             item(setup, box.right - px(PAD) - setup.widthFor(), by, setup.widthFor(), th.buttonHeight)

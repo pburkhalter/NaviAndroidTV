@@ -15,6 +15,10 @@ import ch.pburkhalter.navitv.core.MusicKind
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.theme.ThemeArt
+import ch.pburkhalter.navitv.ui.focus.FocusGuestSheet
+import ch.pburkhalter.navitv.ui.focus.FocusHeader
+import ch.pburkhalter.navitv.ui.focus.FocusMusicGridPage
+import ch.pburkhalter.navitv.ui.focus.FocusMusicHomePage
 
 /**
  * Musik (docs/design.md → Musik; design views 03 Alben, 04 Interpreten, 25 Playlists, 26 Radio, 27/28 all,
@@ -44,6 +48,36 @@ class MusicScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
     }
 
     override fun showSection(section: String) { popToFirst() }
+
+    internal fun focusSelection(): FocusHeader.Selection? {
+        if (forYou !is FocusMusicHomePage) return null
+        val feature = when (val page = top) {
+            is FocusMusicHomePage -> null
+            is FocusMusicGridPage -> page.libraryFeature ?: return null
+            else -> return null
+        }
+        val available = MusicRepo.features(act)
+        val labels = listOf(
+            MusicFeature.ALBUMS to "music.albums",
+            MusicFeature.ARTISTS to "music.artists",
+            MusicFeature.PLAYLISTS to "music.playlists",
+            MusicFeature.STATIONS to "music.radio",
+        ).filter { it.first in available }
+        val tabs = listOf(FocusHeader.Section(t("music.for_you")) {
+            popToFirst()
+            top.focusDefault()
+        }) + labels.map { (key, label) ->
+            FocusHeader.Section(t(label)) {
+                if (top === forYou) MusicViews.grid(this, key)
+                else if ((top as? FocusMusicGridPage)?.libraryFeature != key) {
+                    replace(page(FocusMusicGridPage::class.java) { FocusMusicGridPage(this) }.also { it.show(key) })
+                } else top.focusDefault()
+            }
+        } + FocusHeader.Section(t("music.guests")) { trigger ->
+            top.openSheet(FocusGuestSheet(top, FocusHeader.sectionPart(act.root) ?: trigger))
+        }
+        return FocusHeader.Selection(tabs, labels.indexOfFirst { it.first == feature } + 1)
+    }
 }
 
 /** Musik's first view loads its data (when Musik shows, and ahead in idle time). */
@@ -1103,7 +1137,7 @@ private const val OUTPUT_MARK = "  ›"
 
 /**
  * The player's volume (owner 2026-11-29, variant A, vol-a-player-gruppe): a round 🔈 at the end of ⏮ ⏯ ⏭ that grows
- * into „🔈 ‹ 35 % ›“ on the veil with the rim when focused; Left/Right ask [onStep]. Its view is as wide as the grown
+ * into „🔈 ↑ 35 % ↓“ on the veil with the rim when focused; Up/Down ask [onStep]. Its view is as wide as the grown
  * pill (nothing lays out on a focus step).
  */
 @SuppressLint("ViewConstructor")
@@ -1112,7 +1146,7 @@ class VolumeButton(ctx: android.content.Context, th: Theme) : FocusItem(ctx, th)
         set(v) {
             if (v == field) return
             field = v
-            label = "‹  " + t("format.percent", v) + "  ›"
+            label = "↑  " + t("format.percent", v) + "  ↓"
             grown = round + text.measureText(label) + th.px(26f)
             contentDescription = t("music.volume") + " " + t("format.percent", v)
             if (isFocused && width > 0) box.right = box.left + grown
@@ -1124,9 +1158,9 @@ class VolumeButton(ctx: android.content.Context, th: Theme) : FocusItem(ctx, th)
     private val veil = fillPaint(th.veil)
     private val stroke = Glyphs.paint(th.px(30f), th.light)
     private val path = android.graphics.Path()
-    private var label = "‹  " + t("format.percent", 0) + "  ›"
+    private var label = "↑  " + t("format.percent", 0) + "  ↓"
     /** The view's width: the grown pill with the widest value („100 %“). */
-    val full: Float = round + text.measureText("‹  " + t("format.percent", 100) + "  ›") + th.px(26f)
+    val full: Float = round + text.measureText("↑  " + t("format.percent", 100) + "  ↓") + th.px(26f)
     /** The grown pill around the value it shows. */
     private var grown = round + text.measureText(label) + th.px(26f)
 
@@ -1146,7 +1180,10 @@ class VolumeButton(ctx: android.content.Context, th: Theme) : FocusItem(ctx, th)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) { onStep?.invoke(keyCode == KeyEvent.KEYCODE_DPAD_RIGHT); return true }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+            onStep?.invoke(keyCode == KeyEvent.KEYCODE_DPAD_UP)
+            return true
+        }
         return super.onKeyDown(keyCode, event)
     }
 

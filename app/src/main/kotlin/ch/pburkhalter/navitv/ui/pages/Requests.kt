@@ -268,7 +268,7 @@ class RequestField(ctx: Context, th: Theme) : FocusItem(ctx, th) {
  * section shows, Meine Anfragen again each time it opens.
  */
 @SuppressLint("ViewConstructor")
-class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
+class RequestsSection(private val page: StackPage, private val inlineSearch: Boolean = true) : FrameLayout(page.context) {
     private val host = page.host
     private val act = host.main
     private val th = host.th
@@ -282,9 +282,10 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
         private set
     /** Down from the section's pills (the switch, the tabs) and the page's first focus: set by [show]. */
     var onUp: () -> Boolean = { false }
+    internal var onTitleFocus: ((RequestTitle) -> Unit)? = null
 
     // ---- Entdecken (s2) ----
-    private val discover = object : ScrollLayer(context, px(Shelves.CLIP), px(1080f)) {
+    private val discover = object : ScrollLayer(context, px(if (inlineSearch) Shelves.CLIP else FOCUS_CLIP), px(1080f)) {
         override fun requestChildFocus(child: View?, focused: View?) {
             super.requestChildFocus(child, focused)
             follow(focused)
@@ -292,10 +293,10 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
     }
     private val field = discover.item(RequestField(context, th), m, px(FIELD_Y), px(920f), px(72f))
     private val scope = discover.text(textPaint(th.body, th.muted), m + px(952f), px(FIELD_Y + 46f), px(500f), text = t("requests.search.scope"))
-    private inner class Row(val id: String) {
+    private inner class Row(label: String = "") {
         var items: List<RequestTitle> = emptyList()
         var top = 0f
-        val title = discover.text(textPaint(th.section, th.ink, 700), m, 0f, contentW * 0.7f)
+        val title = discover.text(textPaint(th.section, th.ink, 700), m, 0f, contentW * 0.7f, text = label)
         val count = discover.text(textPaint(th.caption, th.muted, 400, Paint.Align.RIGHT), right, 0f, px(400f))
         val row: RecyclingRow<MediaCard> = RecyclingRow(context, cardW, cardH, th.cardGap, {
             MediaCard(context, th, row = true).also { c ->
@@ -303,17 +304,23 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
                 keys(c) { code -> code == KeyEvent.KEYCODE_DPAD_UP && up(this@Row) || code == KeyEvent.KEYCODE_DPAD_DOWN && down(this@Row) }
             }
         }) { c, i -> bindCard(c, items.getOrNull(i)) }.also { r ->
+            r.onFocusIndex = { i -> items.getOrNull(i)?.let { onTitleFocus?.invoke(it) } }
             discover.put(r, m - rimPad(th), 0f, contentW + 2 * rimPad(th), cardH + 2 * rimPad(th))
         }
     }
     private val cardW = (contentW - 5 * th.cardGap) / 6
     private val cardH = cardW * 1.5f
-    private val hits = Row("hits")
-    private val trending = Row("trending")
-    private val upcoming = Row("upcoming")
+    private val hits = Row()
+    private val trending = Row(t("requests.trending"))
+    private val upcoming = Row(t("requests.upcoming"))
+    private val movies = Row(t("requests.popular_movies"))
+    private val series = Row(t("requests.popular_series"))
+    private val discoverRows = listOf(hits, trending, upcoming, movies, series)
     private var shownRows: List<Row> = emptyList()
     private var query = ""
-    private val message = discover.text(textPaint(th.body, th.muted), m, px(FIELD_Y + 150f), contentW, maxLines = 2)
+    private val message = discover.text(
+        textPaint(th.body, th.muted), m, px(if (inlineSearch) FIELD_Y + 150f else DISCOVER_TITLE + 25f), contentW, maxLines = 2,
+    )
 
     // ---- Meine Anfragen (s3) ----
     private val mine = FixedLayer(context)
@@ -331,6 +338,8 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
     init {
         addView(discover, LayoutParams(-1, -1))
         addView(mine, LayoutParams(-1, -1))
+        field.visibility = if (inlineSearch) VISIBLE else GONE
+        scope.visibility = field.visibility
         field.onClick = { openSearch() }
         keys(field) { code -> code == KeyEvent.KEYCODE_DPAD_UP && onUp() || code == KeyEvent.KEYCODE_DPAD_DOWN && shownRows.firstOrNull()?.row?.focusCurrent() == true }
         // s3: four pills from the margin, 52 high; the list from 330, rows 105 high, 118 apart.
@@ -370,7 +379,13 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
     fun refresh() { if (askedChanges != RequestsRepo.changes) load(force = true) }
 
     /** The first focus: the field (Entdecken), the first row of the list, else the chosen filter. */
-    fun first(): View? = if (tab == DISCOVER) field else list.first() ?: filters[filter]
+    fun first(): View? = if (tab == MINE) list.first() ?: filters[filter]
+        else if (inlineSearch) field
+        else shownRows.firstOrNull()?.row?.let { it.cellFor(it.focusIndex) }
+
+    internal fun focusFirst(): Boolean =
+        if (tab == DISCOVER && !inlineSearch) shownRows.firstOrNull()?.row?.focusCurrent() == true
+        else first()?.requestFocus() == true
 
     /** Back from the content: [StackPage.backToTop]'s chooser is the page's; the rows go to their start. */
     fun toTop() { shownRows.forEach { it.row.toStart() }; discover.to(0, false) }
@@ -378,34 +393,43 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
     // ---- Entdecken -------------------------------------------------------------------------------------------------
 
     private fun loadDiscover() {
-        val r = req
-        var waiting = 2
-        var failed: String? = null
-        fun done() {
-            if (r != req) return
+        val generation = req
+        val search = query
+        var waiting = if (search.isBlank()) 5 else 6
+        var failure: String? = null
+        fun finished() {
             placeRows()
-            message.text = if (shownRows.isEmpty()) failed ?: t("requests.discover.empty") else ""
-        }
-        RequestsRepo.discover(act, DiscoverList.TRENDING) { list ->
-            if (r != req) return@discover
-            if (list == null) failed = RequestsRepo.lastError
-            trending.items = list.orEmpty()
-            if (--waiting == 0) done() else placeRows()
-        }
-        // Demnächst: the films and series to come, alternating.
-        var films: List<RequestTitle>? = null
-        RequestsRepo.discover(act, DiscoverList.UPCOMING_MOVIES) { movies ->
-            films = movies.orEmpty()
-            RequestsRepo.discover(act, DiscoverList.UPCOMING_SERIES) { series ->
-                if (r != req) return@discover
-                upcoming.items = zip(films.orEmpty(), series.orEmpty())
-                if (--waiting == 0) done() else placeRows()
+            if (--waiting == 0 || shownRows.isNotEmpty()) {
+                message.text = if (shownRows.isEmpty()) failure ?: t("requests.discover.empty") else ""
             }
         }
-        if (query.isNotEmpty()) RequestsRepo.search(act, query) { found ->
-            if (r != req) return@search
+
+        fun load(category: DiscoverList, bind: (List<RequestTitle>) -> Unit) {
+            RequestsRepo.discover(act, category) { items ->
+                if (generation != req) return@discover
+                if (items == null && failure == null) failure = RequestsRepo.lastError
+                bind(items.orEmpty())
+                finished()
+            }
+        }
+
+        var upcomingMovies: List<RequestTitle>? = null
+        var upcomingSeries: List<RequestTitle>? = null
+        fun combineUpcoming() {
+            val films = upcomingMovies ?: return
+            val shows = upcomingSeries ?: return
+            upcoming.items = zip(films, shows)
+        }
+
+        load(DiscoverList.TRENDING) { trending.items = it }
+        load(DiscoverList.UPCOMING_MOVIES) { upcomingMovies = it; combineUpcoming() }
+        load(DiscoverList.UPCOMING_SERIES) { upcomingSeries = it; combineUpcoming() }
+        load(DiscoverList.POPULAR_MOVIES) { movies.items = it }
+        load(DiscoverList.POPULAR_SERIES) { series.items = it }
+        if (search.isNotBlank()) RequestsRepo.search(act, search) { found ->
+            if (generation != req) return@search
             hits.items = found.orEmpty()
-            placeRows()
+            finished()
         }
     }
 
@@ -419,11 +443,9 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
     private fun placeRows() {
         hits.title.text = if (query.isEmpty()) "" else t("requests.hits", query)
         hits.count.text = if (query.isEmpty()) "" else if (hits.items.size == 1) t("requests.count_one") else t("requests.count", hits.items.size)
-        trending.title.text = t("requests.trending")
-        upcoming.title.text = t("requests.upcoming")
-        val show = listOf(hits, trending, upcoming).filter { it.items.isNotEmpty() }
-        var y = ROW1_TITLE
-        for (r in listOf(hits, trending, upcoming)) {
+        val show = discoverRows.filter { it.items.isNotEmpty() }
+        var y = if (inlineSearch) ROW1_TITLE else DISCOVER_TITLE
+        for (r in discoverRows) {
             val on = r in show
             val v = if (on) VISIBLE else GONE
             r.title.visibility = v; r.count.visibility = v; r.row.visibility = v
@@ -437,6 +459,7 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
             y += PITCH
         }
         shownRows = show
+        discover.findFocus()?.let { follow(it) }
     }
 
     private fun bindCard(c: MediaCard, r: RequestTitle?) {
@@ -452,11 +475,12 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
         c.barRoom = true
         c.progress = if (r.status == Availability.PROCESSING) r.progress else -1f
         c.loadPicture(r.poster, cardW.toInt(), cardH.toInt()) { c.image = it }
+        if (c.isFocused) onTitleFocus?.invoke(r)
     }
 
     private fun up(r: Row): Boolean {
         val k = shownRows.indexOf(r)
-        return if (k <= 0) field.requestFocus() else shownRows[k - 1].row.focusCurrent()
+        return if (k > 0) shownRows[k - 1].row.focusCurrent() else if (inlineSearch) field.requestFocus() else onUp()
     }
 
     private fun down(r: Row): Boolean {
@@ -464,11 +488,15 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
         return k + 1 >= shownRows.size || shownRows[k + 1].row.focusCurrent()
     }
 
-    /** A lower row has the focus: it and the one above it show (from y 190, like Für dich). */
+    /** Keep the full focused poster and its caption above the TV's bottom safe area. */
     private fun follow(v: View?) {
-        val k = shownRows.indexOfFirst { v != null && v.parent === it.row }
-        if (k <= 0) return discover.to(0, discover.isShown)
-        discover.to(px(shownRows[k - 1].top - Shelves.SCROLLED_TITLE).toInt(), discover.isShown)
+        val index = shownRows.indexOfFirst { v != null && v.parent === it.row }
+        if (index <= 0) return discover.to(0, discover.isShown)
+        val preferredTop = if (inlineSearch) Shelves.SCROLLED_TITLE else FOCUS_CLIP + 20f
+        val previousOffset = px(shownRows[index - 1].top - preferredTop)
+        val focusedBottom = px(shownRows[index].top + 30f) + cardH + rimPad(th)
+        val requiredOffset = focusedBottom - px(CONTENT_BOTTOM)
+        discover.to(maxOf(0f, previousOffset, requiredOffset).toInt(), discover.isShown)
     }
 
     /** OK on the field: the keyboard (Suche's, its hits from the request service); Back brings the query here. */
@@ -536,6 +564,7 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
             val row = rows.getOrNull(i) ?: RequestRow(context, th).also { rw ->
                 rw.layoutParams = android.view.ViewGroup.LayoutParams((contentW + 2 * pad).toInt(), (px(ROW_H) + 2 * pad).toInt())
                 rw.onClick = { (rw.payload)?.let { picked(it) } }
+                rw.setOnFocusChangeListener { _, focused -> if (focused) requestTitle(rw.payload)?.let { onTitleFocus?.invoke(it) } }
                 keys(rw) { code -> code == KeyEvent.KEYCODE_DPAD_UP && list.first() === rw && filters[filter].requestFocus() }
                 rows += rw
             }
@@ -544,16 +573,20 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
                 is MediaIssue -> { row.title = e.title.title; row.line = RequestText.issueLine(e); row.state = RequestText.issueState(e) }
             }
             row.payload = e
-            val poster = (e as? MediaRequest)?.title?.poster ?: (e as? MediaIssue)?.title?.poster
+            val title = requestTitle(e)
+            if (row.isFocused && title != null) onTitleFocus?.invoke(title)
+            val poster = title?.poster
             row.loadPicture(poster, px(70f).toInt(), px(97f).toInt()) { row.image = it }
             row to px(ROW_PITCH).toInt()
         }, keepScroll = true)
         if (focused && list.findFocus() == null) (list.first() ?: filters[filter]).requestFocus()
     }
 
+    private fun requestTitle(entry: Any?) = (entry as? MediaRequest)?.title ?: (entry as? MediaIssue)?.title
+
     /** An available title opens in the library; any other its page at the service. */
     private fun picked(e: Any) {
-        val title = (e as? MediaRequest)?.title ?: (e as? MediaIssue)?.title ?: return
+        val title = requestTitle(e) ?: return
         openRequestTitle(host, title)
     }
 
@@ -569,6 +602,8 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
         /** s2: the field 250–322; the first row's title at 375, its cards 30 below; rows 474 apart. */
         private const val FIELD_Y = 250f
         private const val ROW1_TITLE = 375f
+        private const val DISCOVER_TITLE = 238f
+        private const val FOCUS_CLIP = 206f
         private const val PITCH = 474f
         private const val ROW_MAX = 20
         /** s3: the filters at 250, the list from 330, rows 105 high and 118 apart. */

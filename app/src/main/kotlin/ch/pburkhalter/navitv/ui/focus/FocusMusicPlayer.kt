@@ -29,7 +29,6 @@ import ch.pburkhalter.navitv.ui.pages.MusicViews
 import ch.pburkhalter.navitv.ui.pages.PlayerSeek
 import ch.pburkhalter.navitv.ui.pages.StackHost
 import ch.pburkhalter.navitv.ui.pages.StackPage
-import ch.pburkhalter.navitv.ui.pages.VolumeButton
 import ch.pburkhalter.navitv.ui.pages.fillPaint
 import ch.pburkhalter.navitv.ui.pages.keys
 import ch.pburkhalter.navitv.ui.pages.loadPicture
@@ -38,7 +37,7 @@ import ch.pburkhalter.navitv.util.Idle
 
 /**
  * Fokus's player (docs/designs.md → Fokus → Musik-Player; mockup docs/designs/fokus/musik.png): the cover large at the
- * left on its own colour field, the title, the artist, the album, the room line in the accent (OK: the Audioausgabe),
+ * left on its own colour field, the title, the artist, the album, the room line (OK: the Audioausgabe),
  * ⏮ ⏯ ⏭, the queue and the volume as round controls, a thin progress line with the times, „Als Nächstes“ under it.
  * The header's path ends in the album („Home · Musik · Seenland“). It follows the active output like Klar's player
  * ([ch.pburkhalter.navitv.ui.pages.MusicPlayerPage]): the service's playback or a speaker of the home that plays; what the
@@ -57,7 +56,9 @@ class FocusPlayerPage(host: StackHost) : StackPage(host) {
     private val toggle = FRound(context, th, R.drawable.ic_pause, t("music.play_pause"))
     private val next = FRound(context, th, R.drawable.ic_skip_next, t("music.next"))
     private val queueButton = FRound(context, th, R.drawable.ic_list, t("music.up_next"))
-    private val volume = VolumeButton(context, th)
+    private val volume = FRound(context, th, R.drawable.ic_volume_up, t("music.volume"))
+    private val volumeReadout = text(textPaint(px(24f), th.ink, 500), textX + px(452f), px(679f), px(200f))
+    private var volumeValue = 0
     private val stop = FButton(context, th, t("focus.music.stop_radio"))
     private val seek = PlayerSeek(context, th)
     private val liveText = text(textPaint(px(22f), th.on, 600), px(300f), px(900f), px(400f), text = "●  " + t("music.live"))
@@ -101,9 +102,18 @@ class FocusPlayerPage(host: StackHost) : StackPage(host) {
         item(next, textX + px(184f), y + px(6f), px(64f), px(64f))
         item(queueButton, textX + px(290f), y + px(6f), px(64f), px(64f))
         item(volume, textX + px(372f), y + px(6f), px(64f), px(64f))
-        resize(volume, volume.full)
-        volume.onStep = { up -> stepVolume(up) }
+        volume.setOnFocusChangeListener { _, focused ->
+            volumeReadout.visibility = if (focused) VISIBLE else INVISIBLE
+        }
+        keys(volume) { code ->
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_UP -> { stepVolume(up = true); true }
+                KeyEvent.KEYCODE_DPAD_DOWN -> { stepVolume(up = false); true }
+                else -> false
+            }
+        }
         volume.visibility = INVISIBLE
+        volumeReadout.visibility = INVISIBLE
         item(stop, textX, y + px(6f), stop.wantedWidth(px(64f)), px(64f))
         item(seek, px(300f), px(860f), px(1400f), px(80f))
         put(queue, right - px(520f) - queue.pad, px(140f) - queue.pad, px(520f) + 2 * queue.pad, px(800f) + 2 * queue.pad)
@@ -113,7 +123,7 @@ class FocusPlayerPage(host: StackHost) : StackPage(host) {
         stop.onClick = { control(MusicControl.PAUSE); host.main.goBack() }
         queueButton.onClick = { queue.open() }
         // The queue's panel over the player: the player steps back behind it (RenderNode alpha only).
-        queue.onShown = { open -> val al = if (open) 0.3f else 1f; for (v in listOf(cover, title, artist, album, output, seek, upNext, prev, toggle, next, queueButton, volume)) v.alpha = al }
+        queue.onShown = { open -> val al = if (open) 0.3f else 1f; for (v in listOf(cover, title, artist, album, output, seek, upNext, prev, toggle, next, queueButton, volume, volumeReadout)) v.alpha = al }
         seek.onSeek = { delta ->
             (out as? ActiveOutput.Service)?.now?.let { n ->
                 val to = (position(n) + delta).coerceIn(0, n.np.durationMs)
@@ -274,13 +284,20 @@ class FocusPlayerPage(host: StackHost) : StackPage(host) {
         if (v == real) heldVolume = -1
         if (v == null && volume.isFocused) toggle.requestFocus()
         volume.visibility = if (v == null) INVISIBLE else VISIBLE
-        if (v != null) volume.value = v
+        if (v != null) showVolume(v)
+    }
+
+    private fun showVolume(value: Int) {
+        volumeValue = value
+        val percent = t("format.percent", value)
+        volumeReadout.text = "↑  $percent  ↓"
+        volume.contentDescription = t("music.volume") + " " + percent
     }
 
     private fun stepVolume(up: Boolean) {
         val o = out ?: return
-        ActiveOutputs.step(act, o, volume.value, up) { e -> act.toast(e) }
-            ?.let { heldVolume = it; heldAt = ActiveOutputs.clock(); volume.value = it }
+        ActiveOutputs.step(act, o, volumeValue, up) { e -> act.toast(e) }
+            ?.let { heldVolume = it; heldAt = ActiveOutputs.clock(); showVolume(it) }
     }
 
     private fun loadQueue(n: MusicNow) {
@@ -340,14 +357,14 @@ class FocusPlayerPage(host: StackHost) : StackPage(host) {
 }
 
 /**
- * The player's room line („🔈 Wohnzimmer · Spotify“): the speaker and the text in the accent (something plays there);
- * focused the white fill with dark text like every Fokus control. OK opens the Audioausgabe.
+ * The player's room line („🔈 Wohnzimmer · Spotify“) uses the same foreground as the playback controls.
+ * OK opens the Audioausgabe.
  */
 @SuppressLint("ViewConstructor")
 class RoomLine(ctx: Context, th: Theme) : FocusItem(ctx, th) {
     var label = ""
         set(v) { if (v == field) return; field = v; contentDescription = v; invalidate() }
-    private val text = textPaint(th.px(22f), th.on, 500)
+    private val text = textPaint(th.px(22f), th.ink, 500)
     private val idle = fillPaint(th.calm)
     private val lit = fillPaint(th.focusSolid ?: th.ink)
     private val sign: Drawable? = ctx.getDrawable(R.drawable.ic_volume_up)?.mutate()
@@ -365,7 +382,7 @@ class RoomLine(ctx: Context, th: Theme) : FocusItem(ctx, th) {
     }
 
     private fun tint() {
-        val c = if (isFocused) FocusHeader.FOCUS_INK else th.on
+        val c = if (isFocused) FocusHeader.FOCUS_INK else th.ink
         sign?.setTint(c)
         text.color = c
     }

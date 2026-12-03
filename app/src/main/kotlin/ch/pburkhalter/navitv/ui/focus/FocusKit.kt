@@ -18,6 +18,7 @@ import ch.pburkhalter.navitv.theme.DesignKit
 import ch.pburkhalter.navitv.theme.Designs
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.pages.ClearKit
+import ch.pburkhalter.navitv.ui.pages.MusicScreen
 import ch.pburkhalter.navitv.ui.pages.StackHost
 import ch.pburkhalter.navitv.ui.pages.initialOf
 import ch.pburkhalter.navitv.ui.subpages.SubpageScreen
@@ -77,7 +78,13 @@ class FocusKit private constructor(override val theme: Theme, private val base: 
         val v = if (s.fullscreen && s !is SubpageScreen) View.INVISIBLE else View.VISIBLE
         if (h.visibility != v) h.visibility = v
         val home = Crumb(t("path.home")) { a.goHome() }
-        h.show(home, if (s.key == Nav.START) emptyList() else s.crumbs(), s.views())
+        val selection = when (s) {
+            is FocusWatchScreen -> s.focusSelection()
+            is MusicScreen -> s.focusSelection()
+            else -> null
+        }
+        val path = if (s.key == Nav.START) emptyList() else s.crumbs()
+        h.show(home, if (selection == null) path else path.take(1), s.views(), selection)
         profileInitial()
     }
 

@@ -12,6 +12,7 @@ import ch.pburkhalter.navitv.data.AppEntry
 import ch.pburkhalter.navitv.data.Apps
 import ch.pburkhalter.navitv.nav.Nav
 import ch.pburkhalter.navitv.theme.Theme
+import ch.pburkhalter.navitv.theme.ThemeArt
 import ch.pburkhalter.navitv.ui.pages.AppCard
 import ch.pburkhalter.navitv.ui.pages.CONTENT_BOTTOM
 import ch.pburkhalter.navitv.ui.pages.CoverGrid
@@ -56,6 +57,12 @@ internal class FocusLivePage(host: StackHost) : StackPage(host) {
 @SuppressLint("ViewConstructor")
 internal class FocusAppsPage(host: StackHost) : StackPage(host) {
     private var apps: List<AppEntry> = emptyList()
+    private val empty = text(textPaint(px(26f), th.muted), m, px(226f), contentW)
+    private val settings = RowLink(context, th, t("settings.choose_apps") + "  ›").also {
+        item(it, m - px(14f), px(246f), it.wantedWidth, px(52f))
+        it.onClick = { act.navigate("settings"); act.current?.showSection("watch") }
+        it.visibility = INVISIBLE
+    }
     private val grid = CoverGrid(this, th, px(150f), (contentW - 4 * th.cardGap) / 5 * 9 / 16, px(24f), { AppCard(context, th) }) { c, i ->
         val e = apps.getOrNull(i)
         c.entry = e
@@ -65,13 +72,18 @@ internal class FocusAppsPage(host: StackHost) : StackPage(host) {
     override val crumb: String? get() = Nav.get(FocusWatchScreen.APPS)?.title?.invoke()
     override val content: Recycling get() = grid
 
-    override fun defaultFocus(): View? = grid.cellFor(grid.focusIndex)
+    override fun defaultFocus(): View? = grid.cellFor(grid.focusIndex) ?: settings.takeIf { it.isShown }
 
-    override fun onShown() {
-        Apps.all(act) { all ->
-            apps = all
-            grid.setCount(all.size)
+    override fun onShown() = loadApps()
+
+    fun loadApps() {
+        Apps.configured(act, "watch") { selected ->
+            apps = selected
+            empty.text = if (selected.isEmpty()) t("apps.empty") else ""
+            settings.visibility = if (selected.isEmpty()) VISIBLE else INVISIBLE
+            grid.setCount(selected.size)
             grid.rebind()
+            if (selected.isEmpty() && isShown && unchosen()) settings.requestFocus()
         }
     }
 }
@@ -83,8 +95,18 @@ internal class FocusAppsPage(host: StackHost) : StackPage(host) {
  */
 @SuppressLint("ViewConstructor")
 internal class FocusRequestsPage(host: StackHost) : StackPage(host) {
-    private val section = RequestsSection(this)
+    private val section = RequestsSection(this, inlineSearch = false)
     private val tabs = ArrayList<TextTab>()
+    private var pendingArt: String? = null
+    private val settle = Runnable {
+        if (art != pendingArt) {
+            art = pendingArt
+            host.artChanged(this)
+        }
+    }
+
+    override var art: String? = null
+        private set
 
     override val crumb: String? get() = Nav.get(FocusWatchScreen.REQUESTS)?.title?.invoke()
 
@@ -95,11 +117,22 @@ internal class FocusRequestsPage(host: StackHost) : StackPage(host) {
             val tab = TextTab(context, th, l)
             item(tab, x, px(136f), tab.wantedWidth, px(56f))
             tab.onClick = { choose(i) }
-            keys(tab) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && section.first()?.requestFocus() == true }
+            keys(tab) { code ->
+                when (code) {
+                    KeyEvent.KEYCODE_DPAD_DOWN -> section.focusFirst()
+                    KeyEvent.KEYCODE_DPAD_UP -> FocusHeader.sectionPart(act.root)?.requestFocus() == true
+                    else -> false
+                }
+            }
             tabs += tab
             x += tab.wantedWidth + px(12f)
         }
         section.onUp = { tabs.getOrNull(section.tab)?.requestFocus() == true }
+        section.onTitleFocus = { title ->
+            pendingArt = ThemeArt.artOf(th, title.backdrop ?: title.poster)
+            removeCallbacks(settle)
+            if (pendingArt != art) postDelayed(settle, 300L)
+        }
         tabs[0].chosen = true
     }
 
@@ -110,13 +143,17 @@ internal class FocusRequestsPage(host: StackHost) : StackPage(host) {
         section.load(force = i == RequestsSection.MINE)
     }
 
-    override fun defaultFocus(): View? = section.first() ?: tabs.firstOrNull()
+    override fun defaultFocus(): View? = section.first() ?: headerDown()
+
+    override fun headerDown(): View? = tabs.getOrNull(section.tab)
 
     override fun onShown() {
         // „Meine Anfragen ›“ elsewhere (a title's page): this tab first.
         RequestsSection.nextTab.takeIf { it >= 0 }?.let { tab -> RequestsSection.nextTab = -1; tabs.forEachIndexed { j, t -> t.chosen = j == tab }; section.show(tab) }
         section.load(force = section.tab == RequestsSection.MINE)
     }
+
+    override fun onHidden() { removeCallbacks(settle) }
 }
 
 /** A text tab (the seasons', the requests'): muted; chosen in ink with a line under it; focused a white pill. */

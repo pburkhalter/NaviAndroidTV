@@ -3,6 +3,7 @@ package ch.pburkhalter.navitv
 import android.app.Application
 import android.content.Intent
 import ch.pburkhalter.navitv.api.WebSetup
+import ch.pburkhalter.navitv.content.GamesRepo
 import ch.pburkhalter.navitv.core.I18n
 import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.data.Images
@@ -39,6 +40,7 @@ class NaviApp : Application() {
         // settings and the wizard ask of the system, so their pages never wait for a binder call.
         Theme.warm(this)
         WeatherArt.warm(this)
+        GamesRepo.warm(this)
         HomeApp.warm(this)
         WebSetup.warm()
         Images.init(this)

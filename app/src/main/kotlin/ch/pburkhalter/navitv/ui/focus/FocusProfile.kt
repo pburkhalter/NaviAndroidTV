@@ -6,7 +6,7 @@ import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.host.Screen
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.pages.ProfilePickerPage
-import ch.pburkhalter.navitv.ui.pages.StackScreen
+import ch.pburkhalter.navitv.ui.stack.StackScreen
 
 /** Fokus's profiles (docs/designs/fokus/profil.png, profil_pin.png). */
 internal fun focusProfile(act: PageActivity, th: Theme): Screen = FocusProfilesScreen(act, th)

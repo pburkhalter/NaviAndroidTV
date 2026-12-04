@@ -11,6 +11,20 @@ import ch.pburkhalter.navitv.settings.SettingsCategory
 import ch.pburkhalter.navitv.settings.SettingsModel
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.host.settingsHost
+import ch.pburkhalter.navitv.ui.kit.CONTENT_BOTTOM
+import ch.pburkhalter.navitv.ui.kit.FocusItem
+import ch.pburkhalter.navitv.ui.kit.Glyphs
+import ch.pburkhalter.navitv.ui.kit.ScrollList
+import ch.pburkhalter.navitv.ui.kit.SlotText
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
+import ch.pburkhalter.navitv.ui.stack.StackScreen
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.rimPad
+import ch.pburkhalter.navitv.ui.kit.textPaint
+import ch.pburkhalter.navitv.ui.kit.weight
+import ch.pburkhalter.navitv.ui.kit.withAlpha
 
 /**
  * Einstellungen (docs/design.md → Einstellungen; design 17 areas, 31–35 a category, 49/50/190–194 choice pages): the
@@ -417,9 +431,9 @@ class ChoicePage(host: StackHost) : StackPage(host) {
     fun bindApps(a: SettingItem.Apps, path: String) {
         choice = null
         apps = a
-        head.first.text = if (a.page == "watch") t("settings.apps.watch") else t("settings.apps.music")
+        head.first.text = SettingsModel.appsTitle(a.page)
         head.second.text = path
-        description.text = t("settings.apps.hint")
+        description.text = SettingsModel.appsHint(a.page)
         list.set(emptyList())
         a.all(act) { all ->
             if (apps !== a) return@all

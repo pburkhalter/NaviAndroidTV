@@ -30,5 +30,6 @@
   "samsungtv.setup.done_hint": "Navi now switches the inputs and controls the volume directly on the TV.",
   "samsungtv.setup.done_no_inputs": "Navi controls the volume and keys. This TV switches its inputs only with “IP Remote”: {0}, then pair again.",
   "samsungtv.setup.no_host": "Enter the TV's IP address first.",
-  "samsungtv.setup.no_host_hint": "Enter it on the phone page, then pair again."
+  "samsungtv.setup.no_host_hint": "Enter it on the phone page, then pair again.",
+  "samsungtv.discovery.bad_address": "That is not a TV's address."
 }

@@ -345,7 +345,7 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
             showChrome(dialog = true)
             val line = if (s.durationMs > 0) t("player.resume.line", TimeText.duration(at), TimeText.duration(s.durationMs)) else ""
             ui.soften(true)
-            if (ui.st.fokus) {
+            if (ui.st.minimal) {
                 // Fokus (weiter_frage): the still with its watched part, the series or film, the episode's line.
                 val src = s.source
                 val episode = src.kind == MediaKind.EPISODE && !src.seriesName.isNullOrEmpty()

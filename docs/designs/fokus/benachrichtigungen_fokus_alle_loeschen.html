@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · benachrichtigungen_fokus_alle_loeschen</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+.hello{position:absolute;left:var(--margin);top:150px}
+.hello h1{font-size:64px;font-weight:700;letter-spacing:-.02em}
+.hello p{font-size:26px;color:var(--muted);margin-top:8px;font-weight:300}
+.cards{position:absolute;left:var(--margin);right:var(--margin);top:330px;display:flex;gap:28px}
+.lc{flex:1;min-width:0;height:560px;border-radius:18px;background:rgba(255,255,255,.055);padding:26px 24px 24px;display:flex;flex-direction:column}
+.lc.focus{outline:3px solid var(--ink);outline-offset:5px}
+.lc h3{font-size:28px;font-weight:600}.lc .sub{font-size:20px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:9px}
+.lc .sub i{width:8px;height:8px;border-radius:4px;background:var(--accent)}
+.lc .stage{margin-top:20px;height:210px;border-radius:10px;background:center/cover;position:relative;overflow:hidden}
+.lc .stage .progress{position:absolute;left:12px;right:12px;bottom:12px}
+.lc .stage.cover{background:none}
+.lc .stage.cover .blur{position:absolute;inset:-40px;background:var(--c) center/cover;filter:blur(28px) saturate(1.3);opacity:.9}
+.lc .stage.cover .blur::after{content:"";position:absolute;inset:0;background:rgba(11,12,14,.25)}
+.lc .stage.cover .art{position:absolute;left:50%;top:15px;width:180px;height:180px;margin-left:-90px;border-radius:8px;background:var(--c) center/cover;box-shadow:0 14px 30px rgba(0,0,0,.45)}
+.lc .l1{font-size:27px;font-weight:500;margin-top:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lc .l2{font-size:20px;color:var(--muted);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lc .row{margin-top:auto;display:flex;gap:12px}
+.pill{height:56px;flex:1;min-width:0;border-radius:28px;background:var(--calm);display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:0 20px;font-size:22px;font-weight:500;white-space:nowrap}
+.pill svg{width:20px;height:20px;fill:var(--ink);flex:none}
+.pill.on svg{fill:var(--accent)}
+.pill span{overflow:hidden;text-overflow:ellipsis}
+.row.two .pill{padding:0 16px;gap:10px;font-size:21px}
+.round{width:56px;height:56px;border-radius:28px;background:var(--calm);display:flex;align-items:center;justify-content:center}
+.round svg{width:22px;height:22px;fill:var(--ink)}
+.ctl{justify-content:center}
+.temp{position:absolute;left:18px;bottom:12px;font-size:52px;font-weight:300;text-shadow:0 2px 14px rgba(0,0,0,.45)}
+
+/* the header tools as built (FocusHeader: 48 px circles 50 apart, a divider 22 px from the tools and the clock) */
+.right.nb{gap:2px}
+.right.nb .icon{width:48px;height:48px;border-radius:24px;position:relative}
+.right.nb .icon svg{width:48px;height:48px;stroke:var(--ink);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.right.nb .icon.focus svg{stroke:#0b0c0e}
+.right.nb .icon.open{background:rgba(255,255,255,.2)}
+.right.nb .divider{width:2px;height:28px;background:rgba(154,160,170,.5);margin:0 22px}
+.dot{position:absolute;right:8px;top:8px;width:12px;height:12px;border-radius:6px;background:var(--accent);box-shadow:0 0 0 3px #101114}
+.icon.focus .dot{box-shadow:0 0 0 3px var(--ink)}
+.icon.open .dot{box-shadow:0 0 0 3px #3a3b3f}
+.dimpage{filter:brightness(.38)}
+
+/* the list: a compact panel anchored under the bell, its right edge on the content edge */
+.np{position:absolute;right:var(--margin);top:112px;width:700px;padding:26px 22px 22px;border-radius:20px;
+  background:rgba(24,25,29,.97);box-shadow:0 40px 100px rgba(0,0,0,.6);z-index:6}
+.np .hd{display:flex;align-items:center;padding:0 12px 0 14px;margin-bottom:14px}
+.np .hd h2{font-size:28px;font-weight:600}.np .hd .new{font-size:20px;color:var(--muted);margin-left:14px}
+.seg{margin-left:auto;display:flex;gap:6px}
+.seg span{height:44px;padding:0 20px;border-radius:22px;display:flex;align-items:center;font-size:20px;font-weight:500;color:#c4c8cf}
+.seg span.on{background:rgba(255,255,255,.2);color:var(--ink)}
+.seg span.focus{background:var(--ink);color:#0b0c0e}
+.np .lb{font-size:19px;color:var(--muted);margin:12px 14px 6px}
+.nr{display:flex;align-items:center;gap:20px;height:104px;padding:0 16px;border-radius:14px}
+.nr .pic{width:56px;height:84px;border-radius:6px;box-shadow:none}
+.nr .ib{width:56px;height:56px;margin:0 0 0 0;border-radius:14px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;flex:none}
+.nr .ib svg{width:28px;height:28px;stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nr .tt{flex:1;min-width:0}
+.nr .tt b{display:block;font-size:23px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nr .tt small{display:block;font-size:19px;color:var(--muted);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nr .ud{width:10px;height:10px;border-radius:5px;background:var(--accent);flex:none}
+.nr .go{font-size:20px;font-weight:500;color:#d9dce1;white-space:nowrap;height:44px;padding:0 18px;border-radius:22px;background:var(--calm);display:flex;align-items:center}
+.nr.focus{background:var(--ink);color:#0b0c0e}
+.nr.focus .tt small{color:#3a3d44}.nr.focus .ib{background:rgba(11,12,14,.08)}.nr.focus .ib svg{stroke:#0b0c0e}
+.nr.focus .go{background:rgba(11,12,14,.1);color:#0b0c0e}
+.nr.focus .ud{box-shadow:0 0 0 2px var(--ink)}
+.np hr{border:0;height:1px;background:var(--line);margin:12px 14px 18px}
+.np .ft{display:flex;align-items:center;padding:0 0 0 2px}
+.np .ft .btn{height:52px;font-size:21px;padding:0 24px}
+.np .ft .btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.np .ft small{margin-left:auto;margin-right:14px;font-size:18px;color:var(--dim)}
+.empty{text-align:center;padding:46px 40px 40px}
+.empty .bb{width:84px;height:84px;border-radius:42px;background:rgba(255,255,255,.06);margin:0 auto 22px;display:flex;align-items:center;justify-content:center}
+.empty .bb svg{width:44px;height:44px;stroke:var(--muted);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.empty b{display:block;font-size:26px;font-weight:500}
+.empty small{display:block;font-size:20px;color:var(--muted);margin-top:10px;line-height:29px}
+</style></head>
+<body style="--img:url(../../../app/src/main/assets/designs/clear/aurora.jpg)">
+  <div class="field"></div><div class="veil"></div>
+  <div class="header"><div class="path"><span class="seg here">Home</span></div><div class="right nb"><div class="icon"><svg viewBox="-24 -24 48 48"><circle cx="-2.5" cy="-0.5" r="8"/><path d="M3.5 5.5 10.5 12.5"/></svg></div><div class="icon"><svg viewBox="-24 -24 48 48"><path d="M0-9V9M-9 0H9M-6.5-6.5 6.5 6.5M6.5-6.5-6.5 6.5"/></svg></div><div class="icon"><svg viewBox="-24 -24 48 48"><circle cx="0" cy="-5" r="5"/><path d="M-9 11C-8 4 8 4 9 11"/></svg></div><div class="icon open"><svg viewBox="-24 -24 48 48"><path d="M-8 6V-1a8 8 0 0 1 16 0V6l2.2 3.2H-10.2z"/><path d="M-3 12.6a3 3 0 0 0 6 0"/></svg><i class="dot"></i></div><span class="divider"></span><div class="time"><b>20:14</b><small>Mo., 1. Dezember</small></div></div></div>
+<div class="dimpage"><div class="hello"><h1>Guten Abend.</h1><p>Was möchtest du heute sehen?</p></div>
+<div class="cards">
+ <div class="lc"><h3>Ansehen</h3><div class="sub">Weiterschauen</div>
+  <div class="stage" style="background-image:url(../../../app/src/main/assets/designs/clear/aurora.jpg)"><div class="progress"><i style="width:58%"></i></div></div>
+  <div class="l1">Nordlicht</div><div class="l2">S2 · F4 · Die lange Nacht</div>
+  <div class="row"><div class="pill"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg><span>Weiter ansehen</span></div></div></div>
+ <div class="lc"><h3>Musik</h3><div class="sub"><i></i>Läuft · Wohnzimmer</div>
+  <div class="stage cover" style="--c:url(../../../app/src/main/assets/designs/clear/lake.jpg)"><div class="blur"></div><div class="art"></div></div>
+  <div class="l1">Stille Wasser</div><div class="l2">Lina Aurel</div>
+  <div class="row ctl"><div class="round"><svg viewBox="0 0 24 24"><path d="M6 5h3v14H6zM10 12l9-7v14z"/></svg></div><div class="round"><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></div><div class="round"><svg viewBox="0 0 24 24"><path d="M15 5h3v14h-3zM14 12 5 5v14z"/></svg></div></div></div>
+ <div class="lc"><h3>Spielen</h3><div class="sub">Konsole bereit</div>
+  <div class="stage" style="background-image:url(../../../app/src/main/assets/designs/clear/console.jpg);background-position:70% 50%"></div>
+  <div class="l1">PlayStation 5</div><div class="l2">Zuletzt: Funkenflug</div>
+  <div class="row"><div class="pill"><svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.3l-1 3.6a2.4 2.4 0 0 1-4 1L15 16H9l-1.8 1.9a2.4 2.4 0 0 1-4-1l-1-3.6A5 5 0 0 1 7 7zm0 3v1.5H5.5V13H7v1.5h1.5V13H10v-1.5H8.5V10zm9 .5a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg><span>Konsole öffnen</span></div></div></div>
+ <div class="lc"><h3>Zuhause</h3><div class="sub">3 Lichter an</div>
+  <div class="stage" style="background-image:url(../../../app/src/main/assets/weather/night-partly-cloudy.jpg)"><div class="temp">12°</div></div>
+  <div class="l1">Leicht bewölkt</div><div class="l2">Heute 4° bis 13°</div>
+  <div class="row two"><div class="pill on"><svg viewBox="0 0 24 24"><path d="M12 2.5a6.5 6.5 0 0 0-3.8 11.8c.5.4.8 1 .8 1.6V17h6v-1.1c0-.6.3-1.2.8-1.6A6.5 6.5 0 0 0 12 2.5zM9 19h6v1.2c0 .7-.6 1.3-1.3 1.3h-3.4c-.7 0-1.3-.6-1.3-1.3z"/></svg><span>Deckenlicht</span></div><div class="pill"><svg viewBox="0 0 24 24"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8zM19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"/></svg><span>Kino</span></div></div></div>
+</div></div><div class="np"><div class="hd"><h2>Benachrichtigungen</h2><span class="new">2 neu</span><div class="seg"><span class="on">Meine</span><span class="">Alle</span></div></div><div class="lb">Jetzt verfügbar</div><div class="nr"><div class="pic" style="background-image:url(../../../app/src/main/assets/weather/night-clear.jpg)"></div><div class="tt"><b>Sternenpfad ist verfügbar.</b><small>Film · angefragt von dir · vor 12 Min.</small></div><i class="ud"></i></div><div class="nr"><div class="pic" style="background-image:url(../../../app/src/main/assets/designs/clear/landscape.jpg)"></div><div class="tt"><b>Hochland · Staffel 2 ist verfügbar.</b><small>Serie · angefragt von dir · vor 2 Std.</small></div><i class="ud"></i></div><div class="nr"><div class="pic" style="background-image:url(../../../app/src/main/assets/weather/night-fog.jpg)"></div><div class="tt"><b>Die Nebelfrau ist verfügbar.</b><small>Film · angefragt von dir · gestern</small></div></div><div class="lb">Dienste</div><div class="nr"><div class="ib"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5"/><path d="M3 3l18 18"/></svg></div><div class="tt"><b>Home Assistant nicht erreichbar</b><small>Zuhause · seit 19:52</small></div><div class="go">Erneut versuchen</div></div><div class="nr"><div class="ib"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></div><div class="tt"><b>Spotify-Anmeldung abgelaufen</b><small>Musik · seit heute Morgen</small></div><div class="go">Einrichten ›</div></div><hr><div class="ft"><div class="btn focus"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>Alle löschen</div><small>Störungen bleiben, bis der Dienst zurück ist</small></div></div>
+</body></html>

@@ -56,6 +56,9 @@ enum class RequestState { PENDING, APPROVED, DECLINED, FAILED, COMPLETED }
 /**
  * One of the person's requests: [seasons] asked for (empty: a film or every season), [progress] 0..1 while it
  * downloads (-1: nothing known) with [minutesLeft] (-1 unknown), [availableAt] when it became available (0 unknown).
+ * Who asked ([MediaRequests.availableRequests] also lists other people's): [requestedBy] the service's name of the
+ * person ("" unknown), [requesterAccount] the media-library account behind it ("" unknown), [mine] whether it is the
+ * active profile's own.
  */
 class MediaRequest(
     val id: Int,
@@ -67,6 +70,9 @@ class MediaRequest(
     val progress: Float = -1f,
     val minutesLeft: Int = -1,
     val availableAt: Long = 0L,
+    val requestedBy: String = "",
+    val requesterAccount: String = "",
+    val mine: Boolean = true,
 )
 
 /** What a reported problem is about (Seerr's issue types 1–4). */
@@ -117,6 +123,21 @@ interface MediaRequests : Plugin {
 
     /** The problems the person reported, the newest first. */
     fun myIssues(): List<MediaIssue>
+
+    /**
+     * Whether the active profile's login may see everyone's requests (Seerr: an admin, „Manage requests“ or „View
+     * requests“); the bell's filter „Alle“ shows only then. Blocking.
+     */
+    fun seesAllRequests(): Boolean = false
+
+    /**
+     * Requests whose titles the library has now (a film, or a series' asked-for seasons), the latest change first, one
+     * page at most (the bell, owner 2026-12-04); [everyone] also other people's (only with [seesAllRequests]). [named]
+     * says which request ids need their title's name and pictures (a lookup each where the service does not send them);
+     * the others may come with the number alone. Their [RequestTitle.status] is [Availability.AVAILABLE]. Blocking.
+     */
+    fun availableRequests(everyone: Boolean, named: (Int) -> Boolean = { true }): List<MediaRequest> =
+        myRequests().filter { it.title.status == Availability.AVAILABLE }
 
     /** Reports a problem with a title the service knows ([season]/[episode] 0: the whole title). */
     fun reportIssue(kind: MediaKind, tmdbId: Int, issue: IssueKind, season: Int, episode: Int, message: String): String?

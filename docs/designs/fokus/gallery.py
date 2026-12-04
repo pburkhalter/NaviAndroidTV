@@ -9,11 +9,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Areas in Navi's order; a page belongs to the first prefix it starts with.
 GROUPS = [
     ("Home", ["home"]),
-    ("Ansehen", ["ansehen", "anfragen", "serien", "filme", "details", "film_details", "folgen", "live_tv", "apps", "weiter_frage", "player", "omni"]),
+    ("Apps", ["apps"]),
+    ("Ansehen", ["ansehen", "anfragen", "serien", "filme", "details", "film_details", "folgen", "live_tv", "weiter_frage", "player", "omni"]),
     ("Musik", ["musik"]),
     ("Spielen", ["spielen"]),
     ("Zuhause", ["zuhause"]),
     ("System", ["einstellungen", "suche", "profil", "assistent", "handy", "koppeln"]),
+    ("Einrichtung", ["einrichtung"]),
+    ("Benachrichtigungen", ["benachrichtigungen"]),
 ]
 
 

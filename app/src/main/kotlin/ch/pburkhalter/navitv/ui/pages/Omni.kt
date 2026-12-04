@@ -10,6 +10,13 @@ import ch.pburkhalter.navitv.nav.Routes
 import ch.pburkhalter.navitv.player.Player
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.theme.ThemeArt
+import ch.pburkhalter.navitv.ui.kit.MediaCard
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.loadPicture
+import ch.pburkhalter.navitv.ui.kit.textPaint
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
+import ch.pburkhalter.navitv.ui.stack.StackScreen
 
 /** A foreground presentation opened by an explicit request; Back returns to the previous Navi screen. */
 internal class OmniScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {

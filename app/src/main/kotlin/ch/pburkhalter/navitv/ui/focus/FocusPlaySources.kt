@@ -10,18 +10,18 @@ import ch.pburkhalter.navitv.content.Console
 import ch.pburkhalter.navitv.content.ConsoleState
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.theme.Theme
-import ch.pburkhalter.navitv.ui.pages.Fitted
-import ch.pburkhalter.navitv.ui.pages.FocusItem
-import ch.pburkhalter.navitv.ui.pages.Recycling
-import ch.pburkhalter.navitv.ui.pages.RecyclingGrid
-import ch.pburkhalter.navitv.ui.pages.StackHost
-import ch.pburkhalter.navitv.ui.pages.StackPage
-import ch.pburkhalter.navitv.ui.pages.fillPaint
-import ch.pburkhalter.navitv.ui.pages.rimPad
-import ch.pburkhalter.navitv.ui.pages.rowsHeight
+import ch.pburkhalter.navitv.ui.kit.Fitted
+import ch.pburkhalter.navitv.ui.kit.FocusItem
+import ch.pburkhalter.navitv.ui.kit.Recycling
+import ch.pburkhalter.navitv.ui.kit.RecyclingGrid
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.rimPad
+import ch.pburkhalter.navitv.ui.kit.rowsHeight
+import ch.pburkhalter.navitv.ui.kit.textPaint
 import ch.pburkhalter.navitv.ui.pages.startConsole
 import ch.pburkhalter.navitv.ui.pages.stateText
-import ch.pburkhalter.navitv.ui.pages.textPaint
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
 
 /**
  * Fokus's „Quellen“ (docs/designs/fokus/spielen_quellen.png): the TV's inputs as calm full-width rows — the input, the

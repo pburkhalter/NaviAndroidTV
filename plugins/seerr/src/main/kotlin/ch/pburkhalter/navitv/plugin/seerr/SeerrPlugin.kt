@@ -63,6 +63,8 @@ class SeerrPlugin : MediaRequests {
     /** Titles already read (a request names only its TMDB number), by [RequestTitle.key]; a few hundred at most. */
     private val titles = ConcurrentHashMap<String, RequestTitle>()
     @Volatile private var publicSettings: Pair<Long, JSONObject>? = null
+    /** Per account: when [seesAllRequests] was asked and its answer. */
+    private val seesAll = ConcurrentHashMap<String, Pair<Long, Boolean>>()
 
     override fun init(host: PluginHost) { this.host = host }
 
@@ -192,6 +194,34 @@ class SeerrPlugin : MediaRequests {
         val o = get("/request?take=$PAGE&skip=0&sort=added&filter=all" + (if (me > 0) "&requestedBy=$me" else ""))
         val now = clock()
         return (o.optJSONArray("results") ?: JSONArray()).objects().mapNotNull { SeerrParse.request(it, now, ::titleOf) }
+    }
+
+    /**
+     * Whether the account may see everyone's requests ([SeerrParse.seesAll] of `/auth/me`'s permissions), asked at most
+     * every [PUBLIC_MS] per account.
+     */
+    override fun seesAllRequests(): Boolean {
+        val acc = account
+        if (base.isEmpty() || acc.isEmpty()) return false
+        seesAll[acc]?.let { (at, v) -> if (clock() - at < PUBLIC_MS) return v }
+        val cookie = session(acc) ?: renew(acc, null)
+        val me = me(cookie) ?: me(renew(acc, cookie)) ?: return false
+        return SeerrParse.seesAll(me.optLong("permissions", 0L)).also { seesAll[acc] = clock() to it }
+    }
+
+    /**
+     * Requests in the library now (the bell): one page of the latest changed (`sort=modified`: Seerr marks a request
+     * completed when its media becomes available), the person's own unless [everyone] (Seerr itself shows only the own
+     * to an account without the right). Titles are looked up only for the ids [named] asks for.
+     */
+    override fun availableRequests(everyone: Boolean, named: (Int) -> Boolean): List<MediaRequest> {
+        val me = userId()
+        val o = get("/request?take=$AVAILABLE_PAGE&skip=0&sort=modified&filter=all" + (if (!everyone && me > 0) "&requestedBy=$me" else ""))
+        val now = clock()
+        return (o.optJSONArray("results") ?: JSONArray()).objects().filter(SeerrParse::requestAvailable).mapNotNull { r ->
+            val look: (MediaKind, Int) -> RequestTitle? = if (named(r.optInt("id", 0))) ::titleOf else { k, n -> titles[RequestTitle.keyOf(k, n)] }
+            SeerrParse.request(r, now, look, me, available = true)
+        }
     }
 
     /**
@@ -396,6 +426,8 @@ class SeerrPlugin : MediaRequests {
         private const val PAGE = 20
         /** Issues asked at once: everybody's for an admin, so more than the person's own [PAGE]. */
         private const val ISSUES = 50
+        /** Requests asked at once for the bell: everybody's latest changes, so more than the person's own [PAGE]. */
+        private const val AVAILABLE_PAGE = 50
         private const val PUBLIC_MS = 10 * 60_000L
         private const val MAX_TITLES = 500
     }

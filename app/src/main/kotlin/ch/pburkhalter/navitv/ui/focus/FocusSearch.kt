@@ -11,20 +11,21 @@ import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.host.Screen
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.theme.ThemeArt
-import ch.pburkhalter.navitv.ui.pages.BaselineText
-import ch.pburkhalter.navitv.ui.pages.MediaCard
+import ch.pburkhalter.navitv.ui.kit.BaselineText
+import ch.pburkhalter.navitv.ui.kit.FButton
+import ch.pburkhalter.navitv.ui.kit.MediaCard
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.loadPicture
+import ch.pburkhalter.navitv.ui.kit.textPaint
 import ch.pburkhalter.navitv.ui.pages.PhoneDictation
 import ch.pburkhalter.navitv.ui.pages.RequestText
-import ch.pburkhalter.navitv.ui.pages.StackHost
-import ch.pburkhalter.navitv.ui.pages.StackPage
-import ch.pburkhalter.navitv.ui.pages.StackScreen
 import ch.pburkhalter.navitv.ui.pages.VoiceInput
-import ch.pburkhalter.navitv.ui.pages.fillPaint
-import ch.pburkhalter.navitv.ui.pages.keys
-import ch.pburkhalter.navitv.ui.pages.loadPicture
 import ch.pburkhalter.navitv.ui.pages.openHit
 import ch.pburkhalter.navitv.ui.pages.showOptions
-import ch.pburkhalter.navitv.ui.pages.textPaint
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
+import ch.pburkhalter.navitv.ui.stack.StackScreen
 
 /** Fokus's Suche (docs/designs/fokus/suche.png). */
 internal fun focusSearch(act: PageActivity, th: Theme): Screen = FocusSearchScreen(act, th)

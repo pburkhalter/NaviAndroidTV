@@ -8,7 +8,6 @@ import android.view.View
 import android.widget.FrameLayout
 import ch.pburkhalter.navitv.R
 import ch.pburkhalter.navitv.api.Pairing
-import ch.pburkhalter.navitv.api.ShareApk
 import ch.pburkhalter.navitv.api.WebSetup
 import ch.pburkhalter.navitv.core.Bg
 import ch.pburkhalter.navitv.core.SetupFlow
@@ -20,10 +19,11 @@ import ch.pburkhalter.navitv.nav.Routes
 import ch.pburkhalter.navitv.plugins.PluginRegistry
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.SetupPanel
-import ch.pburkhalter.navitv.ui.pages.BaselineText
-import ch.pburkhalter.navitv.ui.pages.FixedLayer
-import ch.pburkhalter.navitv.ui.pages.fillPaint
-import ch.pburkhalter.navitv.ui.pages.textPaint
+import ch.pburkhalter.navitv.ui.kit.BaselineText
+import ch.pburkhalter.navitv.ui.kit.FButton
+import ch.pburkhalter.navitv.ui.kit.FixedLayer
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.textPaint
 import ch.pburkhalter.navitv.ui.subpages.SubpageScreen
 
 /**
@@ -44,7 +44,6 @@ internal fun focusSubpage(act: PageActivity, th: Theme, key: String): Screen? = 
     }
     is Routes.Route.Page -> when (key) {
         Routes.PHONE -> FocusSetupScreen(act, th, key, t("phone.title"), t("phone.subtitle")) { WebSetup.flow(act) }
-        Routes.SHARE -> FocusSetupScreen(act, th, key, t("share.title"), t("share.subtitle")) { ShareApk.flow(act) }
         else -> null
     }
     else -> null
@@ -84,11 +83,10 @@ class FocusSetupScreen(
 
     override fun onShow() = start()
 
-    /** Left: the flow stops; the PIN and the share code it showed stop working (new ones when it shows again). */
+    /** Left: the flow stops; the PIN it showed stops working (a new one when it shows again). */
     override fun onHide() {
         panel.cancel()
         WebSetup.close()
-        ShareApk.close()
     }
 
     private fun start() {

@@ -12,6 +12,19 @@ import ch.pburkhalter.navitv.core.SeriesStatus
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.player.Player
 import ch.pburkhalter.navitv.theme.ThemeArt
+import ch.pburkhalter.navitv.ui.kit.FixedLayer
+import ch.pburkhalter.navitv.ui.kit.Glyphs
+import ch.pburkhalter.navitv.ui.kit.MediaCard
+import ch.pburkhalter.navitv.ui.kit.MetaPart
+import ch.pburkhalter.navitv.ui.kit.Recycling
+import ch.pburkhalter.navitv.ui.kit.RecyclingRow
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.loadPicture
+import ch.pburkhalter.navitv.ui.kit.metaLine
+import ch.pburkhalter.navitv.ui.kit.rimPad
+import ch.pburkhalter.navitv.ui.kit.textPaint
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
 
 /**
  * A series' details (owner 2026-11-29, E1, drafts c1/c1-mehr): "Seriendetails", the title, „2023– · ab 12 · 3 Staffeln ·

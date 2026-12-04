@@ -11,17 +11,18 @@ import ch.pburkhalter.navitv.core.RequestDetails
 import ch.pburkhalter.navitv.core.RequestTitle
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.theme.ThemeArt
-import ch.pburkhalter.navitv.ui.pages.MediaCard
-import ch.pburkhalter.navitv.ui.pages.MetaPart
+import ch.pburkhalter.navitv.ui.kit.FButton
+import ch.pburkhalter.navitv.ui.kit.MediaCard
+import ch.pburkhalter.navitv.ui.kit.MetaPart
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.loadPicture
+import ch.pburkhalter.navitv.ui.kit.metaLine
+import ch.pburkhalter.navitv.ui.kit.textPaint
 import ch.pburkhalter.navitv.ui.pages.RequestSheet
 import ch.pburkhalter.navitv.ui.pages.RequestText
-import ch.pburkhalter.navitv.ui.pages.StackHost
-import ch.pburkhalter.navitv.ui.pages.StackPage
-import ch.pburkhalter.navitv.ui.pages.keys
-import ch.pburkhalter.navitv.ui.pages.loadPicture
-import ch.pburkhalter.navitv.ui.pages.metaLine
 import ch.pburkhalter.navitv.ui.pages.openMine
-import ch.pburkhalter.navitv.ui.pages.textPaint
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
 
 /** A title only the request service knows, in Fokus ([ch.pburkhalter.navitv.theme.DesignKit.openRequestTitle]). */
 internal fun focusOpenRequestTitle(host: StackHost, r: RequestTitle): Boolean {

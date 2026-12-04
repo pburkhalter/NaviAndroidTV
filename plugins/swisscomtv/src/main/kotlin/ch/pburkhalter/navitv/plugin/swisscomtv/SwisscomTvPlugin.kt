@@ -160,10 +160,50 @@ class SwisscomTvPlugin : LiveTv {
         return tpl.replace("{id}", value?.toString().orEmpty()).replace("{n}", value?.toString().orEmpty())
     }
 
-    override fun play(channel: TvChannel) = send(path("channel", channel.id))
+    override fun play(channel: TvChannel) {
+        send(path("channel", channel.id))
+        remember(channel.id, System.currentTimeMillis())
+    }
 
     /** Blocking. Starts the channel at lineup position [number] (also positions outside [channels]; its MCP tool). */
-    private fun playNumber(number: Int) = send(path("number", number))
+    private fun playNumber(number: Int) {
+        send(path("number", number))
+        channels().firstOrNull { it.number == number }?.let { remember(it.id, System.currentTimeMillis()) }
+    }
+
+    // ---- the channel watched last ---------------------------------------------------------------------------------
+
+    /**
+     * The channel watched last: the one Navi started (settings `lastChannel`, `lastChannelAt`), or a newer one the
+     * Swisscom UI tuned itself (the remote's own zapping), read from its log through the box shell ([tunedOnBox]).
+     */
+    override fun lastChannel(): String? {
+        val tuned = if (host.shellReady) tunedOnBox() else null
+        if (tuned != null && tuned.second > s.optLong("lastChannelAt")) {
+            remember(tuned.first, tuned.second)
+            return tuned.first
+        }
+        return s.optString("lastChannel").ifEmpty { null }
+    }
+
+    private fun remember(cid: String, at: Long) {
+        if (s.optString("lastChannel") == cid && s.optLong("lastChannelAt") >= at) return
+        host.editSettings(id) { it.put("lastChannel", cid).put("lastChannelAt", at) }
+    }
+
+    /**
+     * The newest live channel the Swisscom UI tuned and when (epoch ms), from its log: after every live tune it logs
+     * `tl.ConferenceModeHelper … loadUniversalSport(broadcast=…, channelId=<id>` (measured 2026-12-04; the info
+     * banner's `current line-up channelId` comes while zapping through, before the tune, so it is not used). Null when
+     * the line is not in the log (it rotates) or the shell fails. One shell call of one tag, ≈ 0.5 s; a worker only.
+     */
+    private fun tunedOnBox(): Pair<String, Long>? {
+        val out = try { host.shell(TUNED_SCRIPT, authWaitMs = 500) } catch (e: Exception) {
+            Log.d(TAG, "last channel: ${e.message}")
+            return null
+        }
+        return parseTuned(out)
+    }
 
     override fun resumeLive() = send(path("live"))
 
@@ -315,13 +355,15 @@ class SwisscomTvPlugin : LiveTv {
             }
         },
         Tool("navi_tv_channels", "The live TV channels shown in Navi (number, name, Swisscom id) with what is on now and next " +
-            "when the programme guide is available.", emptyList()) { _ ->
+            "when the programme guide is available; the channel watched last has last=true.", emptyList()) { _ ->
             val list = channels()
+            val last = lastChannel()
             val guide = try { nowNext(list.map { it.id }) } catch (e: Exception) { emptyMap() }
             val now = System.currentTimeMillis()
             JSONArray().apply {
                 for (c in list) {
                     val o = JSONObject().put("number", c.number).put("name", c.name).put("id", c.id)
+                    if (c.id == last) o.put("last", true)
                     guide[c.id]?.let { g ->
                         g.at(now)?.let { o.put("now", JSONObject().put("title", it.title).put("start", iso(it.start)).put("end", iso(it.end))) }
                         g.next?.takeIf { it !== g.at(now) }?.let { o.put("next", JSONObject().put("title", it.title).put("start", iso(it.start))) }
@@ -345,6 +387,16 @@ class SwisscomTvPlugin : LiveTv {
     companion object {
         const val ID = "swisscomtv"
         private const val TAG = "NaviSwisscomTv"
+        /** The Swisscom UI's last live tune ([tunedOnBox]): one tag of its log with epoch times, its newest line. */
+        private const val TUNED_SCRIPT =
+            "logcat -d -v epoch -s tl.ConferenceModeHelper:I 2>/dev/null | grep 'loadUniversalSport(' | tail -n 1"
+        private val TUNED = Regex("(\\d+)\\.(\\d{3})\\s.*loadUniversalSport\\(.*channelId=(\\w+)")
+
+        /** The channel id and its time (epoch ms) of the newest tune line in [log] (`logcat -v epoch`), or null. */
+        internal fun parseTuned(log: String): Pair<String, Long>? {
+            val m = TUNED.findAll(log).lastOrNull() ?: return null
+            return m.groupValues[3] to (m.groupValues[1].toLong() * 1000 + m.groupValues[2].toLong())
+        }
         const val APP_PKG = "com.swisscom.aot.ui"
         const val APP_ACTIVITY = "com.swisscom.aot.ui.app.activities.MainActivity"
         private const val ACTION = "com.swisscom.tv.action.COMPANION_PATH"

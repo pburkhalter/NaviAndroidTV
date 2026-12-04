@@ -15,7 +15,7 @@ import android.view.View
 import android.widget.FrameLayout
 import ch.pburkhalter.navitv.core.Trickplay
 import ch.pburkhalter.navitv.core.net.Http
-import ch.pburkhalter.navitv.ui.pages.RoundImage
+import ch.pburkhalter.navitv.ui.kit.RoundImage
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean

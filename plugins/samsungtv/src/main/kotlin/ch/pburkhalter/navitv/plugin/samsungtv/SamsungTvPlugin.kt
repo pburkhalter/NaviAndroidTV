@@ -1,7 +1,9 @@
 package ch.pburkhalter.navitv.plugin.samsungtv
 
 import android.util.Base64
+import ch.pburkhalter.navitv.core.Discoverable
 import ch.pburkhalter.navitv.core.Field
+import ch.pburkhalter.navitv.core.Found
 import ch.pburkhalter.navitv.core.PluginHost
 import ch.pburkhalter.navitv.core.PluginStatus
 import ch.pburkhalter.navitv.core.SetupFlow
@@ -33,7 +35,7 @@ import java.io.IOException
  * ipCertSha256.
  * Secrets: `samsungtv.token` (WebSocket), `samsungtv.ipcontrol` (IP Control AccessToken).
  */
-class SamsungTvPlugin : TvRemote, SourceControl {
+class SamsungTvPlugin : TvRemote, SourceControl, Discoverable {
     override val id = "samsungtv"
     override val name get() = t("samsungtv.name")
     override val description get() = t("samsungtv.description")
@@ -277,6 +279,27 @@ class SamsungTvPlugin : TvRemote, SourceControl {
         ui.show(t("samsungtv.setup.done"), "✓", if (inputs) t("samsungtv.setup.done_hint") else t("samsungtv.setup.done_no_inputs", ipRemoteMenu()))
     }
 
+    /** Samsung TVs that answer SSDP and their device API ([SamsungDiscovery]); blocking. */
+    override fun discover(timeoutMs: Long): List<Found> =
+        SamsungDiscovery.find(if (::host.isInitialized) host.context else null, timeoutMs)
+
+    /**
+     * [found]'s address as the TV's, like the phone page's field. Another TV drops the pairing: its tokens, the pinned
+     * certificates and the IP Control port belong to the old one.
+     */
+    override fun useFound(found: Found): String? {
+        val addr = found.address.trim()
+        if (!HOST.matches(addr)) return t("samsungtv.discovery.bad_address")
+        var moved = false
+        host.editSettings(id) { st ->
+            moved = st.optString("host") != addr
+            st.put("host", addr)
+            if (moved) { st.remove("certSha256"); st.remove("ipCertSha256"); st.remove("ipPort") }
+        }
+        if (moved) { secretNames.forEach { host.setSecret("$id.$it", null) }; ipc = null }
+        return phoneInput("host", addr)
+    }
+
     override fun tools() = listOf(
         Tool("tv_input", "Switches the Samsung TV directly to an input (HDMI1–HDMI4 or TV).",
             listOf(ToolParam("input", "Input", options = INPUTS))) { a -> activate(a.getString("input")); "TV switched to ${a.getString("input")}." },
@@ -294,6 +317,8 @@ class SamsungTvPlugin : TvRemote, SourceControl {
 
     companion object {
         val INPUTS = listOf("HDMI1", "HDMI2", "HDMI3", "HDMI4", "TV")
+        /** A TV's address as discovery gives it: an IPv4 address or a host name (no scheme, no port). */
+        private val HOST = Regex("^(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)(?:\\.(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)){3}|[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?)*)$")
 
         /** The model year from the TV's /api/v2/ answer (device.model "23_KANTSU2E_FTV_OS80" → 2023), 0 = unknown. */
         fun modelYear(json: String): Int {

@@ -20,6 +20,16 @@ import ch.pburkhalter.navitv.core.MusicDevice
 import ch.pburkhalter.navitv.core.Speaker
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.theme.Theme
+import ch.pburkhalter.navitv.ui.kit.CONTENT_BOTTOM
+import ch.pburkhalter.navitv.ui.kit.Fitted
+import ch.pburkhalter.navitv.ui.kit.FocusItem
+import ch.pburkhalter.navitv.ui.kit.Glyphs
+import ch.pburkhalter.navitv.ui.kit.ScrollLayer
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.textPaint
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
 
 /**
  * The Audioausgabe (owner 2026-11-29, draft musik-c-audioausgabe; Für dich's output chip and the player's room line):

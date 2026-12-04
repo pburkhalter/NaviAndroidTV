@@ -41,9 +41,9 @@ see the proxy's certificate; the proxy talks TLS to the box. `api.tls: false` sw
   `Origin` (else `Sec-Fetch-Site`) is not its own is `403` (the phone page's CSRF guard beside its `SameSite=Lax`
   cookie: behind a reverse proxy's name every site of the domain is "same-site"). Every answer carries `Cache-Control:
   no-store` (but the image proxy's own), `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`; the
-  phone page adds `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';
-  img-src blob:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'` and
-  `X-Frame-Options: DENY` (the Tizen app's set); its links are http(s) only, with `rel="noopener noreferrer"`.
+  phone page adds `Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src blob:;
+  connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'` (no inline code: its stylesheet and
+  script are its own files) and `X-Frame-Options: DENY`; its links are http(s) only, with `rel="noopener noreferrer"`.
 - Limits per client address (the Tizen app's): 60 requests per 10 s (`429` "too many requests"), and 20 failed logins
   (a request without a valid token) per minute, after which every API request of that address is `429` „too many
   failed logins, try again in a minute“ until the minute has passed.
@@ -138,8 +138,7 @@ Einstellungen → Dienste & Zugänge → Steuerung von aussen has two switches, 
   kept for POSTs without a request.
 - Always on, whatever the switches say: `GET /api/v1/health` (it says which part is on, so a client tells "switched
   off" from "offline"), the phone setup page `/setup` (PIN; needed to set Navi up), the plugins' login callbacks
-  (`/callback/<plugin>`, part of the phone setup), the APK for another TV (`/i/<code>`, a code shown on the TV), the
-  HTTPS server itself and `AdminReceiver` (adb).
+  (`/callback/<plugin>`, part of the phone setup), the HTTPS server itself and `AdminReceiver` (adb).
 - The tools' REST twins follow REST, not MCP: with MCP off and REST on, `POST /api/v1/tools/<name>` still runs.
 - Paired client tokens stay while a part is off; they work again as soon as it is switched on.
 - `api.enabled` (adb only, read when the API service starts) is the whole server: `false` means no port at all, not
@@ -157,8 +156,8 @@ curl -s $B/api/v1/state -H "Authorization: Bearer $T"
 |---|---|---|---|
 | GET | `/api/v1/health` | – | `{"ok":true,"version":…,"rest":true,"mcp":true,"tls":…,"tlsSha256":…}`, open and always on (`rest`/`mcp`: the switches, see Switching the API off) |
 | GET | `/api/v1/state` | – | Navi in front (`visible`), visible page (`screen`, e.g. `watch`), the focused item (`focused`), `player` (short, see Player), `tv` (as `/tv/state`, at most 5 s old), `version`, plugin status (`plugins`) |
-| GET | `/api/v1/apps` | – | installed apps (`package`, `label`) |
-| POST | `/api/v1/launch` | `{"app":"Netflix"}` | starts an app (name, part of a name, or package; `package` is taken for `app` too; empty: `400`) |
+| GET | `/api/v1/apps` | – | installed apps (`package`, `label`): the Apps page's first in its order (`page: true`), then its hidden ones (`hidden: true`), then the other launchable ones (`page: false`) |
+| POST | `/api/v1/launch` | `{"app":"Netflix"}` | starts an app (name, part of a name, or package, the Apps page's names first: „Live-TV“ resumes live TV in the operator's app; `package` is taken for `app` too; empty: `400`); Navi records it for the Apps page („Zuletzt geöffnet“) |
 | POST | `/api/v1/omni` | `{"kind":"music","query":"Self Control"}` | shows a title in the foreground, `play:true` opens its player |
 | POST | `/api/v1/navigate` | `{"screen":"series","view":"poster"}` | Navi to the front on a destination, a view, an item's details, a settings category, Back or Start (see Navigation) |
 | POST | `/api/v1/keys` | `{"keys":["down","ok"]}` | presses the remote's keys in Navi (its pages or its player) while Navi is in front (see Keys) |
@@ -180,6 +179,7 @@ curl -s $B/api/v1/state -H "Authorization: Bearer $T"
 | DELETE | `/api/v1/clients/<id>` | – | admin token only: removes a client (its token stops working at once) |
 | GET | `/api/v1/requests` | – | the active profile's requests and reported problems at the request service (H2, Seerr): `{requests, issues}` (see Requests) |
 | POST | `/api/v1/requests` | `{"query":"Dune"}`, `{"tmdbId":1399,"kind":"series","seasons":[3]}` | requests a title the library lacks (see Requests) |
+| GET / DELETE | `/api/v1/notifications` | `?profile=<id>` (optional) | the bell's list of a profile (the active one by default): problems of configured services and requested titles now in the library; `DELETE` clears its titles (see Notifications) |
 | GET | `/api/v1/profiles` | – | the profiles (I1): `id`, `name` (the library's user name), `displayName` (the person's name in Navi), `active`, `pin`, `guest`; `ask` (Navi asks after switching on) |
 | POST | `/api/v1/profiles/active` | `{"id":"…"}` | makes a profile active (admin token only: it passes the PIN; `403` else, `404` unknown) |
 | POST | `/api/v1/fairy/say` | `{"text":"Die Wäsche ist fertig","seconds":8}` | fairy speech bubble (text ≤ 200 characters, `seconds` 1–60, default 6, else `400`); over other apps as an overlay |
@@ -212,11 +212,12 @@ player opens and starts playback. `navi_open_screen` also accepts `{"screen":"om
 ### Navigation (`POST /api/v1/navigate`)
 
 `screen` is a destination of the navigation model (docs/navigation.md): the pages `start`, `watch`, `music`, `play`,
-`home`, `settings` and Ansehen's sections `for_you`, `live`, `movies`, `series`, `requests`, `apps`. A section opens Ansehen at that
+`home`, `apps`, `settings` and Ansehen's sections `for_you`, `live`, `movies`, `series`, `requests` (`apps` was Ansehen's
+section until 2026-12-04 and is the Apps page now: the same key, so old callers keep working). A section opens Ansehen at that
 section; `for_you` opens it at its first one (Für dich is the first tab of Filme and Serien), `watch` as it was left. A
 destination that does not exist on this box (`live` without a ready live TV plugin, `movies`/`series` without a media
 library, `requests` without a ready request service (Seerr), anything listed in `ui.navHide` or Ansehen with all of its sections hidden; Start and Einstellungen cannot be
-hidden) answers `400`. The subpages `phone`, `share` and `setup:<plugin>` are not destinations; they open with a Back
+hidden) answers `400`. The subpages `phone` and `setup:<plugin>` are not destinations; they open with a Back
 chip. The same keys work for the Menu key mapping (`keys.map`, action `navi:<key>`, e.g.
 `{"code":3,"short":"navi:for_you","long":"live"}` opens Für dich instead of Start).
 
@@ -415,6 +416,40 @@ curl -s -X POST "$B/api/v1/requests" -H "Authorization: Bearer $T" -d '{"query":
 curl -s -X POST "$B/api/v1/requests" -H "Authorization: Bearer $T" -d '{"tmdbId":1399,"kind":"series","seasons":[3,4]}'
 ```
 
+### Notifications (`GET` / `DELETE /api/v1/notifications`, MCP `navi_notifications`)
+
+Owner 2026-12-04 (the bell, `docs/design/benachrichtigungen/`): per Navi profile (the library account; `?profile=` names
+another, `_` is the bell without any profile), what the TV's bell lists. Only two kinds: **problems** of configured,
+used services (`unreachable`: the media library, Home Assistant or the request service gives no answer at all;
+`login`: a login ran out, e.g. Spotify's; `disconnected`: the remote access is on and signed in but not connected) —
+box-wide, they go by themselves once the service is back — and **titles that became available** after a request
+(Seerr; requests are approved by the server, so nothing else of them is told). The answer is what Navi last polled
+while it was in front (at the start, after a profile switch, when the bell opens, every 5 minutes unless idle); the API
+never polls by itself.
+
+```json
+{"profile": "…", "unread": 1, "filter": "mine", "seesAll": true,
+ "problems": [{"id": "homeassistant", "kind": "unreachable", "service": "Home Assistant", "area": "Zuhause",
+   "text": "Home Assistant nicht erreichbar", "since": "2026-12-04T19:52:00+01:00", "action": "retry"}],
+ "available": [{"requestId": 42, "kind": "series", "tmdbId": 20000, "title": "Hochland", "seasons": [2],
+   "text": "Hochland · Staffel 2 ist verfügbar.", "itemId": "…", "requestedBy": null, "mine": true,
+   "at": "2026-12-04T20:02:00+01:00", "read": false}]}
+```
+
+`unread` is the bell's dot (the profile's own unread titles and problems since the list was last opened; other
+people's titles never count). `seesAll`: the request login may see everyone's requests (Seerr: admin, „Manage
+requests“ or „View requests“), so the TV offers „Meine · Alle“ (`filter`); `available` always lists every kept title
+with `mine` and `requestedBy` (the Navi profile's name for that account, else Seerr's; null for one's own). `text` is
+in the box's UI language (a voice assistant says it); `itemId` opens the title with the library's tools. Titles are
+kept 30 days. `DELETE` (MCP `action: "clear"`) removes the profile's titles (`{"ok": true, "cleared": 2, …}` with the
+list after it; they never come back), problems stay. Arguments in `ApiArgs.notifications` (`400`: a malformed profile,
+unknown keys, MCP `action` other than `list`/`clear`). The file is `files/notifications.json` on the box.
+
+```sh
+curl -s "$B/api/v1/notifications" -H "Authorization: Bearer $T"
+curl -s -X DELETE "$B/api/v1/notifications?profile=<id>" -H "Authorization: Bearer $T"
+```
+
 ### Player (`GET` / `POST /api/v1/player`)
 
 `GET` (`player/PlayerRemote.kt`; `{"active":false}` while no player plays):
@@ -504,7 +539,7 @@ curl -s $B/api/v1/tv/state -H "Authorization: Bearer $T"
 `PATCH` deep-merges: objects merge, other values replace, `null` removes. Refused before anything changes: the
 protected keys above (`403`), `version` (Navi's own; an older number would put the config aside at the next start),
 a `keys.map` that is not a list of `{code, short, long, longMs, double}` with known actions, and a `start` that lists
-anything but top-level pages and Filme/Serien (`watch`, `movies`, `series`, `music`, `play`, `home`, `settings`; another
+anything but top-level pages and Filme/Serien (`watch`, `movies`, `series`, `music`, `play`, `home`, `apps`, `settings`; another
 section such as `live` opens from Ansehen) (`400`). Navi writes the file shortly after the last change (coalesced, durable: a power cut leaves the old or
 the new file); a file that does not parse is kept as `config.json.bad-<time>`, never overwritten.
 
@@ -519,6 +554,7 @@ Keys without a switch in Einstellungen (API or adb only):
 | `keys.map` | Menu: short Navi, long Live-TV, double system menu | Menu key mapping (see Navigation above) |
 | `ui.demo` | off | demo data for every area whose plugin is not ready (Start's cards and the pages) |
 | `home.weather`, `home.scenes[]` | none | Start's weather (an entity id; "" = the home's first weather entity; an old `home.tiles` seeds it once and goes, its other tiles becoming `home.favorites` when there are none); scenes `{label, icon, service, entity, confirm}`: `service` is the home plugin's own word for how the scene runs (Home Assistant: `script.turn_on`), `""` = the entity's natural action (what the phone page stores). The home plugin decides what may run as a scene (`HomeControl.sceneProblem`; Home Assistant: an entity of scene, script, automation, button, input_button, input_boolean, light or switch, and only its natural service — `scene/script.turn_on`, `automation.trigger`, `button.press`, `turn_on`/`turn_off`/`toggle` of the last three); `PATCH` answers `400` „home.scenes[i]: '<service>' is not a scene action for '<entity>'“, and a stored scene of another kind does not run |
+| `apps.order[]`, `apps.hidden[]` | `[]`, `[]` | the Apps page's order (packages; apps not in it follow, a new one at the end) and the apps it leaves out (its „Ausblenden“, Einstellungen → Apps); one per box. A config without `apps` is seeded once from the old `watch.apps` (docs/navigation.md → Apps) |
 | `home.favorites[]` | none | Zuhause's favourites: entity ids of devices and scenes in their order, at most 6 (more are ignored); set on the control pages, ordered on the edit page and the phone page (docs/design.md → Zuhause favourites) |
 
 Keys read in several places have a typed accessor in `data/Config.kt` that owns the default and the validation
@@ -565,11 +601,14 @@ For other frontends and agents; stable format. `from` (epoch ms, default now, cl
 (config `plugins.swisscomtv.channels`), in lineup order; `programs` are the broadcasts overlapping `from` … `to`,
 sorted by `start` (the first may start before `from`), empty when the guide has nothing (or `epg` is off). Like the
 pages (`content/LiveTvRepo`): `400` while no live TV can be used (the plugin not ready, e.g. its app missing).
+`last` is the id of the channel watched last (Navi started it, or the Swisscom app tuned it later — the remote's own
+zapping, read from its log), absent when unknown; Navi's guide and full-screen Start begin there.
 
 ```json
 {
   "from": 1795304301000,
   "to": 1795311501000,
+  "last": "399",
   "channels": [
     {
       "id": "399", "number": 1, "name": "SRF 1",
@@ -624,7 +663,7 @@ Admin-only routes (clients, secrets) have no tool.
 | Tool | REST | Arguments |
 |---|---|---|
 | `navi_get_state` | `GET /state` | – |
-| `navi_open_screen` | `POST /navigate` | `screen` (a destination or `phone`, `share`, `setup:<plugin>`), `view`, `category`; or alone `itemId`, `back`, `home` (see Navigation) |
+| `navi_open_screen` | `POST /navigate` | `screen` (a destination or `phone`, `setup:<plugin>`), `view`, `category`; or alone `itemId`, `back`, `home` (see Navigation) |
 | `navi_list_apps` | `GET /apps` | – |
 | `navi_launch_app` | `POST /launch` | `app` |
 | `navi_play_media` | `POST /play` | one of `query`, `itemId`, `continue`, `series` (+ `next`); `fromStart`, `audio`, `subtitle` (see Playback; resumes without the question) |
@@ -636,6 +675,7 @@ Admin-only routes (clients, secrets) have no tool.
 | `navi_set_favorite` | `POST /library/item/<itemId>/favorite` | `itemId`, `favorite` (both required) |
 | `navi_request_media` | `POST /requests` | one of `query` or `tmdbId` (+ `kind`); `seasons`, `is4k` (see Requests) |
 | `navi_my_requests` | `GET /requests` | – |
+| `navi_notifications` | `GET` / `DELETE /notifications` | `profile` (optional), `action` `list` (default) or `clear` (see Notifications) |
 | `navi_player_state` | `GET /player` | – |
 | `navi_player_control` | `POST /player` | one of `action` (+ `seconds`), `seekMs`, `seekPercent`, `audio`, `subtitle`, `speed`, `quality`, `fit` |
 | `navi_keys` | `POST /keys` | `keys`: a list of key names |
@@ -735,30 +775,55 @@ switch. It is chosen on the phone page („Quellen aufwecken“).
 ## Phone setup page
 
 `https://navi.example.com/setup` (QR code on the TV, PIN filled in; Einstellungen → Allgemein → „Am
-Handy einrichten“, or the QR code of a plugin's setup). The first visit with the right PIN starts a 30-minute session
-(cookie `navi_setup`, HttpOnly, path `/setup`), so logins that leave the page and come back need no PIN again; five
-wrong PINs close it. Tokens are written, never shown.
+Handy einrichten“, or the QR code of a plugin's setup or a wizard step: `/setup?pin=…&at=<section>#<section>`). The
+first visit with the right PIN starts a 30-minute session (cookie `navi_setup`, HttpOnly, SameSite=Lax, path `/setup`,
+Secure over https), so logins that leave the page and come back need no PIN again; five wrong PINs close it. Tokens are
+written, never shown.
 
-Sections: one per plugin from `Plugin.phoneSteps()` (explanations, buttons that open the provider's pages, values with
-a copy button such as the Spotify redirect URI, fields that go to `phoneInput()` with „Einfügen“ beside them — the
-clipboard where the browser lets the page read it, else the field focused with a hint — and their own button label
-(`PhoneStep.Input.button`, „Speichern“ by default); a badge shows the status), Zuhause
-(Start's weather: one of the home's weather entities or „Automatisch“; which scripts/scenes are scenes; the favourites:
-every device and scene once, checkboxes in their order,
-↑ ↓ move a row, the first six checked count), Quellen aufwecken (with enabled sources: the Home device each one's
-wake presses, `sources[].wake`), Wetterbilder (Start's weather pictures, see
-Weather pictures), Hintergrundmusik (own file, only on the box) and Gäste-WLAN (Musik → Gäste's QR code: the name,
-config `guests.ssid`, and the password, the secret `guests.wifi`, never shown; an empty password field keeps the stored
-one, „Offenes WLAN“ stores none). After a save the page opens at its section (`/setup?msg=…&ok=…&at=<section>#<section>`) with the message in it
-(„<Dienst> ist verbunden.“ when the save connected the service). Routes: `POST /setup` (PIN), `POST /setup/input` (`plugin`, `key`, `value`), `POST /setup/home`
+**One page, top to bottom** (`api/setup/`; `WebSetup` is the facade the rest of Navi uses):
+- The TV's name, then the „now“ card: during the setup wizard the step the TV shows („Gerade am Fernseher · Schritt 8
+  von 10“ and its title, `WebSetup.tvStep`, set by the wizard) with one button to its section; without a wizard the
+  section the TV's QR code opened („Vom Fernseher geöffnet“), else „3 von 5 eingerichtet“ and the next open service.
+- **Einrichtung:** one section per plugin with phone steps, in the wizard's order (Samsung, CEC, Tailscale, Jellyfin,
+  Spotify, Home Assistant), then Seerr, PlayStation, Nintendo, Swisscom TV. **Anpassen:** Zuhause (Start's weather: one
+  of the home's weather entities or „Automatisch“; which scripts/scenes are scenes; the favourites: every device and
+  scene once, checkboxes in their order, ↑ ↓ move a row, the first six checked count), Quellen aufwecken (with enabled
+  sources: the Home device each one's wake presses, `sources[].wake`), Profile, Wetterbilder (see Weather pictures),
+  Hintergrundmusik (own file, only on the box), Gäste-WLAN (Musik → Gäste's QR code: the name, config `guests.ssid`,
+  and the password, the secret `guests.wifi`, never shown; an empty password field keeps the stored one, „Offenes WLAN“
+  stores none). **Werkzeuge:** Suche (H1) and, while the TV's sheet waits, a problem's Notiz (H2).
+- Each section is a `<details>`: its summary is the title, the short status as a chip (`PluginStatus.short`, else the
+  status' first part ≤ 24 characters) and one line; compact when done („Ändern“), open when the TV or the address
+  (`at`) points at it, a save came from it, or (with neither) it is the first open service.
+- A plugin's steps (`Plugin.phoneSteps()`): done ones (✓) first; the plugin's own numbering („1. …“) as numbered steps;
+  links to the provider's pages, values with „Kopieren“ (the Spotify redirect URI), fields with „Einfügen“ beside them
+  (the clipboard where the browser lets the page read it, else the field focused with a hint); consecutive fields of
+  the plugin (`Plugin.fields`) are one form (Home Assistant's address and token, „Verbinden“), other inputs keep their
+  own button (`PhoneStep.Input.button`, „Speichern“ by default). A saved secret's field stays empty with
+  „gespeichert“ (empty keeps it). The first action is the section's one primary button; an action whose key signs out,
+  removes or resets (and „Abmelden“, „… entfernen“, „Standardbilder verwenden“) is outlined in red. Touch targets are
+  ≥ 44 px; nothing is wider than the screen at 320 px.
+
+**Saving.** Every form posts as before and the server answers `303` to `/setup?at=<section>#<section>`; the message
+(„<Dienst> ist verbunden.“ when the save connected the service, then a success view with „Weiter: <next open service>“)
+is kept in the session and shown once in that section — never taken from the address. Without JavaScript that is the
+whole flow. With it, the page's own script (`/setup/app.js`, with `/setup/app.css`; served without a session, nothing
+secret, cached by their hash) saves with `fetch`, follows the redirect and swaps in only that section (other sections
+keep what was typed), and asks `GET /setup/now` (`{"sig":…}`: the wizard's step and the sections' statuses, hashed)
+every 4 s while visible to refresh the top card and the summaries when the TV went on.
+
+Routes: `POST /setup` (`pin`, `at`), `POST /setup/input` (`plugin`, then `v.<key>` per field in order — an address
+before its token, empty ones are left as they are — or `key`, `value`, `action=1` for a button), `POST /setup/home`
 (`weather`; `scene` checkboxes; `fav` in page order with `favs=1`, else the favourites stay), `POST /setup/wake`
 (`wake.<source id>` = entity id or "" per source), `PUT /setup/weather/<id>` (one scaled JPEG), `POST /setup/weather/remove`,
 `PUT /setup/music` (raw file, header `X-Name`), `POST /setup/music/remove`, `POST /setup/guests` (`ssid` ≤ 32 bytes,
-`password` 8–63 characters or empty, `open=1`), `POST /setup/guests/remove`, `POST /setup/search` (`q` ≤ 100 characters:
-Suche's dictation, H1; answers that nobody waits when Suche did not ask), `POST /setup/profiles/add` (`name`,
-`password`: an account signed in as a profile; the password is not stored), `POST /setup/profiles/pin` (`account`,
-`pin`: four digits, empty removes it), `POST /setup/profiles/remove` (`account`: signed out on this box). Sections
-Profile (I1) and Suche (H1) follow the others.
+`password` 8–63 characters or empty, `open=1`; a synchronizer token `guest_form_token` instead of the origin check),
+`POST /setup/guests/remove`, `POST /setup/search` (`q` ≤ 100 characters: Suche's dictation, H1; answers that nobody
+waits when Suche did not ask), `POST /setup/note`, `POST /setup/profiles/add` (`name`, `password`: an account signed
+in as a profile; the password is not stored), `POST /setup/profiles/name` (`account`, `name`), `POST
+/setup/profiles/pin` (`account`, `pin`: four digits, empty removes it), `POST /setup/profiles/remove` (`account`:
+signed out on this box), `GET /setup/now`. A key the plugin does not offer is refused; the session may set secrets,
+addresses and protected keys (as the TV's own menus).
 
 An agent session does the same through MCP (`navi_setup_list`, `navi_setup_input`): it reads the steps, hands login
 links to the human, and writes the values it gets back — plain values and actions with its paired token, secrets,

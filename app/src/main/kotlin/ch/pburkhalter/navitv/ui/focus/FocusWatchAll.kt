@@ -12,31 +12,32 @@ import ch.pburkhalter.navitv.core.MediaSort
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.theme.ThemeArt
-import ch.pburkhalter.navitv.ui.pages.CONTENT_BOTTOM
-import ch.pburkhalter.navitv.ui.pages.BaselineText
-import ch.pburkhalter.navitv.ui.pages.FocusItem
+import ch.pburkhalter.navitv.ui.kit.FButton
+import ch.pburkhalter.navitv.ui.kit.CONTENT_BOTTOM
+import ch.pburkhalter.navitv.ui.kit.BaselineText
+import ch.pburkhalter.navitv.ui.kit.FocusItem
 import ch.pburkhalter.navitv.ui.pages.LetterBar
 import ch.pburkhalter.navitv.ui.pages.Letters
-import ch.pburkhalter.navitv.ui.pages.FixedLayer
+import ch.pburkhalter.navitv.ui.kit.FixedLayer
 import ch.pburkhalter.navitv.ui.pages.LibraryView
 import ch.pburkhalter.navitv.ui.pages.LibraryView.Look
-import ch.pburkhalter.navitv.ui.pages.MediaCard
+import ch.pburkhalter.navitv.ui.kit.MediaCard
 import ch.pburkhalter.navitv.ui.pages.MediaText
 import ch.pburkhalter.navitv.ui.pages.OverviewPage
 import ch.pburkhalter.navitv.ui.pages.PosterCard
-import ch.pburkhalter.navitv.ui.pages.Recycling
-import ch.pburkhalter.navitv.ui.pages.RecyclingGrid
-import ch.pburkhalter.navitv.ui.pages.RecyclingRow
-import ch.pburkhalter.navitv.ui.pages.ScrollLayer
-import ch.pburkhalter.navitv.ui.pages.StackHost
-import ch.pburkhalter.navitv.ui.pages.StackPage
+import ch.pburkhalter.navitv.ui.kit.Recycling
+import ch.pburkhalter.navitv.ui.kit.RecyclingGrid
+import ch.pburkhalter.navitv.ui.kit.RecyclingRow
+import ch.pburkhalter.navitv.ui.kit.ScrollLayer
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
 import ch.pburkhalter.navitv.ui.pages.TitleRow
-import ch.pburkhalter.navitv.ui.pages.loadPicture
+import ch.pburkhalter.navitv.ui.kit.loadPicture
 import ch.pburkhalter.navitv.ui.pages.openDetails
 import ch.pburkhalter.navitv.ui.pages.openItem
-import ch.pburkhalter.navitv.ui.pages.rimPad
+import ch.pburkhalter.navitv.ui.kit.rimPad
 import ch.pburkhalter.navitv.ui.pages.showOptions
-import ch.pburkhalter.navitv.ui.pages.textPaint
+import ch.pburkhalter.navitv.ui.kit.textPaint
 
 /**
  * Every title of a kind in Fokus (mockups `serien.png`, `filme_*.png`), path „Home · Filme“. Its default look is the

@@ -36,6 +36,11 @@ interface PageHost {
     fun goBack()
     /** The shown page wants another background (it follows its selected item). */
     fun refreshBackground()
+    /**
+     * Bakes the background of [art] ([ch.pburkhalter.navitv.theme.ThemeArt.artOf]) ahead, so a page that follows its
+     * selection (Fokus's Start) fades to it at once on the first focus instead of waiting for the bake.
+     */
+    fun warmBackground(art: String)
 
     /** A short message from the fairy (a bubble in Navi, the overlay over other apps). */
     fun say(text: String, seconds: Int)

@@ -2,10 +2,14 @@ package ch.pburkhalter.navitv.content
 
 import android.os.SystemClock
 import android.util.Log
+import ch.pburkhalter.navitv.core.Bg
 import ch.pburkhalter.navitv.core.LiveTv
 import ch.pburkhalter.navitv.core.TvChannel
 import ch.pburkhalter.navitv.core.TvProgram
 import ch.pburkhalter.navitv.plugins.PluginRegistry
+
+/** The channel watched last and what runs there [now] and [next] (null: no guide, or nothing at that time). */
+class LiveNow(val channel: TvChannel, val now: TvProgram?, val next: TvProgram?)
 
 /**
  * Live TV for the pages (docs/design.md → Layers): Ansehen's Live-TV reads the operator's lineup, its logos, what runs now and next and the programme guide here, never from the plugin. The
@@ -30,6 +34,41 @@ object LiveTvRepo {
 
     /** The channels to show, in lineup order (config: cheap). */
     fun channels(): List<TvChannel> = plugin()?.channels().orEmpty()
+
+    /**
+     * The channel watched last ([LiveTv.lastChannel]: the plugin may ask the box), else the lineup's first; [cb] on the
+     * main thread, null without channels. Asked anew each time (the remote may have zapped meanwhile).
+     */
+    fun last(cb: (TvChannel?) -> Unit) {
+        val lt = current() ?: return cb(null)
+        Bg.io.execute {
+            val c = lastOf(lt) ?: lt.channels().firstOrNull()
+            Bg.main.post { cb(c) }
+        }
+    }
+
+    /**
+     * The channel watched last ([last]) with what runs there now and next (the guide around this hour, cached like the
+     * guide's); [cb] on the main thread, null without channels. The Apps page's stage and Start's Apps card.
+     */
+    fun lastNow(cb: (LiveNow?) -> Unit) = last { c ->
+        if (c == null) return@last cb(null)
+        val now = System.currentTimeMillis()
+        val hour = now - now % 3_600_000L
+        guide(listOf(c), hour - 3_600_000L, hour + 3 * 3_600_000L) { g ->
+            val list = g?.get(c.id).orEmpty()
+            val at = list.indexOfFirst { now >= it.start && now < it.end }
+            cb(LiveNow(c, list.getOrNull(at).takeIf { at >= 0 }, list.firstOrNull { it.start >= now }))
+        }
+    }
+
+    /** Blocking (the API, a worker thread): the channel watched last among the shown ones, null when unknown. */
+    fun lastBlocking(): TvChannel? = plugin()?.let { lastOf(it) }
+
+    private fun lastOf(lt: LiveTv): TvChannel? {
+        val id = try { lt.lastChannel() } catch (e: Exception) { Log.d(TAG, "last channel: ${e.message}"); null }
+        return id?.let { i -> lt.channels().firstOrNull { it.id == i } }
+    }
 
     /** The logo of [c] (an http(s) or content:// URL), or null. Cheap. */
     fun logo(c: TvChannel): String? = plugin()?.logo(c)

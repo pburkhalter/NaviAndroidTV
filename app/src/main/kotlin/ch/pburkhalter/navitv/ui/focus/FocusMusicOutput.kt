@@ -18,14 +18,14 @@ import ch.pburkhalter.navitv.core.Speaker
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.theme.ThemeArt
-import ch.pburkhalter.navitv.ui.pages.MediaCard
-import ch.pburkhalter.navitv.ui.pages.ScrollLayer
-import ch.pburkhalter.navitv.ui.pages.StackHost
-import ch.pburkhalter.navitv.ui.pages.StackPage
-import ch.pburkhalter.navitv.ui.pages.fillPaint
-import ch.pburkhalter.navitv.ui.pages.keys
-import ch.pburkhalter.navitv.ui.pages.loadPicture
-import ch.pburkhalter.navitv.ui.pages.textPaint
+import ch.pburkhalter.navitv.ui.kit.MediaCard
+import ch.pburkhalter.navitv.ui.kit.ScrollLayer
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.loadPicture
+import ch.pburkhalter.navitv.ui.kit.textPaint
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
 
 /**
  * Fokus's Audioausgabe (docs/designs.md → Fokus; mockup docs/designs/fokus/musik_audioausgabe.png): a panel at the right

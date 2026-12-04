@@ -11,6 +11,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // JVM unit tests: android.jar's stubs (Log, I18n's Resources) answer defaults instead of throwing.
+    testOptions { unitTests.isReturnDefaultValues = true }
 }
 
 kotlin {
@@ -22,4 +24,5 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    testImplementation("junit:junit:4.13.2")
 }

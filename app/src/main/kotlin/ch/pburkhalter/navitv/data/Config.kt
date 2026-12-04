@@ -7,7 +7,6 @@ import ch.pburkhalter.navitv.content.HomeFavorites
 import ch.pburkhalter.navitv.core.Bg
 import ch.pburkhalter.navitv.core.I18n
 import ch.pburkhalter.navitv.core.net.str
-import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.theme.Designs
 import org.json.JSONArray
 import org.json.JSONObject
@@ -286,6 +285,14 @@ class Config private constructor(private val file: File, src: JSONObject) {
         get() = obj("setup").optBoolean("done", false)
         set(v) { obj("setup").put("done", v); save() }
 
+    /**
+     * The wizard's step to go on with after its language choice restarted Navi (`setup.resume`, a step key such as
+     * "remote"); "" = none. Read and cleared when the wizard opens.
+     */
+    var setupResume: String
+        get() = obj("setup").optString("resume")
+        set(v) { if (v.isEmpty()) obj("setup").remove("resume") else obj("setup").put("resume", v); save() }
+
     /** Where the box stands (`location`: lat/lon for the sun's phases, default Zurich; `name` for Zuhause's card, "" = none). */
     val locationLat: Double get() = obj("location").optDouble("lat", 47.37)
     val locationLon: Double get() = obj("location").optDouble("lon", 8.54)
@@ -300,6 +307,19 @@ class Config private constructor(private val file: File, src: JSONObject) {
         obj(page).put("apps", JSONArray().apply { refs.forEach { put(it.toJson()) } })
         changed()
     }
+
+    /**
+     * The Apps page's order (`apps.order`, owner 2026-12-04: one order per box): packages; apps not in it follow in the
+     * list's order ([ch.pburkhalter.navitv.content.AppsModel.arrange]).
+     */
+    var appsOrder: List<String>
+        get() = strings(obj("apps").optJSONArray("order"))
+        set(v) { obj("apps").put("order", JSONArray(v)); changed() }
+
+    /** The apps „Ausblenden“ took off the Apps page (`apps.hidden`, packages); Einstellungen → Apps brings them back. */
+    var appsHidden: List<String>
+        get() = strings(obj("apps").optJSONArray("hidden"))
+        set(v) { obj("apps").put("hidden", JSONArray(v.distinct())); changed() }
 
     /** External sources on TV inputs (consoles, players, …); config key `sources`. */
     val sources: List<ExternalSource>
@@ -684,6 +704,7 @@ class Config private constructor(private val file: File, src: JSONObject) {
             var dirty = read == null
             val json = read ?: defaults()
             if (seedFromTiles(json)) dirty = true
+            if (seedApps(json)) dirty = true
             // Fill keys added in later versions; the defaults are built only when one is missing.
             if (DEFAULT_KEYS.any { !json.has(it) }) {
                 val d = defaults()
@@ -713,6 +734,20 @@ class Config private constructor(private val file: File, src: JSONObject) {
             return true
         }
 
+        /**
+         * The Apps page's order (owner 2026-12-04: Apps left Ansehen): seeded once from Ansehen's chosen apps
+         * (`watch.apps`, until then its section), which go; a config with `apps` keeps it. True when [json] changed.
+         */
+        internal fun seedApps(json: JSONObject): Boolean {
+            if (json.has("apps")) return false
+            val watch = json.optJSONObject("watch")
+            val list = watch?.optJSONArray("apps")
+            val order = if (list == null) emptyList() else (0 until list.length()).mapNotNull { list.optJSONObject(it)?.optString("pkg")?.takeIf { p -> p.isNotEmpty() } }
+            json.put("apps", JSONObject().put("order", JSONArray(order.distinct())).put("hidden", JSONArray()))
+            watch?.remove("apps")
+            return true
+        }
+
         /** The config format; [ConfigPatch] keeps API clients from changing it. */
         const val VERSION = 6
         const val SAVE_DELAY_MS = 350L
@@ -733,7 +768,6 @@ class Config private constructor(private val file: File, src: JSONObject) {
          * address; an existing config keeps its own (only missing top-level sections are filled).
          */
         fun defaults(): JSONObject {
-            fun q(key: String, vararg args: Any?) = JSONObject.quote(t(key, *args))
             return JSONObject(
             """
             {
@@ -741,13 +775,8 @@ class Config private constructor(private val file: File, src: JSONObject) {
               "fairy": {"lively": true},
               "sound": {"effects": true, "volume": 5, "call": true, "tick": true, "music": false, "musicVolume": 10},
               "ui": {"language": ""},
-              "start": ["watch", "music", "play", "home"],
-              "watch": {"apps": [
-                {"pkg": "com.swisscom.aot.ui", "activity": "com.swisscom.aot.ui.app.activities.MainActivity", "label": ${q("watch.live_tv")}},
-                {"pkg": "com.netflix.ninja"},
-                {"pkg": "org.moonfin.androidtv"},
-                {"pkg": "com.google.android.youtube.tv"}
-              ]},
+              "start": ["watch", "music", "play", "apps", "home"],
+              "watch": {},
               "music": {"apps": [
                 {"pkg": "com.spotify.tv.android"},
                 {"pkg": "com.google.android.youtube.tvmusic"}
@@ -764,150 +793,9 @@ class Config private constructor(private val file: File, src: JSONObject) {
         }
 
         /** Start's entries when config `start` names none. */
-        val START_DEFAULT = listOf("watch", "music", "play", "home")
+        val START_DEFAULT = listOf("watch", "music", "play", "apps", "home")
 
         fun strings(a: JSONArray?): List<String> =
             if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } }
-    }
-}
-
-/** An app shortcut: package, optional explicit activity and label override. */
-data class AppRef(val pkg: String, val activity: String? = null, val label: String? = null) {
-    fun toJson(): JSONObject = JSONObject().put("pkg", pkg).apply {
-        if (activity != null) put("activity", activity)
-        if (label != null) put("label", label)
-    }
-
-    companion object {
-        fun from(o: JSONObject?): AppRef? {
-            val pkg = o?.optString("pkg").orEmpty()
-            if (pkg.isEmpty()) return null
-            return AppRef(pkg, o!!.optString("activity").ifEmpty { null }, o.optString("label").ifEmpty { null })
-        }
-    }
-}
-
-/**
- * An external source on a TV input (console, player, …). [category] decides where the UI shows it ("console" →
- * Play; "live": a live TV receiver, owner 2026-11-27, switched to like a player). [source] = "<plugin>:<sourceId>" of a SourceControl that brings it onto the screen locally; empty = not
- * detected yet, the card shows [hint] instead. hdmi 0 = unknown.
- */
-data class ExternalSource(
-    val id: String, val name: String, val short: String, val hdmi: Int, val color: Int, val enabled: Boolean,
-    val source: String = "", val hint: String = "",
-    /** Text under the logo on the card ("" when the logo already carries the name). */
-    val caption: String = short,
-    val category: String = CONSOLE,
-    /**
-     * A Home device whose natural action wakes this source before Navi puts it on the TV (the Switch 2's ESP32 waker:
-     * `button.switch_2_wake`; chosen on the phone page), "" = none.
-     */
-    val wake: String = "",
-) {
-    fun toJson(): JSONObject = JSONObject().put("id", id).put("category", category).put("name", name).put("short", short).put("hdmi", hdmi)
-        .put("color", String.format("#%06X", color and 0xFFFFFF)).put("enabled", enabled).put("source", source).put("hint", hint)
-        .put("caption", caption).put("wake", wake)
-
-    companion object {
-        fun from(o: JSONObject?): ExternalSource? {
-            o ?: return null
-            val id = o.optString("id").ifEmpty { return null }
-            val color = try { android.graphics.Color.parseColor(o.optString("color", "#333A55")) } catch (e: Exception) { 0xFF333A55.toInt() }
-            val short = o.optString("short", o.optString("name", id))
-            return ExternalSource(id, o.optString("name", id), short, o.optInt("hdmi", 0), color,
-                o.optBoolean("enabled", true), o.optString("source"), o.optString("hint"), o.optString("caption", short),
-                o.optString("category", CONSOLE).ifEmpty { CONSOLE }, o.optString("wake"))
-        }
-
-        const val CONSOLE = "console"
-        const val PLAYER = "player"
-        const val OTHER = "other"
-        const val LIVE = "live"
-        val CATEGORIES = listOf(CONSOLE, PLAYER, OTHER, LIVE)
-
-        /** The category's name in the UI language. */
-        fun categoryName(category: String): String = when (category) {
-            CONSOLE -> t("source.category.console")
-            PLAYER -> t("source.category.player")
-            OTHER -> t("source.category.other")
-            LIVE -> t("source.category.live")
-            else -> category
-        }
-    }
-}
-
-/**
- * A scene the owner chose (config `home.scenes[]`, Zuhause's scenes): runs [entity] through
- * [ch.pburkhalter.navitv.core.HomeControl.runScene]. [action] is the home plugin's own word for how (JSON `service`,
- * opaque here; Home Assistant: "script.turn_on"), "" = the entity's natural action. Needs an entity or an action.
- */
-data class HomeScene(val label: String, val icon: String, val action: String, val entity: String, val confirm: Boolean) {
-    /** What names it as a favourite (`home.favorites`): its entity, else its action. */
-    val id: String get() = entity.ifEmpty { action }
-
-    fun toJson(): JSONObject = JSONObject().put("label", label).put("icon", icon).put("service", action).put("entity", entity).put("confirm", confirm)
-
-    companion object {
-        fun from(o: JSONObject?): HomeScene? {
-            o ?: return null
-            val action = o.optString("service")
-            val entity = o.optString("entity")
-            if (action.isEmpty() && entity.isEmpty()) return null
-            return HomeScene(o.optString("label", entity.ifEmpty { action }), o.optString("icon", "auto_awesome"), action, entity, o.optBoolean("confirm", false))
-        }
-    }
-}
-
-/**
- * Tokens, kept apart from the config and never exposed by the API (write-only). Names: "api" and
- * "<plugin>.<name>" for names a plugin declares (e.g. "jellyfin.token").
- *
- * Copy-on-write: [set] writes a changed copy and publishes it only once it is on disk, so readers ([get], any thread,
- * no lock) always see one complete state, and memory never claims a token the file does not hold.
- */
-object Secrets {
-    private const val FILE = "secrets.json"
-    @Volatile private var cache: JSONObject? = null
-
-    @Synchronized
-    private fun load(ctx: Context): JSONObject {
-        cache?.let { return it }
-        val o = JsonFiles.read(File(ctx.filesDir, FILE)) ?: JSONObject()
-        cache = o
-        return o
-    }
-
-    fun get(ctx: Context, name: String): String = (cache ?: load(ctx)).optString(name, "")
-
-    /** Reads the file on a worker at process start, so the first [get] on the main thread (a plugin's status) finds it read. */
-    fun warm(ctx: Context) {
-        if (cache != null) return
-        val app = ctx.applicationContext
-        Bg.cpu.execute { load(app) }
-    }
-
-    fun has(ctx: Context, name: String): Boolean = get(ctx, name).isNotEmpty()
-
-    /**
-     * [text] without any stored secret's value (each becomes "…"), for answers and logs that carry a service's own
-     * error text: a server may echo the token it was sent. Values shorter than 6 characters are left (no secret is).
-     */
-    fun scrub(ctx: Context, text: String): String {
-        val o = cache ?: load(ctx)
-        var out = text
-        for (k in o.keys()) {
-            val v = o.optString(k)
-            if (v.length >= 6 && out.contains(v)) out = out.replace(v, "…")
-        }
-        return out
-    }
-
-    /** Stores [value] (null or empty removes it). Throws [java.io.IOException] when it cannot be written; nothing changes then. */
-    @Synchronized
-    fun set(ctx: Context, name: String, value: String?) {
-        val next = JSONObject(load(ctx).toString())
-        if (value.isNullOrEmpty()) next.remove(name) else next.put(name, value)
-        JsonFiles.write(File(ctx.filesDir, FILE), next.toString())
-        cache = next
     }
 }

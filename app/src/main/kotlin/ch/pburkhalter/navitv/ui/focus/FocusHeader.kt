@@ -3,7 +3,6 @@ package ch.pburkhalter.navitv.ui.focus
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.Rect
 import android.transition.ChangeBounds
 import android.transition.Fade
@@ -13,28 +12,32 @@ import android.view.KeyEvent
 import android.view.animation.DecelerateInterpolator
 import android.view.View
 import android.view.ViewTreeObserver
-import ch.pburkhalter.navitv.core.I18n
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.host.Crumb
+import ch.pburkhalter.navitv.host.Sections
 import ch.pburkhalter.navitv.theme.Theme
-import ch.pburkhalter.navitv.ui.pages.FixedLayer
-import ch.pburkhalter.navitv.ui.pages.FocusItem
-import ch.pburkhalter.navitv.ui.pages.HeaderTool
-import ch.pburkhalter.navitv.ui.pages.fillPaint
-import ch.pburkhalter.navitv.ui.pages.textPaint
-import java.util.Calendar
+import ch.pburkhalter.navitv.ui.kit.BellTool
+import ch.pburkhalter.navitv.ui.kit.DateClock
+import ch.pburkhalter.navitv.ui.kit.INK_ON_LIGHT
+import ch.pburkhalter.navitv.ui.kit.FixedLayer
+import ch.pburkhalter.navitv.ui.kit.FocusItem
+import ch.pburkhalter.navitv.ui.kit.HeaderTool
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.textPaint
 
 /**
  * Fokus's one header line (docs/designs.md → Fokus): at the left the path from Home to what shows („Home · Serien ·
  * Nordlicht“), every part a place to go back to (Left/Right walk it, OK goes there, no menus); at the right search,
- * settings, profile (Klar's three tools, owner 2026-12-01) and the time with the date. Rebuilt only when the path changes ([show]); nothing allocates while drawing.
+ * settings, profile (Klar's three tools, owner 2026-12-01) after the bell (owner 2026-12-04: first of the tools) and the time with the date. Rebuilt only when the path changes ([show]); nothing allocates while drawing.
  */
 @SuppressLint("ViewConstructor")
 class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
     val search = HeaderTool(ctx, th, HeaderTool.SEARCH, t("topbar.search"))
     val settings = HeaderTool(ctx, th, HeaderTool.SETTINGS, t("settings.title"))
     val profile = HeaderTool(ctx, th, HeaderTool.PROFILE, t("profile"))
-    val clock = Clock(ctx, th)
+    /** The bell (owner 2026-12-04): the first of the tools, left of the views tool when a page has one. */
+    val bell = BellTool(ctx, th)
+    val clock = DateClock(ctx, th)
     /** The page's looks („Darstellung“), left of search; shown only while the page has some ([show]'s views). */
     val views = ViewsTool(ctx, th)
     private val divider = Divider(ctx, th)
@@ -48,9 +51,6 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
     private val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, focus ->
         if (sections.isNotEmpty()) arrange(focus, animate = true)
     }
-
-    internal class Section(val label: String, val go: (View) -> Unit)
-    internal class Selection(val entries: List<Section>, val active: Int)
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -67,36 +67,41 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
     init {
         // Klar's spacing (owner 2026-12-01: „näher zusammen und näher an der Uhr, wie altes Design“): the tools 50 apart,
         // a thin divider, then the clock as wide as its longest date.
-        val r = th.px(24f)
+        val r = th.px(HeaderTool.TOOL_R)
+        val y = th.px(HeaderTool.TOOL_Y) - r
         val right = th.canvasW * th.scale - th.margin
-        put(clock, right - clock.wantedWidth(), th.px(40f), clock.wantedWidth(), th.px(64f))
-        put(divider, 0f, th.px(58f), th.px(2f), th.px(28f))
-        item(profile, 0f, th.px(72f) - r, 2 * r, 2 * r)
-        item(settings, 0f, th.px(72f) - r, 2 * r, 2 * r)
-        item(search, 0f, th.px(72f) - r, 2 * r, 2 * r)
-        item(views, 0f, th.px(72f) - r, 2 * r, 2 * r)
+        put(clock, right - clock.wantedWidth(), th.px(HeaderTool.CLOCK_TOP), clock.wantedWidth(), th.px(HeaderTool.CLOCK_H))
+        put(divider, 0f, th.px(HeaderTool.DIVIDER_TOP), th.px(HeaderTool.DIVIDER_W), th.px(HeaderTool.DIVIDER_H))
+        for (tool in listOf(profile, settings, search, views, bell)) item(tool, 0f, y, 2 * r, 2 * r)
+        views.visibility = GONE
         place(clock.wantedWidth())
         // The date's width changes once a day: the divider and the tools follow it.
         clock.onWidth = { place(it) }
-        views.visibility = GONE
-        for (tool in listOf(search, settings, profile, views)) downKey(tool)
+        for (tool in listOf(search, settings, profile, views, bell)) downKey(tool)
     }
 
     /**
      * The tools for a clock text [w] wide: the same room between the profile, the divider and the text (owner
-     * 2026-12-01: „gleich viel wie Uhr zu Strich“); the tools [TOOL_GAP] apart.
+     * 2026-12-01: „gleich viel wie Uhr zu Strich“); the tools [HeaderTool.TOOL_PITCH] apart.
      */
+    private var clockW = 0f
+
     private fun place(w: Float) {
+        clockW = w
         val right = th.canvasW * th.scale - th.margin
-        val gap = th.px(DIVIDER_GAP)
-        val r = th.px(24f)
+        val gap = th.px(HeaderTool.DIVIDER_GAP)
+        val r = th.px(HeaderTool.TOOL_R)
+        val y = th.px(HeaderTool.TOOL_Y) - r
+        val pitch = th.px(HeaderTool.TOOL_PITCH)
         val divX = right - w - gap
         setX(divider, divX)
         val first = divX - gap - r
-        move(profile, first - r, th.px(72f) - r)
-        move(settings, first - th.px(TOOL_GAP) - r, th.px(72f) - r)
-        move(search, first - 2 * th.px(TOOL_GAP) - r, th.px(72f) - r)
-        move(views, first - 3 * th.px(TOOL_GAP) - r, th.px(72f) - r)
+        move(profile, first - r, y)
+        move(settings, first - pitch - r, y)
+        move(search, first - 2 * pitch - r, y)
+        move(views, first - 3 * pitch - r, y)
+        val tools = if (views.visibility == VISIBLE) 4 else 3
+        move(bell, first - tools * pitch - r, y)
     }
 
     private fun setX(v: View, x: Float) {
@@ -105,10 +110,10 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
     }
 
     /** The path [home] + [crumbs]; the last part is where the page is (bright), the others lead back (muted). */
-    internal fun show(home: Crumb, crumbs: List<Crumb>, looks: (() -> Unit)? = null, selection: Selection? = null) {
+    internal fun show(home: Crumb, crumbs: List<Crumb>, looks: (() -> Unit)? = null, selection: Sections? = null) {
         views.onClick = looks
         val vv = if (looks != null) VISIBLE else GONE
-        if (views.visibility != vv) views.visibility = vv
+        if (views.visibility != vv) { views.visibility = vv; place(clockW) }
         val all = listOf(home) + crumbs
         val labels = all.map { it.label }
         if (labels != shown) {
@@ -128,7 +133,7 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
         arrange(findFocus())
     }
 
-    private fun bindSections(selection: Selection?) {
+    private fun bindSections(selection: Sections?) {
         val entries = selection?.entries.orEmpty()
         val labels = entries.map { it.label }
         sectionIndex = selection?.active ?: -1
@@ -284,50 +289,6 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
         override fun hasOverlappingRendering() = false
     }
 
-    /** The time (big) over the date (small, muted), right-aligned. */
-    @SuppressLint("ViewConstructor")
-    class Clock(ctx: Context, private val th: Theme) : View(ctx) {
-        private val time = textPaint(th.px(26f), th.ink, 400, Paint.Align.RIGHT)
-        private val date = textPaint(th.px(18f), th.muted, 400, Paint.Align.RIGHT)
-        private val cal = Calendar.getInstance()
-        private val chars = CharArray(5)
-        private var day = ""
-        private var dayKey = -1
-
-        /** Wide enough for the longest date of the year and the time (measured once). */
-        fun wantedWidth(): Float = maxOf(time.measureText("00:00"), date.measureText(LONGEST_DATE)) + th.px(2f)
-
-        /** Told the text's width (time or today's date, the wider) when the day changes. */
-        var onWidth: ((Float) -> Unit)? = null
-
-        init { isFocusable = false }
-
-        /** Shows the time now (the date's text only when the day changed). */
-        fun update() {
-            cal.timeInMillis = System.currentTimeMillis()
-            val h = cal.get(Calendar.HOUR_OF_DAY)
-            val m = cal.get(Calendar.MINUTE)
-            chars[0] = '0' + h / 10; chars[1] = '0' + h % 10; chars[2] = ':'; chars[3] = '0' + m / 10; chars[4] = '0' + m % 10
-            val d = cal.get(Calendar.DAY_OF_YEAR)
-            if (d != dayKey) {
-                dayKey = d
-                // „Mo., 1. Dezember“ in the UI language (the locale's own order for weekday, day and month).
-                val pattern = android.text.format.DateFormat.getBestDateTimePattern(I18n.locale, "EEEdMMMM")
-                day = java.text.SimpleDateFormat(pattern, I18n.locale).format(cal.time)
-                onWidth?.invoke(maxOf(time.measureText("00:00"), date.measureText(day)))
-            }
-            contentDescription = String(chars)
-            invalidate()
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            canvas.drawText(chars, 0, 5, width.toFloat(), th.px(28f), time)
-            canvas.drawText(day, width.toFloat(), th.px(54f), date)
-        }
-
-        override fun hasOverlappingRendering() = false
-    }
-
     /** The thin line between the tools and the clock (Klar's divider). */
     @SuppressLint("ViewConstructor")
     private class Divider(ctx: Context, th: Theme) : View(ctx) {
@@ -336,12 +297,6 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
 
     companion object {
         internal const val HEIGHT = 120f
-        /** The tools' distance (Klar's header: about 50). */
-        private const val TOOL_GAP = 50f
-        /** The room on both sides of the divider. */
-        private const val DIVIDER_GAP = 22f
-        /** The widest date the clock shows (German: weekday, day, month). */
-        private const val LONGEST_DATE = "Mi., 30. September"
 
         /** The path's last part in the activity's [root] (a page whose Up the geometry would send elsewhere). */
         fun lastPart(root: android.view.ViewGroup): View? {
@@ -353,20 +308,23 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
         }
 
         private fun from(root: android.view.ViewGroup): FocusHeader? {
+            if (root is FocusHeader) return root
             for (i in 0 until root.childCount) {
                 (root.getChildAt(i) as? FocusHeader)?.let { return it }
             }
             return null
         }
 
+        /** The active section entry while it shows ([root]: the activity's root or the header itself). */
         internal fun sectionPart(root: android.view.ViewGroup): View? =
             from(root)?.let { it.sections.getOrNull(it.sectionIndex) }?.takeIf { it.isShown }
 
+        /** Whether a section entry has the focus ([root]: the activity's root or the header itself). */
         internal fun sectionHasFocus(root: android.view.ViewGroup): Boolean =
             from(root)?.sections?.any { it.isFocused } == true
 
         private const val DOT_W = 30f
-        /** Text on a focused (white) control. */
-        const val FOCUS_INK = 0xFF0B0C0E.toInt()
+        /** Text on a focused (white) control ([INK_ON_LIGHT], kept under this name for Fokus's pages). */
+        const val FOCUS_INK = INK_ON_LIGHT
     }
 }

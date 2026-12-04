@@ -9,6 +9,8 @@ import ch.pburkhalter.navitv.core.MediaSort
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.max
+import ch.pburkhalter.navitv.ui.kit.CONTENT_BOTTOM
+import ch.pburkhalter.navitv.ui.kit.CoverSize
 
 /**
  * How one library's overview grids look (Alle, a genre's titles, Liste; docs/design.md → Overview views): the view

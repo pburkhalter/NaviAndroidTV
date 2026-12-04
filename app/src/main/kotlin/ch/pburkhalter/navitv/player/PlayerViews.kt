@@ -47,17 +47,18 @@ internal class Style(val th: Theme) {
     val focusOuter: Int = th.focusOuter
 
     /**
-     * Fokus (docs/designs.md → Fokus): a focused control fills white with dark text instead of the rim, the surfaces are
-     * neutral black instead of the night blue; the transport is centred and the title stands at the top.
+     * The minimal player (the design's `look.player`, [Theme.minimalPlayer]; Fokus, docs/designs.md → Fokus): a focused
+     * control fills white with dark text instead of the rim, the surfaces are neutral black instead of the night blue;
+     * the transport is centred and the title stands at the top.
      */
-    val fokus: Boolean = th.id == ch.pburkhalter.navitv.theme.Designs.FOCUS
+    val minimal: Boolean = th.minimalPlayer
     /** The shade's colour (rgb) at the top and the bottom. */
-    val shadeRgb: Int = if (fokus) 0x000000 else 0x071329
+    val shadeRgb: Int = if (minimal) 0x000000 else 0x071329
     /** Panels on the picture (menu, next episode, „Schaust du noch?“). */
-    val panel: Int = if (fokus) 0xEB141518.toInt() else PANEL
+    val panel: Int = if (minimal) 0xEB141518.toInt() else PANEL
     /** The veil while paused and the pause badge. */
-    val veil: Int = if (fokus) 0x59000000 else VEIL
-    val badge: Int = if (fokus) 0x99000000.toInt() else BADGE
+    val veil: Int = if (minimal) 0x59000000 else VEIL
+    val badge: Int = if (minimal) 0x99000000.toInt() else BADGE
 
     fun px(v: Float): Float = v * s
     fun ipx(v: Float): Int = (v * s + 0.5f).toInt()
@@ -459,7 +460,7 @@ internal class Pill(ctx: Context, private val st: Style, text: String, private v
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = st.px(st.body); typeface = Fonts.semibold }
     /** The label fitted to its room once per text and width; the baseline below the centre (fixed size: read once). */
-    private val fitted = ch.pburkhalter.navitv.ui.pages.Fitted(textPaint)
+    private val fitted = ch.pburkhalter.navitv.ui.kit.Fitted(textPaint)
     private val baseOffset = textPaint.fontMetrics.let { -(it.ascent + it.descent) / 2 }
     private val r = RectF()
 
@@ -485,7 +486,7 @@ internal class Pill(ctx: Context, private val st: Style, text: String, private v
         val focus = isFocused || ring
         r.set(pad, pad, width - pad, height - pad)
         val rad = r.height() / 2
-        if (st.fokus) return drawFokus(c, focus, rad)
+        if (st.minimal) return drawMinimal(c, focus, rad)
         if (focus) {
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = st.px(st.focusWidth + 4)
@@ -517,7 +518,7 @@ internal class Pill(ctx: Context, private val st: Style, text: String, private v
     }
 
     /** Fokus: calm when idle, white with dark text when focused (or taken by OK), no rim. */
-    private fun drawFokus(c: Canvas, focus: Boolean, rad: Float) {
+    private fun drawMinimal(c: Canvas, focus: Boolean, rad: Float) {
         paint.style = Paint.Style.FILL
         paint.color = if (focus) Style.LIT else if (checked != null) 0 else Style.SECONDARY
         if (paint.color != 0) c.drawRoundRect(r, rad, rad, paint)

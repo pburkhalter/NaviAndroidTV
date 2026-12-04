@@ -3,6 +3,11 @@ package ch.pburkhalter.navitv.ui.pages
 import android.view.View
 import android.widget.FrameLayout
 import ch.pburkhalter.navitv.theme.Theme
+import ch.pburkhalter.navitv.ui.kit.BaselineText
+import ch.pburkhalter.navitv.ui.kit.FocusItem
+import ch.pburkhalter.navitv.ui.kit.Recycling
+import ch.pburkhalter.navitv.ui.kit.ScrollLayer
+import ch.pburkhalter.navitv.ui.kit.rimPad
 
 /**
  * Rows of a details page under its head (owner 2026-11-29, drafts e5/e6: Extras, Besetzung, Ähnliche Filme), from

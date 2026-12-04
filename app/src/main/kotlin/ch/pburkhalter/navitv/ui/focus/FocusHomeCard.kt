@@ -19,12 +19,13 @@ import ch.pburkhalter.navitv.summary.DestinationSummary
 import ch.pburkhalter.navitv.summary.SummaryAction
 import ch.pburkhalter.navitv.summary.WatchSummary
 import ch.pburkhalter.navitv.theme.Theme
-import ch.pburkhalter.navitv.ui.pages.FixedLayer
-import ch.pburkhalter.navitv.ui.pages.FocusItem
-import ch.pburkhalter.navitv.ui.pages.RoundImage
-import ch.pburkhalter.navitv.ui.pages.fillPaint
-import ch.pburkhalter.navitv.ui.pages.keys
-import ch.pburkhalter.navitv.ui.pages.textPaint
+import ch.pburkhalter.navitv.ui.kit.FButton
+import ch.pburkhalter.navitv.ui.kit.FixedLayer
+import ch.pburkhalter.navitv.ui.kit.FocusItem
+import ch.pburkhalter.navitv.ui.kit.RoundImage
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.textPaint
 
 /** Start's direct action sits on the picture. Its area link has a separate focus above it. */
 @SuppressLint("ViewConstructor")
@@ -42,6 +43,8 @@ internal class FocusLiveCard(
     private val action = FButton(ctx, th, "", R.drawable.ic_play_fill, centred = true)
     private var primary: SummaryAction? = null
     val pictureLoaded: Boolean get() = face.pictureLoaded
+    /** The picture the card shows (its content's, else the destination's art). */
+    val pictureUrl: String? get() = face.url
 
     init {
         item(heading, room - th.px(14f), th.px(6f), minOf(w, heading.wantedWidth), th.px(44f))

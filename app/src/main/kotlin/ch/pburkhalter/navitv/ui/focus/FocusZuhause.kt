@@ -21,29 +21,30 @@ import ch.pburkhalter.navitv.data.Images
 import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.host.Screen
 import ch.pburkhalter.navitv.theme.Theme
+import ch.pburkhalter.navitv.ui.kit.FButton
+import ch.pburkhalter.navitv.ui.kit.Fitted
+import ch.pburkhalter.navitv.ui.kit.FixedLayer
+import ch.pburkhalter.navitv.ui.kit.FocusItem
+import ch.pburkhalter.navitv.ui.kit.MediaCard
+import ch.pburkhalter.navitv.ui.kit.RecyclingGrid
+import ch.pburkhalter.navitv.ui.kit.RecyclingRow
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.loadPicture
+import ch.pburkhalter.navitv.ui.kit.rimPad
+import ch.pburkhalter.navitv.ui.kit.rowsHeight
+import ch.pburkhalter.navitv.ui.kit.textPaint
 import ch.pburkhalter.navitv.ui.pages.FavoriteBinder
-import ch.pburkhalter.navitv.ui.pages.Fitted
-import ch.pburkhalter.navitv.ui.pages.FixedLayer
-import ch.pburkhalter.navitv.ui.pages.FocusItem
 import ch.pburkhalter.navitv.ui.pages.HomeEntry
 import ch.pburkhalter.navitv.ui.pages.LoadingBlock
-import ch.pburkhalter.navitv.ui.pages.MediaCard
-import ch.pburkhalter.navitv.ui.pages.RecyclingGrid
-import ch.pburkhalter.navitv.ui.pages.RecyclingRow
-import ch.pburkhalter.navitv.ui.pages.StackHost
-import ch.pburkhalter.navitv.ui.pages.StackPage
-import ch.pburkhalter.navitv.ui.pages.StackScreen
 import ch.pburkhalter.navitv.ui.pages.StatusBlock
 import ch.pburkhalter.navitv.ui.pages.deviceValue
-import ch.pburkhalter.navitv.ui.pages.fillPaint
 import ch.pburkhalter.navitv.ui.pages.homeIcon
-import ch.pburkhalter.navitv.ui.pages.keys
-import ch.pburkhalter.navitv.ui.pages.loadPicture
 import ch.pburkhalter.navitv.ui.pages.openServices
-import ch.pburkhalter.navitv.ui.pages.rimPad
 import ch.pburkhalter.navitv.ui.pages.roomArt
-import ch.pburkhalter.navitv.ui.pages.rowsHeight
-import ch.pburkhalter.navitv.ui.pages.textPaint
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
+import ch.pburkhalter.navitv.ui.stack.StackScreen
 
 /** Fokus's Zuhause (docs/designs.md → Fokus; mockup zuhause.png). */
 internal fun focusZuhause(act: PageActivity, th: Theme): Screen = FocusZuhauseScreen(act, th)

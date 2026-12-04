@@ -3,7 +3,9 @@ package ch.pburkhalter.navitv.plugin.homeassistant
 import android.util.Log
 import ch.pburkhalter.navitv.core.EntityInfo
 import ch.pburkhalter.navitv.core.EntityState
+import ch.pburkhalter.navitv.core.Discoverable
 import ch.pburkhalter.navitv.core.Field
+import ch.pburkhalter.navitv.core.Found
 import ch.pburkhalter.navitv.core.HomeControl
 import ch.pburkhalter.navitv.core.PluginHost
 import ch.pburkhalter.navitv.core.PluginStatus
@@ -32,7 +34,7 @@ import java.io.IOException
  * A refused token (WebSocket `auth_invalid`, REST 401 on a read) makes [status] "expired" until a new token is entered;
  * a 401 on an action is first checked against the token ([perform]).
  */
-class HomeAssistantPlugin : HomeControl {
+class HomeAssistantPlugin : HomeControl, Discoverable {
     override val id = "homeassistant"
     override val name = "Home Assistant"
     override val description get() = t("homeassistant.description")
@@ -63,6 +65,26 @@ class HomeAssistantPlugin : HomeControl {
     private val base get() = s.optString("url").trimEnd('/')
     private val token get() = host.secret("$id.token")
     private fun headers() = mapOf("Authorization" to "Bearer $token")
+
+    /** Home Assistants that answer mDNS `_home-assistant._tcp` ([HaDiscovery]); blocking. */
+    override fun discover(timeoutMs: Long): List<Found> =
+        HaDiscovery.find(if (::host.isInitialized) host.context else null, timeoutMs)
+
+    /**
+     * [found]'s address as Home Assistant's, like the phone page's field: another server drops the stored token and the
+     * pinned certificate (both belonged to the old one).
+     */
+    override fun useFound(found: Found): String? {
+        val url = HaDiscovery.cleanUrl(found.address) ?: return t("homeassistant.discovery.bad_address")
+        var moved = false
+        host.editSettings(id) { st ->
+            moved = st.optString("url").trimEnd('/') != url
+            st.put("url", url)
+            if (moved) st.remove("wsCertSha256")
+        }
+        if (moved) secretNames.forEach { host.setSecret("$id.$it", null) }
+        return phoneInput("url", url)
+    }
 
     override fun status(): PluginStatus {
         val tok = token

@@ -588,6 +588,21 @@ internal object ApiArgs {
         return RequestArgs(query, kind, tmdb ?: 0, seasons, bool(o, "is4k") ?: false)
     }
 
+    // ---- notifications (the bell, owner 2026-12-04) ---------------------------------------------------------------------
+
+    /** `GET/DELETE /notifications`, MCP `navi_notifications`: [profile] null = the active one; [clear] the titles go. */
+    class NotifyArgs(val profile: String?, val clear: Boolean)
+
+    /** [raw]: the query (`?profile=`) or the MCP arguments ([mcp]: also `action` list or clear). */
+    fun notifications(raw: JSONObject, mcp: Boolean = false): NotifyArgs {
+        if (mcp) known(raw, "profile", "action") else known(raw, "profile")
+        val profile = text(raw, "profile")
+        if (profile != null && (profile.length > 64 || !PROFILE_ID.matches(profile))) bad("profile: a profile's id from GET /api/v1/profiles")
+        val action = text(raw, "action") ?: "list"
+        if (action != "list" && action != "clear") bad("action: list or clear")
+        return NotifyArgs(profile, action == "clear")
+    }
+
     // ---- values -----------------------------------------------------------------------------------------------------
 
     /** Unknown keys are refused (a typo must not pass as "nothing to change"). */

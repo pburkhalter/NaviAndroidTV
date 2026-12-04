@@ -26,6 +26,12 @@ import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.host.Screen
 import ch.pburkhalter.navitv.util.Greeting
 import java.util.Calendar
+import ch.pburkhalter.navitv.ui.kit.Fitted
+import ch.pburkhalter.navitv.ui.kit.FixedLayer
+import ch.pburkhalter.navitv.ui.kit.FocusItem
+import ch.pburkhalter.navitv.ui.kit.RoundImage
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.textPaint
 
 /**
  * Start (design 00-start): the greeting as the title („Guten Abend, Patrik.“: the hour and the active profile's first
@@ -162,6 +168,9 @@ class StartScreen(act: PageActivity, private val th: Theme) : Screen(act) {
                         id.startsWith(HomeSummary.OPEN) -> openFavorite(id.removePrefix(HomeSummary.OPEN))
                         id == HomeSummary.PICK -> pickFavorites()
                         // „Weiter ansehen ›“ resumes at once (no „Fortsetzen ab …“ question), the pages' own way to play.
+                        // The Apps card: the app used last (the operator's TV app resumes live TV).
+                        id.startsWith(ch.pburkhalter.navitv.summary.AppsSummary.OPEN) ->
+                            act.launch(ch.pburkhalter.navitv.data.AppRef(id.removePrefix(ch.pburkhalter.navitv.summary.AppsSummary.OPEN)), act.root.findFocus())
                         id.startsWith(WatchSummary.RESUME) -> act.playMedia(id.removePrefix(WatchSummary.RESUME), act.root.findFocus(), Player.RESUME)
                         // Filme's or Serien's „Ansehen ›“: the title's details on that section.
                         id.startsWith(WatchSummary.DETAILS) -> { act.navigate(key); act.current?.showItem(id.removePrefix(WatchSummary.DETAILS)) }

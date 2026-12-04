@@ -19,6 +19,15 @@ import ch.pburkhalter.navitv.nav.Routes
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.QrCode
 import ch.pburkhalter.navitv.ui.QrView
+import ch.pburkhalter.navitv.ui.kit.BaselineText
+import ch.pburkhalter.navitv.ui.kit.FocusItem
+import ch.pburkhalter.navitv.ui.kit.Glyphs
+import ch.pburkhalter.navitv.ui.kit.MediaCard
+import ch.pburkhalter.navitv.ui.stack.Sheet
+import ch.pburkhalter.navitv.ui.stack.StackPage
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.loadPicture
+import ch.pburkhalter.navitv.ui.kit.textPaint
 
 /** Joining Spotify on the home's speakers, with the current playback controls underneath. */
 @SuppressLint("ViewConstructor")

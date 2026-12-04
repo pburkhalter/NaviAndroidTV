@@ -7,6 +7,9 @@ import ch.pburkhalter.navitv.core.MediaKind
 import ch.pburkhalter.navitv.core.Season
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.player.Player
+import ch.pburkhalter.navitv.ui.kit.Glyphs
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
 
 /** Where a card's options were asked: its row's own entry („Aus Weiterschauen entfernen“, „Aus „Als Nächstes“ entfernen“). */
 enum class OptionsRow { NONE, CONTINUE, NEXT_UP }

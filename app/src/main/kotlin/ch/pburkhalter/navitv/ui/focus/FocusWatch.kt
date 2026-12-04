@@ -8,12 +8,14 @@ import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.host.Crumb
 import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.host.Screen
+import ch.pburkhalter.navitv.host.Section
+import ch.pburkhalter.navitv.host.Sections
 import ch.pburkhalter.navitv.nav.Nav
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.pages.LibraryView
-import ch.pburkhalter.navitv.ui.pages.StackHost
-import ch.pburkhalter.navitv.ui.pages.StackScreen
 import ch.pburkhalter.navitv.ui.pages.openDetails
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackScreen
 
 /** Fokus's Ansehen (docs/designs.md → Fokus). */
 internal fun focusWatch(act: PageActivity, th: Theme): Screen? = FocusWatchScreen(act, th)
@@ -21,7 +23,7 @@ internal fun focusWatch(act: PageActivity, th: Theme): Screen? = FocusWatchScree
 /**
  * Ansehen in Fokus: its first view is the page of rows ([FocusAnsehenPage]) whose labels open the sections; a section
  * is a view of its own over it — Filme and Serien their titles by genre ([FocusAllPage]), Live-TV the guide
- * ([FocusLivePage]), Apps ([FocusAppsPage]), Anfragen ([FocusRequestsPage]). The header chooser switches between
+ * ([FocusLivePage]), Anfragen ([FocusRequestsPage]). The header chooser switches between
  * sections. On their detail pages the breadcrumb path continues from the section.
  */
 internal class FocusWatchScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
@@ -34,7 +36,6 @@ internal class FocusWatchScreen(act: PageActivity, th: Theme) : StackScreen(act,
         Config.get(act).onChange(act) {
             if (act.current === this) {
                 rows.syncSections()
-                (top as? FocusAppsPage)?.loadApps()
                 act.kit.onShow(this)
             }
         }
@@ -51,34 +52,34 @@ internal class FocusWatchScreen(act: PageActivity, th: Theme) : StackScreen(act,
     /** A section over the rows stands for Ansehen in the path („Home · Serien · …“); a title opened from the rows keeps it. */
     override fun crumbs(): List<Crumb> {
         val all = super.crumbs()
-        val section = stack.getOrNull(1).let { it is FocusAllPage || it is FocusLivePage || it is FocusAppsPage || it is FocusRequestsPage }
+        val section = stack.getOrNull(1).let { it is FocusAllPage || it is FocusLivePage || it is FocusRequestsPage }
         return if (section && stack.size > 2 && all.size > 1) all.drop(1) else all
     }
 
-    internal fun focusSelection(): FocusHeader.Selection? {
+    /** Fokus's header switches between the sections: For you, then every section Ansehen shows (only above a title). */
+    override fun sections(): Sections? {
         if (stack.size > 2) return null
         val active = when (val page = top) {
             is FocusAnsehenPage -> null
             is FocusAllPage -> page.sectionKey
             is FocusLivePage -> LIVE
-            is FocusAppsPage -> APPS
             is FocusRequestsPage -> REQUESTS
             else -> return null
         }
         val destinations = Nav.watchSections(Config.get(act))
         if (destinations.isEmpty()) return null
         val index = destinations.indexOfFirst { it.key == active } + 1
-        val start = FocusHeader.Section(t("watch.tab.for_you")) {
+        val start = Section(t("watch.tab.for_you")) {
             popToFirst()
             rows.focusDefault()
         }
         val items = listOf(start) + destinations.map { destination ->
-            FocusHeader.Section(destination.title()) {
+            Section(destination.title()) {
                 if (destination.key == active) top.focusDefault()
                 else switchSection(destination.key)
             }
         }
-        return FocusHeader.Selection(items, index)
+        return Sections(items, index)
     }
 
     override fun headerDown() = top.headerDown() ?: top.defaultFocus()
@@ -105,7 +106,6 @@ internal class FocusWatchScreen(act: PageActivity, th: Theme) : StackScreen(act,
             it.show(if (section == SERIES) MediaKind.SERIES else MediaKind.MOVIE)
         }
         LIVE -> page(FocusLivePage::class.java) { FocusLivePage(this) }
-        APPS -> page(FocusAppsPage::class.java) { FocusAppsPage(this) }
         REQUESTS -> page(FocusRequestsPage::class.java) { FocusRequestsPage(this) }
         else -> null
     }
@@ -134,7 +134,6 @@ internal class FocusWatchScreen(act: PageActivity, th: Theme) : StackScreen(act,
         const val MOVIES = "movies"
         const val SERIES = "series"
         const val LIVE = "live"
-        const val APPS = "apps"
         const val REQUESTS = "requests"
     }
 }

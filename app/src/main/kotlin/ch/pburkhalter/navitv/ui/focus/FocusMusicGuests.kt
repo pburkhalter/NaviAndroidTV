@@ -20,14 +20,16 @@ import ch.pburkhalter.navitv.data.Secrets
 import ch.pburkhalter.navitv.nav.Routes
 import ch.pburkhalter.navitv.ui.QrCode
 import ch.pburkhalter.navitv.ui.QrView
-import ch.pburkhalter.navitv.ui.pages.BaselineText
-import ch.pburkhalter.navitv.ui.pages.MediaCard
-import ch.pburkhalter.navitv.ui.pages.Sheet
-import ch.pburkhalter.navitv.ui.pages.StackPage
-import ch.pburkhalter.navitv.ui.pages.fillPaint
-import ch.pburkhalter.navitv.ui.pages.keys
-import ch.pburkhalter.navitv.ui.pages.loadPicture
-import ch.pburkhalter.navitv.ui.pages.textPaint
+import ch.pburkhalter.navitv.ui.kit.BaselineText
+import ch.pburkhalter.navitv.ui.kit.FButton
+import ch.pburkhalter.navitv.ui.kit.FRound
+import ch.pburkhalter.navitv.ui.kit.MediaCard
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.loadPicture
+import ch.pburkhalter.navitv.ui.kit.textPaint
+import ch.pburkhalter.navitv.ui.stack.Sheet
+import ch.pburkhalter.navitv.ui.stack.StackPage
 
 /**
  * Fokus's Gäste (docs/designs.md → Fokus; mockup docs/designs/fokus/musik_gaeste.png): a centred panel over the dimmed

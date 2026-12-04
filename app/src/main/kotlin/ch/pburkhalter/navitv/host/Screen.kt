@@ -12,6 +12,16 @@ import android.widget.FrameLayout
 class Crumb(val label: String, val go: () -> Unit)
 
 /**
+ * One entry of a page's section switch ([Screen.sections]): its name and what choosing it does; [go] gets the view
+ * that was chosen (a sheet opened from it returns its focus there). Design-neutral: Fokus draws the entries in the
+ * middle of its header line, another design may draw them its own way or not at all.
+ */
+class Section(val label: String, val go: (View) -> Unit)
+
+/** A page's section switch as it stands now: its [entries] and the [active] one's index (−1: none). */
+class Sections(val entries: List<Section>, val active: Int)
+
+/**
  * A full-screen page: a destination's page under the header's tools, or a subpage
  * ([ch.pburkhalter.navitv.ui.subpages.SubpageScreen]). Built lazily on first show (or ahead, [Prebuilder]), then kept.
  */
@@ -40,6 +50,12 @@ abstract class Screen(val act: PageActivity) : Navigator.Page {
 
     /** The page's looks as they show now (a design's header opens them: Fokus's view tool); null = none. */
     open fun views(): (() -> Unit)? = null
+
+    /**
+     * The sections the page switches between as they stand now (Ansehen's Filme · Serien · …, Musik's library), for
+     * a design's header to draw; null = none at this view (a details view, a design that draws its own switch).
+     */
+    open fun sections(): Sections? = null
 
     /** Built ahead of time (idle after start): load data now, so the first opening is instant. */
     open fun prepare() {}

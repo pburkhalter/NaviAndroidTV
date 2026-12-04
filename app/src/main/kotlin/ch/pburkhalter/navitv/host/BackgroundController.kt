@@ -7,6 +7,7 @@ import ch.pburkhalter.navitv.ui.BackgroundView
 import ch.pburkhalter.navitv.ui.Glass
 import ch.pburkhalter.navitv.ui.Ui
 import ch.pburkhalter.navitv.theme.DesignKit
+import ch.pburkhalter.navitv.theme.ThemeArt
 
 /**
  * The picture behind the pages: which one the kit wants for the shown page ([DesignKit.backgroundKey]), the crossfade to
@@ -40,6 +41,9 @@ class BackgroundController(
 
     /** Bakes [s]'s background ahead of its first showing; [cb] on the main thread. */
     fun decode(s: Screen, cb: (Backgrounds.Loaded) -> Unit) = Backgrounds.load(act, keyFor(s), Ui.screenW, Ui.screenH, cb)
+
+    /** Bakes the background of [art] ahead (it stays cached for its first showing). */
+    fun warm(art: String) = Backgrounds.load(act, ThemeArt.key(art), Ui.screenW, Ui.screenH) {}
 
     /** [s]'s glass right away when its background is baked already (no re-record mid-transition). */
     fun glassNow(s: Screen) {

@@ -17,6 +17,14 @@ import ch.pburkhalter.navitv.summary.ArtShape
 import ch.pburkhalter.navitv.summary.DestinationSummary
 import ch.pburkhalter.navitv.summary.SummaryAction
 import ch.pburkhalter.navitv.theme.Theme
+import ch.pburkhalter.navitv.ui.kit.Fitted
+import ch.pburkhalter.navitv.ui.kit.FixedLayer
+import ch.pburkhalter.navitv.ui.kit.FocusItem
+import ch.pburkhalter.navitv.ui.kit.RoundImage
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.textPaint
+import ch.pburkhalter.navitv.ui.kit.withAlpha
 
 /**
  * Start's live cards (`ui.startStyle` "cards", docs/design.md → Start, docs/navigation.md → Start): one live

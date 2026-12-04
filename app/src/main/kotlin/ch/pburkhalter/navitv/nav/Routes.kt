@@ -10,7 +10,6 @@ object Routes {
     const val WIZARD = "wizard"
     /** The phone setup page (QR code, PIN) without a section. */
     const val PHONE = "phone"
-    const val SHARE = "share"
     const val OMNI = "omni"
 
     private const val SETUP_AT = "setup:"
@@ -40,7 +39,7 @@ object Routes {
 
     /** What a page key stands for. */
     sealed interface Route {
-        /** A destination or a plain subpage ([WIZARD], [PHONE], [SHARE]). */
+        /** A destination or a plain subpage ([WIZARD], [PHONE]). */
         data class Page(val key: String) : Route
         data class Setup(val pluginId: String) : Route
         data class Phone(val anchor: String) : Route

@@ -25,6 +25,22 @@ import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.theme.ThemeArt
 import ch.pburkhalter.navitv.util.TimeText
 import kotlin.math.ceil
+import ch.pburkhalter.navitv.ui.kit.Fitted
+import ch.pburkhalter.navitv.ui.kit.FocusItem
+import ch.pburkhalter.navitv.ui.kit.Recycling
+import ch.pburkhalter.navitv.ui.kit.RecyclingGrid
+import ch.pburkhalter.navitv.ui.kit.RecyclingRow
+import ch.pburkhalter.navitv.ui.kit.RoundImage
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
+import ch.pburkhalter.navitv.ui.stack.StackScreen
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.loadPicture
+import ch.pburkhalter.navitv.ui.kit.rimPad
+import ch.pburkhalter.navitv.ui.kit.rowsHeight
+import ch.pburkhalter.navitv.ui.kit.textPaint
+import ch.pburkhalter.navitv.ui.kit.weight
+import ch.pburkhalter.navitv.ui.kit.HoldsPictures
 
 /**
  * Spielen (docs/design.md → Spielen; the owner's renderings 16/17 of 2026-11-25 for the consoles, design
@@ -311,7 +327,7 @@ private fun active(c: Console) = c.state == ConsoleState.READY || c.state == Con
  * card art in the haze. Not focusable; redrawn only when the console changes.
  */
 @SuppressLint("ViewConstructor")
-class ConsoleStage(ctx: Context, private val th: Theme) : View(ctx) {
+class ConsoleStage(ctx: Context, private val th: Theme) : View(ctx), HoldsPictures {
     private val cool by lazy { HAZE_COOL.map { paint(it) } }
     private val tinted by lazy { HAZE_SWITCH.map { paint(it) } }
     private var haze: List<Paint> = emptyList()
@@ -367,6 +383,8 @@ class ConsoleStage(ctx: Context, private val th: Theme) : View(ctx) {
 
     /** Its view left the page: the picture goes. */
     fun drop() { id = null; image = null; warming.clear() }
+
+    override fun dropPicture() = drop()
 
     /**
      * Built ahead: every console's picture decoded at the stage's size (the first move onto a console finds it in the
@@ -537,9 +555,11 @@ class ConsolePill(ctx: Context, th: Theme) : FocusItem(ctx, th, seam = true) {
  * placeholder gradient.
  */
 @SuppressLint("ViewConstructor")
-class GameCard(ctx: Context, th: Theme, private val picH: Float) : FocusItem(ctx, th) {
+class GameCard(ctx: Context, th: Theme, private val picH: Float) : FocusItem(ctx, th), HoldsPictures {
     var image: Bitmap? = null
         set(v) { if (v === field) return; field = v; invalidate() }
+
+    override fun dropPicture() { image = null }
     private var title = ""
     private var meta = ""
     private val round = RoundImage()
@@ -730,8 +750,9 @@ class HdmiPage(host: StackHost) : StackPage(host) {
 
     init {
         item(change, m, px(685f), change.widthFor(), th.buttonHeight)
-        // Fokus (spielen_hdmi): the lines and the button centred on the page, the path leads back (no „‹ Quelle“).
-        if (th.id == ch.pburkhalter.navitv.theme.Designs.FOCUS) {
+        // A design that centres it (Fokus, spielen_hdmi: `look.hdmi`): the lines and the button centred on the page, the
+        // path leads back (no „‹ Quelle“).
+        if (th.centredHdmi) {
             for (v in listOf(input, title, status, hint)) v.paint.textAlign = android.graphics.Paint.Align.CENTER
             move(change, (th.canvasW * th.scale - change.widthFor()) / 2, px(685f))
         }

@@ -11,7 +11,8 @@ Reads design-system/tokens.json, design-system/pages.json (Start's card crops) a
   app/src/main/assets/designs/clear/design.json         tokens + art mapping (the launcher's design file; start_art: which
                                                  art each Start card shows, for the live cards' stage)
 Navi's own token groups that the design's tokens.json does not have (yet), `colors` and `radii` (render.py writes those
-values as literals), are kept from the existing design.json; once the design repo defines them, its values win.
+values as literals) and `look` (Klar's words where shared code draws per design), are kept from the existing
+design.json; once the design repo defines them, its values win.
 Needs only macOS `sips` (no Python packages). The design repo is read-only for us: nothing is written there.
 """
 import json
@@ -37,8 +38,9 @@ PAGES = {"start": "landscape", "watch": "landscape", "watch.series": "lake", "mu
          "home": "living-room", "settings": "landscape"}
 # Tokens that are art lists, not values (moved to the file's own keys; start_art only picks the art of Start's cards).
 ART_TOKENS = ("assets", "tile_art", "start_art")
-# Navi's own token groups (docs/design.md → Tokens), kept from the existing design.json while the design lacks them.
-OWN_TOKENS = ("colors", "radii")
+# Navi's own token groups (docs/design.md → Tokens; `look`: docs/designs.md → Tokens), kept from the existing
+# design.json while the design lacks them.
+OWN_TOKENS = ("colors", "radii", "look")
 
 
 def sips(*args):

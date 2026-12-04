@@ -19,6 +19,19 @@ import ch.pburkhalter.navitv.core.Studio
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.Images
 import ch.pburkhalter.navitv.theme.Theme
+import ch.pburkhalter.navitv.ui.kit.CoverGrid
+import ch.pburkhalter.navitv.ui.kit.Fitted
+import ch.pburkhalter.navitv.ui.kit.FocusItem
+import ch.pburkhalter.navitv.ui.kit.HoldsPictures
+import ch.pburkhalter.navitv.ui.kit.MediaCard
+import ch.pburkhalter.navitv.ui.kit.Recycling
+import ch.pburkhalter.navitv.ui.kit.RecyclingGrid
+import ch.pburkhalter.navitv.ui.kit.RoundImage
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.loadPicture
+import ch.pburkhalter.navitv.ui.kit.textPaint
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
 
 /*
  * Studios and networks (owner 2026-11-29, F5, drafts f5-studios and f5-studio-seite): the library's tab „Studios“
@@ -34,7 +47,7 @@ internal fun titleCount(kind: MediaKind, n: Int): String = when {
 
 /** A studio as a tile (f5): its name, „12 Filme“ and three stills of its titles at the bottom; no logo. */
 @SuppressLint("ViewConstructor")
-class StudioTile(ctx: Context, th: Theme) : FocusItem(ctx, th) {
+class StudioTile(ctx: Context, th: Theme) : FocusItem(ctx, th), HoldsPictures {
     var name = ""
         set(v) { if (v == field) return; field = v; contentDescription = v; invalidate() }
     var count = ""
@@ -67,6 +80,8 @@ class StudioTile(ctx: Context, th: Theme) : FocusItem(ctx, th) {
         for (i in 0 until STILLS) { requests[i]?.cancel(); requests[i] = null; stills[i] = null }
         invalidate()
     }
+
+    override fun dropPicture() = drop()
 
     override fun sized() {
         radius = th.cardRadius

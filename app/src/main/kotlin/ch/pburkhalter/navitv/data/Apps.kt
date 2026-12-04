@@ -18,6 +18,10 @@ import ch.pburkhalter.navitv.core.Bg
 class AppEntry(
     val ref: AppRef,
     val label: String,
+    /** A TV app (LEANBACK_LAUNCHER): the Apps page shows these; false = a phone launcher entry only. */
+    val leanback: Boolean = true,
+    /** Android's [android.content.pm.ApplicationInfo.category] (video, audio, game …), -1 when the app names none. */
+    val category: Int = -1,
 )
 
 /** An app's picture at a tile's size: its TV banner (16:9 art, [banner] true), else its icon (drawn with the label). */
@@ -92,7 +96,8 @@ object Apps {
             for (ri in pm.queryIntentActivities(intent, 0)) {
                 val ai = ri.activityInfo
                 if (ai.packageName == ctx.packageName || !seen.add(ai.packageName)) continue
-                out += AppEntry(AppRef(ai.packageName), ri.loadLabel(pm).toString())
+                out += AppEntry(AppRef(ai.packageName), ri.loadLabel(pm).toString(),
+                    cat == Intent.CATEGORY_LEANBACK_LAUNCHER, ai.applicationInfo.category)
             }
         }
         out.sortBy { it.label.lowercase() }
@@ -152,6 +157,31 @@ object Apps {
         }
     }
 
+    /**
+     * App [pkg]'s icon at [size] px (a stage's chip), decoded on a worker as a GPU bitmap; [cb] on the main thread (at
+     * once when cached; null = none, an app that is not installed). Main thread.
+     */
+    fun icon(ctx: Context, pkg: String, size: Int, cb: (Bitmap?) -> Unit) {
+        if (size <= 0) return
+        val key = "$pkg|icon|$size"
+        synchronized(art) { art.get(key) }?.let { return cb(it.bitmap) }
+        artWaiting[key]?.let { it += { a -> cb(a?.bitmap) }; return }
+        artWaiting[key] = mutableListOf({ a -> cb(a?.bitmap) })
+        val app = ctx.applicationContext
+        Bg.io.execute {
+            val a = try {
+                val pm = app.packageManager
+                val launch = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
+                val d = launch?.component?.let { c -> pm.getActivityIcon(c) } ?: pm.getApplicationIcon(pkg)
+                AppArt(render(d, size, size), false)
+            } catch (x: Exception) { null }
+            Bg.main.post {
+                if (a != null) synchronized(art) { art.put(key, a) }
+                artWaiting.remove(key)?.forEach { it(a) }
+            }
+        }
+    }
+
     /** Memory is short: the decoded pictures go (tiles ask again when drawn). */
     fun trimArt() = synchronized(art) { art.evictAll() }
 
@@ -171,6 +201,41 @@ object Apps {
         }
         if (banner != null) return AppArt(render(banner, w, h), true)
         return AppArt(render(ic.loadIcon(pm) ?: return null, icon, icon), false)
+    }
+
+    /**
+     * Blocking (a worker): app [pkg]'s TV banner (else its icon) as PNG bytes at its own size (at most [PICTURE_MAX_W] px wide), for
+     * [Images]' `app:<pkg>` pictures (the Apps page's stage, Start's slide, a colour field); null = neither.
+     */
+    fun pictureBytes(ctx: Context, pkg: String): ByteArray? {
+        val pm = ctx.packageManager
+        val launch = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
+        val ai = launch?.component?.let { c -> try { pm.getActivityInfo(c, 0) } catch (e: Exception) { null } }
+        val appInfo = try { pm.getApplicationInfo(pkg, 0) } catch (e: PackageManager.NameNotFoundException) { return null }
+        // The banner (else the icon) in the sharpest density the app ships: the box's own density gives a 320 × 180
+        // banner, too small for the Apps page's stage (owner 2026-12-04: „sehr pixelig“). Vector art draws sharp at any size.
+        val banner = sharpest(pm, appInfo, ai?.banner ?: 0) ?: sharpest(pm, appInfo, appInfo.banner)
+            ?: ai?.loadBanner(pm) ?: appInfo.loadBanner(pm)
+        val d = banner ?: sharpest(pm, appInfo, ai?.icon?.takeIf { it != 0 } ?: appInfo.icon)
+            ?: (ai ?: appInfo).loadIcon(pm) ?: return null
+        val iw = d.intrinsicWidth.takeIf { it > 0 } ?: 320
+        val ih = d.intrinsicHeight.takeIf { it > 0 } ?: 180
+        val s = minOf(1f, PICTURE_MAX_W / iw)
+        val bmp = Bitmap.createBitmap(maxOf(1, (iw * s).toInt()), maxOf(1, (ih * s).toInt()), Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, bmp.width, bmp.height)
+        d.draw(Canvas(bmp))
+        val out = java.io.ByteArrayOutputStream()
+        bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+        bmp.recycle()
+        return out.toByteArray()
+    }
+
+    /** App resource [resId] at the highest density (xxxhdpi: what the app ships nearest to it), or null. */
+    private fun sharpest(pm: PackageManager, appInfo: android.content.pm.ApplicationInfo, resId: Int): Drawable? {
+        if (resId == 0) return null
+        return try {
+            pm.getResourcesForApplication(appInfo).getDrawableForDensity(resId, android.util.DisplayMetrics.DENSITY_XXXHIGH, null)
+        } catch (e: Exception) { Log.d(TAG, "picture ${appInfo.packageName}: ${e.message}"); null }
     }
 
     /** [d] drawn once at [w]×[h] into a GPU bitmap (the software one only lives for the copy). */
@@ -206,4 +271,6 @@ object Apps {
     private const val CHANGE_MS = 1_500L
     /** About two screens of tiles at the box's size. */
     private const val ART_BYTES = 6 * 1024 * 1024
+    /** The widest picture [pictureBytes] hands out (the stage draws banners up to 960 px on screen). */
+    private const val PICTURE_MAX_W = 1280f
 }

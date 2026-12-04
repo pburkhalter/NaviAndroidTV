@@ -15,9 +15,19 @@ model and the subpages (wizard, phone page, pairing, setup). Android first; the 
 ```
 theme/Designs      the registry: id → name, description, modes, fairy default, kit factory (the one place naming kits)
 theme/DesignKit    what a design provides: start(), screen(key), backgroundKey(), isBright(), decorate() (header),
-                   onShow(), onBackground() (what samples the background), pageInset() (the subpages' edge)
+                   onShow(), onBackground() (what samples the background), pageInset() (the subpages' edge),
+                   sectionHasFocus()/sectionPart() (its header's section switch, for Back)
 theme/Theme        the current design's tokens: assets/designs/<id>/design.json, modes.<mode> laid over tokens
 theme/ThemeArt     the baked page backgrounds (gradient top → bottom + the page's art at 24 %), artOf()
+host/Screen        design-neutral: crumbs() (the path), views() (the looks), sections() (Section/Sections: a page's
+                   section switch, Ansehen's and Musik's), which a design's header draws its own way
+ui/kit             pieces any design may use, drawn only from Theme tokens: FocusItem, FixedLayer, ScrollLayer,
+                   BaselineText, Fitted, paints (Basics), RecyclingGrid/RecyclingRow, CoverGrid, RoundImage, MediaCard,
+                   HeaderTool, Glyphs, MetaLine, ScrollList/SlotText, FButton/FRound (PillButtons), DateClock, INK_ON_LIGHT
+ui/stack           the page stack: StackScreen, StackPage + StackHost, Sheet (the base of a sheet over a view)
+ui/pages           Klar's look (ClearKit and its pages, which other kits may still show)
+ui/start           Start's layouts for every design: StartStyles (ui.startStyle; the kit supplies its live and art
+                   cards), SpotlightStart (full-screen)
 assets/designs/<id>/   design.json and the design's own pictures
 ```
 
@@ -28,16 +38,44 @@ assets/designs/<id>/   design.json and the design's own pictures
   that default; switching the design removes it, so the new design's default applies until the owner switches her.
 - **Modes:** `design.json` → `modes.<mode>` holds the tokens that differ (colours, `colors`, any length); a group
   (`colors`, `radii`, `type_scale`) is merged key by key, everything else replaced (`Theme.overlay`, JVM-tested).
-- **Pages:** a kit builds its own `Screen`s from the shared building blocks (`StackScreen`/`StackPage`, `RecyclingGrid`,
-  `RecyclingRow`, `FocusItem`, …) and the repositories. A kit may delegate pages it does not have yet to another
+- **Tokens for the look (`tokens.look`):** where shared code draws differently per design, it reads a word from the
+  design's tokens (`Theme`), never the design's id. A missing or unknown word is Klar's.
+
+  | Token | Klar | Fokus | Read by |
+  |---|---|---|---|
+  | `look.background` | `art` (gradient + page art at 24 %, item photos) | `field` (the content's picture as a colour field) | `Theme.fieldBackground`: `ThemeArt.bake/bakeScale`, Ansehen's hero art |
+  | `look.player` | `glass` (night-blue panels, the rim) | `minimal` (black panels, focused controls white, title at the top) | `Theme.minimalPlayer` → the player's `Style.minimal` (overlay, menu, resume question) |
+  | `look.hdmi` | `margin` (on the left margin, „‹ Quelle“) | `centre` (centred, the path leads back) | `Theme.centredHdmi`: Spielen's HDMI view |
+
+  `Theme.spotlight()` (the full-screen Start's dark tokens) still reads Fokus's design.json by name.
+- **Bell (owner 2026-12-04, drafts `docs/design/benachrichtigungen/`):** the first of the header tools in every
+  design (Fokus: left of the views tool when a page has one), always shown, a dot in `on` while something is unread
+  for the active profile. Data in `content/Notifications` (+ `NotificationsModel`: per profile, 30 days, a baseline at
+  the first sync; `NotificationsSources`: `RequestsSource` = `MediaRequests.availableRequests`/`seesAllRequests`,
+  `ServiceProblems` = logins run out, the tunnel cut off while signed in, a server without any answer; the file
+  `files/notifications.json`), polled at the start, after a profile switch, when the list opens and every 5 min while
+  Navi is in front and not idle. Behaviour in `ui/kit/NotifyBell` (dot, open/close, Back to the bell, another page
+  closes it, a title opens its details, a problem its one action), the list's layout and keys in `ui/kit/NotifyPanel`
+  (problems on top, then „Jetzt verfügbar“, „Alle löschen“ with the hint that problems stay; `NotifyRow`,
+  `NotifyButton`: solid where `focus_solid` is set, else rim and seam); a design gives the bell a place in its header
+  and subclasses the panel (`FocusNotifyPanel`, `ClearNotifyPanel`: top, width, veil). Nothing pops up by itself.
+- **Shared code names no design:** outside `ui/<id>/` only `theme/Designs` names a kit; shared pages reach a design
+  through `DesignKit` (`act.kit`) and `Screen`'s hooks, and a design's page extends the shared one where it differs
+  (`FocusMusicScreen : MusicScreen` overrides `sections()`). `grep -rn "navitv.ui.focus" app/src/main/kotlin | grep -v
+  "/ui/focus/"` lists only `theme/Designs.kt`.
+- **Pages:** a kit builds its own `Screen`s from the shared building blocks (`ui/stack`: `StackScreen`/`StackPage`;
+  `ui/kit`: `RecyclingGrid`, `RecyclingRow`, `FocusItem`, `MediaCard`, …) and the repositories. A view keeping pictures
+  of its own implements `ui/kit`'s `HoldsPictures`, so dropping them names no design's classes. Still Klar's inside the
+  stack: `StackPage`'s `back()`/`tabGroup()`/`heading()` helpers build Klar's views (`ui/pages`), and the status and
+  loading views (`ClearParts`) are Klar's. A kit may delegate pages it does not have yet to another
   design's kit (`FocusKit` does to `ClearKit`): those pages then draw with the new design's tokens.
 - **Performance rules hold for every design** (CLAUDE.md → Performance rules): one baked background texture per page,
   nothing loading or allocating on the main thread or in draw code, glows inside the bounds, recycling for long lists.
 
 ### Adding a design
 
-1. `assets/designs/<id>/design.json` (tokens; `modes` if it has dark and light; `art`, `tile_art`, `pages` for page
-   backgrounds, all optional).
+1. `assets/designs/<id>/design.json` (tokens; `modes` if it has dark and light; `tokens.look` where it draws shared
+   views differently; `art`, `tile_art`, `pages` for page backgrounds, all optional).
 2. A kit implementing `DesignKit` in `ui/<id>/` (start with `DesignKit by ClearKit(theme)` and replace page by page).
 3. One `Design(...)` line in `Designs.all`, its texts `design.<id>` / `design.<id>_sub` in every `i18n/<lang>.json`.
 
@@ -124,14 +162,14 @@ reduced to one header line (the path back to Home, search, the time), plain dark
   page through `MusicViews`), Spielen (`FocusPlay`: free-standing consoles, focus = light and floor, carousel by
   translation, „Quellen“, recently played following the focus). Shared hooks, additive: `StackHost.openItem/openAll/
   openEpisodes` (Klar: false), `WatchScreen` open, `MusicViews`, `ThemeArt.field` for `cover:` keys.
-  **Still Klar's pages in Fokus's tokens:** Ansehen's Für dich/Live-TV/Apps/Anfragen, Musik's Für dich/library/
+  **Still Klar's pages in Fokus's tokens:** Ansehen's Für dich/Live-TV/Anfragen, Musik's Für dich/library/
   Audioausgabe/Gäste, Zuhause, Einstellungen, Suche, Profil, the subpages, the video player. **Missing:** Folgen
   Raster/Liste and the Darstellung panel, the „Ansehen“ rows page, Version and Audio & Untertitel before playing (no
   `:core` call yet), „Ausschalten“ for consoles (no plugin call), ☆ for albums; Search's and Home's own detail pages are
   still Klar's (they have their own stack hosts); Up from Spielen's consoles reaches search, not the path.
 - **Complete (2026-12-01 evening, owner „mache fertig, komplett“):** every page has Fokus's own look — Home,
   Ansehen (rows page, Filme/Serien with Darstellung: Poster/Breitbild/Liste/Kompakt, sort, filters, A–Z; details with
-  „…“: Von vorne, Trailer, Audio & Untertitel before playing, gesehen; Folgen Bilder/Raster/Liste; Live-TV, Apps,
+  „…“: Von vorne, Trailer, Audio & Untertitel before playing, gesehen; Folgen Bilder/Raster/Liste; Live-TV,
   Anfragen with their sheets and the title page), Musik (Für dich, grids, artist, album/playlist, all tracks, player,
   queue, Audioausgabe, grouping, Gäste), Spielen (free-standing consoles, Quellen, HDMI), Zuhause (overview, room,
   controls, scenes, Alle Geräte, favourites edit), Einstellungen (+ choice and order pages), Suche, Profil, the subpages
@@ -139,4 +177,9 @@ reduced to one header line (the path back to Home, search, the time), plain dark
   Klar's controls under Fokus: `focusSolid`/`focusInk`, `GlassCard.flat`. **Not possible yet (no `:core`/plugin
   call):** „Version“, switching a console off, a light's colour temperature, a blind's stop. **Untested:** the light
   mode on real pages, the HDMI view, the pairing prompt with a real request.
+- **Apps (owner 2026-12-04, drafts `docs/design/apps/`, variant B „Bühne“):** Apps left Ansehen and is a page of its own
+  in both designs (docs/design.md → Apps, docs/navigation.md → Apps): Fokus's stage is baked into the page's colour field
+  (`ThemeArt.STAGE`, `theme/StageArt`; any other app: its banner as a sharp card over its colour field, b7), its banners lift 3.5 % on focus (an exception to „no scale“, for Apps
+  only; `AppTile(lift)`); Klar shows the stage as a picture card and keeps its rim. The full-screen Start has „Apps“
+  between Spielen and Zuhause (owner 2026-12-04), and its Live-TV slide a „Programm“ button.
 - **Next:** the owner's feedback on the mockups, then Fokus's own pages one by one in `ui/focus` (dark first).

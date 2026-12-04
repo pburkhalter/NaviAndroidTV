@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · apps_b_buehne_app</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+.right.nb{gap:2px}
+.right.nb .icon{width:48px;height:48px;border-radius:24px;position:relative}
+.right.nb .icon svg{width:48px;height:48px;stroke:var(--ink);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.right.nb .divider{width:2px;height:28px;background:rgba(154,160,170,.5);margin:0 22px}
+/* banners and icons */
+.ban{position:relative;flex:none;border-radius:12px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.4);
+  transition:none;display:flex;align-items:center;justify-content:center}
+.ban::before{content:"";position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,0) 45%)}
+.ban .mark{position:relative;display:flex;align-items:center;gap:calc(14px * var(--s));color:#fff}
+.ban .mark span{font-size:calc(40px * var(--s));font-weight:700;letter-spacing:-.01em;text-shadow:0 2px 10px rgba(0,0,0,.18)}
+.ban.serif .mark span{font-family:Georgia,serif;font-weight:400;font-style:italic;font-size:calc(44px * var(--s))}
+.ban.caps .mark span{text-transform:uppercase;letter-spacing:.14em;font-weight:500;font-size:calc(32px * var(--s))}
+.ban.round .mark span{font-weight:900;letter-spacing:.01em;font-size:calc(42px * var(--s))}
+.ban.focus,.ico.focus{outline:3px solid var(--ink);outline-offset:5px;transform:scale(1.035);box-shadow:0 30px 60px rgba(0,0,0,.55)}
+.ico{position:relative;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 12px 28px rgba(0,0,0,.38)}
+.ico::before{content:"";position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,0) 50%)}
+.ico svg{position:relative}
+.cap{font-size:22px;margin-top:20px;white-space:nowrap}.cap b{font-weight:500}.cap small{color:var(--muted);font-size:20px;margin-left:10px}
+.manage{flex:none;border-radius:12px;border:2px dashed rgba(255,255,255,.22);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-size:21px}
+.manage b{font-size:44px;font-weight:300;color:var(--ink);line-height:1}
+.live{display:inline-flex;align-items:center;gap:10px}.live i{width:10px;height:10px;border-radius:5px;background:var(--accent)}
+
+.stage{position:absolute;inset:0;background:var(--pic) right top/auto 820px no-repeat}
+.stage::after{content:"";position:absolute;inset:0;background:
+  linear-gradient(90deg,var(--c0) 0,var(--c0) 28%,rgba(0,0,0,0) 70%),
+  linear-gradient(0deg,var(--c0) 0,var(--c0) 26%,rgba(0,0,0,0) 52%),linear-gradient(180deg,rgba(11,12,14,.55),rgba(11,12,14,0) 22%)}
+.big-mark{position:absolute;right:0;top:0;width:1280px;height:820px;display:flex;align-items:center;justify-content:center;
+  padding:0 0 60px 260px;overflow:hidden;filter:blur(1.5px) saturate(1.1);
+  opacity:.5;-webkit-mask-image:radial-gradient(ellipse 62% 58% at 64% 48%,#000 35%,transparent 100%)}
+.big-mark::after{content:"";position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,0) 50%)}
+.big-mark svg,.big-mark span{opacity:.92}
+.copy{position:absolute;left:var(--margin);top:196px;width:900px;z-index:2}
+.app-chip{display:flex;align-items:center;gap:16px;font-size:24px;font-weight:500}
+.app-chip .ico{box-shadow:none}
+.kind{font-size:22px;color:#d6d9df;margin-top:34px}
+.copy h1{font-size:84px;font-weight:700;letter-spacing:-.025em;line-height:1.02;margin:12px 0 18px}
+.copy .meta{color:#c9ccd2}
+.copy .progress{width:420px;margin-top:22px}
+.next{font-size:21px;color:var(--muted);margin-top:16px}
+.acts{display:flex;gap:16px;margin-top:40px}
+.btn svg.o{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.shelf{position:absolute;left:var(--margin);top:742px;right:0;z-index:2}
+.shelf .row{gap:30px}
+.shelf .cap{position:absolute}
+.hint{position:absolute;left:var(--margin);bottom:46px;font-size:19px;color:var(--dim);z-index:2}
+.dim-all .copy,.dim-all .stage,.dim-all .big-mark{filter:brightness(.45)}
+.acts .btn:last-child{width:60px;padding:0;justify-content:center}.acts .btn:last-child svg{width:26px;height:26px}</style></head>
+<body style="--img:radial-gradient(80% 90% at 68% 30%, #b0274f, #2a0c1c 62%, #0b0c0e)">
+  <div class="field"></div><div class="veil"></div>
+  <div class="header"><div class="path"><span class="seg here">Apps</span></div><div class="right nb"><div class="icon"><svg viewBox="-24 -24 48 48"><path d="M-8 6V-1a8 8 0 0 1 16 0V6l2.2 3.2H-10.2z"/><path d="M-3 12.6a3 3 0 0 0 6 0"/></svg></div><div class="icon"><svg viewBox="-24 -24 48 48"><circle cx="-2.5" cy="-0.5" r="8"/><path d="M3.5 5.5 10.5 12.5"/></svg></div><div class="icon"><svg viewBox="-24 -24 48 48"><path d="M0-9V9M-9 0H9M-6.5-6.5 6.5 6.5M6.5-6.5-6.5 6.5"/></svg></div><div class="icon"><svg viewBox="-24 -24 48 48"><circle cx="0" cy="-5" r="5"/><path d="M-9 11C-8 4 8 4 9 11"/></svg></div><span class="divider"></span><div class="time"><b>20:14</b><small>Fr., 4. Dezember</small></div></div></div>
+<div class="big-mark" style="background:radial-gradient(120% 140% at 18% 12%, #ff6a5e, #9b1d47)"><svg viewBox="0 0 48 48" width="200" height="200"><circle cx="24" cy="24" r="18" fill="none" stroke="#fff" stroke-width="3.4"/><path d="M20 16v16l13-8z" fill="#fff"/></svg><span style="font-size:150px;font-weight:700;color:#fff;margin-left:40px;position:relative">Kino+</span></div>
+<div class="copy">
+ <div class="app-chip"><div class="ico " style="width:52px;height:52px;background:radial-gradient(120% 140% at 18% 12%, #ff6a5e, #9b1d47);border-radius:14px"><svg viewBox="0 0 48 48" width="26" height="26"><circle cx="24" cy="24" r="18" fill="none" stroke="#fff" stroke-width="3.4"/><path d="M20 16v16l13-8z" fill="#fff"/></svg></div>Filme und Serien</div>
+ <h1 style="margin-top:44px">Kino+</h1>
+ <div class="meta"><span>Zuletzt geöffnet gestern, 21:40</span><span>Diese Woche 4×</span></div>
+ <div class="acts"><div class="btn"><svg class="o" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>Öffnen</div><div class="btn"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></div></div>
+</div>
+<div class="shelf"><div class="label">Deine Apps</div><div class="row"><div style="position:relative"><div class="ban sans " style="width:300px;height:169px;background:radial-gradient(120% 140% at 18% 12%, #4a3fb4, #1b1747);--s:0.9388888888888889"><div class="mark"><svg viewBox="0 0 48 48" width="51" height="51"><rect x="6" y="11" width="36" height="24" rx="4" fill="none" stroke="#fff" stroke-width="3.4"/><path d="M17 41h14M24 35v6M17 4l7 7 7-7" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Live-TV</span></div></div></div><div style="position:relative"><div class="ban sans focus " style="width:300px;height:169px;background:radial-gradient(120% 140% at 18% 12%, #ff6a5e, #9b1d47);--s:0.9388888888888889"><div class="mark"><svg viewBox="0 0 48 48" width="51" height="51"><circle cx="24" cy="24" r="18" fill="none" stroke="#fff" stroke-width="3.4"/><path d="M20 16v16l13-8z" fill="#fff"/></svg><span>Kino+</span></div></div><div class="cap" style="width:600px"><b>Kino+</b><small>Filme und Serien</small></div></div><div style="position:relative"><div class="ban serif " style="width:300px;height:169px;background:radial-gradient(120% 140% at 18% 12%, #2fb7a4, #124a63);--s:0.9388888888888889"><div class="mark"><svg viewBox="0 0 48 48" width="51" height="51"><rect x="8" y="6" width="32" height="36" rx="4" fill="none" stroke="#fff" stroke-width="3.4"/><path d="M8 18h32M8 30h32" stroke="#fff" stroke-width="3"/><path d="M3 11h3M3 24h3M3 37h3M42 11h3M42 24h3M42 37h3" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><span>Videothek</span></div></div></div><div style="position:relative"><div class="ban round " style="width:300px;height:169px;background:radial-gradient(120% 140% at 18% 12%, #86cf55, #2b6e33);--s:0.9388888888888889"><div class="mark"><svg viewBox="0 0 48 48" width="51" height="51"><path d="M24 4l4.5 13.5L42 22l-13.5 4.5L24 40l-4.5-13.5L6 22l13.5-4.5z" fill="#fff"/><circle cx="39" cy="9" r="3" fill="#fff"/></svg><span>Clipwelt</span></div></div></div><div style="position:relative"><div class="ban sans " style="width:300px;height:169px;background:radial-gradient(120% 140% at 18% 12%, #c454dc, #46198a);--s:0.9388888888888889"><div class="mark"><svg viewBox="0 0 48 48" width="51" height="51"><path d="M8 20v8M16 13v22M24 7v34M32 15v18M40 21v6" stroke="#fff" stroke-width="4.2" stroke-linecap="round"/></svg><span>Klangwelt</span></div></div></div><div style="position:relative"><div class="ban caps " style="width:300px;height:169px;background:radial-gradient(120% 140% at 18% 12%, #3b6fe0, #162a6e);--s:0.9388888888888889"><div class="mark"><svg viewBox="0 0 48 48" width="51" height="51"><circle cx="24" cy="30" r="4.5" fill="#fff"/><path d="M15 21a12.5 12.5 0 0 1 18 0M9 15a21 21 0 0 1 30 0" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></svg><span>Mediathek</span></div></div></div><div style="position:relative"><div class="ban round " style="width:300px;height:169px;background:radial-gradient(120% 140% at 18% 12%, #ff9d2e, #b8400a);--s:0.9388888888888889"><div class="mark"><svg viewBox="0 0 48 48" width="51" height="51"><path d="M14 14h20a10 10 0 0 1 9.5 7l2 8a6 6 0 0 1-10 5.5L32 31H16l-3.5 3.5a6 6 0 0 1-10-5.5l2-8A10 10 0 0 1 14 14z" fill="#fff"/><path d="M14 19v8M10 23h8" stroke="#000" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="21" r="2.3" fill="#000" fill-opacity=".35"/><circle cx="36" cy="26" r="2.3" fill="#000" fill-opacity=".35"/></svg><span>Spielhalle</span></div></div></div></div></div>
+<div class="hint">OK öffnet die App · ▲ ihre Aktionen · lange OK: Optionen</div>
+</body></html>

@@ -15,22 +15,24 @@ import ch.pburkhalter.navitv.core.MusicFeature
 import ch.pburkhalter.navitv.core.MusicKind
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.theme.ThemeArt
-import ch.pburkhalter.navitv.ui.pages.CONTENT_BOTTOM
-import ch.pburkhalter.navitv.ui.pages.MediaCard
+import ch.pburkhalter.navitv.ui.kit.FButton
+import ch.pburkhalter.navitv.ui.kit.FRound
+import ch.pburkhalter.navitv.ui.kit.CONTENT_BOTTOM
+import ch.pburkhalter.navitv.ui.kit.MediaCard
 import ch.pburkhalter.navitv.ui.pages.MusicViews
 import ch.pburkhalter.navitv.ui.pages.MusicStart
-import ch.pburkhalter.navitv.ui.pages.RecyclingRow
-import ch.pburkhalter.navitv.ui.pages.ScrollLayer
-import ch.pburkhalter.navitv.ui.pages.StackHost
-import ch.pburkhalter.navitv.ui.pages.StackPage
+import ch.pburkhalter.navitv.ui.kit.RecyclingRow
+import ch.pburkhalter.navitv.ui.kit.ScrollLayer
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
 import ch.pburkhalter.navitv.ui.pages.StatusBlock
-import ch.pburkhalter.navitv.ui.pages.keys
-import ch.pburkhalter.navitv.ui.pages.loadPicture
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.loadPicture
 import ch.pburkhalter.navitv.ui.pages.openMusic
 import ch.pburkhalter.navitv.ui.pages.openServices
-import ch.pburkhalter.navitv.ui.pages.rimPad
+import ch.pburkhalter.navitv.ui.kit.rimPad
 import ch.pburkhalter.navitv.ui.pages.showPlayer
-import ch.pburkhalter.navitv.ui.pages.textPaint
+import ch.pburkhalter.navitv.ui.kit.textPaint
 
 /**
  * Fokus's Musik start: the current cover and playback controls sit directly above the discovery rows.

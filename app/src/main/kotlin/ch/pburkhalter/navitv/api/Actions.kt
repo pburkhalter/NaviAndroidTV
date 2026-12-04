@@ -9,6 +9,7 @@ import android.util.Log
 import android.view.KeyEvent
 import ch.pburkhalter.navitv.BuildConfig
 import ch.pburkhalter.navitv.MainActivity
+import ch.pburkhalter.navitv.content.AppsRepo
 import ch.pburkhalter.navitv.content.GamesRepo
 import ch.pburkhalter.navitv.content.HomeRepo
 import ch.pburkhalter.navitv.content.SpeakerVolume
@@ -64,9 +65,9 @@ class Actions(private val app: Context) {
 
     /**
      * Where navigate can go: every destination of the navigation model (pages and Ansehen's sections such as "series",
-     * docs/navigation.md) and the subpages "phone" and "share"; plus `setup:<plugin>`.
+     * docs/navigation.md) and the subpage "phone"; plus `setup:<plugin>`.
      */
-    val screens: List<String> = Nav.keys + listOf("phone", "share")
+    val screens: List<String> = Nav.keys + listOf("phone")
 
     /** The settings' categories (`navigate` with screen settings). */
     val categories: List<String> = SettingsModel.IDS
@@ -192,19 +193,25 @@ class Actions(private val app: Context) {
 
     private fun apps(): List<AppEntry> = Apps.allBlocking(app)
 
+    /**
+     * The installed apps: the Apps page's first, in its order (`page`: true), then its hidden ones (`hidden`: true), then
+     * the other launchable ones (phone launcher entries).
+     */
     fun listApps(): JSONArray = JSONArray().apply {
-        for (e in apps()) put(JSONObject().put("package", e.ref.pkg).put("label", e.label))
+        val lists = AppsRepo.loadBlocking(app)
+        val seen = HashSet<String>()
+        for (a in lists.shown) if (seen.add(a.pkg)) put(JSONObject().put("package", a.pkg).put("label", a.label).put("page", true))
+        for (a in lists.hidden) if (seen.add(a.pkg)) put(JSONObject().put("package", a.pkg).put("label", a.label).put("page", false).put("hidden", true))
+        for (e in apps()) if (seen.add(e.ref.pkg)) put(JSONObject().put("package", e.ref.pkg).put("label", e.label).put("page", false))
     }
 
-    /** Finds an app by package, exact label or label substring (case-insensitive). */
+    /** Finds an app by package, exact label or label substring (case-insensitive); the Apps page's names first („Live-TV“). */
     private fun findApp(query: String): AppEntry? {
         val q = query.trim().lowercase()
-        val all = apps()
+        val all = AppsRepo.loadBlocking(app).let { l -> (l.shown + l.hidden).map { it.entry } } + apps()
         return all.firstOrNull { it.ref.pkg.lowercase() == q }
             ?: all.firstOrNull { it.label.lowercase() == q }
             ?: all.firstOrNull { it.label.lowercase().contains(q) }
-            ?: Config.get(app).let { c -> c.apps("watch") + c.apps("music") }
-                .firstOrNull { it.label?.lowercase() == q }?.let { Apps.resolve(app, it) }
     }
 
     /** [query] (non-empty, [ApiArgs.launch]): a package, a label or a part of one. */
@@ -423,6 +430,24 @@ class Actions(private val app: Context) {
         readyRequests()
         val m = ch.pburkhalter.navitv.content.RequestsRepo.mineBlocking(app) ?: throw IOException("The request service did not answer.")
         return RequestJson.mine(m)
+    }
+
+    /**
+     * `GET /notifications` (MCP `navi_notifications`): the bell of [a]'s profile (the active one by default), as last
+     * polled while Navi was in front (the API never polls by itself); `DELETE` / action clear removes its titles first
+     * (`cleared`: how many). Problems stay until their service is back.
+     */
+    internal fun notifications(a: ApiArgs.NotifyArgs): JSONObject {
+        ch.pburkhalter.navitv.content.Notifications.awaitLoaded(app)
+        return ui {
+            val cleared = if (a.clear) ch.pburkhalter.navitv.content.Notifications.clear(app, a.profile) else -1
+            val names = { account: String ->
+                val norm = account.replace("-", "").lowercase()
+                Profiles.known.firstOrNull { account.isNotEmpty() && it.id.replace("-", "").lowercase() == norm }?.name
+            }
+            NotifyJson.of(ch.pburkhalter.navitv.content.Notifications.snapshot(app, a.profile), names)
+                .apply { if (cleared >= 0) put("ok", true).put("cleared", cleared) }
+        }
     }
 
     /**
@@ -749,7 +774,10 @@ class Actions(private val app: Context) {
         val h = (hours ?: 3).coerceIn(1, 6)
         val to = f + h * 3600_000L
         val (chans, guide) = LiveTvRepo.guideBlocking(f, to) ?: throw ActionError("No live TV plugin ready.")
-        return JSONObject().put("from", f).put("to", to).put("channels", JSONArray().apply {
+        val out = JSONObject().put("from", f).put("to", to)
+        // The channel watched last (frontends start their guide there); absent when unknown.
+        LiveTvRepo.lastBlocking()?.let { out.put("last", it.id) }
+        return out.put("channels", JSONArray().apply {
             for (c in chans) {
                 val o = JSONObject().put("id", c.id).put("number", c.number).put("name", c.name)
                 // Only addresses a remote client can load (a content:// logo exists only on the box).

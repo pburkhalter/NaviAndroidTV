@@ -169,7 +169,7 @@ internal class PlayerMenu(private val ui: PlayerOverlay, private val lib: MediaL
             else -> list.visibility = View.VISIBLE
         }
         // Fokus (player_menu): a list or the info stands above its name in the text row, inside the margins.
-        if (st.fokus && p != Panel.CHAPTERS && p != Panel.EPISODES) {
+        if (st.minimal && p != Panel.CHAPTERS && p != Panel.EPISODES) {
             val v = if (p == Panel.INFO) info else list
             val b = buttonOf(p)
             v.post {

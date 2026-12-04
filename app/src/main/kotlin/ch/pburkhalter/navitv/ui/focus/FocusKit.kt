@@ -18,9 +18,10 @@ import ch.pburkhalter.navitv.theme.DesignKit
 import ch.pburkhalter.navitv.theme.Designs
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.pages.ClearKit
-import ch.pburkhalter.navitv.ui.pages.MusicScreen
-import ch.pburkhalter.navitv.ui.pages.StackHost
+import ch.pburkhalter.navitv.ui.pages.StartScreen
 import ch.pburkhalter.navitv.ui.pages.initialOf
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.start.StartStyles
 import ch.pburkhalter.navitv.ui.subpages.SubpageScreen
 
 /**
@@ -34,13 +35,15 @@ class FocusKit private constructor(override val theme: Theme, private val base: 
     constructor(theme: Theme) : this(theme, ClearKit(theme))
 
     private var header: FocusHeader? = null
+    private var bell: ch.pburkhalter.navitv.ui.kit.NotifyBell? = null
+    override val notifications get() = bell
     private var act: PageActivity? = null
 
     override val pageBack: Boolean get() = false
 
-    override fun start(act: PageActivity): Screen = ch.pburkhalter.navitv.ui.pages.StartStyles(act, theme) {
-        FocusHomeScreen(act, theme)
-    }
+    /** Start in the configured layout: Fokus's live cards ([FocusHomeScreen]); the art cards are Klar's. */
+    override fun start(act: PageActivity): Screen =
+        StartStyles(act, theme, liveCards = { FocusHomeScreen(act, theme) }, artCards = { StartScreen(act, theme) })
 
     override fun screen(act: PageActivity, key: String): Screen? = FocusPages.screen(act, theme, key) ?: base.screen(act, key)
 
@@ -64,6 +67,8 @@ class FocusKit private constructor(override val theme: Theme, private val base: 
         }
         h.down = { act.current?.let { it.headerDown() ?: it.defaultFocus() } }
         header = h
+        // The bell (owner 2026-12-04): its list is Fokus's sheet under the header.
+        bell = ch.pburkhalter.navitv.ui.kit.NotifyBell.attach(act, root, h, h.bell, ticker) { FocusNotifyPanel(act, theme) }
         profileInitial()
         Config.get(act).onChange(act) { profileInitial() }
         // Without a focus the fairy hovers in the free space right of the path.
@@ -76,19 +81,20 @@ class FocusKit private constructor(override val theme: Theme, private val base: 
     override fun onShow(s: Screen) {
         val h = header ?: return
         val a = act ?: return
+        bell?.onShow(s)
         // The subpages keep the path (it names them and leads back); full-screen views (players, HDMI) have none.
         val v = if (s.fullscreen && s !is SubpageScreen) View.INVISIBLE else View.VISIBLE
         if (h.visibility != v) h.visibility = v
         val home = Crumb(t("path.home")) { a.goHome() }
-        val selection = when (s) {
-            is FocusWatchScreen -> s.focusSelection()
-            is MusicScreen -> s.focusSelection()
-            else -> null
-        }
+        val selection = s.sections()
         val path = if (s.key == Nav.START) emptyList() else s.crumbs()
         h.show(home, if (selection == null) path else path.take(1), s.views(), selection)
         profileInitial()
     }
+
+    override fun sectionHasFocus(): Boolean = header?.let { FocusHeader.sectionHasFocus(it) } == true
+
+    override fun sectionPart(): View? = header?.let { FocusHeader.sectionPart(it) }
 
     override fun openItem(host: StackHost, item: MediaItem): Boolean = focusOpenItem(host, item)
 
@@ -106,5 +112,6 @@ class FocusKit private constructor(override val theme: Theme, private val base: 
         val p = Profiles.refreshNames(h.context)
         val active = Profiles.active(h.context)
         h.profile.initial = if (p.size < 2) "" else p.firstOrNull { it.id == active }?.let { initialOf(it) }.orEmpty()
+        bell?.profileMaybeChanged()
     }
 }

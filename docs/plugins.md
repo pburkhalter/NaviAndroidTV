@@ -80,6 +80,15 @@ them plus "Anderer Fernseher (nur HDMI-CEC)" and stores the choice in config `tv
 `"<plugin>:<input>"` references only resolve against the TV that is actually there. After pairing, the wizard reads
 the TV's current input (Navi is on screen, so that is the box's input) and stores it as `box.source`.
 
+**Samsung TV discovery** (`Discoverable`, `SamsungDiscovery.kt`): an SSDP M-SEARCH to 239.255.255.250:1900 for
+`urn:samsung.com:device:RemoteControlReceiver:1` and `urn:dial-multiscreen-org:service:dial:1` (sent twice, MX 1),
+for two thirds of the timeout; every responder (its `LOCATION` host, else the packet's sender) is confirmed by its
+device API `http://<ip>:8001/api/v2/` (`device.type` a TV; other DIAL devices such as a Chromecast or a soundbar drop
+out) and found as „<name> · <modelName>“ (Samsung's „[TV] “ removed) at its IPv4 address, one per address. A Wi-Fi
+multicast lock is held while it searches where `CHANGE_WIFI_MULTICAST_STATE` is granted (the answers are unicast, so
+it works without on Ethernet). `useFound` stores `host` like the phone page's field; another TV than the stored one
+also drops the tokens, both certificate pins and `ipPort` (they belonged to the old TV), so pairing starts fresh.
+
 To-do (follow-up, not started): a Philips plugin built from Philips' public JointSpace documentation. Before building
 it, check on the target model which endpoint switches inputs and how pairing works (models differ).
 
@@ -233,6 +242,12 @@ Conventions for Navi's player:
   `PlaySessionId`. Failures are logged, never thrown. A track the player switched locally (another audio track of a
   direct-played file, a text subtitle, subtitles off = -1) goes in `PlaybackReport.audioIndex/subtitleIndex`; the
   plugin sends it as `AudioStreamIndex`/`SubtitleStreamIndex` with start and progress (null = as resolved).
+
+**Discovery** (`Discoverable`, `JfDiscovery.kt`): Jellyfin's client discovery, the ASCII text `who is JellyfinServer?`
+as a UDP broadcast to port 7359 (255.255.255.255 and each running IPv4 interface's broadcast address, again after a
+third of the timeout); each server answers the sender directly with `{"Address":"http://192.168.1.20:8096","Id":…,
+"Name":…}` (unicast: no multicast lock). Answers are collected until the timeout, one per `Id`. `useFound` stores
+`url` like the phone page's field (normalized, no trailing slash); another server than the stored one drops the token.
 
 Settings (`plugins.jellyfin`): `url`, `userId`, `deviceId`, `playerPackage`/`playerScheme` (deep link, default
 Moonfin), `hlsVideoCodecs`, `tokenInUrl`.
@@ -547,6 +562,14 @@ shapes and counts only) ran with an admin token, so it confirms the shapes but n
 areas, 0 floors, 168 devices, 745 displayable entities → 9 rooms with 51 devices, 88 scenes and scripts (42 in a
 room); all 753 states mapped without error.
 
+**Discovery** (`Discoverable`, `HaDiscovery.kt`): mDNS `_home-assistant._tcp` through Android's `NsdManager`
+(`discoverServices`, then `resolveService` one at a time — Android 12/13 refuse a second resolve while one runs —
+each at most 2 s, all within the timeout; discovery stopped in `finally`). The TXT records name it: `location_name`
+(else the service name, DNS-SD escapes undone), the address `internal_url`, else `base_url`, else
+`http://<resolved IPv4>:<port>`; a `.local` host in those URLs becomes the resolved address (Android 12 resolves no
+mDNS names); one per `uuid`. A Wi-Fi multicast lock is held meanwhile where `CHANGE_WIFI_MULTICAST_STATE` is granted.
+`useFound` stores `url` like the phone page's field; another server drops the token and `wsCertSha256`.
+
 **Tests:** `./gradlew :plugins:homeassistant:testReleaseUnitTest` — JVM tests with synthetic fixtures in the shape of
 Home Assistant's answers (`src/test/resources/ha`, invented names; Android's own org.json, the AOSP copy, replaces
 android.jar's stubs):
@@ -600,7 +623,11 @@ launcher renders: status text, a big code, hints, a text prompt, choice buttons)
 settings), optional `phoneSteps()`/`phoneInput()` (the plugin's section on the phone setup page and for the MCP tools
 `navi_setup_list`/`navi_setup_input`: `PhoneStep.Text`, `Link`, `Copy`, `Input`, `Done`; the default turns `fields`
 into inputs; a plugin's TV `setup()` should only show `host.phoneSetupUrl(id)` as a QR code and wait for its status) and optional `tools()` (extra MCP/REST tools). Through `PluginHost` a
-plugin gets its settings, secrets and, once allowed, the box shell (`shell()`, e.g. for HDMI-CEC).
+plugin gets its settings, secrets and, once allowed, the box shell (`shell()`, e.g. for HDMI-CEC). `PluginHost`
+(core `PluginHost.kt`) is the union of narrow parts: `PluginSettings` (`settings`, `save`, `editSettings`),
+`SecretStore` (`secret`, `setSecret`), `DeviceAccess` (`context`, `shellReady`, `shell`, `launchInBackground`,
+`returnToNavi`, `showBox`), `PhoneLink` (`baseUrl`, `phoneSetupUrl`) and `LibraryBroker` (`libraryAccount`,
+`approveLibraryLogin`); `init()` gets the whole host, a helper class of a plugin takes only the part it uses.
 
 Rules:
 - Methods that do I/O are blocking and are only called on worker threads (`Bg.io`). `status()` and `init()` must be

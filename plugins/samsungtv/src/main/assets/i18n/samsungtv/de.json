@@ -30,5 +30,6 @@
   "samsungtv.setup.done_hint": "Navi schaltet jetzt die Eingänge und steuert die Lautstärke direkt am Fernseher.",
   "samsungtv.setup.done_no_inputs": "Navi steuert Lautstärke und Tasten. Die Eingänge schaltet dieser Fernseher erst mit „IP Remote“ um: {0}, dann nochmals koppeln.",
   "samsungtv.setup.no_host": "Zuerst die IP-Adresse des Fernsehers eingeben.",
-  "samsungtv.setup.no_host_hint": "Am Handy eintragen, dann nochmals koppeln."
+  "samsungtv.setup.no_host_hint": "Am Handy eintragen, dann nochmals koppeln.",
+  "samsungtv.discovery.bad_address": "Das ist keine Adresse eines Fernsehers."
 }

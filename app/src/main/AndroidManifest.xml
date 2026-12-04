@@ -17,6 +17,9 @@
     <!-- Asked when „Sprechen“ is first pressed on Suche (H1): the platform's speech recognition hears the remote's
          microphone. Without it the phone page's field takes the words. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The setup wizard finds the Samsung TV (SSDP) and Home Assistant (mDNS) on the home network: a multicast lock
+         keeps Wi-Fi drivers from dropping their answers (granted at install). -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <queries>
         <intent>

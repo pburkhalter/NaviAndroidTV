@@ -8,22 +8,17 @@ import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
 import ch.pburkhalter.navitv.core.t
-import ch.pburkhalter.navitv.data.AppEntry
-import ch.pburkhalter.navitv.data.Apps
 import ch.pburkhalter.navitv.nav.Nav
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.theme.ThemeArt
-import ch.pburkhalter.navitv.ui.pages.AppCard
-import ch.pburkhalter.navitv.ui.pages.CoverGrid
-import ch.pburkhalter.navitv.ui.pages.FocusItem
+import ch.pburkhalter.navitv.ui.kit.FocusItem
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.textPaint
 import ch.pburkhalter.navitv.ui.pages.LiveSection
-import ch.pburkhalter.navitv.ui.pages.Recycling
 import ch.pburkhalter.navitv.ui.pages.RequestsSection
-import ch.pburkhalter.navitv.ui.pages.StackHost
-import ch.pburkhalter.navitv.ui.pages.StackPage
-import ch.pburkhalter.navitv.ui.pages.fillPaint
-import ch.pburkhalter.navitv.ui.pages.keys
-import ch.pburkhalter.navitv.ui.pages.textPaint
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
 
 /**
  * Ansehen's Live-TV in Fokus (mockup `live_tv.png`, path „Home · Live-TV“): the programme guide over the page's width
@@ -47,41 +42,6 @@ internal class FocusLivePage(host: StackHost) : StackPage(host) {
     override fun onHidden() {
         live.stop()
         super.onHidden()
-    }
-}
-
-/** Ansehen's Apps in Fokus (mockup `apps.png`, path „Home · Apps“): the apps as 16:9 tiles, five a row. */
-@SuppressLint("ViewConstructor")
-internal class FocusAppsPage(host: StackHost) : StackPage(host) {
-    private var apps: List<AppEntry> = emptyList()
-    private val empty = text(textPaint(px(26f), th.muted), m, px(226f), contentW)
-    private val settings = RowLink(context, th, t("settings.choose_apps") + "  ›").also {
-        item(it, m - px(14f), px(246f), it.wantedWidth, px(52f))
-        it.onClick = { act.navigate("settings"); act.current?.showSection("watch") }
-        it.visibility = INVISIBLE
-    }
-    private val grid = CoverGrid(this, th, px(150f), (contentW - 4 * th.cardGap) / 5 * 9 / 16, px(24f), { AppCard(context, th) }) { c, i ->
-        val e = apps.getOrNull(i)
-        c.entry = e
-        c.onClick = { e?.let { act.launch(it.ref, c) } }
-    }.grid
-
-    override val crumb: String? get() = Nav.get(FocusWatchScreen.APPS)?.title?.invoke()
-    override val content: Recycling get() = grid
-
-    override fun defaultFocus(): View? = grid.cellFor(grid.focusIndex) ?: settings.takeIf { it.isShown }
-
-    override fun onShown() = loadApps()
-
-    fun loadApps() {
-        Apps.configured(act, "watch") { selected ->
-            apps = selected
-            empty.text = if (selected.isEmpty()) t("apps.empty") else ""
-            settings.visibility = if (selected.isEmpty()) VISIBLE else INVISIBLE
-            grid.setCount(selected.size)
-            grid.rebind()
-            if (selected.isEmpty() && isShown && unchosen()) settings.requestFocus()
-        }
     }
 }
 

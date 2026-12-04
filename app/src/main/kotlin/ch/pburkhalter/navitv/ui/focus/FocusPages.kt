@@ -7,7 +7,7 @@ import ch.pburkhalter.navitv.theme.Theme
 /**
  * Fokus's own pages (docs/designs.md → Fokus): the one place [FocusKit] asks. A page Fokus does not have yet answers
  * null, and Klar's page shows in Fokus's tokens. Each area keeps its pages in its own files (FocusHome*, FocusWatch*,
- * FocusMusic*, FocusPlay*, FocusZuhause*, FocusSettings, FocusSearch, FocusProfile).
+ * FocusMusic*, FocusPlay*, FocusZuhause*, FocusApps, FocusSettings, FocusSearch, FocusProfile).
  */
 internal object FocusPages {
     fun screen(act: PageActivity, th: Theme, key: String): Screen? = when (key) {
@@ -15,6 +15,7 @@ internal object FocusPages {
         "music" -> focusMusic(act, th)
         "play" -> focusPlay(act, th)
         "home" -> focusZuhause(act, th)
+        "apps" -> focusApps(act, th)
         "settings" -> focusSettings(act, th)
         "search" -> focusSearch(act, th)
         "profile" -> focusProfile(act, th)

@@ -17,7 +17,7 @@ class ConfigTest {
     @Test fun defaultsOfAnEmptyFile() {
         val c = cfg("{}")
         assertEquals(Config.START_CARDS, c.startStyle)
-        assertEquals(listOf("watch", "music", "play", "home"), c.startPages)
+        assertEquals(listOf("watch", "music", "play", "apps", "home"), c.startPages)
         assertTrue(c.fairyEnabled)
         assertTrue(c.fairyLively)
         assertEquals(60_000L, c.fairyBoredMs)
@@ -58,7 +58,7 @@ class ConfigTest {
         assertTrue(c.soundTick)
         assertFalse(c.music)
         assertTrue(c.fairyEnabled)
-        assertEquals(listOf("watch", "music", "play", "home"), c.startPages)
+        assertEquals(listOf("watch", "music", "play", "apps", "home"), c.startPages)
         assertEquals(Config.DEFAULT_KEYS.toSet(), Config.defaults().keys().asSequence().toSet())
     }
 
@@ -128,6 +128,24 @@ class ConfigTest {
         assertTrue(Config.seedFromTiles(none))
         assertFalse(none.getJSONObject("home").has("weather"))
         assertFalse(Config.seedFromTiles(JSONObject("{}")))
+    }
+
+    /** Owner 2026-12-04: Apps left Ansehen; its chosen apps seed the Apps page's order once and go. */
+    @Test fun appsOrderSeededOnceFromAnsehensApps() {
+        val old = JSONObject("""{"watch":{"apps":[{"pkg":"tv.a","label":"A"},{"pkg":"tv.b"},{"pkg":"tv.a"}]}}""")
+        assertTrue(Config.seedApps(old))
+        assertEquals(listOf("tv.a", "tv.b"), Config.of(old).appsOrder)
+        assertEquals(emptyList<String>(), Config.of(old).appsHidden)
+        assertFalse(old.getJSONObject("watch").has("apps"))
+        assertFalse(Config.seedApps(old))
+        // A fresh config: an empty order; one with `apps` keeps its own.
+        val fresh = JSONObject("{}")
+        assertTrue(Config.seedApps(fresh))
+        assertEquals(emptyList<String>(), Config.of(fresh).appsOrder)
+        val own = JSONObject("""{"apps":{"order":["x"],"hidden":["y"]},"watch":{"apps":[{"pkg":"z"}]}}""")
+        assertFalse(Config.seedApps(own))
+        assertEquals(listOf("x"), Config.of(own).appsOrder)
+        assertEquals(listOf("y"), Config.of(own).appsHidden)
     }
 
     /** Owner 2026-11-28 („da waren doch buttons vorgesehen“): without favourites the other tiles become them, in order. */

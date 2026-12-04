@@ -9,14 +9,26 @@ import ch.pburkhalter.navitv.theme.ThemeArt
 
 /**
  * The pages' backgrounds ([ThemeArt]: the design's gradient with the page's art at 24 %), baked on a worker into
- * HARDWARE bitmaps (GPU memory only) at two thirds of the screen (an item's picture at half: soft art looks the same and
- * costs less than half the memory). The dark gradient behind the subpages also gets a 1/8-size blurred copy for their
- * glass. A few baked backgrounds are kept for page switches.
+ * HARDWARE bitmaps (GPU memory only) at the size [ThemeArt.bakeScale] gives (Klar: two thirds of the screen, an item's
+ * picture half; Fokus's blurred colour fields a third: they look the same and cost a fraction). The dark gradient behind
+ * the subpages also gets a 1/8-size blurred copy for their glass. A few baked backgrounds are kept for page switches.
  */
 object Backgrounds {
     /** The bakes of local art: one thread, ended after a minute without work. */
-    private val baker = java.util.concurrent.ThreadPoolExecutor(1, 1, 60, java.util.concurrent.TimeUnit.SECONDS,
-        java.util.concurrent.LinkedBlockingQueue()) { r -> Thread(r, "navi-bake") }.apply { allowCoreThreadTimeOut(true) }
+    private val baker = worker("navi-bake", 1)
+
+    /**
+     * The bakes of an item's own picture: their own two threads, never behind the network's queue on [Bg.io] (at the
+     * start Fokus's first focus waited there behind Start's service calls). The picture is mostly in the disk cache
+     * already (its card showed it); a fetch blocks only these.
+     */
+    private val itemBaker = worker("navi-bake-item", 2)
+
+    /** [n] threads named [name] below the UI's priority (they are made from the main thread and would inherit its). */
+    private fun worker(name: String, n: Int) = java.util.concurrent.ThreadPoolExecutor(n, n, 60,
+        java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue()) { r ->
+        Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, name)
+    }.apply { allowCoreThreadTimeOut(true) }
 
     const val TAG = "NaviBg"
 
@@ -30,22 +42,26 @@ object Backgrounds {
      * Keeps the pages' backgrounds (≈ 3.7 MB of GPU memory each), so a page switch never bakes again. Evicted ones are
      * recycled at once when nothing shows them: HARDWARE bitmaps free their GPU memory only on recycle() or after a GC,
      * and the small Java heap rarely triggers one — before this, decoded backgrounds piled up to ~85 MB of GPU memory
-     * after a few page rounds. Item backgrounds change with every hero or track: they have their own [ITEM_MAX] entries,
-     * so they never push a page's art (Start's) out.
+     * after a few page rounds. Item backgrounds change with every hero or track: they have their own budget of
+     * [ITEM_BYTES] (at least two), so they never push a page's art (Start's) out; Fokus's small fields fit one per Start
+     * card and a page's, so moving along Start never bakes a card's field twice.
      */
     private fun remember(l: Loaded, item: Boolean) {
         val map = if (item) items else cache
         // The same key baked twice (should not happen with [loading]): the older one is freed, not leaked.
         map.put(l.key, l)?.takeIf { it.full !== l.full }?.let { release(it) }
-        val max = if (map === items) ITEM_MAX else MAX
-        while (map.size > max) {
+        fun full() = if (map === items) map.size > 2 && map.values.sumOf { bytes(it) } > ITEM_BYTES else map.size > MAX
+        while (full()) {
             val victim = map.keys.firstOrNull { it != l.key } ?: break
             map.remove(victim)?.let { release(it) }
         }
     }
 
+    private fun bytes(l: Loaded): Long = l.full.width.toLong() * l.full.height * 4
+
     private const val MAX = 5
-    private const val ITEM_MAX = 2
+    /** Klar: two of its half-screen item backgrounds; Fokus: six of its third-screen fields. */
+    private const val ITEM_BYTES = 6L * 1024 * 1024
 
     /** The blurred copy of a background no glass samples (the design's pages): one shared pixel, never recycled. */
     private val NO_BLUR: Bitmap by lazy { Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888) }
@@ -85,15 +101,17 @@ object Backgrounds {
         val app = ctx.applicationContext
         val item = ThemeArt.isItem(key)
         val blur = ThemeArt.needsBlur(key)
-        val w = if (item) screenW / 2 else screenW * 2 / 3
-        val h = if (item) screenH / 2 else screenH * 2 / 3
+        val th = Theme.get(app)
+        val scale = ThemeArt.bakeScale(th, key)
+        val w = maxOf(1, (screenW * scale).toInt())
+        val h = maxOf(1, (screenH * scale).toInt())
         // Local work (the art from the assets, the gradient) on its own thread, never behind the network on [Bg.io]
         // (back from another app, every page but Start bakes again while the pages ask their services); an item's own
-        // picture may have to be fetched, so it goes to the network's threads.
-        (if (item) Bg.io else baker).execute {
+        // picture may have to be fetched, so it has threads of its own.
+        (if (item) itemBaker else baker).execute {
             try {
                 val t0 = System.nanoTime()
-                val sw = ThemeArt.bake(app, Theme.get(app), key, w, h)
+                val sw = ThemeArt.bake(app, th, key, w, h)
                 val small = if (blur) Bitmap.createScaledBitmap(sw, maxOf(1, w / 8), maxOf(1, h / 8), true) else null
                 val full = sw.copy(Bitmap.Config.HARDWARE, false) ?: sw
                 if (full !== sw) sw.recycle()

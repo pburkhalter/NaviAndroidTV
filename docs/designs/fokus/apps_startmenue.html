@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · apps_startmenue</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+.right.nb{gap:2px}
+.right.nb .icon{width:48px;height:48px;border-radius:24px;position:relative}
+.right.nb .icon svg{width:48px;height:48px;stroke:var(--ink);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.right.nb .divider{width:2px;height:28px;background:rgba(154,160,170,.5);margin:0 22px}
+/* banners and icons */
+.ban{position:relative;flex:none;border-radius:12px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.4);
+  transition:none;display:flex;align-items:center;justify-content:center}
+.ban::before{content:"";position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,0) 45%)}
+.ban .mark{position:relative;display:flex;align-items:center;gap:calc(14px * var(--s));color:#fff}
+.ban .mark span{font-size:calc(40px * var(--s));font-weight:700;letter-spacing:-.01em;text-shadow:0 2px 10px rgba(0,0,0,.18)}
+.ban.serif .mark span{font-family:Georgia,serif;font-weight:400;font-style:italic;font-size:calc(44px * var(--s))}
+.ban.caps .mark span{text-transform:uppercase;letter-spacing:.14em;font-weight:500;font-size:calc(32px * var(--s))}
+.ban.round .mark span{font-weight:900;letter-spacing:.01em;font-size:calc(42px * var(--s))}
+.ban.focus,.ico.focus{outline:3px solid var(--ink);outline-offset:5px;transform:scale(1.035);box-shadow:0 30px 60px rgba(0,0,0,.55)}
+.ico{position:relative;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 12px 28px rgba(0,0,0,.38)}
+.ico::before{content:"";position:absolute;inset:0;background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,0) 50%)}
+.ico svg{position:relative}
+.cap{font-size:22px;margin-top:20px;white-space:nowrap}.cap b{font-weight:500}.cap small{color:var(--muted);font-size:20px;margin-left:10px}
+.manage{flex:none;border-radius:12px;border:2px dashed rgba(255,255,255,.22);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-size:21px}
+.manage b{font-size:44px;font-weight:300;color:var(--ink);line-height:1}
+.live{display:inline-flex;align-items:center;gap:10px}.live i{width:10px;height:10px;border-radius:5px;background:var(--accent)}
+
+.wall{position:absolute;inset:0;background:url(../../../app/src/main/assets/designs/clear/landscape.jpg) center/cover}
+.wall::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,9,12,.82),rgba(8,9,12,.25) 60%,rgba(8,9,12,.1)),
+  linear-gradient(0deg,rgba(8,9,12,.8),rgba(8,9,12,0) 45%),linear-gradient(180deg,rgba(8,9,12,.55),rgba(8,9,12,0) 20%)}
+.field,.veil{display:none}
+.menu-top{display:flex;gap:12px;font-size:27px;font-weight:500;margin-left:-12px}
+.menu-top span{height:52px;padding:0 12px;border-radius:26px;display:flex;align-items:center;position:relative}
+.menu-top span.focus{background:var(--ink);color:#0b0c0e;padding:0 20px;margin:0 -8px}
+.menu-top span.new::after{content:"";position:absolute;right:2px;top:6px;width:8px;height:8px;border-radius:4px;background:var(--accent);display:none}
+.cap2{position:absolute;left:var(--margin);top:560px}
+.cap2 .k{font-size:24px;font-weight:500;display:flex;align-items:center;gap:14px}
+.cap2 h1{font-size:110px;font-weight:700;letter-spacing:-.03em;margin:14px 0 6px;line-height:1.05}
+.cap2 .l{font-size:28px;color:#e2e4e8;font-weight:300}
+.cap2 .progress{width:360px;margin-top:22px}
+.cap2 .acts{display:flex;gap:16px;margin-top:34px}
+.cap2 .btn{height:64px;font-size:24px;background:rgba(255,255,255,.14)}
+.dots{position:absolute;left:0;right:0;bottom:62px;display:flex;justify-content:center;gap:12px}
+.dots i{width:9px;height:9px;border-radius:5px;background:rgba(192,201,209,.5)}.dots i.on{background:#f6f8fa}
+.mini{position:absolute;right:var(--margin);bottom:120px;display:flex;gap:22px;align-items:flex-end}
+.mini .lbl{position:absolute;right:0;top:-40px;font-size:20px;color:var(--muted)}
+</style></head>
+<body style="--img:none">
+  <div class="field"></div><div class="veil"></div>
+  <div class="header"><div class="menu-top"><span>Ansehen</span><span>Musik</span><span>Spielen</span><span>Zuhause</span><span class="focus">Apps</span></div><div class="right nb"><div class="icon"><svg viewBox="-24 -24 48 48"><path d="M-8 6V-1a8 8 0 0 1 16 0V6l2.2 3.2H-10.2z"/><path d="M-3 12.6a3 3 0 0 0 6 0"/></svg></div><div class="icon"><svg viewBox="-24 -24 48 48"><circle cx="-2.5" cy="-0.5" r="8"/><path d="M3.5 5.5 10.5 12.5"/></svg></div><div class="icon"><svg viewBox="-24 -24 48 48"><path d="M0-9V9M-9 0H9M-6.5-6.5 6.5 6.5M6.5-6.5-6.5 6.5"/></svg></div><div class="icon"><svg viewBox="-24 -24 48 48"><circle cx="0" cy="-5" r="5"/><path d="M-9 11C-8 4 8 4 9 11"/></svg></div><span class="divider"></span><div class="time"><b>20:14</b><small>Fr., 4. Dezember</small></div></div></div>
+<div class="wall"></div>
+<div class="cap2">
+ <div class="k"><div class="ico " style="width:44px;height:44px;background:radial-gradient(120% 140% at 18% 12%, #4a3fb4, #1b1747);border-radius:11px"><svg viewBox="0 0 48 48" width="22" height="22"><rect x="6" y="11" width="36" height="24" rx="4" fill="none" stroke="#fff" stroke-width="3.4"/><path d="M17 41h14M24 35v6M17 4l7 7 7-7" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>Live-TV · zuletzt verwendet</div>
+ <h1>Über den Alpen</h1>
+ <div class="l">Alpen 1 · Dokumentation · noch 32 Min.</div>
+ <div class="progress"><i style="width:28%"></i></div>
+ <div class="acts"><div class="btn"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>Alpen 1 weiterschauen</div><div class="btn">Alle Apps ›</div></div>
+</div>
+<div class="mini"><span class="lbl">Ebenfalls zuletzt</span><div class="ban serif " style="width:224px;height:126px;background:radial-gradient(120% 140% at 18% 12%, #2fb7a4, #124a63);--s:0.7"><div class="mark"><svg viewBox="0 0 48 48" width="38" height="38"><rect x="8" y="6" width="32" height="36" rx="4" fill="none" stroke="#fff" stroke-width="3.4"/><path d="M8 18h32M8 30h32" stroke="#fff" stroke-width="3"/><path d="M3 11h3M3 24h3M3 37h3M42 11h3M42 24h3M42 37h3" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><span>Videothek</span></div></div><div class="ban sans " style="width:224px;height:126px;background:radial-gradient(120% 140% at 18% 12%, #ff6a5e, #9b1d47);--s:0.7"><div class="mark"><svg viewBox="0 0 48 48" width="38" height="38"><circle cx="24" cy="24" r="18" fill="none" stroke="#fff" stroke-width="3.4"/><path d="M20 16v16l13-8z" fill="#fff"/></svg><span>Kino+</span></div></div><div class="ban sans " style="width:224px;height:126px;background:radial-gradient(120% 140% at 18% 12%, #c454dc, #46198a);--s:0.7"><div class="mark"><svg viewBox="0 0 48 48" width="38" height="38"><path d="M8 20v8M16 13v22M24 7v34M32 15v18M40 21v6" stroke="#fff" stroke-width="4.2" stroke-linecap="round"/></svg><span>Klangwelt</span></div></div></div>
+<div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
+</body></html>

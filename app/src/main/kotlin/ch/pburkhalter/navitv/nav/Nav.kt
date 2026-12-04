@@ -38,7 +38,10 @@ object Nav {
     const val WATCH_DEFAULT = "for_you"
 
     /** Ansehen's own sections in the order its switch shows them (the design's): Für dich is none of them. */
-    val WATCH_SECTIONS = listOf("movies", "series", "requests", "live", "apps")
+    val WATCH_SECTIONS = listOf("movies", "series", "requests", "live")
+
+    /** The Apps page (owner 2026-12-04: out of Ansehen, a page of its own; docs/navigation.md → Apps). */
+    const val APPS = "apps"
 
     /** The pages that are always there (`ui.navHide` cannot hide them, Einstellungen → Bereiche does not list them). */
     val FIXED = setOf(START, "settings")
@@ -64,11 +67,13 @@ object Nav {
             Destination("requests", "watch", "requests", { t("watch.tab.requests") }, { t("nav.requests.subtitle") },
                 parent = WATCH, available = { ch.pburkhalter.navitv.content.RequestsRepo.ready() },
                 missing = { t("settings.areas.no_requests") }),
-            Destination("apps", "watch", "apps", { t("watch.tab.apps") }, { t("nav.apps.subtitle") }, parent = WATCH),
             Destination("music", "music", null, { t("nav.music") }, { t("music.subtitle") },
                 startSubtitle = { t("nav.music.start") }),
             Destination("play", "play", null, { t("nav.play") }, { t("play.subtitle") },
                 startSubtitle = { t("nav.play.start") }),
+            // Apps between Spielen and Zuhause (owner 2026-12-04).
+            Destination(APPS, APPS, null, { t("nav.apps") }, { t("apps.subtitle") },
+                startSubtitle = { t("nav.apps.start") }),
             Destination("home", "home", null, { t("nav.home") }, { t("home.subtitle") },
                 startSubtitle = { t("nav.home.start") }),
             Destination("settings", "settings", null, { t("settings.title") }, { t("settings.subtitle") },

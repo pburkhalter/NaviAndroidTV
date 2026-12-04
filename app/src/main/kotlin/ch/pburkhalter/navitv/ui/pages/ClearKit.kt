@@ -18,6 +18,10 @@ import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.theme.ThemeArt
 import ch.pburkhalter.navitv.ui.Grid
 import ch.pburkhalter.navitv.ui.dp
+import ch.pburkhalter.navitv.ui.kit.FixedLayer
+import ch.pburkhalter.navitv.ui.kit.HeaderTool
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.start.StartStyles
 import ch.pburkhalter.navitv.ui.subpages.SubpageScreen
 import kotlin.math.roundToInt
 
@@ -30,8 +34,12 @@ import kotlin.math.roundToInt
  */
 class ClearKit(override val theme: Theme) : DesignKit {
     private var tools: HeaderTools? = null
+    private var bell: ch.pburkhalter.navitv.ui.kit.NotifyBell? = null
+    override val notifications get() = bell
 
-    override fun start(act: PageActivity): Screen = StartStyles(act, theme) { StartScreen(act, theme) }
+    /** Start in the configured layout: Klar's [StartScreen] draws both the live cards and the art cards. */
+    override fun start(act: PageActivity): Screen =
+        StartStyles(act, theme, liveCards = { StartScreen(act, theme) }, artCards = { StartScreen(act, theme) })
 
     /** The page for [key], or null: a subpage. */
     override fun screen(act: PageActivity, key: String): Screen? = when (key) {
@@ -41,6 +49,7 @@ class ClearKit(override val theme: Theme) : DesignKit {
         "music" -> MusicScreen(act, theme)
         Routes.OMNI -> OmniScreen(act, theme)
         "play" -> PlayScreen(act, theme)
+        ch.pburkhalter.navitv.nav.Nav.APPS -> AppsScreen(act, theme)
         "search" -> SearchScreen(act, theme)
         "profile" -> ProfilesScreen(act, theme)
         else -> null
@@ -66,10 +75,12 @@ class ClearKit(override val theme: Theme) : DesignKit {
             else if (act.current?.key != "profile") act.open("profile")
         }
         // Down goes to the page's chosen pill under the tools, not whichever pill the geometry finds (V6).
-        for (tool in listOf(t.search, t.settings, t.profile)) keys(tool) { code ->
+        for (tool in listOf(t.bell, t.search, t.settings, t.profile)) keys(tool) { code ->
             code == KeyEvent.KEYCODE_DPAD_DOWN && act.current?.headerDown()?.requestFocus() == true
         }
         tools = t
+        // The bell (owner 2026-12-04): its list is Klar's light sheet under it.
+        bell = ch.pburkhalter.navitv.ui.kit.NotifyBell.attach(act, root, t, t.bell, ticker) { ClearNotifyPanel(act, theme) }
         profileInitial()
         // A profile renamed on the phone page (`profiles.names`): its initial follows.
         ch.pburkhalter.navitv.data.Config.get(act).onChange(act) { profileInitial() }
@@ -83,6 +94,7 @@ class ClearKit(override val theme: Theme) : DesignKit {
     /** [s] is shown: the tools hide over full-screen views (player, HDMI) and the subpages (their own Back, G7). */
     override fun onShow(s: Screen) {
         val t = tools ?: return
+        bell?.onShow(s)
         val v = if (s.fullscreen) View.INVISIBLE else View.VISIBLE
         if (t.visibility != v) t.visibility = v
         profileInitial()
@@ -95,6 +107,7 @@ class ClearKit(override val theme: Theme) : DesignKit {
         val p = Profiles.refreshNames(t.context)
         val active = Profiles.active(t.context)
         t.profile.initial = if (p.size < 2) "" else p.firstOrNull { it.id == active }?.let { initialOf(it) }.orEmpty()
+        bell?.profileMaybeChanged()
     }
 
     /** [s] shows over [loaded]: a subpage's glass samples it (the design's pages sample no glass, D9). */
@@ -112,7 +125,7 @@ class ClearKit(override val theme: Theme) : DesignKit {
 }
 
 /**
- * The header's tools (render.py header, right end): search, settings, profile, a divider and the clock, in ink over the
+ * The header's tools (render.py header, right end): the bell, search, settings, profile, a divider and the clock, in ink over the
  * light pages. Up from a page's top row reaches them.
  */
 @SuppressLint("ViewConstructor")
@@ -120,6 +133,8 @@ class HeaderTools(ctx: Context, th: Theme) : FixedLayer(ctx) {
     val search = HeaderTool(ctx, th, HeaderTool.SEARCH, t("topbar.search"))
     val settings = HeaderTool(ctx, th, HeaderTool.SETTINGS, t("settings.title"))
     val profile = HeaderTool(ctx, th, HeaderTool.PROFILE, t("profile"))
+    /** The bell (owner 2026-12-04): the first of the tools, left of search. */
+    val bell = ch.pburkhalter.navitv.ui.kit.BellTool(ctx, th)
     val clock = HeaderClock(ctx, th)
 
     init {
@@ -131,6 +146,7 @@ class HeaderTools(ctx: Context, th: Theme) : FixedLayer(ctx) {
         val shift = th.canvasW * th.scale - th.margin - th.px(1808f) - th.px(ICONS_LEFT)
         val r = th.px(24f)
         fun at(v: HeaderTool, cx: Float, cy: Float) = item(v, th.px(cx) + shift - r, th.px(cy) - r, 2 * r, 2 * r)
+        item(bell, th.px(1553.5f) + shift - r, th.px(68f) - r, 2 * r, 2 * r)
         at(search, 1602.5f, 68f)
         at(settings, 1651f, 68f)
         at(profile, 1702f, 68f)

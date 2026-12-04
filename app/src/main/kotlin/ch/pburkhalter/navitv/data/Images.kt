@@ -127,6 +127,9 @@ object Images {
      */
     const val FILE = "file:"
 
+    /** Prefix of an installed app's own picture, e.g. `app:<package>`: its TV banner, else its icon ([Apps.pictureBytes]). */
+    const val APP = "app:"
+
     /**
      * Prefix of a picture the design names (`art:lake`, `art:tile/3`: the demo data names its pictures so, content/ knows
      * no design); [art] says which asset that is.
@@ -166,6 +169,7 @@ object Images {
         url.startsWith(ASSET) -> ImageDecoder.createSource(ByteBuffer.wrap(ctx.assets.open(url.removePrefix(ASSET)).use { it.readBytes() }))
         url.startsWith(ART) -> art(url.removePrefix(ART))?.let { source(ctx, ASSET + it) }
         url.startsWith(FILE) -> ImageDecoder.createSource(java.io.File(url.removePrefix(FILE).substringBefore('#')))
+        url.startsWith(APP) -> Apps.pictureBytes(ctx, url.removePrefix(APP))?.let { ImageDecoder.createSource(ByteBuffer.wrap(it)) }
         url.startsWith("content://") -> ImageDecoder.createSource(ctx.contentResolver, Uri.parse(url))
         else -> bytes(ctx, url)?.let { ImageDecoder.createSource(ByteBuffer.wrap(it)) }
     }

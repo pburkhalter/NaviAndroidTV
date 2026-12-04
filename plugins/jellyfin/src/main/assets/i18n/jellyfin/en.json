@@ -28,5 +28,6 @@
   "jellyfin.quick_connect.expired_hint": "Open the page again for a new code.",
   "jellyfin.profiles.wrong": "User or password is wrong.",
   "jellyfin.profiles.failed": "Signing in failed (error {0}).",
-  "jellyfin.profiles.unreachable": "The Jellyfin server does not answer."
+  "jellyfin.profiles.unreachable": "The Jellyfin server does not answer.",
+  "jellyfin.discovery.bad_address": "That is not a server address."
 }

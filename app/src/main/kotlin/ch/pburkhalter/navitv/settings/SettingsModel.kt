@@ -15,6 +15,7 @@ import ch.pburkhalter.navitv.core.Tunnel
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.AppRef
 import ch.pburkhalter.navitv.data.Apps
+import ch.pburkhalter.navitv.content.AppsRepo
 import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.data.ExternalSource
 import ch.pburkhalter.navitv.data.WeatherArt
@@ -47,7 +48,7 @@ import ch.pburkhalter.navitv.ui.Sounds
  */
 object SettingsModel {
     /** Every category's id in their order (the control API's `navigate` category; keep in step with [categories]). */
-    val IDS = listOf("general", "look", "sounds", "watch", "music", "sources", "home", "services", "system")
+    val IDS = listOf("general", "look", "sounds", "watch", "music", "apps", "sources", "home", "services", "system")
 
     /**
      * The categories; each with its section headings as the builder below writes them (keep both in step: the headings
@@ -69,9 +70,11 @@ object SettingsModel {
         SettingsCategory("watch", t("settings.cat.watch"), R.drawable.ic_play_arrow, {
             listOfNotNull(t("settings.section.playback"), t("settings.section.subtitles"),
                 t("settings.section.skip").takeIf { Config.get(host.context).skipSeen.isNotEmpty() }, t("settings.section.pauses"),
-                t("settings.section.for_you"), t("settings.apps.watch"))
+                t("settings.section.for_you"))
         }) { watch(host) },
         SettingsCategory("music", t("settings.cat.music"), R.drawable.ic_music_note, { listOf(t("settings.apps.music")) }) { apps(host, "music") },
+        // The Apps page (owner 2026-12-04): which apps it shows; „Ausblenden“ on the page hides one, this brings it back.
+        SettingsCategory("apps", t("nav.apps"), R.drawable.ic_apps, { listOf(t("settings.apps.page")) }) { appsPage(host) },
         SettingsCategory("sources", t("settings.cat.sources"), R.drawable.ic_input, { listOf(t("settings.sources.title")) }) { sources(host) },
         SettingsCategory("home", t("settings.cat.home"), R.drawable.ic_home, {
             val cfg = Config.get(host.context)
@@ -278,7 +281,7 @@ object SettingsModel {
             { cfg.subtitlePosition }, { v -> cfg.subtitlePosition = v })
         out += skipping(host)
         out += forYou(host)
-        return out + apps(host, "watch")
+        return out
     }
 
     /**
@@ -332,12 +335,38 @@ object SettingsModel {
         }
     }
 
+    /** The heading of an app list ([SettingItem.Apps.page]: `apps` the Apps page, `music` Musik's row). */
+    fun appsTitle(page: String): String = if (page == APPS_PAGE) t("settings.apps.page") else t("settings.apps.music")
+
+    /** What OK does in that list. */
+    fun appsHint(page: String): String = if (page == APPS_PAGE) t("settings.apps.page_hint") else t("settings.apps.hint")
+
+    private const val APPS_PAGE = "apps"
+
+    /**
+     * The Apps page's apps (every TV app of the box, [AppsRepo]): on = shown, OK hides it or brings it back (the page's
+     * „Ausblenden“ is the other way to hide one).
+     */
+    private fun appsPage(host: SettingsHost): List<SettingItem> {
+        val ctx = host.context
+        return listOf(
+            Heading(appsTitle(APPS_PAGE)),
+            Note(appsHint(APPS_PAGE)),
+            SettingItem.Apps(APPS_PAGE, { c, cb -> AppsRepo.load(c) { l -> cb((l.shown + l.hidden).map { it.entry }.sortedBy { it.label.lowercase() }) } },
+                { e -> !AppsRepo.isHidden(ctx, e.ref.pkg) }) { e ->
+                val show = AppsRepo.isHidden(ctx, e.ref.pkg)
+                AppsRepo.setHidden(ctx, e.ref.pkg, !show)
+                show
+            },
+        )
+    }
+
     /** All apps; OK adds/removes an app from the page's row (order = order of adding). */
     private fun apps(host: SettingsHost, page: String): List<SettingItem> {
         val cfg = Config.get(host.context)
         return listOf(
-            Heading(if (page == "watch") t("settings.apps.watch") else t("settings.apps.music")),
-            Note(t("settings.apps.hint")),
+            Heading(appsTitle(page)),
+            Note(appsHint(page)),
             SettingItem.Apps(page, { ctx, cb -> Apps.all(ctx, cb) }, { e -> cfg.apps(page).any { it.pkg == e.ref.pkg } }) { e ->
                 val refs = cfg.apps(page).toMutableList()
                 val existing = refs.firstOrNull { it.pkg == e.ref.pkg }
@@ -521,7 +550,6 @@ object SettingsModel {
         return listOfNotNull(
             Heading(t("settings.section.navi")),
             Info(t("settings.info.version"), "Navi ${BuildConfig.VERSION_NAME}"),
-            Action(t("share.install_other"), t("focus.system.install_description")) { host.open(Routes.SHARE) },
             // Navi as the home app, where the vendor allows another one (the wizard offers it there): on asks Android
             // which home app to use, off withdraws Navi again.
             if (HomeApp.lockedByVendor(ctx)) null else Toggle(t("settings.home_app"), t("settings.home_app_sub"), { HomeApp.enabled(ctx) }) { on ->

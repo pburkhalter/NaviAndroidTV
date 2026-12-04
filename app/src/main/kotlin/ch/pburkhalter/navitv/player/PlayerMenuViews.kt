@@ -86,7 +86,7 @@ internal class ControlBar(ctx: Context, private val st: Style) : View(ctx) {
     fun rowStart(button: Button): Float = menuLeft[shown.indexOf(button).coerceAtLeast(0)]
 
     override fun onDraw(c: Canvas) {
-        if (st.fokus) {
+        if (st.minimal) {
             drawFocus(c)
             return
         }
@@ -319,7 +319,7 @@ internal class ValueRow(
         val focus = isFocused
         r.set(pad, pad, width - pad, height - pad)
         val rad = r.height() / 2
-        if (st.fokus) {
+        if (st.minimal) {
             // Fokus: the focused row white with dark text, no rim.
             if (focus) { paint.style = Paint.Style.FILL; paint.color = Style.LIT; c.drawRoundRect(r, rad, rad, paint) }
             val base = r.centerY() + baseOffset

@@ -5,7 +5,6 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import ch.pburkhalter.navitv.R
-import ch.pburkhalter.navitv.api.ShareApk
 import ch.pburkhalter.navitv.api.WebSetup
 import ch.pburkhalter.navitv.core.Plugin
 import ch.pburkhalter.navitv.core.SetupFlow
@@ -54,13 +53,12 @@ class SetupScreen(
     override fun onShow() = start()
 
     /**
-     * Left: the flow stops, and the phone page's PIN and the share code it may have shown stop working (they are not
-     * valid for 30 minutes behind the person's back; the page makes new ones when it shows again).
+     * Left: the flow stops, and the phone page's PIN it may have shown stops working (it is not valid for 30 minutes
+     * behind the person's back; the page makes a new one when it shows again).
      */
     override fun onHide() {
         panel.cancel()
         WebSetup.close()
-        ShareApk.close()
     }
 
     private fun start() {

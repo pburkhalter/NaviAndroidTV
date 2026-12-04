@@ -24,6 +24,7 @@ internal object SpotlightSummaries {
         "live" -> Live()
         "music" -> MusicSummary(ctx, highResolution = true)
         "play" -> PlaySummary(ctx, fullscreen = true)
+        "apps" -> AppsSummary(ctx, fullscreen = true)
         else -> null
     }
 
@@ -104,8 +105,9 @@ internal object SpotlightSummaries {
     private class Live : SummarySource {
         override val refreshMs = 60_000L
 
-        override fun load(cb: (DestinationSummary?, Boolean) -> Unit) {
-            val channel = LiveTvRepo.channels().firstOrNull() ?: return cb(null, false)
+        /** The channel watched last ([LiveTvRepo.last]), what runs there now; OK starts it. */
+        override fun load(cb: (DestinationSummary?, Boolean) -> Unit) = LiveTvRepo.last { channel ->
+            if (channel == null) return@last cb(null, false)
             val now = System.currentTimeMillis()
             val hour = now - now % 3_600_000L
             LiveTvRepo.guide(listOf(channel), hour, hour + 3_600_000L) { guide ->

@@ -23,6 +23,28 @@ import ch.pburkhalter.navitv.core.RequestTitle
 import ch.pburkhalter.navitv.core.IssueKind
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.theme.Theme
+import ch.pburkhalter.navitv.ui.kit.CONTENT_BOTTOM
+import ch.pburkhalter.navitv.ui.kit.CoverSize
+import ch.pburkhalter.navitv.ui.kit.Fitted
+import ch.pburkhalter.navitv.ui.kit.FixedLayer
+import ch.pburkhalter.navitv.ui.kit.FocusItem
+import ch.pburkhalter.navitv.ui.kit.Glyphs
+import ch.pburkhalter.navitv.ui.kit.HeadingLink
+import ch.pburkhalter.navitv.ui.kit.MediaCard
+import ch.pburkhalter.navitv.ui.kit.Recycling
+import ch.pburkhalter.navitv.ui.kit.RecyclingGrid
+import ch.pburkhalter.navitv.ui.kit.RecyclingRow
+import ch.pburkhalter.navitv.ui.kit.RoundImage
+import ch.pburkhalter.navitv.ui.kit.ScrollLayer
+import ch.pburkhalter.navitv.ui.kit.ScrollList
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.fit
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.loadPicture
+import ch.pburkhalter.navitv.ui.kit.rimPad
+import ch.pburkhalter.navitv.ui.kit.textPaint
 
 /**
  * Requests' words (owner 2026-11-29, H2, drafts s1–s4): the state of a title as a chip, a request's and a problem's
@@ -307,36 +329,34 @@ class RequestsSection(private val page: StackPage, private val inlineSearch: Boo
         var top = 0f
         val title = discover.text(textPaint(th.section, th.ink, 700), m, 0f, contentW * 0.7f)
         val count = discover.text(textPaint(th.caption, th.muted, 400, Paint.Align.RIGHT), right, 0f, px(400f))
-        val more = ChoicePill(context, th, t("see_all") + "  ›", 0, inset = px(16f))
+        /** The title that opens the whole row („Im Trend ›“; owner 2026-12-04: the title, not „Alle ansehen“). */
+        val link = HeadingLink(context, th, t(titleKey) + "  ›")
         val row: RecyclingRow<MediaCard> = RecyclingRow(context, cardW, cardH, th.cardGap, {
             MediaCard(context, th, row = true).also { c ->
                 c.onClick = { (c.payload as? RequestTitle)?.let { openRequestTitle(host, it) } }
                 keys(c) { code ->
-                    code == KeyEvent.KEYCODE_DPAD_UP && (focusMore() || up(this@Row)) ||
-                        code == KeyEvent.KEYCODE_DPAD_DOWN && down(this@Row) ||
-                        code == KeyEvent.KEYCODE_DPAD_RIGHT && lastCard(c) && focusMore()
+                    code == KeyEvent.KEYCODE_DPAD_UP && (focusLink() || up(this@Row)) ||
+                        code == KeyEvent.KEYCODE_DPAD_DOWN && down(this@Row)
                 }
             }
         }) { c, i -> items.getOrNull(i)?.let { bindRequestPoster(c, it, cardW, cardH) } }
 
-        private fun lastCard(c: MediaCard): Boolean = row.cellFor(row.count - 1) === c
+        private fun focusLink(): Boolean = link.isShown && link.requestFocus()
 
-        private fun focusMore(): Boolean = more.isShown && more.requestFocus()
-
-        /** Down enters the heading action first, or the cards when this row has none. */
-        fun focusHeadingOrCards(): Boolean = focusMore() || row.focusCurrent()
+        /** Down enters the linked title first, or the cards when this row has none. */
+        fun focusHeadingOrCards(): Boolean = focusLink() || row.focusCurrent()
 
         init {
             row.onFocusIndex = { i -> items.getOrNull(i)?.let { onTitleFocus?.invoke(it) } }
             discover.put(row, m - pad, 0f, contentW + 2 * pad, cardH + 2 * pad)
             if (feeds.isNotEmpty()) {
-                val w = textPaint(th.caption, th.ink).measureText(more.label) + px(40f)
-                discover.item(more, right - w, 0f, w, px(40f))
-                more.onClick = { openBrowse(t(titleKey), feeds) }
-                keys(more) { code ->
+                discover.item(link, m - px(HeadingLink.INSET), 0f, link.wantedWidth, px(LINK_H))
+                link.onClick = { openBrowse(t(titleKey), feeds) }
+                keys(link) { code ->
                     when (code) {
                         KeyEvent.KEYCODE_DPAD_UP -> up(this)
-                        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_DOWN -> row.focusCurrent()
+                        KeyEvent.KEYCODE_DPAD_DOWN -> row.focusCurrent()
+                        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> true
                         else -> false
                     }
                 }
@@ -498,19 +518,21 @@ class RequestsSection(private val page: StackPage, private val inlineSearch: Boo
         for (r in allRows) {
             val on = r in shownRows
             val v = if (on) VISIBLE else GONE
-            r.title.visibility = v
+            val linked = r.feeds.isNotEmpty()
+            r.title.visibility = if (on && !linked) VISIBLE else GONE
             r.count.visibility = if (on && r === hits) VISIBLE else GONE
-            r.more.visibility = if (on && r.feeds.isNotEmpty()) VISIBLE else GONE
+            r.link.visibility = if (on && linked) VISIBLE else GONE
             r.row.visibility = v
             if (!on) {
                 if (r.row.count > 0) r.row.setCount(0, keepFocus = false)
                 continue
             }
-            if (r !== hits) r.title.text = t(r.titleKey)
+            if (r !== hits) { r.title.text = t(r.titleKey); r.link.label = t(r.titleKey) + "  ›" }
             r.top = y
             discover.moveY(r.title, px(y) - r.title.ascent)
             discover.moveY(r.count, px(y) - r.count.ascent)
-            if (r.feeds.isNotEmpty()) discover.moveY(r.more, px(y - 29f) - r.more.pad)
+            // The linked title's text on the plain titles' baseline.
+            if (linked) discover.moveY(r.link, px(y) - r.link.baselineIn(px(LINK_H)) - r.link.pad)
             discover.moveY(r.row, px(y + 30f) - pad)
             val count = minOf(r.items.size, ROW_MAX)
             if (r.row.count != count) r.row.setCount(count)
@@ -542,9 +564,10 @@ class RequestsSection(private val page: StackPage, private val inlineSearch: Boo
         val top = when {
             v == null -> return
             v.parent === genres -> genreTop
-            else -> shownRows.asSequence().drop(1).firstOrNull { v.parent === it.row || v === it.more }?.top ?: 0f
+            else -> shownRows.asSequence().drop(1).firstOrNull { v.parent === it.row || v === it.link }?.top ?: 0f
         }
-        val preferred = if (inlineSearch) SCROLL_TITLE else FOCUS_CLIP + 20f
+        // A focused linked title needs its pill's room above the baseline, or the clip cuts it.
+        val preferred = (if (inlineSearch) SCROLL_TITLE else FOCUS_CLIP + 20f) + if (v is HeadingLink) LINK_ROOM else 0f
         val focusedHeight = if (v.parent === genres) genreH else cardH
         val required = if (inlineSearch || top == 0f) 0f else top + 30f + (focusedHeight + pad) / th.scale - (CONTENT_BOTTOM - 36f)
         discover.to(px(maxOf(0f, top - preferred, required)).toInt(), discover.isShown)
@@ -652,6 +675,10 @@ class RequestsSection(private val page: StackPage, private val inlineSearch: Boo
         private const val FIELD_Y = 266f
         private const val ROW1_TITLE = 403f
         private const val PITCH = 496f
+        /** The linked row title's box height (its text on the plain titles' baseline). */
+        private const val LINK_H = 48f
+        /** How much more room a focused linked title wants above its baseline than a plain one (its pill and rim). */
+        private const val LINK_ROOM = 24f
         private const val SCROLL_TITLE = 300f
         private const val DISCOVER_TITLE = 238f
         private const val FOCUS_CLIP = 206f

@@ -3,18 +3,6 @@
 Navi is sideloaded (not in the Play Store). Every APK is signed with Navi's own release key, so a newer APK always
 installs over an older one and keeps the settings.
 
-## On another TV in the house (easiest)
-
-1. On the TV that already runs Navi: Einstellungen → System → **Auf anderem Fernseher installieren**. It shows a
-   4-digit code (30 minutes).
-2. On the new TV: install **Downloader** (by AFTVnews) from the Play Store and enter the address the first TV shows
-   (`<box-ip>:8765/i/<code>`, or `<api.url>/i/<code>` when Navi sits behind a reverse proxy). Allow Downloader to
-   install apps when Android asks.
-3. Open Navi. The setup wizard starts: box permission (network debugging), Menu key, TV, sources, media library,
-   then the phone page for the services (Spotify, PlayStation, Nintendo …).
-
-The box serves its own installed APK (`GET /i/<code>`, ten wrong codes close it).
-
 ## From a computer (adb)
 
 ```
@@ -22,7 +10,10 @@ scripts/install.sh 192.168.1.42            # latest GitHub release (gh CLI), ins
 scripts/install.sh 192.168.1.42 navi.apk   # a given APK
 ```
 
-The TV needs developer options → network debugging (or USB debugging) and accepts the computer's key once.
+The TV needs developer options → network debugging (or USB debugging) and accepts the computer's key once. Then open
+Navi: the setup wizard starts (box permission, Menu key, TV, sources, media library, then the phone page for the
+services). Navi itself no longer hands out its APK to another TV (owner 2026-12-04: „Auf anderem Fernseher
+installieren unnötig“).
 
 ## One APK, remote access built in
 
@@ -31,7 +22,7 @@ carries Tailscale's Go library for both ARM ABIs, compressed; Android extracts o
 Not signed in to the remote access — every TV at home — none of it is loaded or runs (docs/plugins.md → Tailscale).
 
 For a friend's TV outside the home, reaching your Jellyfin through your tailnet:
-1. Install Navi (adb as above, or Downloader with the code of „Auf anderem Fernseher installieren“).
+1. Install Navi (adb as above).
 2. Create a key in the Tailscale admin console (Settings → Keys → Generate auth key): **one-off** (not reusable),
    **pre-approved**, with a tag for guests (e.g. `tag:guest`, which your ACL lets reach only the media server, e.g.
    `tag:media:443`). It is valid for registration only (1–90 days) and Navi deletes it after the TV connected;

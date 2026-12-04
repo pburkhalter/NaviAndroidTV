@@ -17,12 +17,12 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   geometry). **Fokus** (`focus`, owner: „absolut minimal, content steht im Fokus“; `ui/focus`, mockups and generators in
   `docs/designs/fokus/`): dark (default) and light, fairy off unless switched on, one header line with the path from
   Home („Home · Serien · Titel“, every part leads back, no menus) plus search, profile, time and date, the colour field of
-  the content behind every page, one control shape (`FButton`/`FRound`: calm fill, focused white with dark text),
-  pictures with the white rim, one accent only for what plays or is on. Fokus has its own pages for every area; Klar's
-  view classes are reused for logic through additive hooks (`StackHost.openItem/openAll/openEpisodes`, `MusicViews`,
-  `HomeEntry`, `Screen.crumbs/views`, `DesignKit.pageBack`). The first design (the dusk mockup, „navi“) stays deleted;
-  its config keys (`ui.theme`, `ui.themeTokens`, `ui.nav`, `background`, `watch.liveView`) are ignored. **No logo.**
-  UI text in German ("Guten Abend"), code in English.
+  the content behind every page, one control shape (`FButton`/`FRound` in `ui/kit`: calm fill, focused white with dark
+  text), pictures with the white rim, one accent only for what plays or is on. Fokus has its own pages for every area;
+  Klar's view classes are reused for logic through additive hooks (`StackHost.openItem/openAll/openEpisodes`,
+  `MusicViews`, `HomeEntry`, `Screen.crumbs/views/sections`, `DesignKit.pageBack`). The first design (the dusk mockup,
+  „navi“) stays deleted; its config keys (`ui.theme`, `ui.themeTokens`, `ui.nav`, `background`, `watch.liveView`) are
+  ignored. **No logo.** UI text in German ("Guten Abend"), code in English.
 - **Performance:** "super performant, keine Lags, schlank und effizient", and an animated fairy that stays cheap.
 - **2026-11-21: native Kotlin instead of a FLauncher fork.** The owner reopened the choice ("überlege ob Java oder C++").
   Flutter brings a second renderer and the Dart VM (slow cold start on the A53); C++ would need JNI for everything a
@@ -99,6 +99,20 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   everywhere, owner 2026-11-29); steps snap to 5; a group shows its
   quietest member and sets all (`content/SpeakerVolume`). The player follows a playing speaker too.
   **Never make a real speaker sound without the owner's go.**
+- **Apps (owner 2026-12-04, variant B „Bühne“; drafts `docs/design/apps/` b1–b6, docs/navigation.md → Apps,
+  docs/design.md → Apps):** Apps left Ansehen's section switch and is a top-level page (`Nav.APPS`, key `apps` as
+  before for the API/MCP and `navi:apps`; the full-screen Start's menu between Spielen and Zuhause; a Start card, `AppsSummary`; Klar
+  and Fokus). Every TV app (LEANBACK_LAUNCHER) but Navi plus the live TV plugin's app („Live-TV“), minus `apps.hidden`,
+  in the owner's order `apps.order` (one per box, new apps appended; seeded once from `watch.apps`, which goes). The
+  focused app's stage above one row of banners: the live TV app shows what runs on the channel watched last
+  (`LiveTvRepo.lastNow`) with „▶ <Sender> weiterschauen“ and „Programm“ (Ansehen's guide), any other app its banner
+  sharp as a card at the right (560 × 315, its top on the chip's) over the colour field of its colours — apps bring
+  320–480 px banners, blown up they looked pixelated (owner 2026-12-04; `Apps.pictureBytes` takes the sharpest density
+  an app ships) — and „Zuletzt geöffnet …“ (the launches Navi makes, `files/app_launches.json` on `Bg.cpu`). Long OK:
+  Öffnen · Anordnen (‹ › move, OK drop, Back cancel) · Ausblenden | App-Info; hidden apps come back in Einstellungen →
+  Apps. Fokus bakes the live TV stage into its colour field (`ThemeArt.STAGE`) and lifts the focused banner 3.5 %; Klar
+  shows a picture card and keeps its rim. Music apps stay in Musik (`music.apps`) and show here too. The full-screen
+  Start's Live-TV slide got „Programm“ too.
 - **Modular (owner, 2026-11-21):** every service is a plugin module behind `:core` interfaces, so another client
   (e.g. Plex) can replace Jellyfin without touching the UI. See `docs/plugins.md`.
 - **Remote access via Tailscale, in every build (owner, 2026-11-28: „nur noch eine version die alles mitbringt …
@@ -127,9 +141,19 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   settings, started as an intent; tested with the remote 2026-11-21). `KeyGuardian` re-enables it at once if the Swisscom app clears
   accessibility services (WRITE_SECURE_SETTINGS, granted through the box shell). The owner tested both on the real
   remote and let Navi remove Button Mapper's service.
-- **Setup wizard** on first start and from Einstellungen → Allgemein → Assistent starten: box permission, Menu key, TV pairing,
-  console input detection (reads `getTVStates` while the user switches), media library, Spotify (QR code + its four steps, following the phone; redirect `<api.url>/callback/spotify` for an https name, else `http://127.0.0.1:8765/callback/spotify`), phone page for addresses
-  and tokens (`/setup`, PIN on the TV). A step's flow keeps its last words on the panel (an error too); failures read
+- **Setup wizard** on first start and from Einstellungen → Allgemein → Assistent starten (rebuilt 2026-12-04, owner:
+  „denke neu durch … alles skipbar ausser Jellyfin“; drafts `docs/design/einrichtung/`, spec docs/navigation.md →
+  Setup wizard; `ui/subpages/wizard/`): Willkommen · Sprache (a change restarts and resumes, `setup.resume`) →
+  Fernbedienung (which key opens Navi, short/long/double press, test; `KeyService.capture`, `KeyRules.withRule`,
+  `PressClassifier`) → Fernseher → Quellen (skips itself after „nur HDMI-CEC“) → Fernzugang (Tailscale QR; skips
+  itself when the library answers at home) → Mediathek (required; only `ui.demo` lets it be skipped) → music services →
+  Zuhause → Anfragen → Konsolen → Profile → Fertig. A progress rail names every step; „‹ Zurück · Überspringen ·
+  Weiter ›“. The box permission is never a step: asked just in time (taking over the Menu key, „nur HDMI-CEC“, and on
+  Fertig for the Swisscom box's live TV). Addresses are found on the home network (core `Discoverable`: Jellyfin UDP
+  7359, Samsung SSDP + `:8001/api/v2/`, Home Assistant mDNS; `CHANGE_WIFI_MULTICAST_STATE`), else typed on the phone;
+  each step brings its own QR code (`WebSetup.urlFor`) and tells the phone page where it is (`WebSetup.tvStep`).
+  Spotify: QR code + its four steps, following the phone; redirect `<api.url>/callback/spotify` for an https name, else
+  `http://127.0.0.1:8765/callback/spotify`. A step's flow keeps its last words on the panel (an error too); failures read
   in the UI language (`core/net/Errors`: network failures and service statuses in plain words, never the platform's
   English). The wizard's panel is compact (`SetupPanel(compact)`: the QR code beside the code) and moves up above the
   buttons when tall; choices wrap into lines.
@@ -176,8 +200,8 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
 - **Navigation (owner, 2026-11-22; spec for both apps: `docs/navigation.md`):** ONE model, `nav/Nav.kt`: a list of
   destinations (key, title/subtitle i18n keys, parent, availability from plugins/config) that feeds Start's entries,
   Ansehen's section switch, Einstellungen → Bereiche, the Menu key (`navi:<key>`) and API/MCP navigate (pages
-  `start`, `watch`, `music`, `play`, `home`, `settings` + Ansehen's sections `live`, `movies`, `series`, `apps` and
-  `for_you`, which stands for Ansehen). Live-TV only with a ready live TV plugin, Filme/Serien only with a media
+  `start`, `watch`, `music`, `play`, `home`, `apps`, `settings` + Ansehen's sections `live`, `movies`, `series`,
+  `requests` and `for_you`, which stands for Ansehen). Live-TV only with a ready live TV plugin, Filme/Serien only with a media
   library; config `ui.navHide` hides any but Start and Einstellungen. Pages open on top of each other, Back returns
   (`host/Navigator`); the header's tools (search, settings, profile, clock) are on every page but the full-screen views
   and the subpages.
@@ -195,7 +219,12 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   replaces it (only on the box). Never while other music plays (box audio, or Spotify playing on any device). The
   synth loop was rejected; Nintendo music or derivatives are not allowed.
 - **Phone setup (owner, 2026-11-21):** logins and tokens (Spotify, PlayStation, Nintendo, …) are set up on the phone
-  page with buttons to the provider pages, copy buttons and fields (`PhoneStep`); the TV only shows the QR code. Agents
+  page with buttons to the provider pages, copy buttons and fields (`PhoneStep`); the TV only shows the QR code. One
+  page with a flow (owner 2026-12-04: „eine Seite schöner Flow“; `api/setup/`, `WebSetup` the facade): a top card with
+  the wizard's step („Gerade am Fernseher · Schritt 8 von 10“) or the next open service, sections in the wizard's order
+  then „Anpassen“ and „Werkzeuge“, folded when done („Ändern“), one primary action each, destructive ones outlined red,
+  ≥ 44 px targets, saved secrets read „gespeichert“; saves through `fetch` swap only their section (plain POST without
+  JS) and a success view names the next service; CSP `script-src 'self'; style-src 'self'` (no inline code). Agents
   use MCP `navi_setup_list`/`navi_setup_input`. Zuhause's scenes, favourites and Start's weather are chosen there too.
   **No „Kacheln“ any more (owner 2026-11-28):** Start's Zuhause card shows `home.weather` (an entity; "" = the home's
   first weather entity; an old `home.tiles` seeds it once and is dropped, its other tiles becoming the favourites when
@@ -210,7 +239,11 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   redraw costs ≈ 15 ms GPU; animated scrolls dropped frames). Measured: 0 janky, p90 10 ms over 21 moves with scrolls.
   OK starts the channel in the Swisscom UI app through its own
   companion intent (`com.swisscom.tv.action.COMPANION_PATH`, `/tv/start/channel/<id>`), after putting the TV on the
-  box. The Live-TV tile and the Menu long press resume `/tv/live`. A cold Swisscom UI drops intents until
+  box. The Live-TV tile and the Menu long press resume `/tv/live`. The channel watched last (owner 2026-12-04: „zeigt
+  immer den ersten Sender“) comes first in the guide's focus, the full-screen Start and the API (`last`):
+  `LiveTv.lastChannel()` = the one Navi started (`plugins.swisscomtv.lastChannel/At`) or a newer one the Swisscom UI
+  tuned itself, read from its log through the box shell (`tl.ConferenceModeHelper … loadUniversalSport(…
+  channelId=<id>`, measured on the box; the zapping banner's `current line-up channelId` comes before the tune). A cold Swisscom UI drops intents until
   `setReady(true)`: the plugin watches those two log tags through the box shell and resends (measured: warm ≈ 0.3 s,
   cold ≈ 3.4 s to the tune). Now/next and logos come
   from Swisscom's public guide backend (`services.sg101.prd.sctv.ch`, same ids as the box), only while Ansehen is
@@ -232,23 +265,28 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   wings for motion blur. **She waits until the start is calm (owner 2026-11-28: „bis das UI geladen ist … die Fee noch
   nicht zeigen, da sie sonst laggt“, then „Navi fliegt immer noch rein und dann lägt's“: on the Q60R she came with
   Start's cards and hovered through the pages built ahead):** at a cold start and when Navi comes back with Start still
-  loading, `FairyLayer.held` keeps her out of the picture with her loop stopped until (1) Start is loaded
+  loading, `FairyLayer.held` keeps her out of the picture with her loop stopped while `host/StartWarmup` runs: (1) Start is loaded
   (`StartScreen.loading`: every card's first answer — a summary, nothing or a failure, `SummaryPoller.answered` — and its
   pictures decoded and drawn, art cards too), (2) the pages are built ahead (`Prebuilder.idle`: the prebuild waits for
   (1), then runs while she waits, every page queued at once, 30 ms pauses) and (3) `host/CalmWatch` saw 500 ms without a
   frame over 50 ms (the prebuild rests meanwhile); at most 20 s. Then she flies in from the side and her call comes with
-  her (`Sounds.greet`). Keys work meanwhile but do not bring her; another page (wizard, deep link) releases her; fairy
-  off changes nothing. Log lines `fairy: Start ready after <ms> ms`, then `fairy: calm after <ms> ms (start <ms>,
-  prebuild <ms>)` (or `not calm after … she comes anyway`). Emulator with demo data: Start ≈ 530 ms, pages ≈ 2.0 s, calm
-  ≈ 2.5 s. A live card's newer picture replaces the shown one once decoded (no placeholder between).
+  her (`Sounds.greet`). Keys work meanwhile but do not bring her; another page (wizard, deep link) releases her. **With
+  the fairy off the warm-up runs too** (owner 2026-12-04: „Startbildschirm stockt beim ersten Navigieren im Fokus-Skin“
+  — the first key landed in a page built ahead on a timer): nothing is built ahead before (1), then the pages at the
+  normal pace, no calm wait. Log lines `warmup: Start ready after <ms> ms`, then `warmup: calm after <ms> ms (start
+  <ms>, prebuild <ms>)` (fairy off: `warmup: pages built after …`; or `not calm after … going on`). Emulator with demo
+  data: Start ≈ 530 ms, pages ≈ 2.0 s, calm ≈ 2.5 s. Fokus's Start bakes each card's colour field once its picture is
+  there (`PageHost.warmBackground`) and follows the focus after a 250 ms rest. A live card's newer picture replaces the shown one once decoded (no placeholder between).
 - **Fairy off** (Einstellungen → Fee → Fee zeigen, `fairy.enabled`): no fairy anywhere, no fairy
   sounds (no call at start or on the Menu key), messages become a toast (overlay bubble without her over other apps);
   the focus shows through the rim and glow alone.
 - **Subpages are built ahead** in idle time after start (Ansehen, then Zuhause, Spielen, Musik, Einstellungen and Suche;
   `host/Prebuilder`: one step per idle moment — build, data,
   background and the pictures the page warms (`Screen.warmPictures`: Spielen's console arts), record, one GPU
-  frame; it waits 1 s after a key, while the fairy flies and while she waits for Start or for calm, hurries (30 ms
-  pauses) while she waits for the pages, and rests while Navi is stopped), so their first opening does not stall.
+  frame; it waits 1 s after a key, while the fairy flies and while Start loads or calm is measured, hurries (30 ms
+  pauses) while the fairy waits for the pages, and rests while Navi is stopped), so their first opening does not stall.
+  Its steps run in idle handlers, which the looper's message check does not see: with `debug.strictMode` each reports
+  itself (`slow idle step <ms> ms: prebuild <page> <step>`).
 - **UI resolution:** the box's graphics plane is 1920×1080 (`ro.surface_flinger.max_graphics_*`, read-only); the
   display hardware scales it to 4K, video uses its own 4K plane. A 4K UI is not possible on this box.
 - **HA access:** a dedicated non-admin, local-only HA user "Navi TV" with its own long-lived token, stored only on the
@@ -282,7 +320,7 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   `GET /api/v1/health` (reports `rest`/`mcp`) answers 403 `{ok:false,error,code:"disabled"}` — the admin token too;
   `/mcp` answers JSON-RPC error -32003 (`data.code` "disabled") at HTTP 200 (some MCP clients hang on HTTP errors).
   `api.*` can't be changed over the API: the way back is the TV or adb (AdminReceiver). Always open: `/setup`, plugin
-  login callbacks, the APK share. Paired tokens stay.
+  login callbacks. Paired tokens stay.
   **Library for agents:** `GET /library` (search/filters, genre by id or name; `resumable` and `sort=played` need
   `kind`), `/library/genres`, `/library/continue`, `/library/item/<id>` and MCP `navi_library_search|genres`,
   `navi_continue_watching`, `navi_item_details` browse read-only through `MediaRepo` (docs/api.md → Library); a series'
@@ -290,10 +328,21 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
 - **Settings** (`docs/design.md` → Einstellungen; one model `settings/SettingsModel`, drawn as the design's split
   lists by `ui/pages/Settings.kt`): Allgemein (language, Bedienung → Startseite, Bereiche: one switch per area but
   Start and Einstellungen → `ui.navHide`, Ansehen goes with its last section; Menu key, power-on, wizard, phone page),
-  Fee (id `look`: the fairy), Klänge, Ansehen (player, track defaults, apps), Musik (apps), Quellen, Zuhause, Dienste &
+  Fee (id `look`: the fairy), Klänge, Ansehen (player, track defaults), Musik (apps), Apps (hidden ones), Quellen, Zuhause, Dienste &
   Zugänge (plugins with status and login expiry, paired clients, „Steuerung von aussen“), System (version, API
-  addresses, install elsewhere, „Navi als Startbildschirm“ where the vendor allows, Android settings, „Entwicklung“).
+  addresses, „Navi als Startbildschirm“ where the vendor allows, Android settings, „Entwicklung“).
 - **Fairy messages** (`/fairy/say`, MCP `navi_fairy_say`): bubble in Navi, overlay window over other apps.
+- **Notifications, the bell (owner 2026-12-04; drafts `docs/design/benachrichtigungen/`):** the first header tool in
+  both designs, always shown, a dot while unread; OK opens a compact list (problems on top under „Dienste“, then „Jetzt
+  verfügbar“: a requested title became available — no „neue Anfrage“, requests are auto-approved; filter „Meine · Alle“
+  only when the Seerr account sees everyone's; „Alle löschen“ without asking, problems stay until the service is back).
+  Opening marks read; Back returns to the bell; nothing ever pops up. Problems only from configured services (login
+  expired, remote access cut, library/Home Assistant/Seerr unreachable). Per profile in `files/notifications.json`,
+  30 days; a profile's first sync takes what is available as known. Polled at start, profile switch, opening, and every
+  5 min while Navi is in front (`content/Notifications*`; the skins draw only the bell and the panel:
+  `ui/kit/BellTool|NotifyBell|NotifyPanel|NotifyRows`, `FocusNotifyPanel`, `ClearNotifyPanel`). `GET/DELETE
+  /api/v1/notifications`, MCP `navi_notifications`. Seerr's „available“ and permission fields are built from its
+  source and not yet checked against the owner's server.
 - **Debug tools (owner, 2026-11-24: "Debug-Menü, das Framerate etc. zeigt, und eins für die neu gezeichneten
   Bereiche"):** Einstellungen → System → Entwicklung, config `debug.*`, all off (then nothing is registered).
   Leistungsanzeige (`debug/PerfOverlay`: rendered frames per second — 0 when idle —, janky, p50/p90/max, GPU, CPU,
@@ -309,8 +358,8 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
 - **Pages (spec `docs/design.md`):** `theme/` (Theme: the design's tokens from `assets/designs/<id>/design.json`, parsed once,
   px × screen/canvas, Navi's own colours and radii in `tokens.colors/radii` — nothing in `ui/pages` writes its own;
   ThemeArt: page backgrounds baked once, gradient + art at 24 %). `ui/pages/ClearKit`: which page a key is, the
-  background behind it, the header tools. Start, Ansehen (library, Alle, Genres, film and series details, episodes, Liste, Live-TV,
-  Apps), Musik (library, grids, album/playlist/artist, full-screen player), Spielen (consoles in the scene with their
+  background behind it, the header tools. Start, Ansehen (library, Alle, Genres, film and series details, episodes, Liste,
+  Live-TV), Apps (the stage and „Deine Apps“), Musik (library, grids, album/playlist/artist, full-screen player), Spielen (consoles in the scene with their
   games — owner's renderings 16/17 —, sources, details, HDMI view), Zuhause (Übersicht: up to six favourites, the
   scenes as picture cards — owner 2026-11-28: „Können wir die Szenen auch einfügen?“; OK runs one, a `confirm` one asks
   on its page — and the rooms, a `ScrollLayer` that scrolls the rooms up under the scenes while a room has the focus;
@@ -319,7 +368,7 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   „☆ Zu Favoriten“ and their confirmation; owner 2026-11-24, renderings 06–08: OK on a device always opens its control
   page, never toggles), Einstellungen, Suche (keyboard, live
   hits, recent searches) and the profile picker (I1; the accounts are in Dienste & Zugänge), each a `StackScreen` of views. Subpages (wizard, phone, setup,
-  share, pair: `host/Subpages`, `ui/subpages/SubpageScreen`) are on the dark gradient at the design's 112 px margin,
+  pair: `host/Subpages`, `ui/subpages/SubpageScreen`) are on the dark gradient at the design's 112 px margin,
   without the header tools, with their own glass buttons. Focus = the element's own rim (light 4 px + dark edge) on
   cards, pictures and rows; controls (buttons, pills, tabs, „‹ Zurück“, header tools) show the „Lichtsaum“ (owner
   2026-11-25, variant B: light fill, 2 px line, soft baked glow, faint shadow; `FocusItem(seam = true)`); no scale.
@@ -335,9 +384,8 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
 
 - **Releases (owner, 2026-11-21):** GitHub Actions builds every push and publishes a release with the signed APK for
   tags `v*`. Own release key with v3 key rotation from the old debug key (`signing/lineage.bin`); a TV with a
-  release-signed Navi accepts only release-signed updates. Other TVs:
-  Einstellungen → System → „Auf anderem Fernseher installieren“ (code + Downloader) or `scripts/install.sh`. See
-  `docs/install.md`.
+  release-signed Navi accepts only release-signed updates. Other TVs: `scripts/install.sh` or the release's APK (the
+  in-app „Auf anderem Fernseher installieren“ is gone, owner 2026-12-04: „unnötig“). See `docs/install.md`.
 
 ## Build, install, measure
 
@@ -438,54 +486,81 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
   NaviApp.kt               process start, once (config → I18n → Ui → Images → BoxShell → plugins)
   MainActivity.kt          the window's views (background, pages, header tools, fairy), keys and Menu key, lifecycle
                            (pages show from onResume), memory trim on stop
-  host/                    Screen (art, fullscreen, headerDown) + PageLayout, PageHost (what pages may use), Pointer
+  host/                    Screen (art, fullscreen, headerDown, crumbs, sections: the design-neutral Section/Sections a
+                           design's header draws) + PageLayout, PageHost (what pages may use), Pointer
                            (mouse/touch → focus and OK), Navigator (pages, history, one-shot pages; JVM-tested),
                            BackgroundController, Prebuilder, CalmWatch (the fairy's calm start), Ticker (minute/hour),
-                           Subpages (wizard, phone, share, pair, setup), SettingsHost, UserActions (console start, app
+                           Subpages (wizard, phone, pair, setup), SettingsHost, UserActions (console start, app
                            launch with the live-TV rule, playback for the API)
   nav/                     Nav.kt (destinations, availability, Ansehen's sections, Start's entries), Routes.kt (subpage
                            keys, Routes.setup / setupOrNull, parse)
-  theme/                   Designs (registry), DesignKit (what a design provides), Theme (the current design's tokens,
-                           modes; Theme.get), ThemeArt (the baked page backgrounds; Fokus's colour field)
+  theme/                   Designs (registry, the one place naming a kit), DesignKit (what a design provides, incl.
+                           sectionHasFocus/sectionPart for Back), Theme (the current design's tokens,
+                           modes; Theme.get), ThemeArt (the baked page backgrounds; Fokus's colour field), StageArt
+                           (the Apps page's live TV stage in Fokus: STAGE over the field)
   content/                 MediaRepo, MusicRepo, GamesRepo, HomeRepo (rooms, pushed states, optimistic actions, blocking
-                           variants for the API), LiveTvRepo, RequestsRepo (Seerr, H2), SearchRepo, AsyncCache (the
+                           variants for the API), LiveTvRepo (+ the channel watched last), RequestsRepo (Seerr, H2),
+                           Notifications (+ Model, Sources, Text: the bell), AppsRepo (+ AppsModel: the Apps page's
+                           apps, order, hidden ones, Navi's launches), SearchRepo, AsyncCache (the
                            one cache), AreaStatus, HomeText (device wording by DeviceKind); demo stand-ins DemoLibrary,
                            DemoLiveTv, DemoMusic, DemoGames, DemoHome, DemoRequests (handed out by PluginRegistry)
   summary/                 Summary.kt (DestinationSummary, SummaryAction), Summaries (one SummarySource per destination
-                           on the repositories), SummaryPoller (Start)
+                           on the repositories), SpotlightSummaries (full-screen Start), AppsSummary (the app used
+                           last), SummaryPoller (Start)
   settings/                the settings model (SettingItem kinds, SettingsCategory, SettingsModel: every row)
   plugins/                 PluginRegistry (the only place naming plugins; per-capability pick incl. demo stand-ins),
                            AppPluginHost (config + secrets + host functions for plugins)
   api/                     HttpServer, Api (REST v1), Mcp, Actions, ApiArgs (every route's arguments), Access
                            (principals, admin hash, origins, setup inputs, protected keys, addresses), Limits (per address),
-                           WebSetup (/setup), Pairing, ImageProxy + PublicFetch (SSRF-safe), ServerTls, ShareApk,
+                           WebSetup (/setup's facade) + setup/ (SetupPage, SetupSessions, SetupHtml, SetupSections,
+                           SetupExtras, SetupSaves, SetupAssets), MusicFile, NotifyJson, Pairing, ImageProxy +
+                           PublicFetch (SSRF-safe), ServerTls,
                            ApiService (FGS), AdminReceiver (adb only)
-  keys/                    KeyService (Menu key), KeyRules (parsed keys.map), KeyGuardian (keeps it enabled)
+  keys/                    KeyService (Menu key; `capture` for the wizard), KeyRules (parsed keys.map, withRule),
+                           PressClassifier (short/long/double), KeyGuardian (keeps it enabled)
   system/                  BoxShell + LocalAdb (own adb key, 127.0.0.1:5555), TvRouting (box/console → source plugin),
                            HomeApp, SystemSettings
-  data/                    Config (v6, typed accessors, debounced durable writes, flush; Secrets), ConfigPatch,
+  data/                    Config (v6, typed accessors, debounced durable writes, flush; ConfigTypes: AppRef,
+                           ExternalSource, HomeScene), Secrets, ConfigPatch,
                            JsonFiles (AtomicFile, *.bad-<ts>; moveInto for uploads), Images (own 2 threads, newest
-                           first), DiskCache (40 MB of image bytes), Apps (labels; art per tile), Backgrounds (the baked
-                           backgrounds' cache: pages and items), Sun, WeatherArt (Start's weather pictures)
+                           first), DiskCache (40 MB of image bytes), Apps (labels, TV flag, category; art per tile, icons,
+                           `app:<pkg>` pictures), Backgrounds (the baked backgrounds' cache: pages and items), Sun,
+                           WeatherArt (Start's weather pictures)
   util/                    Idle (the one 10-min rule), TimeText, Greeting
   ui/                      shared pieces: Ui (metrics, Fonts, Colors, label), Glow (baked focus glows), GuideView +
                            GuideController (the programme guide), BackgroundView, Sounds/Music, Qr; the subpages'
                            glass: Glass, GlassCard, Buttons (PillButton, ChipButton), Grid, SetupPanel
-  ui/focus/                Fokus: FocusKit, FocusHeader (path, tools, clock), Parts (FButton, FRound), FocusPages (the
-                           registry) and the pages FocusHome*, FocusWatch*, FocusMusic*, FocusPlay*, FocusZuhause*,
-                           FocusSettings, FocusSearch, FocusProfile, FocusSubpages
-  ui/pages/                Klar's pages and views (their logic reused by Fokus): ClearKit (page per key, backgrounds, HeaderTools), Basics
-                           (FocusItem rim/seam, FixedLayer, BaselineText, paints), Components (TextButton, ChoicePill,
-                           BackButton, HeaderTool, HeaderClock, MediaCard), Controls (room/device cards, Slider,
-                           KeyButton, ListRow, ScrollList), RecyclingGrid, RecyclingRow, CoverGrid, RoundImage,
-                           StackScreen + StackPage (stack-of-views screen; StatusBlock, LoadingBlock), SplitPage, Start
-                           (+ LiveCard), Watch (library, details, episodes, Live-TV), Requests + RequestSheets
-                           (Anfragen, H2), Overview + LibraryView +
-                           OverviewCells (Alle/Genres/Liste: Breitbild, Poster, Liste, Kompakt, the Darstellung panel,
-                           A–Z), Music (+ MusicForYou: Für dich; MusicOutput: Audioausgabe, groups; MusicGuests:
-                           Gäste), Play, Home + HomeViews (Übersicht with favourites, Alle Geräte, edit page),
-                           Settings, Search, ProfilesPage (the profile picker, PIN sheet)
-  ui/subpages/             SubpageScreen (dark gradient, glass, SubHeader), WizardScreen, SetupScreen, PairScreen
+  ui/kit/                  pieces any design may use, drawn only from Theme tokens: Basics (FocusItem rim/seam,
+                           FixedLayer, ScrollLayer, BaselineText, Fitted, paints, Recycling, HoldsPictures, keys),
+                           RecyclingGrid, RecyclingRow, CoverGrid, RoundImage, MediaCard (+ Marks), HeaderTool, Glyphs,
+                           MetaLine, ScrollList (+ SlotText), PillButtons (FButton, FRound), DateClock, INK_ON_LIGHT,
+                           AppTile (an app's banner, the Fokus lift), StageCopy (the Apps stage's words)
+  ui/stack/                the page stack for every design: StackScreen, StackPage + StackHost (views, Back, sheets,
+                           pictures; its back()/tabGroup()/heading() helpers still build Klar's views), Sheet (base)
+  ui/start/                Start's layouts for every design: StartStyles (ui.startStyle; the kit supplies its live and
+                           art cards), SpotlightStart (full-screen Start; its menu, dots, words and wallpaper in
+                           SpotlightParts)
+  ui/focus/                Fokus: FocusKit, FocusHeader (path, Screen.sections, tools, clock), FocusPages (the
+                           registry) and the pages FocusHome*, FocusWatch*, FocusMusic* (FocusMusicScreen), FocusPlay*,
+                           FocusApps, FocusZuhause*
+                           (Parts, Room, Lists), FocusSettings (+ FocusSplitPage with FRow, FocusSettingsPages),
+                           FocusSearch, FocusProfile, FocusSubpages
+  ui/pages/                Klar's look: its pages and views (their logic reused by Fokus): ClearKit (page per key,
+                           backgrounds, HeaderTools), Components (TextButton, ChoicePill, BackButton, HeaderClock),
+                           Controls (room/device cards, Slider, KeyButton, ListRow), ClearParts (TabGroup, StatusBlock,
+                           LoadingBlock), Sheets (OptionsSheet, ConfirmSheet), ActionBar, SplitPage, Start
+                           (+ LiveCard), Watch (+ WatchLibrary, WatchLive, WatchGenres, WatchDetails,
+                           WatchEpisodes, WatchCells), Requests + RequestSheets (Anfragen, H2), Overview + ViewPanel
+                           (the Darstellung panel) + LibraryView +
+                           OverviewCells (Alle/Genres/Liste: Breitbild, Poster, Liste, Kompakt, A–Z), Music (+
+                           MusicLibrary, MusicTracks, MusicPlayer + MusicPlayerControls; MusicForYou: Für dich;
+                           MusicOutput: Audioausgabe, groups; MusicGuests: Gäste), Play, Home (+ HomePage, HomeShared,
+                           HomeRooms, HomeFavorites, HomeScenes) + HomeViews (Übersicht with favourites, Alle Geräte,
+                           edit page), AppsShared (AppsBase: the Apps page's behaviour for every design) + AppsPage
+                           (Klar's), Settings, Search, ProfilesPage (the profile picker, PIN sheet)
+  ui/subpages/             SubpageScreen (dark gradient, glass, SubHeader), WizardScreen, SetupScreen, PairScreen;
+                           wizard/ (WizardSteps: the step model, Step, one file per step group, WizardViews,
+                           WizardArt, BoxGrant)
   fairy/                   FairyLayer (motion, particles, bubble, adaptive frame rate), FairySprites, OverlayFairy
   player/                  Player.play/warm (the one entry), Resolution + Reports (own thread), PlaybackSession (+ Engine,
                            Releases: one serial release, Timers), SubtitleController + Subtitles, Marks (intro skip, next
@@ -509,7 +584,8 @@ Config v6 (`files/config.json`, `GET/PATCH /api/v1/config`): `ui.language`, `ui.
 sort, filters; set in the Darstellung panel), `ui.demo` (demo stand-ins for every area whose plugin is not ready),
 `ui.demoMedia` (the demo streams' base URL), `fairy`, `start` (Start's entries: top-level pages and Filme/Serien, `Nav.startKeys`; a patch with another section or an unknown key is
 `400`), `location.lat/lon/name` (sun; `name` = the place on the Zuhause card),
-`watch.apps`, `watch.library`, `music.apps`, `sources[]` (`category`, `source` = `"<plugin>:<id>"` e.g.
+`apps.order`/`apps.hidden` (the Apps page: packages; seeded once from the old `watch.apps`), `watch.library`,
+`music.apps`, `sources[]` (`category`, `source` = `"<plugin>:<id>"` e.g.
 `samsungtv:HDMI3`, `caption`, `hint`, `wake` = a Home device that wakes it first), `tv.plugin`,
 `box.source/shellAuthorized/showOnOpen` (default true: opening Navi puts the TV on the box), `keys.enabled/map`,
 `setup.done`, `home.weather` (Start's weather entity, "" = the home's first), `home.scenes` (`service` = the home plugin's opaque action, `""` = its natural one),
@@ -556,7 +632,11 @@ Performance rules (keep them when adding features):
 - **Backgrounds are baked:** the design's gradient with the page's art at 24 % in ONE HARDWARE bitmap per key
   (`theme/ThemeArt`, `data/Backgrounds`), so a frame draws one full-screen texture and no overlay views. Only the
   subpages' dark gradient gets a 1/8-size blurred copy for their glass (`Glass`, recorded in its own RenderNode; a
-  subpage re-records its glass only when that copy changes).
+  subpage re-records its glass only when that copy changes). Sizes by `ThemeArt.bakeScale` (Klar's art ⅔, an item's
+  picture ½, Fokus's blurred fields ⅓ of the screen); local art bakes on `navi-bake`, an item's picture on its own two
+  `navi-bake-item` threads (never behind the network on `Bg.io`), both below the UI's priority; item backgrounds share
+  a 6 MB budget (Fokus: one per Start card). A page that follows its selection bakes ahead what it will show
+  (`PageHost.warmBackground`) and waits for the focus to rest before it crossfades.
 - **Nothing loads on the main thread** (owner, 2026-11-27): files, assets, preferences, binder calls to the system
   (package manager, settings provider, audio service) and the platform player's own event work run on workers:
   `Bg.io` (network), `Bg.cpu` (short local work — a bake, a small file, a binder call — one thread, in order, never

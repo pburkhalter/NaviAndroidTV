@@ -33,6 +33,8 @@ class BackgroundView(ctx: Context) : View(ctx) {
     fun setBitmap(b: Bitmap, fade: Boolean, halfway: () -> Unit = {}) {
         if (b === bitmap) { halfway(); return }
         val old = bitmap
+        // Read before the cancel: its end listener clears [prev].
+        val fading = prev?.takeIf { mix < 0.5f }
         bitmap = b
         anim?.cancel()
         if (old == null) {
@@ -44,7 +46,8 @@ class BackgroundView(ctx: Context) : View(ctx) {
             return
         }
         if (!fade) { prev = null; mix = 1f; invalidate(); halfway(); return }
-        prev = old
+        // A switch during a crossfade fades from the picture that shows more (the other one would vanish at once).
+        prev = fading ?: old
         mix = 0f
         var half = false
         anim = ValueAnimator.ofFloat(0f, 1f).setDuration(320).apply {

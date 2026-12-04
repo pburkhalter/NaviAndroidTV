@@ -1,7 +1,6 @@
 package ch.pburkhalter.navitv.host
 
 import ch.pburkhalter.navitv.R
-import ch.pburkhalter.navitv.api.ShareApk
 import ch.pburkhalter.navitv.api.WebSetup
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.nav.Routes
@@ -31,9 +30,6 @@ object Subpages {
             Routes.WIZARD -> WizardScreen(act)
             Routes.PHONE -> SetupScreen(act, key, t("phone.title"), t("phone.subtitle"), R.drawable.ic_link) {
                 WebSetup.flow(act)
-            }
-            Routes.SHARE -> SetupScreen(act, key, t("share.title"), t("share.subtitle"), R.drawable.ic_tv) {
-                ShareApk.flow(act)
             }
             else -> null
         }

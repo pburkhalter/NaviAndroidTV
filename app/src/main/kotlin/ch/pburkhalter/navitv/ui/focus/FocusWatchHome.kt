@@ -15,22 +15,22 @@ import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.nav.Nav
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.theme.ThemeArt
-import ch.pburkhalter.navitv.ui.pages.BaselineText
-import ch.pburkhalter.navitv.ui.pages.FocusItem
-import ch.pburkhalter.navitv.ui.pages.MediaCard
+import ch.pburkhalter.navitv.ui.kit.BaselineText
+import ch.pburkhalter.navitv.ui.kit.FocusItem
+import ch.pburkhalter.navitv.ui.kit.MediaCard
+import ch.pburkhalter.navitv.ui.kit.Recycling
+import ch.pburkhalter.navitv.ui.kit.RecyclingRow
+import ch.pburkhalter.navitv.ui.kit.ScrollLayer
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.loadPicture
+import ch.pburkhalter.navitv.ui.kit.rimPad
+import ch.pburkhalter.navitv.ui.kit.textPaint
 import ch.pburkhalter.navitv.ui.pages.MediaText
-import ch.pburkhalter.navitv.ui.pages.Recycling
-import ch.pburkhalter.navitv.ui.pages.RecyclingRow
-import ch.pburkhalter.navitv.ui.pages.ScrollLayer
-import ch.pburkhalter.navitv.ui.pages.StackHost
-import ch.pburkhalter.navitv.ui.pages.StackPage
-import ch.pburkhalter.navitv.ui.pages.fillPaint
-import ch.pburkhalter.navitv.ui.pages.keys
-import ch.pburkhalter.navitv.ui.pages.loadPicture
 import ch.pburkhalter.navitv.ui.pages.openItem
-import ch.pburkhalter.navitv.ui.pages.rimPad
 import ch.pburkhalter.navitv.ui.pages.showOptions
-import ch.pburkhalter.navitv.ui.pages.textPaint
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
 
 /**
  * Ansehen in Fokus (mockup `ansehen.png`): rows of pictures, each named by what it holds. „Weiterschauen“ (16:9 with the

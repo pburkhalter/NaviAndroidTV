@@ -150,9 +150,28 @@ class GuideView(ctx: Context, private val palette: GuidePalette) : FrameLayout(c
 
     // ---- data -------------------------------------------------------------------------------------------------------
 
-    /** The channels (rows). Keeps the focused channel when it is still there. */
+    /** A channel to focus once the rows are there ([focusChannel] before [setChannels]). */
+    private var wanted: String? = null
+
+    /**
+     * The focus on channel [id]'s row (what runs now there), scrolled into view: the channel watched last when the
+     * guide is shown (owner 2026-12-04: „zeigt immer den ersten Sender, nicht den zuletzt gesehenen“). Before the rows
+     * are there it waits for them; a channel that is not shown changes nothing.
+     */
+    fun focusChannel(id: String) {
+        val r = rows.indexOfFirst { it.channel.id == id }
+        if (r < 0) { wanted = id; return }
+        wanted = null
+        if (r == focusRow) return
+        pickInRow(r)
+        ensureVisible()
+        placeRing()
+        updateDescription()
+    }
+
+    /** The channels (rows). Keeps the focused channel when it is still there (or the one [focusChannel] asked for). */
     fun setChannels(list: List<TvChannel>) {
-        val keep = rows.getOrNull(focusRow)?.channel?.id
+        val keep = wanted?.takeIf { w -> list.any { it.id == w } }?.also { wanted = null } ?: rows.getOrNull(focusRow)?.channel?.id
         rows = list.map { c -> Row(c, rows.firstOrNull { it.channel.id == c.id }?.blocks ?: emptyList()) }
         focusRow = rows.indexOfFirst { it.channel.id == keep }.coerceAtLeast(0)
         rebuildEmpty()

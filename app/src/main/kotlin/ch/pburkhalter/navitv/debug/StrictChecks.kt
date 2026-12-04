@@ -19,15 +19,26 @@ import ch.pburkhalter.navitv.data.Config
  *   20 ms; the emulator's CPU is several times faster than the box's, try 3 there) or longer is logged with its handler
  *   and callback and the main thread's stacks sampled every quarter of that while it ran (tag `NaviStrict`), so work that
  *   StrictMode cannot see (parsing, decoding from memory or assets, waiting for a lock, a long layout) shows where it is.
+ * - Idle work: the looper's idle handlers (the pages built ahead, [ch.pburkhalter.navitv.host.Prebuilder]) run outside
+ *   its messages; their steps report themselves through [idle] (tag `NaviStrict`, „slow idle step“).
  * Off, nothing is registered.
  */
 object StrictChecks {
+    /** The slow-message threshold in ms; 0 = the checks are off. */
+    @Volatile var slowMs = 0L
+        private set
+
+    /** Idle work [what] took [ms] on the main thread: logged when it reaches the threshold (checks on). */
+    fun idle(what: String, ms: Long) {
+        if (slowMs in 1..ms) Log.w(TAG, "slow idle step $ms ms: $what")
+    }
+
     fun init(cfg: Config) {
         if (!cfg.debugStrictMode) return
         StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder()
             .detectDiskReads().detectDiskWrites().detectNetwork().detectCustomSlowCalls().detectUnbufferedIo()
             .detectResourceMismatches().penaltyLog().build())
-        val slowMs = cfg.obj("debug").optLong("slowMessageMs", 16).coerceAtLeast(1)
+        slowMs = cfg.obj("debug").optLong("slowMessageMs", 16).coerceAtLeast(1)
         Looper.getMainLooper().setMessageLogging(SlowMessages(slowMs, (slowMs / 4).coerceAtLeast(1)))
         Log.i(TAG, "StrictMode and slow messages (≥ $slowMs ms) on the main thread")
     }

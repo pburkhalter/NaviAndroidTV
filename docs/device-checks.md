@@ -7,9 +7,13 @@ What the emulator cannot show and still needs the real box (the Swisscom IP1800)
 ## From the review round of 2026-11-28
 
 **Performance on the box** (review perf 3, 13; `scripts/measure.sh`, a calm box: `/proc/loadavg` < 1.2):
-- cold and warm start (median) and the log lines `fairy: Start ready after <ms> ms` and `fairy: calm after <ms> ms
+- cold and warm start (median) and the log lines `warmup: Start ready after <ms> ms` and `warmup: calm after <ms> ms
   (start <ms>, prebuild <ms>)` (2026-11-28: she waits for the pages built ahead and a calm moment; no stutter once
   she hovers);
+- Fokus, fairy off (2026-12-04): the first keys right after a cold start move without a stutter (Start's colour fields
+  baked ahead, `NaviBg bg theme:img:…` lines before the first key, none after it); with `debug.strictMode` the steps
+  built ahead report themselves (`slow idle step <ms> ms: prebuild <page> <step>`), so the heaviest page step on the
+  box can be read off;
 - PSS on Start after a cold start, and again after one round of every page, Netflix and back (the `trim:` line);
   re-open the PSS to-do in CLAUDE.md if Start is still far above the 52–54 MB of 2026-11-21;
 - `gfxinfo` while moving over the live cards and their inner controls, Alle Filme with posters arriving, the guide;

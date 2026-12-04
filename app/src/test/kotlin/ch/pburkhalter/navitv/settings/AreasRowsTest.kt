@@ -16,8 +16,8 @@ class AreasRowsTest {
         assertTrue((rows[0] as SettingItem.Heading).text == t("settings.section.areas"))
         assertTrue(rows[1] is SettingItem.Note)
         // No Für dich: it is a tab of Filme and Serien.
-        assertEquals(listOf("watch.tab.live", "watch.tab.movies", "watch.tab.series", "watch.tab.requests", "watch.tab.apps",
-            "nav.music", "nav.play", "nav.home").map { t(it) }, rows.filterIsInstance<SettingItem.Toggle>().map { it.label })
+        assertEquals(listOf("watch.tab.live", "watch.tab.movies", "watch.tab.series", "watch.tab.requests",
+            "nav.music", "nav.play", "nav.apps", "nav.home").map { t(it) }, rows.filterIsInstance<SettingItem.Toggle>().map { it.label })
     }
 
     @Test fun switchingWritesNavHide() {
@@ -36,7 +36,7 @@ class AreasRowsTest {
     @Test fun secondLines() {
         assertEquals(t("settings.areas.no_live"), row(t("watch.tab.live")).subtitle())
         assertEquals(t("settings.areas.no_library"), row(t("watch.tab.movies")).subtitle())
-        assertEquals(t("settings.areas.in_watch"), row(t("watch.tab.apps")).subtitle())
+        assertEquals("", row(t("nav.apps")).subtitle())
         assertEquals("", row(t("nav.home")).subtitle())
     }
 }

@@ -12,20 +12,21 @@ import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.host.Screen
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.theme.ThemeArt
+import ch.pburkhalter.navitv.ui.kit.FButton
 import ch.pburkhalter.navitv.ui.pages.GameCard
-import ch.pburkhalter.navitv.ui.pages.MediaCard
-import ch.pburkhalter.navitv.ui.pages.keys
-import ch.pburkhalter.navitv.ui.pages.loadPicture
-import ch.pburkhalter.navitv.ui.pages.RecyclingRow
-import ch.pburkhalter.navitv.ui.pages.StackHost
-import ch.pburkhalter.navitv.ui.pages.StackPage
-import ch.pburkhalter.navitv.ui.pages.StackScreen
+import ch.pburkhalter.navitv.ui.kit.MediaCard
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.loadPicture
+import ch.pburkhalter.navitv.ui.kit.RecyclingRow
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
+import ch.pburkhalter.navitv.ui.stack.StackScreen
 import ch.pburkhalter.navitv.ui.pages.StatusBlock
 import ch.pburkhalter.navitv.ui.pages.openSettings
-import ch.pburkhalter.navitv.ui.pages.rimPad
+import ch.pburkhalter.navitv.ui.kit.rimPad
 import ch.pburkhalter.navitv.ui.pages.startConsole
 import ch.pburkhalter.navitv.ui.pages.stateLine
-import ch.pburkhalter.navitv.ui.pages.textPaint
+import ch.pburkhalter.navitv.ui.kit.textPaint
 
 /** Fokus's Spielen (docs/designs.md → Fokus → Spielen). */
 internal fun focusPlay(act: PageActivity, th: Theme): Screen? = FocusPlayScreen(act, th)

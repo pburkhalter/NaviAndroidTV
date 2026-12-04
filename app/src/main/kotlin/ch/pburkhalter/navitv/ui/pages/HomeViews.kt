@@ -15,6 +15,13 @@ import ch.pburkhalter.navitv.core.DeviceKind
 import ch.pburkhalter.navitv.core.EntityState
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.theme.Theme
+import ch.pburkhalter.navitv.ui.kit.BaselineText
+import ch.pburkhalter.navitv.ui.kit.Fitted
+import ch.pburkhalter.navitv.ui.kit.FixedLayer
+import ch.pburkhalter.navitv.ui.kit.FocusItem
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.textPaint
+import ch.pburkhalter.navitv.ui.kit.weight
 import kotlin.math.roundToInt
 
 /*

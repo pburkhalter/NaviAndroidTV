@@ -5,7 +5,9 @@ import android.net.Uri
 import android.os.Process
 import android.util.Log
 import ch.pburkhalter.navitv.core.CollectionRef
+import ch.pburkhalter.navitv.core.Discoverable
 import ch.pburkhalter.navitv.core.Field
+import ch.pburkhalter.navitv.core.Found
 import ch.pburkhalter.navitv.core.Genre
 import ch.pburkhalter.navitv.core.LibraryProfilePreferences
 import ch.pburkhalter.navitv.core.LibraryAccount
@@ -53,7 +55,7 @@ import java.util.concurrent.Future
  * Secret: `jellyfin.token`. A 401 makes [status] "expired" until Quick Connect stores a new token (or a call succeeds).
  * Ids are checked before they go into a path (32 hex digits); anything else fails without a request.
  */
-class JellyfinPlugin : MediaLibrary, LibraryProfilePreferences {
+class JellyfinPlugin : MediaLibrary, LibraryProfilePreferences, Discoverable {
     override val id = "jellyfin"
     override val name = "Jellyfin"
     override val description get() = t("jellyfin.description")
@@ -616,6 +618,18 @@ class JellyfinPlugin : MediaLibrary, LibraryProfilePreferences {
     override fun phoneInput(key: String, value: String): String? {
         if (key == SIGN_OUT) signOut()
         return null
+    }
+
+    /** Servers that answer Jellyfin's UDP discovery ([JfDiscovery]); blocking. */
+    override fun discover(timeoutMs: Long): List<Found> = JfDiscovery.find(timeoutMs)
+
+    /** [found]'s address as the library's, like the phone page's field: a new server drops the stored login. */
+    override fun useFound(found: Found): String? {
+        val url = JfDiscovery.cleanUrl(found.address) ?: return t("jellyfin.discovery.bad_address")
+        var moved = false
+        host.editSettings(id) { st -> moved = st.optString("url").trimEnd('/') != url; st.put("url", url) }
+        if (moved) secretNames.forEach { host.setSecret("$id.$it", null) }
+        return phoneInput("url", url)
     }
 
     /** [id] when it is a Jellyfin id (32 hex digits, a GUID without dashes); else nothing is asked. */

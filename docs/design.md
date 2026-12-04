@@ -82,7 +82,7 @@ the main thread. A plugin never knows a page. A new service is a plugin module.
 
   | Page or view | Art |
   |---|---|
-  | Start, Ansehen (Filme, Live-TV, Apps), Spielen, Einstellungen, Suche, Profil, Zuhause's scenes, Musik's grids | landscape |
+  | Start, Ansehen (Filme, Live-TV), Apps, Spielen, Einstellungen, Suche, Profil, Zuhause's scenes, Musik's grids | landscape |
   | Serien (library, genres, overviews), Musik (library, album, playlist, artist without a cover) | lake |
   | Zuhause, a room, a device, a scene | living-room; bedroom or kitchen by the room's name (whole words) |
   | the music player | `dark/` + the cover (else lake) |
@@ -116,9 +116,12 @@ the main thread. A plugin never knows a page. A new service is a plugin module.
   (docs/navigation.md).
 - **The window**, bottom to top: `BackgroundView` (z −2, so the fairy can fly behind the pages), the pages, the header's
   tools, the fairy, a 1 px parking view (Start with nothing selected; never a D-pad target).
-- **Header** (`HeaderTools`): search, settings, profile (`HeaderTool`: the design's 2.5 px strokes in ink, 48 px
+- **Header** (`HeaderTools`): the bell, search, settings, profile (`HeaderTool`: the design's 2.5 px strokes in ink, 48 px
   circles on one centre line), the divider and the clock (`HeaderClock`, on the activity's `Ticker`). Search and
-  profile open their pages (Back returns), settings navigates to Einstellungen; Down from a tool → the page's
+  profile open their pages (Back returns), settings navigates to Einstellungen; the bell (owner 2026-12-04, drafts
+  `docs/design/benachrichtigungen/` b7–b9: `BellTool`, a dot in `on` while something is unread) opens its list
+  (`ClearNotifyPanel`: the light sheet under the bell over the scrim, rows with the rim, filter and „Alle löschen“ with
+  the seam; behaviour shared, see docs/designs.md → Bell); Down from a tool → the page's
   `headerDown()` (the chosen pill under the tools), else the nearest view below. „‹ Zurück“ (`BackButton`, OK = Back)
   or Start's greeting belong to the page. Without a focus the fairy hovers in the sky right of Start's title, at 0.75
   of her size.
@@ -283,7 +286,7 @@ overviews, the episodes and seasons and the genres show the page's `LoadingBlock
 `StatusBlock` on a failure (`error.hero`, `MediaRepo.lastError` in plain words, „Erneut versuchen“ asks again).
 
 - **The library** (`LibraryPage`): the section switch on the title line, centred however many show (owner 2026-11-27;
-  `StackPage.centred`): Filme · Serien · Anfragen · Live-TV · Apps, those that exist (`Nav.watchSections`, docs/navigation.md →
+  `StackPage.centred`): Filme · Serien · Anfragen · Live-TV, those that exist (`Nav.watchSections`, docs/navigation.md →
   Areas; followed on every show), title and subtitle the section's. Filme and Serien have the tabs Für dich · Alle ·
   Genres · Studios (series: „Sender“) · Liste. Für dich (drafts a1/a2, a5, a6) = the hero (the item to continue, else
   the newest; ▷ „Weiterschauen“ / „Film ansehen“ / „Folge ansehen“ and „Details“ / „Folgen“) and its rows (`Shelf`),
@@ -297,7 +300,7 @@ overviews, the episodes and seasons and the genres show the page's `LoadingBlock
   707/735; empty rows are left out. In a lower row the page scrolls (`ScrollLayer`): that row and up to two above it
   from y 190, the title, switch and tabs give way to „‹ Zurück   ·   Serien · Für dich“; Back from there goes up to
   the switch first. Alle and Liste open the overview, Genres the genre cards (`GenresPage`), Studios the studios
-  (`StudiosPage`), Live-TV the guide, Apps a grid of every app's banner (the operator's TV app resumes live TV).
+  (`StudiosPage`), Live-TV the guide. Apps left Ansehen (owner 2026-12-04): a page of its own, [Apps](#apps).
 - **Für dich anpassen** (A7, draft a7; `SettingItem.Order`, `OrderPage`): Einstellungen → Ansehen → Für dich · Filme /
   · Serien: numbered rows with „An“/„Aus“ and the ⇅ handle; OK switches a row, Right reaches the handle, OK lifts the
   row, Up/Down move it, OK puts it down, Back puts it back; „Standard wiederherstellen“. Kept per library account
@@ -565,6 +568,44 @@ a service with playlists but no albums shows its playlists as the library's row.
 - **Deviations:** the tabs keep one order; album and artist pages focus ▷ first; tracks show their length left of ›;
   the switch is untested with two real services.
 
+## Apps
+
+Owner 2026-12-04: variant B „Bühne“ of the drafts `docs/design/apps/` (b1–b6, generator
+`docs/designs/fokus/pages_apps.py`; the variants A „Raster“ and C „Regal“ were not chosen). One page (`Nav.APPS`,
+docs/navigation.md → Apps): the focused app's stage above, one row „Deine Apps“ below. Shared behaviour in
+`ui/pages/AppsShared` (`AppsBase`: the row, OK, the options, arranging, the live TV app's programme), the words in
+`ui/kit/StageCopy` (one view: chip, kind line, title, facts, bar, „Danach: …“, while arranging the paragraph and the key
+caps), the tiles `ui/kit/AppTile` (the banner, else the icon and name on the surface); data `content/AppsRepo`.
+
+- **Fokus** (`ui/focus/FocusApps`, b1–b4): path „Home · Apps“. The stage is the page's background, baked once per app
+  (`ThemeArt.STAGE`: the live TV app — the design's landscape sharp at the right over its colour field, fading to the
+  left and down, a shade under the header, at two thirds of the screen; `theme/StageArt`; any other app: the colour field of its banner, `ThemeArt.IMG`, with the banner
+  itself sharp as a card 560 × 315 at the right content edge, its top on the chip's, radius 22, a soft shadow — draft b7,
+  owner 2026-12-04: the banner blown up looked pixelated, apps bring 320–480 px banners); it follows the focus after 250 ms at rest, the neighbours' are baked ahead. Words from y 196 at
+  the margin: the chip (the app's icon 52 on a calm box, the kind 24 / the live TV app's name), the live TV app's
+  „● Jetzt auf <Sender> · 20:15 – 21:00“ (22, the dot in `on`), the title 84 bold, „Dokumentation | noch 32 Min. |
+  Zuletzt geöffnet …“ (22, hairline separators), the bar 420 × 4, „Danach: <Titel> · 21:00“ (21, muted); then the
+  buttons 60 tall 40 below (`FButton`: „▶ <Sender> weiterschauen“ / „→ Öffnen“, „Programm“ for live TV, „…“ round).
+  „Deine Apps“ (22, muted) at 762, the banners 300 × 169 from y 780, 30 apart (`RecyclingRow` beyond the screen's
+  width, the next banner cut at the edge), the focused one with the white rim and lifted 3.5 % (`AppTile(lift)`: its
+  own scale, nothing laid out again; the row has 44 px of room inside for it), its name and kind under it (22 / 20),
+  the hint „OK öffnet die App · ▲ ihre Aktionen · lange OK: Optionen“ at the bottom (19).
+- **Klar** (`ui/pages/AppsPage`, b6): „‹ Zurück“, „Apps“ / „Wähle eine App.“, the stage as a picture card (m … right,
+  y 262, 400 tall, radius 30): the landscape for the live TV app, else the app's banner blurred as the picture with
+  the banner itself at the right, a shade from the left; its words in white from (56, 46): the chip 44 with „● Live-TV ·
+  jetzt auf <Sender>“, the title 62 bold, the facts 23, the bar 380 × 5, Klar's glass buttons (`TextButton(inverse)`).
+  „Deine Apps“ (24 bold), the banners 290 × 163 from y 772, 26 apart, Klar's rim, the name under the focused one.
+- **Options** (b3, a long OK or „…“): Klar's `OptionsSheet` beside the tile (both designs): the app's name and kind,
+  Öffnen · Anordnen · Ausblenden, a hairline, App-Info („Android“: the system's app details).
+- **Anordnen** (b4): the tile rises 32 px and grows 6 %, its neighbours step 24 px aside, ‹ › discs beside it; the stage
+  says „Anordnen“, „Platz 2 von 16.“ and the keys (‹ › verschieben · OK ablegen · Zurück abbrechen). The order is one per
+  box (the drafts' „gilt für dieses Profil“ is not built).
+- **Full-screen Start** (b5, `ui/start/SpotlightStart`): „Apps“ between Spielen and Zuhause in its menu; the slide shows the app used
+  last (`AppsSummary`: the live TV app with what runs, „▶ <Sender> weiterschauen“; any other app over its blurred
+  banner, „→ Öffnen“) and „Alle Apps ›“; up to three more apps used last as banners 224 × 126 at the right, 22 apart,
+  their bottom on the buttons' bottom (y 916), the last one's right edge on the margin, „Ebenfalls zuletzt“ right-aligned
+  18 px above them. Live-TV's slide has „Programm“ beside its play action (Ansehen's guide).
+
 ## Spielen
 
 `ui/pages/Play.kt` (`PlayScreen`; the owner's renderings 16-a1 and 17-a2b, variant A „Konsolen im Bild“; design 29
@@ -687,7 +728,7 @@ every setting is also in `/api/v1/config`).
 |---|---|---|
 | **Allgemein** | Sprache | Anzeigesprache: Auto (<language>) / every bundle by its own name · „Jetzt neu starten“ (only after a change) |
 | | Bedienung | Startseite: Karten (`design`) / Live-Karten (`cards`), the second line explains (`ui.startStyle`) |
-| | Bereiche | a note, then one toggle each for Live-TV, Filme, Serien, Apps (second line „In Ansehen“, or why it does not exist), Musik, Spielen, Zuhause (`ui.navHide`, docs/navigation.md → Areas) |
+| | Bereiche | a note, then one toggle each for Live-TV, Filme, Serien, Anfragen (second line „In Ansehen“, or why it does not exist), Musik, Spielen, Zuhause, Apps (`ui.navHide`, docs/navigation.md → Areas) |
 | | TV-Box | Menü-Taste öffnet Navi („Kurz drücken: Navi · lang: Live-TV“) · Navi beim Einschalten (`power.showNavi`) |
 | | Einrichtung | Assistent starten · Am Handy einrichten |
 | **Fee** (id `look`) | – | Fee zeigen (`fairy.enabled`) · Bewegung: Lebhaft / Ruhig |
@@ -695,8 +736,8 @@ every setting is also in `/api/v1/config`).
 | | Startseite | Hintergrundmusik („Leise, nie über anderer Wiedergabe“) · Lautstärke Hintergrundmusik |
 | **Ansehen** | Wiedergabe | Player: Navi-Player / App der Mediathek (Moonfin) (`watch.player`) · Bevorzugte Audiosprache (`watch.audioLanguage`) · Auswahl pro Serie merken (`watch.rememberPerSeries`) |
 | | Untertitel | Untertitel-Modus: Standard / Immer / Nur erzwungene / Aus · Untertitelsprache · Untertitel-Grösse, -Hintergrund, -Position (`watch.subtitle*`; the player's menu changes the same values) |
-| | Apps auf „Ansehen“ | a note; „Apps auswählen“ (`watch.apps`) |
 | **Musik** | Apps auf „Musik“ | a note; „Apps auswählen“ (`music.apps`) |
+| **Apps** | Apps auf der Seite „Apps“ | a note; „Apps auswählen“: every TV app with ✓ while the Apps page shows it, OK hides it or brings it back (`apps.hidden`) |
 | **Quellen** | Externe Quellen | a note; one toggle per source („Konsole · HDMI3 · weckt mit …“), „Noch keine Quellen eingerichtet.“; „Aufwecken“ (the phone page, with a home) |
 | **Zuhause** | Startseite und Szenen | Am Handy anpassen · Wetter auf der Startseite (Automatisch or one of the home's weather entities, `home.weather`) · Wetterbilder (Standard / „Eigene · 12 von 16“, OK opens the phone page there) · Standardbilder verwenden (while own pictures exist) |
 | | Szenen | each chosen scene, removable |
@@ -710,8 +751,8 @@ every setting is also in `/api/v1/config`).
 | | Entwicklung | Leistungsanzeige · Neu gezeichnete Bereiche · Überzeichnung (without the box shell „Braucht die Box-Freigabe (Assistent)“); `debug.*` |
 | | Open Source | Navi's licence, the icons, each plugin's parts (Tailscale's Go modules): one note each, last |
 
-„Apps auswählen“ ticks apps into `watch.apps` / `music.apps`; Ansehen's Apps section lists every app, and only the
-API's app search reads these lists (as a label fallback).
+„Apps auswählen“ ticks apps into `music.apps`, or (category Apps) takes them off the Apps page and back (`apps.hidden`;
+the page's own „Ausblenden“ does the same).
 
 ### The page
 
@@ -729,7 +770,7 @@ API's app search reads these lists (as a label fallback).
   one; OK chooses and stays. The apps of a page use the same view.
 - Back from a category returns to the areas; Back from a subpage (wizard, phone page, a setup) returns to the category
   it was opened from. The API's navigate opens a category (`showSection`).
-- **Deviation:** Navi's nine categories instead of the design's (Anzeige, Ton, Netzwerk, Fernbedienung, Über Navi).
+- **Deviation:** Navi's ten categories instead of the design's (Anzeige, Ton, Netzwerk, Fernbedienung, Über Navi).
 
 ## Suche
 

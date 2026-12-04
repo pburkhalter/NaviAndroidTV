@@ -1,12 +1,14 @@
 package ch.pburkhalter.navitv.theme
 
-import ch.pburkhalter.navitv.ui.pages.CONTENT_BOTTOM
-import ch.pburkhalter.navitv.ui.pages.rimPad
+import ch.pburkhalter.navitv.ui.kit.CONTENT_BOTTOM
+import ch.pburkhalter.navitv.ui.kit.rimPad
+import ch.pburkhalter.navitv.ui.kit.rowsHeight
 import ch.pburkhalter.navitv.ui.pages.roomArt
-import ch.pburkhalter.navitv.ui.pages.rowsHeight
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The design's tokens (docs/design.md → Tokens): its colours and radii, defaults, lengths, art. */
@@ -103,5 +105,21 @@ class ThemeTest {
         assertEquals(Designs.DARK, Designs.mode(focus, ""))
         assertEquals(Designs.LIGHT, Designs.mode(focus, Designs.LIGHT))
         assertEquals("", Designs.mode(Designs.byId(Designs.CLEAR), Designs.LIGHT))
+    }
+
+    @Test fun theLookIsReadFromTheTokensAndDefaultsToKlar() {
+        // Without `look` (and with an unknown word): Klar's art backgrounds, glass player, HDMI view on the margin.
+        for (json in listOf("{}", """{ "tokens": { "look": { "background": "photo", "player": "?", "hdmi": "" } } }""")) {
+            val th = Theme(JSONObject(json), 1920)
+            assertFalse(th.fieldBackground)
+            assertFalse(th.minimalPlayer)
+            assertFalse(th.centredHdmi)
+        }
+        // A mode may change a word too (the group is merged key by key).
+        val th = Theme(JSONObject("""{ "tokens": { "look": { "background": "field", "player": "glass" } },
+            "modes": { "dark": { "look": { "player": "minimal", "hdmi": "centre" } } } }"""), 1920, mode = "dark")
+        assertTrue(th.fieldBackground)
+        assertTrue(th.minimalPlayer)
+        assertTrue(th.centredHdmi)
     }
 }

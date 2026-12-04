@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Einrichtung · e07_fernseher_koppeln</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+html,body{font-family:Roboto,"Helvetica Neue",Arial,sans-serif}
+body.klar{background:linear-gradient(135deg,#101d39 0%,#1d2c4b 48%,#344764 100%)}
+body.klar::before{content:"";position:absolute;inset:0;background:radial-gradient(900px 600px at 78% 40%,rgba(160,190,255,.10),transparent 70%),radial-gradient(700px 500px at 10% 95%,rgba(120,150,220,.08),transparent 70%)}
+body.fokus{background:#0b0c0e}
+body.fokus::before{content:"";position:absolute;inset:0;background:radial-gradient(1500px 1100px at 35% 40%,#16171b,#0b0c0e 55%,#050506)}
+:root{--dimtext:#c6cee4;--faint:rgba(198,206,228,.55);--accent:#f5c46b;--ok:#7fd8a3;--m:112px}
+body.fokus{--dimtext:#c4c8cf;--faint:#6b707a;--m:96px}
+.ico svg{width:100%;height:100%}
+
+/* glass: a 9 % white tint, a rim light at the top; the focus: brighter, a crisp white rim, the soft glow */
+.glass{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.07));border-radius:28px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.08),0 30px 70px rgba(5,10,25,.35)}
+body.fokus .glass{background:rgba(255,255,255,.055);box-shadow:none;border-radius:14px}
+.f{background:rgba(255,255,255,.24)!important;box-shadow:0 0 0 2px #fff,0 0 34px rgba(220,232,255,.55),0 14px 30px rgba(5,10,25,.4)!important;transform:scale(1.035)}
+body.fokus .f{background:#f2f3f5!important;color:#0b0c0e!important;box-shadow:none!important;transform:none}
+body.fokus .f .sub,body.fokus .f .val,body.fokus .f .ico{color:#0b0c0e!important}
+
+/* the rail: every step named, done ✓, skipped –, the current one in the accent */
+.rail{position:absolute;left:var(--m);right:var(--m);top:54px;display:flex;align-items:flex-start;z-index:3}
+.rail .st{flex:1;display:flex;flex-direction:column;align-items:center;position:relative;font-size:18px;color:var(--faint);text-align:center}
+.rail .st::before{content:"";position:absolute;top:15px;left:-50%;right:50%;height:2px;background:rgba(255,255,255,.14);z-index:-1}
+.rail .st:first-child::before{display:none}
+.rail .st.done::before,.rail .st.cur::before,.rail .st.skip::before,.rail .st.nn::before{background:rgba(255,255,255,.5)}
+.rail .dot{width:32px;height:32px;border-radius:16px;border:2px solid rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:500;margin-bottom:10px;background:#1a2643}
+body.fokus .rail .dot{background:#0d0e11}body.fokus .rail .done .dot{background:#f2f3f5;border-color:#f2f3f5;color:#0b0c0e}
+.rail .dot svg{width:18px;height:18px}
+.rail .done{color:#e9edf7}.rail .done .dot{background:#e9edf7;border-color:#e9edf7;color:#16213d}
+.rail .cur{color:#fff;font-weight:500}.rail .cur .dot{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 5px rgba(245,196,107,.18)}
+.rail .skip .dot,.rail .nn .dot{border-style:dashed;border-color:rgba(255,255,255,.45);color:rgba(255,255,255,.7)}
+.rail .req{display:block;font-size:14px;color:var(--accent);margin-top:2px}
+.rail small{display:block;font-size:14px;margin-top:2px;color:var(--faint)}
+
+/* left: the step in words; right: the step's panel */
+.left{position:absolute;left:var(--m);top:220px;width:760px}
+.kick{font-size:22px;color:var(--faint);margin-bottom:16px;display:flex;align-items:center;gap:12px}
+.kick b{font-weight:500;color:var(--dimtext)}
+.tag{font-size:17px;padding:4px 12px;border-radius:14px;background:rgba(255,255,255,.12);color:var(--dimtext)}
+.tag.req{background:rgba(245,196,107,.18);color:var(--accent)}
+.left h1{font-size:62px;font-weight:700;letter-spacing:-.015em;line-height:1.08;margin-bottom:22px}
+.left p{font-size:25px;line-height:38px;color:var(--dimtext);font-weight:300}
+.left p + p{margin-top:16px}
+.nums{margin-top:30px;list-style:none;counter-reset:s}
+.nums li{counter-increment:s;display:flex;gap:18px;font-size:23px;line-height:33px;margin-bottom:14px;color:#e2e7f3}
+.nums li::before{content:counter(s);width:34px;height:34px;flex:none;border-radius:17px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--dimtext)}
+.panel{position:absolute;left:960px;right:var(--m);top:220px;padding:44px 48px}
+.panel h3{font-size:22px;color:var(--faint);font-weight:500;margin-bottom:20px}
+.status{display:flex;align-items:center;gap:16px;font-size:26px;font-weight:500}
+.status .spin{width:28px;height:28px;border-radius:14px;border:3px solid rgba(255,255,255,.2);border-top-color:#fff}
+.status .okc{width:40px;height:40px;border-radius:20px;background:var(--ok);color:#0f2a1c;display:flex;align-items:center;justify-content:center}
+.status .okc svg{width:24px;height:24px}
+.hint{font-size:21px;line-height:31px;color:var(--faint);margin-top:12px}
+
+/* buttons: glass pills; the bar at the bottom: Zurück left, Überspringen and Weiter right */
+.btn2{height:64px;padding:0 32px;border-radius:32px;display:inline-flex;align-items:center;gap:14px;font-size:24px;font-weight:500;background:rgba(255,255,255,.11);box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+body.fokus .btn2{background:rgba(255,255,255,.08);box-shadow:none;height:60px}
+.btn2 .ico{width:24px;height:24px;display:inline-block}
+.btn2.off{opacity:.32}
+.bar{position:absolute;left:var(--m);right:var(--m);bottom:64px;display:flex;align-items:center;gap:18px;z-index:3}
+.bar .sp{flex:1}
+.bar .why{font-size:20px;color:var(--faint);margin-right:8px}
+.acts{display:flex;gap:16px;margin-top:38px;flex-wrap:wrap}
+
+/* rows (choices, lists) */
+.opt{display:flex;align-items:center;gap:22px;min-height:88px;padding:16px 26px;border-radius:18px;background:rgba(255,255,255,.07);margin-bottom:14px}
+body.fokus .opt{border-radius:12px}
+.opt .ico{width:36px;height:36px;color:var(--dimtext);flex:none}
+.opt .tt{flex:1;min-width:0}.opt .tt b{display:block;font-size:25px;font-weight:500}
+.opt .sub{display:block;font-size:19px;color:var(--faint);margin-top:4px}
+.opt .val{font-size:21px;color:var(--dimtext);white-space:nowrap}
+.opt .val.ok{color:var(--ok)}
+.opt .val.acc{color:var(--accent)}
+.opt.dim{opacity:.5}
+.chev{width:22px;height:22px;color:var(--faint)}
+.toast{position:absolute;left:var(--m);bottom:160px;padding:16px 26px;border-radius:18px;background:rgba(10,16,32,.82);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font-size:21px;color:var(--dimtext);z-index:4;display:flex;gap:14px;align-items:center}
+.toast b{color:#fff;font-weight:500}
+.code{font-size:104px;font-weight:300;letter-spacing:.16em;line-height:1;margin:6px 0 4px}
+.qrbox{display:flex;gap:40px;align-items:center}.qrbox svg{flex:none}
+.qrbox .url{font-size:20px;color:var(--dimtext);margin-top:14px;word-break:break-all}
+.pinline{font-size:21px;color:var(--faint);margin-top:24px}.pinline b{font-size:40px;color:#fff;letter-spacing:.2em;font-weight:400;margin-left:10px}
+.checks{margin-top:8px}
+.ck{display:flex;align-items:center;gap:18px;font-size:23px;padding:12px 0;color:var(--dimtext)}
+.ck i{width:34px;height:34px;border-radius:17px;flex:none;display:flex;align-items:center;justify-content:center;border:2px solid rgba(255,255,255,.25);font-style:normal;font-size:16px}
+.ck i svg{width:18px;height:18px}
+.ck.done{color:#fff}.ck.done i{background:var(--ok);border-color:var(--ok);color:#0f2a1c}
+.ck.cur{color:#fff;font-weight:500}.ck.cur i{border-color:var(--accent);color:var(--accent)}
+.ck small{margin-left:auto;font-size:19px;color:var(--faint);font-weight:400}
+.sep{height:1px;background:rgba(255,255,255,.12);margin:26px 0}
+</style></head>
+<body class="klar">
+<div class="rail"><div class="st done"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17l9-10"/></svg></div>Willkommen</div><div class="st done"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17l9-10"/></svg></div>Box-Freigabe</div><div class="st done"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17l9-10"/></svg></div>Fernbedienung</div><div class="st cur"><div class="dot">4</div>Fernseher</div><div class="st "><div class="dot">5</div>Quellen</div><div class="st "><div class="dot">6</div>Fernzugang</div><div class="st "><div class="dot">7</div>Mediathek<span class="req">nötig</span></div><div class="st "><div class="dot">8</div>Spotify</div><div class="st "><div class="dot">9</div>Zuhause</div><div class="st "><div class="dot">10</div>Fertig</div></div><div class="left"><div class="kick"><b>Schritt 4 von 10</b><span class="tag">optional</span></div><h1>Wohnzimmer-TV koppeln</h1><p>Navi schaltet damit den Fernseher ein, wählt den Eingang der Box und steuert die Lautstärke, lokal und ohne Cloud.</p></div><div class="panel glass"><div style="position:relative;height:250px;border-radius:12px;background:linear-gradient(135deg,#1d2a44,#0c1222);box-shadow:inset 0 0 0 6px #05070c;margin-bottom:30px;overflow:hidden">
+<div style="position:absolute;right:28px;bottom:26px;width:330px;padding:18px 20px;border-radius:8px;background:rgba(240,242,246,.95);color:#1a1d24">
+<div style="font-size:18px;font-weight:700">Navi möchte sich verbinden</div><div style="font-size:15px;margin-top:6px;color:#4a4f5a">Gerät zulassen?</div>
+<div style="display:flex;gap:10px;margin-top:14px;font-size:15px"><span style="padding:6px 16px;border-radius:5px;background:#2e5fd8;color:#fff">Zulassen</span><span style="padding:6px 16px;border-radius:5px;background:#d9dce3">Ablehnen</span></div></div>
+<div style="position:absolute;left:24px;top:20px;font-size:17px;color:rgba(255,255,255,.5)">Am Fernseher</div></div>
+<div class="checks"><div class="ck done"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17l9-10"/></svg></i>Eingänge (IP Control)<small>zugelassen</small></div><div class="ck cur"><i></i>Tasten und Lautstärke<small>jetzt „Zulassen“ wählen</small></div></div>
+<p class="hint">Mit der Samsung-Fernbedienung. Navi wartet 30 Sekunden auf die zweite Frage.</p></div><div class="bar"><div class="btn2"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>Zurück</div><div class="sp"></div><div class="btn2 f">Überspringen</div><div class="btn2 off">Weiter<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div></div>
+</body></html>

@@ -11,6 +11,23 @@ import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.content.SearchRepo
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.theme.Theme
+import ch.pburkhalter.navitv.ui.kit.CONTENT_BOTTOM
+import ch.pburkhalter.navitv.ui.kit.CoverGrid
+import ch.pburkhalter.navitv.ui.kit.MediaCard
+import ch.pburkhalter.navitv.ui.kit.Recycling
+import ch.pburkhalter.navitv.ui.kit.RecyclingGrid
+import ch.pburkhalter.navitv.ui.kit.ScrollList
+import ch.pburkhalter.navitv.ui.kit.SlotText
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
+import ch.pburkhalter.navitv.ui.stack.StackScreen
+import ch.pburkhalter.navitv.ui.kit.designWidth
+import ch.pburkhalter.navitv.ui.kit.fillPaint
+import ch.pburkhalter.navitv.ui.kit.fit
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.loadPicture
+import ch.pburkhalter.navitv.ui.kit.rimPad
+import ch.pburkhalter.navitv.ui.kit.textPaint
 
 /**
  * Suche (design 16 search, 42 no hits, 54 results; the header's search tool opens it): the query

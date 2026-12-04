@@ -59,6 +59,7 @@ object Summaries {
             "music" -> MusicSummary(app)
             "play" -> PlaySummary(app)
             "home" -> HomeSummary(app)
+            "apps" -> AppsSummary(app)
             else -> null
         }
     }

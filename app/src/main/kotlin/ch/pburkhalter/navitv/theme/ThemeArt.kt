@@ -47,6 +47,11 @@ object ThemeArt {
      * survives), softened, scaled over the canvas at [COVER_ALPHA] and fading back to the gradient over the lower half.
      */
     const val COVER = "cover:"
+    /**
+     * Prefix of the Apps page's stage in Fokus (owner 2026-12-04, b1): the colour field of `<url>` with the picture
+     * itself sharp at the right ([StageArt.stage]); baked at two thirds of the screen ([bakeScale]).
+     */
+    const val STAGE = "stage:"
     private const val COVER_PX = 24
     private const val COVER_ALPHA = 0.5f
     private const val COVER_DARK_ALPHA = 0.45f
@@ -56,13 +61,33 @@ object ThemeArt {
 
     fun key(art: String?): String = PREFIX + (art ?: PLAIN)
 
+    /**
+     * The size a background is baked at, as a part of the screen ([Backgrounds] scales it up when drawn): art at two
+     * thirds and an item's picture at half (soft art looks the same); colour fields ([Theme.fieldBackground]), a
+     * picture decoded tiny and blurred, at a third (a ninth of the screen's pixels: a quick bake, a small texture).
+     */
+    fun bakeScale(th: Theme, item: Boolean): Float = when {
+        th.fieldBackground -> 1f / 3
+        item -> 0.5f
+        else -> 2f / 3
+    }
+
+    /**
+     * [bakeScale] for [key]: a [STAGE]'s sharp picture keeps two thirds of the screen in every design.
+     */
+    fun bakeScale(th: Theme, key: String): Float = when {
+        spec(key).removePrefix(DARK_ART).startsWith(STAGE) -> 2f / 3
+        else -> bakeScale(th, isItem(key))
+    }
+
     fun isDark(key: String?): Boolean = key != null && spec(key).let { it == DARK || it.startsWith(DARK_ART) }
 
     /**
      * A background of an item's own picture (a hero, details, an album, what plays): changes with the item, so it is
      * cached apart from the pages' art and baked smaller ([Backgrounds]).
      */
-    fun isItem(key: String): Boolean = spec(key).removePrefix(DARK_ART).let { it.startsWith(IMG) || it.startsWith(COVER) || it.startsWith(HERO) || it.startsWith(LIBRARY_HERO) }
+    fun isItem(key: String): Boolean = spec(key).removePrefix(DARK_ART).let { it.startsWith(IMG) || it.startsWith(COVER) || it.startsWith(HERO) || it.startsWith(LIBRARY_HERO) ||
+        it.startsWith(STAGE) }
 
     /** Glass samples the blurred copy only behind the subpages (wizard, phone page …: the dark gradient). */
     fun needsBlur(key: String): Boolean = spec(key) == DARK
@@ -75,7 +100,7 @@ object ThemeArt {
         val spec = spec(key)
         val dark = spec == DARK || spec.startsWith(DARK_ART)
         val art = spec.removePrefix(DARK_ART)
-        if (th.id == Designs.FOCUS) return field(ctx, th, art, w, h)
+        if (th.fieldBackground) return field(ctx, th, art, w, h)
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
         // The SVG gradient runs from the top left to the bottom right corner in the canvas's own units: drawn in a unit
@@ -183,7 +208,7 @@ object ThemeArt {
 
     /**
      * Fokus's background (docs/designs.md → Fokus): the colour field of [art], its picture decoded small, blurred there
-     * (a few box passes on 160 × 90 px: smooth transitions, owner 2026-12-01: „sanfte Farbübergänge, nicht verpixelt“)
+     * (a few box passes on 80 × 45 px: smooth transitions, owner 2026-12-01: „sanfte Farbübergänge, nicht verpixelt“)
      * and stretched over the screen, under a veil of the design's bottom colour that darkens
      * towards the edges; without a picture the design's gradient alone. One bitmap, like Klar's.
      */
@@ -198,6 +223,7 @@ object ThemeArt {
                 art == DARK || art == PLAIN -> null
                 art.startsWith(IMG) -> Images.source(ctx, art.removePrefix(IMG))
                 art.startsWith(COVER) -> Images.source(ctx, art.removePrefix(COVER))
+                art.startsWith(STAGE) -> Images.source(ctx, art.removePrefix(STAGE))
                 else -> th.art[art]?.let { ImageDecoder.createSource(ctx.assets, it) }
             }
         } catch (e: Exception) { Log.w(TAG, "field $art: ${e.message}"); null }
@@ -229,11 +255,16 @@ object ThemeArt {
         val veil = RadialGradient(w * .35f, h * .4f, w * .85f,
             intArrayOf(b or stops[0], b or stops[1], b or stops[2]), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = veil; isDither = true })
+        // The Apps page's live TV stage over the field (b1).
+        if (art.startsWith(STAGE)) StageArt.stage(ctx, c, art.removePrefix(STAGE), w, h)
         return out
     }
 
-    /** The colour field's picture is decoded at 1/[FIELD_DIV] of the screen (1080p: 160 × 90 px) and blurred with [FIELD_BLUR]. */
-    private const val FIELD_DIV = 12
+    /**
+     * The colour field's picture is decoded at 1/[FIELD_DIV] of the bake (a third of the screen, [bakeScale]; 1080p:
+     * 80 × 45 px, the size an item's field had at its half-screen bake) and blurred with [FIELD_BLUR].
+     */
+    private const val FIELD_DIV = 8
     private const val FIELD_BLUR = 9
 
     private const val TAG = "NaviThemeArt"

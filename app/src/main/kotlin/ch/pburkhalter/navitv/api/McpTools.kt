@@ -24,7 +24,7 @@ internal object McpTools {
                 "itemId" to str("A known movie, series or episode ID"),
                 "play" to bool("Start playing immediately; defaults to showing the item in Omni"))),
         ToolSpec("navi_open_screen", "Brings Navi to the front and opens a screen: a destination (start, watch, music, " +
-            "play, home, settings, or Ansehen's sections for_you, live, movies, series, apps) or a subpage (phone, share, " +
+            "play, apps, home, settings, or Ansehen's sections for_you, live, movies, series, requests) or a subpage (phone, " +
             "setup:<plugin>). Optional: view (home: overview|all; movies/series: poster|wide|list|compact, opens " +
             "the library's 'Alle' overview in that view), category (settings), or instead itemId (the item's details " +
             "page), back (like the remote's Back) or home (Start, like the Menu key).",
@@ -36,7 +36,7 @@ internal object McpTools {
                 "back" to bool("One step back, like the remote's Back (alone)"),
                 "home" to bool("Start with nothing selected, like the Menu key (alone)"),
             )),
-        ToolSpec("navi_list_apps", "Lists the apps installed on the TV box (package, label).", obj()),
+        ToolSpec("navi_list_apps", "Lists the apps installed on the TV box (package, label; page: on the Apps page, in its order; hidden: hidden there).", obj()),
         ToolSpec("navi_launch_app", "Starts an app on the TV box, e.g. Netflix, YouTube, Spotify, Live TV (Wingo), Moonfin.",
             obj("app" to str("App name, part of it, or package name"), required = listOf("app"))),
         ToolSpec("navi_play_media", "Plays from the media library in Navi's own player (the library's app when Navi " +
@@ -121,6 +121,15 @@ internal object McpTools {
             "is4k, state pending/approved/declined/failed/completed, running, progressPercent and minutesLeft while it " +
             "downloads, requestedAt, availableAt) and issues (title, kind video/audio/subtitles/other, season, episode, open, " +
             "createdAt). It shows nothing on the TV.", obj()),
+        // The bell (owner 2026-12-04): requested titles now in the library and problems of configured services.
+        ToolSpec("navi_notifications", "The bell's list for a profile (the active one unless profile is given): problems " +
+            "of configured services (id, kind unreachable/login/disconnected, service, area, text to say, since, action " +
+            "retry/setup) and requested titles that became available (requestId, kind, tmdbId, title, seasons, text to say " +
+            "in the TV's language, itemId in the library, requestedBy, mine, at, read), the newest first; unread counts what " +
+            "the bell's dot stands for. action clear removes the profile's titles (problems stay until the service is back). " +
+            "It shows nothing on the TV.",
+            obj("profile" to str("A profile's id from navi_profiles; leave it out for the active one"),
+                "action" to str("list (default) or clear", listOf("list", "clear")))),
         ToolSpec("navi_profiles", "The household's profiles (each person's own account on the media library): id, name (the " +
             "library's user name), displayName (the person's name in Navi), active, pin (Navi asks a PIN on the TV), guest; and ask (Navi asks 'who is watching' after switching on).", obj()),
         ToolSpec("navi_switch_profile", "Makes a profile (its id from navi_profiles) the active one: continue watching, the " +

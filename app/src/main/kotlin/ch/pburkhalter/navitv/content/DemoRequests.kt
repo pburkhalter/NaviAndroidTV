@@ -192,6 +192,32 @@ object DemoRequests : MediaRequests {
         (list + avail).sortedWith(compareByDescending<MediaRequest> { it.progress >= 0f }.thenByDescending { it.requestedAt })
     }
 
+    /** The demo's household may see everyone's requests (the bell's „Meine · Alle“). */
+    override fun seesAllRequests(): Boolean = true
+
+    /**
+     * The bell's titles (owner 2026-12-04): Lichtfall (available since yesterday: the first sync takes it as known), then
+     * two of the person's own and one of Leo's arrive [ARRIVE_MS] after the start, so the list shows „Jetzt verfügbar“
+     * once the bell is opened.
+     */
+    override fun availableRequests(everyone: Boolean, named: (Int) -> Boolean): List<MediaRequest> = synchronized(this) {
+        val now = System.currentTimeMillis()
+        val films = libraryTitles().filter { it.kind == MediaKind.MOVIE && it.tmdbId > 0 && it.title != "Lichtfall" }
+        val series = libraryTitles().firstOrNull { it.kind == MediaKind.SERIES && it.tmdbId > 0 && DemoLibrary.seasons(it.id).size >= 2 }
+        val out = ArrayList<MediaRequest>()
+        myRequests().filter { it.state == RequestState.COMPLETED }.forEach { out += it }
+        fun arriving(id: Int, i: MediaItem?, delay: Long, seasons: List<Int> = emptyList(), by: String = "", mine: Boolean = true) {
+            if (i == null || now < NOW + delay) return
+            out += MediaRequest(id, fromLibrary(i).let { t -> RequestTitle(t.kind, t.tmdbId, t.title, t.year, t.overview, t.poster, t.backdrop,
+                Availability.AVAILABLE, libraryId = t.libraryId) }, seasons, requestedAt = NOW - 3 * DAY_MS, state = RequestState.COMPLETED,
+                availableAt = NOW + delay, requestedBy = by, requesterAccount = if (mine) "" else "demo-leo", mine = mine)
+        }
+        arriving(501, films.getOrNull(0), ARRIVE_MS)
+        arriving(502, series, ARRIVE_MS + 5_000, listOf(2))
+        if (everyone) arriving(503, films.getOrNull(1), ARRIVE_MS + 10_000, by = "Leo", mine = false)
+        out.sortedByDescending { it.availableAt }
+    }
+
     override fun myIssues(): List<MediaIssue> = synchronized(this) {
         val aurora = libraryTitles().firstOrNull { it.tmdbId == AURORA }?.let(::fromLibrary)
         issues + listOfNotNull(aurora?.let { MediaIssue(1, it, IssueKind.AUDIO, 2, 4, NOW - 2 * MIN_MS) })
@@ -203,6 +229,8 @@ object DemoRequests : MediaRequests {
         null
     }
 
+    /** When the bell's demo titles arrive after the start. */
+    private const val ARRIVE_MS = 20_000L
     private const val AURORA = 20_000
     private const val NORDLICHT = 20_001
     /** Still Water (s2): the service's scan has not seen its season 2. */

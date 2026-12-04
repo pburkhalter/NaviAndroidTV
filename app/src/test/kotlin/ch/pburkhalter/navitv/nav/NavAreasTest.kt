@@ -14,7 +14,7 @@ class NavAreasTest {
 
     @Test fun listsSectionsThenPagesButNeverStartOrSettings() {
         // No Für dich: it is a tab of Filme and Serien, so it has no switch of its own.
-        assertEquals(listOf("live", "movies", "series", "requests", "apps", "music", "play", "home"), Nav.switchable().map { it.key })
+        assertEquals(listOf("live", "movies", "series", "requests", "music", "play", "apps", "home"), Nav.switchable().map { it.key })
     }
 
     @Test fun switchesWriteNavHide() {
@@ -54,22 +54,25 @@ class NavAreasTest {
     }
 
     @Test fun ansehenGoesWithItsLastSection() {
-        assertTrue(available("watch"))
-        assertFalse(available("apps", "watch"))
-        assertEquals(emptyList<String>(), Nav.all.filter { it.parent == Nav.WATCH && Nav.available(it, listOf("apps")) }.map { it.key })
+        // Without live TV, a library and Seerr (a JVM test) Ansehen has no section: it is gone, Für dich with it.
+        assertFalse(available("watch"))
+        assertFalse(available("for_you"))
+        assertEquals(emptyList<String>(), Nav.all.filter { it.parent == Nav.WATCH && Nav.available(it, emptyList()) }.map { it.key })
     }
 
-    @Test fun fuerDichStandsForAnsehen() {
-        assertTrue(available("watch"))
-        assertTrue(available("for_you"))
-        // Ansehen's own sections decide: Apps off (live TV and the library missing) leaves no Ansehen, nor its Für dich.
-        assertFalse(available("watch", "apps"))
-        assertFalse(available("for_you", "apps"))
-        assertFalse(available("for_you", "watch"))
+    /** Apps (owner 2026-12-04): a page of its own, no longer one of Ansehen's sections; `ui.navHide` hides it. */
+    @Test fun appsIsAPage() {
+        val d = Nav.get(Nav.APPS)!!
+        assertEquals(null, d.parent)
+        assertEquals(Nav.APPS, d.screen)
+        assertFalse(Nav.APPS in Nav.WATCH_SECTIONS)
+        assertTrue(available(Nav.APPS))
+        assertTrue(available(Nav.APPS, "watch"))
+        assertFalse(available(Nav.APPS, Nav.APPS))
     }
 
     /** Start's cards (owner 2026-11-29): the pages and Ansehen's Filme and Serien, no other section. */
     @Test fun startMayShowFilmeAndSerien() {
-        assertEquals(listOf("watch", "movies", "series", "music", "play", "home", "settings"), Nav.startKeys)
+        assertEquals(listOf("watch", "movies", "series", "music", "play", "apps", "home", "settings"), Nav.startKeys)
     }
 }

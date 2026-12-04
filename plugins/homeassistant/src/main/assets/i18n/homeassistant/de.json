@@ -51,5 +51,6 @@
   "homeassistant.weather.fog": "Nebel",
   "homeassistant.weather.hail": "Hagel",
   "homeassistant.weather.lightning": "Gewitter",
-  "homeassistant.weather.windy": "Windig"
+  "homeassistant.weather.windy": "Windig",
+  "homeassistant.discovery.bad_address": "Das ist keine Serveradresse."
 }

@@ -164,6 +164,12 @@ object GamesRepo {
     private fun cards(ctx: Context): Set<String> =
         cardFiles ?: (ctx.assets.list("sources")?.toSet() ?: emptySet()).also { cardFiles = it }
 
+    /** Lists the console pictures on a worker at process start (Spielen's pages ask for them while built). */
+    fun warm(ctx: Context) {
+        val app = ctx.applicationContext
+        Bg.cpu.execute { cards(app) }
+    }
+
     /**
      * Wakes [c] through its wake device, if it has one, then puts it on the TV. The blocking work runs on [Bg.flows],
      * since a TV may take seconds. [cb] runs on the main thread: null = the TV switched, else what went wrong in the UI

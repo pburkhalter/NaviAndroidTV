@@ -15,8 +15,8 @@ import ch.pburkhalter.navitv.summary.WatchSummary
 import ch.pburkhalter.navitv.summary.Summaries
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.theme.ThemeArt
-import ch.pburkhalter.navitv.ui.pages.FixedLayer
-import ch.pburkhalter.navitv.ui.pages.textPaint
+import ch.pburkhalter.navitv.ui.kit.FixedLayer
+import ch.pburkhalter.navitv.ui.kit.textPaint
 import ch.pburkhalter.navitv.util.Greeting
 import java.util.Calendar
 
@@ -113,7 +113,7 @@ internal class FocusHomeScreen(act: PageActivity, private val th: Theme) : Scree
         val y = th.px(CARD_TOP)
         cards = list.mapIndexed { i, e ->
             val card = FocusLiveCard(act, th, e, i, w, { d -> cards.getOrNull(i + d) }, ::perform,
-                { act.navigate(e.key) }, ::loadChanged, ::pictureFocused)
+                { act.navigate(e.key) }, ::pictureLoaded, ::pictureFocused)
             val o = card.room.toFloat()
             row.put(card, row.x0 + i * (w + gap) - o, y - o, w + 2 * o, h + 2 * o)
         }
@@ -128,16 +128,39 @@ internal class FocusHomeScreen(act: PageActivity, private val th: Theme) : Scree
         when {
             id.startsWith(HomeSummary.OPEN) -> { act.navigate("home"); (act.current as? ch.pburkhalter.navitv.ui.pages.HomeEntry)?.openFavorite(id.removePrefix(HomeSummary.OPEN)) }
             id == HomeSummary.PICK -> { act.navigate("home"); (act.current as? ch.pburkhalter.navitv.ui.pages.HomeEntry)?.openFavorites() }
+            // The Apps card: the app used last (the operator's TV app resumes live TV).
+            id.startsWith(ch.pburkhalter.navitv.summary.AppsSummary.OPEN) ->
+                act.launch(ch.pburkhalter.navitv.data.AppRef(id.removePrefix(ch.pburkhalter.navitv.summary.AppsSummary.OPEN)), act.root.findFocus())
             id.startsWith(WatchSummary.RESUME) -> act.playMedia(id.removePrefix(WatchSummary.RESUME), act.root.findFocus(), Player.RESUME)
             id.startsWith(WatchSummary.DETAILS) -> { act.navigate(key); act.current?.showItem(id.removePrefix(WatchSummary.DETAILS)) }
             else -> poller.perform(key, id) { msg -> act.say(msg, 5) }
         }
     }
 
-    /** A card (or one of its controls) got the focus: its picture becomes the page's colour field. */
+    /**
+     * A card's picture came: its colour field is baked ahead, so the card's first focus fades to it at once (on the
+     * box the first key's bake waited behind Start's work, and the field came with the second key).
+     */
+    private fun pictureLoaded() {
+        loadChanged()
+        for (c in cards) if (c.pictureLoaded) ThemeArt.artOf(th, c.pictureUrl)?.let { act.warmBackground(it) }
+    }
+
+    /**
+     * A card (or one of its controls) got the focus: its picture becomes the page's colour field, after a short rest
+     * (moving along the cards crossfades once, to where the focus stays, not through every card).
+     */
     private fun pictureFocused(url: String?) {
         val a = ThemeArt.artOf(th, url) ?: return
-        if (a == art) return
+        pendingArt = a
+        layer.removeCallbacks(showArt)
+        if (a != art) layer.postDelayed(showArt, if (art == null) 0L else ART_REST_MS)
+    }
+
+    private var pendingArt: String? = null
+    private val showArt = Runnable {
+        val a = pendingArt ?: return@Runnable
+        if (a == art) return@Runnable
         art = a
         if (root.isShown && act.current?.key == key) act.refreshBackground()
     }
@@ -212,5 +235,7 @@ internal class FocusHomeScreen(act: PageActivity, private val th: Theme) : Scree
         const val CARD_TOP = 344f
         const val CARD_H = 590f
         const val GAP = 28f
+        /** The focus rests this long on a card before the colour field follows (Ansehen's hero: 350 ms). */
+        const val ART_REST_MS = 250L
     }
 }

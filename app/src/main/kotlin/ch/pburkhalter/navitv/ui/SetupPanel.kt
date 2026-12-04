@@ -27,10 +27,17 @@ import java.util.concurrent.TimeUnit
  * instead of below it, the code a size smaller next to it, so the panel fits between the step's text and its buttons.
  */
 @SuppressLint("ViewConstructor")
-class SetupPanel(ctx: Context, private val compact: Boolean = false, private val onActivity: () -> Unit = {}) : LinearLayout(ctx) {
-    private val status = label(ctx, "", 22f, Fonts.medium).apply { gravity = Gravity.CENTER; setSingleLine(false); maxLines = 2 }
-    private val code = label(ctx, "", CODE_SP, Fonts.bold).apply { letterSpacing = 0.14f; gravity = Gravity.CENTER }
-    private val hint = label(ctx, "", 15f, Fonts.regular, Colors.TEXT_DIM).apply { gravity = Gravity.CENTER; setSingleLine(false); maxLines = 4 }
+class SetupPanel(
+    ctx: Context, private val compact: Boolean = false,
+    /** Room at each side of the choices (px; −1: the page grid's edge). The wizard's panel is narrower than a page. */
+    choiceInset: Int = -1,
+    /** Its texts smaller (the wizard's panel shares the screen with the step's words), 1 = the setup pages' size. */
+    private val textScale: Float = 1f,
+    private val onActivity: () -> Unit = {},
+) : LinearLayout(ctx) {
+    private val status = label(ctx, "", 22f * textScale, Fonts.medium).apply { gravity = Gravity.CENTER; setSingleLine(false); maxLines = 2 }
+    private val code = label(ctx, "", CODE_SP * textScale, Fonts.bold).apply { letterSpacing = 0.14f; gravity = Gravity.CENTER }
+    private val hint = label(ctx, "", 15f * textScale, Fonts.regular, Colors.TEXT_DIM).apply { gravity = Gravity.CENTER; setSingleLine(false); maxLines = 4 }
     private val input = EditText(ctx).apply {
         setTextColor(Colors.TEXT)
         textSize = 26f
@@ -42,8 +49,8 @@ class SetupPanel(ctx: Context, private val compact: Boolean = false, private val
     private val choices = WrapRow(ctx, (-14).dp, (-14).dp).apply { visibility = GONE }
     // QR code (phone login / phone setup page) with the URL as text beside it.
     private val qr = QrView(ctx)
-    private val qrUrl = label(ctx, "", 15f, Fonts.medium).apply { setSingleLine(false); maxLines = 3 }
-    private val qrCaption = label(ctx, "", 15f, Fonts.regular, Colors.TEXT_DIM).apply { setSingleLine(false); maxLines = 4 }
+    private val qrUrl = label(ctx, "", 15f * textScale, Fonts.medium).apply { setSingleLine(false); maxLines = 3 }
+    private val qrCaption = label(ctx, "", 15f * textScale, Fonts.regular, Colors.TEXT_DIM).apply { setSingleLine(false); maxLines = 4 }
     private val qrText = LinearLayout(ctx).apply { orientation = VERTICAL }
     private val qrRow = LinearLayout(ctx).apply {
         orientation = HORIZONTAL
@@ -80,10 +87,11 @@ class SetupPanel(ctx: Context, private val compact: Boolean = false, private val
             qrRow.addView(qrText, LayoutParams(340.dp, -2).apply { leftMargin = 20.dp })
         }
         // On the page grid: the pills' visible edges stay between the page's edges.
+        val inset = if (choiceInset >= 0) choiceInset else Grid.EDGE.dp - GLOW_PAD.dp
         addView(choices, LayoutParams(-1, -2).apply {
             topMargin = 14.dp
-            leftMargin = Grid.EDGE.dp - GLOW_PAD.dp
-            rightMargin = Grid.EDGE.dp - GLOW_PAD.dp
+            leftMargin = inset
+            rightMargin = inset
         })
         if (!compact) addView(qrRow, LayoutParams(-2, -2).apply { topMargin = 12.dp })
     }
@@ -118,7 +126,7 @@ class SetupPanel(ctx: Context, private val compact: Boolean = false, private val
         val v = if (on) VISIBLE else GONE
         qr.visibility = v; qrCaption.visibility = v; qrUrl.visibility = v
         (qrText.layoutParams as LayoutParams).leftMargin = if (on) 24.dp else 0
-        code.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (on) CODE_BESIDE_QR_SP else CODE_SP)
+        code.setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (on) CODE_BESIDE_QR_SP else CODE_SP) * textScale)
         code.gravity = if (on) Gravity.START else Gravity.CENTER
         qrRow.visibility = if (on || code.visibility == VISIBLE) VISIBLE else GONE
         qrText.requestLayout()
@@ -186,7 +194,7 @@ class SetupPanel(ctx: Context, private val compact: Boolean = false, private val
                     setCode(null)
                     choices.removeAllViews()
                     options.forEachIndexed { i, o ->
-                        choices.addView(PillButton(context, o, 0, 48, 16f).apply {
+                        choices.addView(PillButton(context, o, 0, maxOf(34, (48 * textScale).toInt()), 16f * maxOf(textScale, 0.8f)).apply {
                             minWidthDp = 120
                             fairyAnchorX = 1f; fairyAnchorY = 0f; fairyScale = 0.42f
                             onClick = { choice = i; l.countDown() }

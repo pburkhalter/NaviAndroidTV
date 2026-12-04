@@ -84,9 +84,9 @@ internal class PlayerOverlay(private val ctx: Context, val st: Style) {
     /** Shade, breadcrumb, title and progress: shown on a key, while paused or seeking; GONE otherwise. */
     val chrome = object : FrameLayout(ctx) { override fun hasOverlappingRendering() = false }.apply { visibility = View.GONE }
     /** Klar: „‹ Serie · Staffel 2, Folge 4“ at the top; Fokus: the title itself, large, at the top left. */
-    val breadcrumb = if (st.fokus) st.text(ctx, st.displaySmall, Fonts.semibold) else st.text(ctx, st.body, Fonts.regular)
+    val breadcrumb = if (st.minimal) st.text(ctx, st.displaySmall, Fonts.semibold) else st.text(ctx, st.body, Fonts.regular)
     /** Klar: the episode's or film's title above the progress; Fokus: its second line under the top title. */
-    val title = if (st.fokus) st.text(ctx, st.body, Fonts.regular, Style.DIM) else st.text(ctx, st.displaySmall, Fonts.semibold)
+    val title = if (st.minimal) st.text(ctx, st.body, Fonts.regular, Style.DIM) else st.text(ctx, st.displaySmall, Fonts.semibold)
     /** Fokus: the time and „endet um 21:02“ at the top right ([ends]). */
     private val clock = st.text(ctx, st.body, Fonts.regular)
     private val endsAt = st.text(ctx, st.caption, Fonts.regular, Style.DIM)
@@ -120,7 +120,7 @@ internal class PlayerOverlay(private val ctx: Context, val st: Style) {
         chrome.addView(ShadeView(ctx, st.shadeRgb), FrameLayout.LayoutParams(match, match))
         // The veil and badge lie under the texts (36-film-pausiert); paused means the chrome shows.
         chrome.addView(pause, FrameLayout.LayoutParams(match, match))
-        if (st.fokus) {
+        if (st.minimal) {
             st.place(breadcrumb, st.margin, 92f, 1200f)
             st.place(title, st.margin, 134f, 1200f)
             st.place(clock, st.right, 84f, 400f, Gravity.END)
@@ -176,7 +176,7 @@ internal class PlayerOverlay(private val ctx: Context, val st: Style) {
     }
 
     fun bind(crumb: String, name: String) {
-        if (st.fokus) {
+        if (st.minimal) {
             breadcrumb.text = crumb
             title.text = if (name == crumb) "" else name
         } else {
@@ -190,7 +190,7 @@ internal class PlayerOverlay(private val ctx: Context, val st: Style) {
      * calls it allocates nothing else).
      */
     fun ends(posMs: Long, durMs: Long) {
-        if (!st.fokus) return
+        if (!st.minimal) return
         val now = System.currentTimeMillis()
         val end = if (durMs > 0) now + (durMs - posMs).coerceAtLeast(0L) else 0L
         val key = now / 60_000 * 100_000 + end / 60_000 % 100_000
@@ -207,7 +207,7 @@ internal class PlayerOverlay(private val ctx: Context, val st: Style) {
 
     /** Fokus: under the resume question the picture behind is soft (the item's colour field), else sharp. */
     fun soften(on: Boolean) {
-        if (!st.fokus) return
+        if (!st.minimal) return
         poster.setRenderEffect(if (on) android.graphics.RenderEffect.createBlurEffect(st.px(60f), st.px(60f),
             android.graphics.Shader.TileMode.CLAMP) else null)
         poster.alpha = if (on) 0.7f else 1f
@@ -362,7 +362,7 @@ internal class DialogBlock(ctx: Context, private val st: Style) : FrameLayout(ct
     private val watched = WatchedBar(ctx, st).apply { visibility = GONE }
 
     init {
-        if (st.fokus) {
+        if (st.minimal) {
             // Fokus (weiter_frage): the still, the title, its line and the choices, centred over the item's soft picture.
             addView(still, LayoutParams(st.ipx(STILL_W), st.ipx(STILL_W * 9 / 16), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
                 topMargin = st.ipx(STILL_TOP)
@@ -410,7 +410,7 @@ internal class DialogBlock(ctx: Context, private val st: Style) : FrameLayout(ct
 
     /** Fokus: the still ([d], the item's picture; null = none) and how much was watched ([fraction] 0..1). */
     fun picture(d: android.graphics.drawable.Drawable?, fraction: Float) {
-        if (!st.fokus) return
+        if (!st.minimal) return
         still.setImageDrawable(d)
         val v = if (d != null) VISIBLE else GONE
         still.visibility = v

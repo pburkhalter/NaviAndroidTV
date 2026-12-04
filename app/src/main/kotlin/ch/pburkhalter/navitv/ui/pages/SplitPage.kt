@@ -3,6 +3,14 @@ package ch.pburkhalter.navitv.ui.pages
 import android.annotation.SuppressLint
 import android.view.KeyEvent
 import android.view.View
+import ch.pburkhalter.navitv.ui.kit.BaselineText
+import ch.pburkhalter.navitv.ui.kit.RecyclingGrid
+import ch.pburkhalter.navitv.ui.kit.keys
+import ch.pburkhalter.navitv.ui.kit.rimPad
+import ch.pburkhalter.navitv.ui.kit.rowsHeight
+import ch.pburkhalter.navitv.ui.kit.textPaint
+import ch.pburkhalter.navitv.ui.stack.StackHost
+import ch.pburkhalter.navitv.ui.stack.StackPage
 
 /**
  * The design's split view (render.py layout "split-list": 13 album, 52 playlist, 15/45/46 console details): a calm

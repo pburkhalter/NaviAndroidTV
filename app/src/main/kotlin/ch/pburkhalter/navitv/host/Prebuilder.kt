@@ -2,10 +2,12 @@ package ch.pburkhalter.navitv.host
 
 import android.graphics.RenderNode
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import ch.pburkhalter.navitv.data.Backgrounds
+import ch.pburkhalter.navitv.debug.StrictChecks
 
 /**
  * Builds pages ahead in idle time after start (CLAUDE.md → subpages are built ahead), so their first opening does not
@@ -45,7 +47,7 @@ class Prebuilder(private val container: ViewGroup, private val host: Host) {
     private var scheduled = false
     /** Navi is behind another app: no step runs (a step posted before finds this and stops). */
     private var paused = false
-    private val nextStep = Runnable { Looper.myQueue().addIdleHandler { scheduled = false; step(); false } }
+    private val nextStep = Runnable { Looper.myQueue().addIdleHandler { scheduled = false; timedStep(); false } }
 
     /** Nothing queued: every page is built ahead. */
     val idle: Boolean get() = jobs.isEmpty()
@@ -77,6 +79,16 @@ class Prebuilder(private val container: ViewGroup, private val host: Host) {
         if (scheduled || paused || jobs.isEmpty()) return
         scheduled = true
         container.postDelayed(nextStep, delayMs)
+    }
+
+    /** [step], its cost reported to the main thread's check ([StrictChecks.idle]: idle handlers are no messages). */
+    private fun timedStep() {
+        if (StrictChecks.slowMs == 0L) { step(); return }
+        val j = jobs.firstOrNull()
+        val what = "prebuild ${j?.key} ${j?.step?.let { STEPS.getOrNull(it) }}"
+        val t0 = SystemClock.uptimeMillis()
+        step()
+        StrictChecks.idle(what, SystemClock.uptimeMillis() - t0)
     }
 
     private fun step() {
@@ -178,6 +190,7 @@ class Prebuilder(private val container: ViewGroup, private val host: Host) {
         const val WAITING = 3
         const val RECORD = 4
         const val GPU = 5
+        val STEPS = listOf("build", "data", "background", "waiting", "record", "gpu")
         /** Between two steps of a page: each lands in its own idle moment, between frames. */
         const val STEP_MS = 60L
         /** Between two steps and two pages while the fairy waits for them (nothing moves on Start then). */

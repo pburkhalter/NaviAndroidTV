@@ -128,16 +128,18 @@ internal object SeerrParse {
 
     /**
      * One request of `/request` ([titleOf]: the title of its media, which a request does not carry; [now] for the
-     * download's minutes).
+     * download's minutes; [me] the person's Seerr user number, 0 unknown: who asked and whether it is theirs;
+     * [available]: it is known to be in the library ([requestAvailable]), with the time it got there).
      */
-    fun request(o: JSONObject, now: Long, titleOf: (MediaKind, Int) -> RequestTitle?): MediaRequest? {
+    fun request(o: JSONObject, now: Long, titleOf: (MediaKind, Int) -> RequestTitle?, me: Int = 0, available: Boolean = false): MediaRequest? {
         val media = o.optJSONObject("media") ?: return null
         val kind = kindOf(media.str("mediaType") ?: o.str("type")) ?: return null
         val tmdb = media.optInt("tmdbId", 0).takeIf { it > 0 } ?: return null
         val is4k = o.optBoolean("is4k", false)
         val (progress, minutes) = download(media, is4k, now)
-        val status = availability(media.optInt(if (is4k) "status4k" else "status", 1))
+        val status = if (available) Availability.AVAILABLE else availability(media.optInt(if (is4k) "status4k" else "status", 1))
         val title = titleOf(kind, tmdb) ?: RequestTitle(kind, tmdb, "#$tmdb")
+        val by = o.optJSONObject("requestedBy")
         val withStatus = RequestTitle(title.kind, title.tmdbId, title.title, title.year, title.overview, title.poster, title.backdrop,
             status, title.status4k, progress, media.str("jellyfinMediaId") ?: title.libraryId)
         return MediaRequest(
@@ -149,9 +151,57 @@ internal object SeerrParse {
             state = state(o.optInt("status", 1)),
             progress = progress,
             minutesLeft = minutes,
-            availableAt = if (status == Availability.AVAILABLE) isoMillis(media.str("mediaAddedAt")) ?: isoMillis(media.str("updatedAt")) ?: 0L else 0L,
+            availableAt = when {
+                available -> availableAt(o)
+                status == Availability.AVAILABLE -> isoMillis(media.str("mediaAddedAt")) ?: isoMillis(media.str("updatedAt")) ?: 0L
+                else -> 0L
+            },
+            requestedBy = by.str("displayName") ?: by.str("jellyfinUsername") ?: by.str("username") ?: "",
+            requesterAccount = by.str("jellyfinUserId")?.replace("-", "")?.lowercase().orEmpty(),
+            mine = me <= 0 || by == null || by.optInt("id", 0) == me,
         )
     }
+
+    /** The asked-for seasons of request [o] (empty: a film, or a series asked for whole). */
+    private fun askedSeasons(o: JSONObject): List<Int> =
+        (o.optJSONArray("seasons") ?: JSONArray()).objects().map { it.optInt("seasonNumber", 0) }.filter { it > 0 }
+
+    /**
+     * Whether request [o] is in the library now: Seerr marked it completed (v3: when its media became available), its
+     * media is available (in 4K for a 4K request), or every season it asked for is.
+     */
+    fun requestAvailable(o: JSONObject): Boolean {
+        val media = o.optJSONObject("media") ?: return false
+        if (o.optInt("status", 1) == 5) return true
+        val key = if (o.optBoolean("is4k", false)) "status4k" else "status"
+        if (media.optInt(key, 1) == 5) return true
+        val asked = askedSeasons(o)
+        if (asked.isEmpty()) return false
+        val have = HashMap<Int, Int>()
+        media.optJSONArray("seasons")?.objects()?.forEach { have[it.optInt("seasonNumber", -1)] = it.optInt(key, 1) }
+        return asked.all { have[it] == 5 }
+    }
+
+    /**
+     * When request [o] got into the library: the latest change of its asked-for seasons, else its media's
+     * `mediaAddedAt` (or last change); 0 unknown.
+     */
+    fun availableAt(o: JSONObject): Long {
+        val media = o.optJSONObject("media") ?: return 0L
+        val asked = askedSeasons(o).toSet()
+        if (asked.isNotEmpty()) {
+            val latest = media.optJSONArray("seasons")?.objects().orEmpty()
+                .filter { it.optInt("seasonNumber", -1) in asked }.mapNotNull { isoMillis(it.str("updatedAt")) }.maxOrNull()
+            if (latest != null) return latest
+        }
+        return isoMillis(media.str("mediaAddedAt")) ?: isoMillis(media.str("updatedAt")) ?: isoMillis(o.str("updatedAt")) ?: 0L
+    }
+
+    /**
+     * Seerr's permission bits that show everyone's requests (server/lib/permissions.ts): ADMIN 2, MANAGE_REQUESTS 16,
+     * REQUEST_VIEW 16384.
+     */
+    fun seesAll(permissions: Long): Boolean = permissions and (2L or 16L or 16384L) != 0L
 
     /** One issue of `/issue` (status 1 open, 2 resolved). */
     fun issue(o: JSONObject, titleOf: (MediaKind, Int) -> RequestTitle?): MediaIssue? {

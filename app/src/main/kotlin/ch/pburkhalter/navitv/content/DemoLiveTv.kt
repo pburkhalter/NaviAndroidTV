@@ -29,10 +29,28 @@ object DemoLiveTv : LiveTv {
 
     override fun logo(channel: TvChannel): String? = null
 
-    /** No operator app on the emulator: the message says what would start (the launcher shows a failed start's text). */
-    override fun play(channel: TvChannel) = throw UnsupportedOperationException(t("demo.tv.play", channel.name))
+    /** The channel asked for last (in memory: the emulator shows Live-TV's „last watched“ follow it). */
+    @Volatile private var last: String? = null
 
-    override fun resumeLive() {}
+    /** No operator app on the emulator: the message says what would start (the launcher shows a failed start's text). */
+    override fun play(channel: TvChannel) {
+        last = channel.id
+        throw UnsupportedOperationException(t("demo.tv.play", channel.name))
+    }
+
+    override fun lastChannel(): String? = last
+
+    /** A made-up app (nothing is installed): the Apps page shows its tile as the live TV app's, with the guide's stage. */
+    override val appPackage: String get() = APP
+
+    /** No operator app on the emulator: the message says what would come back (the launcher shows it). */
+    override fun resumeLive() {
+        val c = CHANNELS.firstOrNull { it.id == last } ?: CHANNELS.first()
+        throw UnsupportedOperationException(t("demo.tv.play", c.name))
+    }
+
+    /** The demo's live TV app (no package of that name exists). */
+    const val APP = "ch.pburkhalter.navitv.demo.livetv"
 
     /**
      * Broadcasts of 30 … 120 minutes, a different rhythm per channel, in a cycle that runs from a fixed start: every

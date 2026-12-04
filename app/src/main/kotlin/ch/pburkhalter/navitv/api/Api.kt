@@ -70,8 +70,6 @@ class Api(private val app: Context) {
             val r = cb.onCallback(req.query)
             return WebSetup.message(r, ok = try { p.status().ready } catch (e: Exception) { false })
         }
-        // Installing on another TV: the box's own APK behind a short code shown on the TV.
-        ShareApk.handle(app, req)?.let { return it }
         // Phone setup page: protected by the PIN the wizard shows on the TV, not by the API token.
         if (req.path.trimEnd('/') == "/setup" || req.path.startsWith("/setup/")) return WebSetup.handle(app, req)
         refusal(req)?.let { return it }
@@ -200,6 +198,9 @@ class Api(private val app: Context) {
             // Profiles (I1): who is watching; switching passes the PIN, so only with the admin token.
             p == "/api/v1/requests" && m == "GET" -> Response.json(200, actions.requests())
             p == "/api/v1/requests" && m == "POST" -> Response.json(200, actions.requestMedia(ApiArgs.request(body(req))))
+            // The bell (owner 2026-12-04): per profile, the active one unless ?profile= names another.
+            p == "/api/v1/notifications" && m == "GET" -> Response.json(200, actions.notifications(ApiArgs.notifications(params(req))))
+            p == "/api/v1/notifications" && m == "DELETE" -> Response.json(200, actions.notifications(ApiArgs.NotifyArgs(ApiArgs.notifications(params(req)).profile, clear = true)))
             p == "/api/v1/profiles" && m == "GET" -> Response.json(200, actions.profiles())
             p == "/api/v1/profiles/active" && m == "POST" -> if (who != Principal.ADMIN)
                 Response.json(403, JSONObject().put("ok", false).put("error", "profiles are switched only with the admin token (a PIN may guard them)"))

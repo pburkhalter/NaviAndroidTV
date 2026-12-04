@@ -8,6 +8,7 @@ import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.data.Images
 import ch.pburkhalter.navitv.ui.Ui
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 /**
  * The current design's tokens (docs/design.md → Tokens, docs/designs.md): `assets/designs/<id>/design.json` of design
@@ -22,6 +23,7 @@ class Theme(json: JSONObject, screenW: Int, val id: String = Designs.CLEAR, val 
     private val types: JSONObject = tokens.optJSONObject("type_scale") ?: JSONObject()
     private val fills: JSONObject = tokens.optJSONObject("colors") ?: JSONObject()
     private val radii: JSONObject = tokens.optJSONObject("radii") ?: JSONObject()
+    private val look: JSONObject = tokens.optJSONObject("look") ?: JSONObject()
 
     val canvasW: Float = tokens.optDouble("canvas_width", 1920.0).toFloat()
     /** Design px → screen px. */
@@ -65,7 +67,7 @@ class Theme(json: JSONObject, screenW: Int, val id: String = Designs.CLEAR, val 
     val chosen = fill("chosen", 0x88FFFFFF.toInt())
     /**
      * The focus look of controls, „Lichtsaum“ (owner 2026-11-25, variant B of the renderings): the fill under a focused
-     * control's label, the soft light around it and the faint shadow below it ([ch.pburkhalter.navitv.ui.pages.FocusItem]).
+     * control's label, the soft light around it and the faint shadow below it ([ch.pburkhalter.navitv.ui.kit.FocusItem]).
      */
     val focusLift = fill("focus_lift", 0xC4FFFFFF.toInt())
     /**
@@ -124,6 +126,25 @@ class Theme(json: JSONObject, screenW: Int, val id: String = Designs.CLEAR, val 
     val inactive = fill("inactive", 0xFF8A93AD.toInt())
     val heat = fill("heat", 0xFFF3A56B.toInt())
     val lit = fill("lit", 0xD0FFFFFF.toInt())
+
+    // The look (`tokens.look`, docs/designs.md → Tokens): where shared code draws differently per design. Words, not
+    // lengths or colours; a missing one is Klar's, an unknown word too.
+    /**
+     * `background`: `art` (Klar: the design's gradient with the page's art at 24 %, an item's picture as a photo) or
+     * `field` (Fokus: every background is a colour field of the page's or item's picture, [ThemeArt]'s `field`).
+     */
+    val fieldBackground: Boolean = look.optString("background") == "field"
+    /**
+     * `player`: `glass` (Klar: night-blue panels, the rim on focused controls, the title above the progress) or
+     * `minimal` (Fokus: neutral black panels, focused controls fill white with dark text, the title at the top, the
+     * transport centred, the resume question with the item's still).
+     */
+    val minimalPlayer: Boolean = look.optString("player") == "minimal"
+    /**
+     * `hdmi`: `margin` (Klar: the HDMI view's lines and button on the left margin under „‹ Quelle“) or `centre` (Fokus:
+     * centred on the page; the path leads back).
+     */
+    val centredHdmi: Boolean = look.optString("hdmi") == "centre"
 
     // Corner radii (`tokens.radii`, px).
     /** List, choice and search rows. */
@@ -225,10 +246,16 @@ class Theme(json: JSONObject, screenW: Int, val id: String = Designs.CLEAR, val 
         private const val TAG = "NaviTheme"
         private var current: Theme? = null
 
-        /** Parses the design on a worker at process start, so the activity's onCreate (cold start) finds it ready. */
+        /**
+         * Parses the design on a worker at process start, so the activity's onCreate (cold start) finds it ready; the
+         * full-screen Start's tokens too when it is Start's layout.
+         */
         fun warm(ctx: Context) {
             val app = ctx.applicationContext
-            Bg.cpu.execute { get(app) }
+            Bg.cpu.execute {
+                val t = get(app)
+                if (Config.get(app).startStyle == Config.START_FULLSCREEN) spotlight(app, (t.canvasW * t.scale).roundToInt())
+            }
         }
 
         /**
@@ -245,9 +272,16 @@ class Theme(json: JSONObject, screenW: Int, val id: String = Designs.CLEAR, val 
             Images.art = it::artPath
         }
 
-        /** Full-bleed artwork always uses the dark, high-contrast header and action colours. */
+        /**
+         * Full-bleed artwork always uses the dark, high-contrast header and action colours (Fokus's dark tokens), parsed
+         * once ([warm] reads them ahead when Start is full-screen).
+         */
+        @Synchronized
         internal fun spotlight(ctx: Context, screenWidth: Int): Theme =
-            Theme(read(ctx, Designs.FOCUS), screenWidth, Designs.FOCUS, Designs.DARK)
+            spotlightTheme?.takeIf { spotlightW == screenWidth }
+                ?: Theme(read(ctx, Designs.FOCUS), screenWidth, Designs.FOCUS, Designs.DARK).also { spotlightTheme = it; spotlightW = screenWidth }
+        private var spotlightTheme: Theme? = null
+        private var spotlightW = 0
 
         /** The design and mode this process runs (Einstellungen offers a restart when the config wants another). */
         fun running(): Theme? = current

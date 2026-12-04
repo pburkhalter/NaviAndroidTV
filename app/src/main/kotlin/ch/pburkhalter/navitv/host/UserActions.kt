@@ -81,6 +81,7 @@ object UserActions {
      * the app could not be started.
      */
     fun launchAppBlocking(ctx: Context, ref: AppRef): Boolean {
+        ch.pburkhalter.navitv.content.AppsRepo.launched(ctx, ref.pkg)
         LiveTvRepo.forApp(ref.pkg)?.let { it.resumeLive(); return true }
         if (!Apps.launch(ctx, ref)) throw IllegalStateException("${ref.label ?: ref.pkg} could not be started.")
         return false

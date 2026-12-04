@@ -69,4 +69,23 @@ class KeyRulesTest {
         assertNotNull(KeyRules.problem("x"))
         assertNotNull(KeyRules.problem(JSONArray("""[{"code":3,"short":"navi"},{"code":"x"}]""")))
     }
+
+    @Test fun withRuleKeepsTheMenuKey() {
+        // No map: the default (the Menu key) stays beside a new key.
+        val a = KeyRules.withRule(null, KeyRule(183, "navi", null, 600, null))
+        val p = KeyRules.parse(a)
+        assertTrue(p.errors.isEmpty())
+        assertEquals(listOf(3, 183), p.rules.map { it.code })
+        val red = p.rules.last()
+        assertEquals("navi", red.short)
+        assertNull(red.long)
+        assertNull(red.double)
+        // The same key replaced, not added twice; "" is written so the Menu key's default double is not implied.
+        val b = KeyRules.withRule(a, KeyRule(3, "navi:watch", "live", 600, null))
+        val q = KeyRules.parse(b)
+        assertEquals(listOf(183, 3), q.rules.map { it.code })
+        assertNull(q.rules.last().double)
+        assertEquals("navi:watch", KeyRules.ruleFor(b, 3)?.short)
+        assertNull(KeyRules.ruleFor(b, 99))
+    }
 }

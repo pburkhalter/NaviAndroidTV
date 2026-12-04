@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
@@ -60,8 +59,14 @@ class KeyService : AccessibilityService() {
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
+        // The wizard listens (its remote step): every key but the D-pad, OK, Back and volume goes there, nothing runs.
+        capture?.let { c ->
+            if (!KeyCapture.passes(event.keyCode)) {
+                c(KeyEvent(event))
+                return true
+            }
+        }
         val rule = rules(this).firstOrNull { it.code == event.keyCode } ?: return false
-        lastPressMs = SystemClock.uptimeMillis()
         when (event.action) {
             KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
                 held = rule
@@ -124,9 +129,12 @@ class KeyService : AccessibilityService() {
         private const val TAG = "NaviKeys"
         @Volatile var live = false
             private set
-        /** Last time a mapped key was seen (setup test). */
-        @Volatile var lastPressMs = 0L
-            private set
+        /**
+         * The setup wizard's key capture (its remote step, main thread): while set, a key the filter sees that
+         * [KeyCapture.passes] does not let through comes here (down, repeats and up) instead of its rule, and is consumed.
+         * The Menu/Home key reaches Navi only this way.
+         */
+        @Volatile var capture: ((KeyEvent) -> Unit)? = null
 
         // Main thread only (key events): the rules of one config generation, so a key press parses nothing.
         private var cache: List<KeyRule> = KeyRules.DEFAULT

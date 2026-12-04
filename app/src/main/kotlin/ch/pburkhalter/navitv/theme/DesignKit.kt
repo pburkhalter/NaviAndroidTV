@@ -8,7 +8,8 @@ import ch.pburkhalter.navitv.data.Backgrounds
 import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.host.Screen
 import ch.pburkhalter.navitv.host.Ticker
-import ch.pburkhalter.navitv.ui.pages.StackHost
+import ch.pburkhalter.navitv.ui.kit.NotifyBell
+import ch.pburkhalter.navitv.ui.stack.StackHost
 
 /**
  * What differs per design (docs/designs.md → DesignKit): its pages and their layout, the background behind each page
@@ -58,6 +59,9 @@ interface DesignKit {
     /** The views draw their own „‹ Zurück“ (Klar); false: the design leads back through its own header (Fokus's path). */
     val pageBack: Boolean get() = true
 
+    /** The bell's behaviour ([NotifyBell]: one per activity), for a page with its own header to add its bell; null before [decorate]. */
+    val notifications: NotifyBell? get() = null
+
     /** The profile tool shows the active profile's initial (after a profile change); nothing in a design without it. */
     fun profileInitial() {}
 
@@ -65,6 +69,18 @@ interface DesignKit {
     fun openServices(act: PageActivity) {
         if (act.navigate("settings")) act.current?.showSection("services")
     }
+
+    /**
+     * The header's section switch ([Screen.sections]) holds the focus: Back leaves the section's view (Fokus); false
+     * in a design that draws no switch in its header.
+     */
+    fun sectionHasFocus(): Boolean = false
+
+    /**
+     * The header's active section entry while it shows ([Screen.sections]), where Back from a page's content goes
+     * before it leaves the page (Fokus); null in a design that draws no switch in its header.
+     */
+    fun sectionPart(): android.view.View? = null
 
     /** Extra room of page [s] on each side (px; negative = wider): the shared subpages on the design's content edge. */
     fun pageInset(s: Screen): Int = 0

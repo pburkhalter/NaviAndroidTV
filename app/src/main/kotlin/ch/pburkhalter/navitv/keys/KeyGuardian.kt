@@ -8,7 +8,6 @@ import android.database.ContentObserver
 import android.provider.Settings
 import android.util.Log
 import ch.pburkhalter.navitv.core.Bg
-import ch.pburkhalter.navitv.core.SetupFlow
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.system.BoxShell
@@ -74,30 +73,23 @@ object KeyGuardian {
         }
     }
 
-    /** Setup: grant the permission through the box shell, enable the service, optionally replace Button Mapper, test. */
-    fun setupFlow(ctx: Context) = SetupFlow { ui ->
+    /**
+     * The setup wizard's remote step (a worker, blocking): Navi's key service on, the box's permission asked just in time
+     * (through the box shell, which asks „Debugging zulassen?“ on the TV the first time; [onAsk] says so first) when
+     * WRITE_SECURE_SETTINGS is not granted yet; Button Mapper's service goes (both would take the Menu key). Throws an
+     * IOException in the person's words when it cannot.
+     */
+    fun enableBlocking(ctx: Context, onAsk: () -> Unit = {}) {
         val app = ctx.applicationContext
-        if (!BoxShell.ready) throw IOException(t("keys.box_first"))
-        ui.show(t("keys.granting"))
-        if (!canWrite(app)) BoxShell.run("pm grant ${app.packageName} android.permission.WRITE_SECURE_SETTINGS")
-        if (!canWrite(app)) throw IOException(t("keys.permission_missing"))
+        if (!canWrite(app)) {
+            onAsk()
+            if (BoxShell.run("echo ok", 90_000).trim() != "ok") throw IOException(t("keys.permission_missing"))
+            BoxShell.run("pm grant ${app.packageName} android.permission.WRITE_SECURE_SETTINGS")
+            if (!canWrite(app)) throw IOException(t("keys.permission_missing"))
+        }
         Bg.onMain { Config.get(app).menuKey = true }
         ensure(app)
         start(app)
-        if (otherEnabled(app, BUTTON_MAPPER)) {
-            val c = ui.choose(t("keys.button_mapper"), listOf(t("keys.button_mapper_yes"), t("keys.button_mapper_no")))
-            if (c == 0) removePackage(app, BUTTON_MAPPER)
-        }
-        val t0 = android.os.SystemClock.uptimeMillis()
-        ui.show(t("keys.press_now"), null, t("keys.press_hint"))
-        val until = t0 + 45_000
-        while (!ui.cancelled && android.os.SystemClock.uptimeMillis() < until) {
-            if (KeyService.lastPressMs > t0) {
-                ui.show(t("keys.done"), "✓")
-                return@SetupFlow
-            }
-            Thread.sleep(250)
-        }
-        if (!ui.cancelled) ui.show(t("keys.not_seen"), null, t("keys.not_seen_hint", if (isEnabled(app)) t("common.yes") else t("common.no")))
+        if (otherEnabled(app, BUTTON_MAPPER)) removePackage(app, BUTTON_MAPPER)
     }
 }

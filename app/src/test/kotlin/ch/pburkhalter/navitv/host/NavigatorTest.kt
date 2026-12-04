@@ -155,14 +155,14 @@ class NavigatorTest {
 
     @Test
     fun aSectionOpensWithItsDefaultFocus() {
-        // Ansehen was left on Apps (its focus on the Apps pill), then another page showed.
-        nav.navigate("apps")
+        // Ansehen was left on Live-TV (its focus in the guide), then another page showed.
+        nav.navigate("live")
         nav.navigate("home")
         assertTrue(nav.navigate("movies"))
         assertSame(page("watch"), nav.current)
         assertEquals("section:movies", page("watch").events.last { it.startsWith("section:") })
         // The section's default focus, not the page's last one: that belongs to the section shown before (it kept the
-        // focus on the Apps pill).
+        // focus in the guide).
         assertEquals("focus:watch:DEFAULT", display.calls.last { it.startsWith("focus:") })
         // Back still returns to the page it came from.
         assertEquals(listOf("start", "home"), nav.backStack.map { it.key })

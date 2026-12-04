@@ -34,6 +34,28 @@ object KeyRules {
         return if (p.rules.isEmpty() && p.errors.isNotEmpty()) Parsed(DEFAULT, p.errors) else p
     }
 
+    /**
+     * [r] as one `keys.map` entry: every action written, "" for none (read back as none, so the Menu key's default double
+     * is not implied and [KeyService] does not wait for a long or a second press that does nothing).
+     */
+    fun toJson(r: KeyRule): JSONObject = JSONObject().put("code", r.code).put("short", r.short ?: "")
+        .put("long", r.long ?: "").put("longMs", r.longMs).put("double", r.double ?: "")
+
+    /**
+     * The `keys.map` with [rule] in it (the setup wizard's remote step): the rules in effect now ([parse]: the default
+     * when there is no map, so the Menu key keeps its rule when another key is chosen), the one for the same key code
+     * replaced.
+     */
+    fun withRule(map: Any?, rule: KeyRule): JSONArray {
+        val out = JSONArray()
+        for (r in parse(map).rules) if (r.code != rule.code) out.put(toJson(r))
+        out.put(toJson(rule))
+        return out
+    }
+
+    /** The rule for [code] in [map], null when there is none. */
+    fun ruleFor(map: Any?, code: Int): KeyRule? = parse(map).rules.firstOrNull { it.code == code }
+
     /** Why [map] is not a valid `keys.map` (null: it is; JSON null removes the map, which is fine too). */
     fun problem(map: Any?): String? {
         if (map == null || map == JSONObject.NULL) return null

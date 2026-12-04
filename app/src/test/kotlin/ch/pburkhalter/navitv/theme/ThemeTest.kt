@@ -14,8 +14,8 @@ class ThemeTest {
     private val tokens = JSONObject(
         """{ "tokens": { "margin": 112, "ink": "#1b2848", "canvas_width": 1920,
                          "colors": { "calm": "#ffffff55", "panel_dark": "#101d39cc" }, "radii": { "row": 16 } },
-             "art": { "landscape": "design/landscape.jpg", "kitchen": "design/kitchen.jpg",
-                      "bedroom": "design/bedroom.jpg" },
+             "art": { "landscape": "designs/clear/landscape.jpg", "kitchen": "designs/clear/kitchen.jpg",
+                      "bedroom": "designs/clear/bedroom.jpg" },
              "tile_art": [ "landscape" ], "pages": { "home": "living-room" } }""",
     )
 
@@ -31,9 +31,9 @@ class ThemeTest {
 
     @Test fun artNamesResolveThroughTheTheme() {
         val th = Theme(JSONObject(tokens.toString()).put("tile_art", org.json.JSONArray(listOf("landscape", "kitchen"))), 1920)
-        assertEquals("design/kitchen.jpg", th.artPath("kitchen"))
+        assertEquals("designs/clear/kitchen.jpg", th.artPath("kitchen"))
         assertEquals("kitchen", th.artName("tile/3"))
-        assertEquals("design/landscape.jpg", th.artPath("tile/4"))
+        assertEquals("designs/clear/landscape.jpg", th.artPath("tile/4"))
         assertNull(th.artPath("aurora"))
         // Without art (an unreadable file) nothing resolves.
         val none = Theme(JSONObject(), 1920)
@@ -55,7 +55,7 @@ class ThemeTest {
 
     @Test fun tileArtUrlCyclesTheTileArt() {
         val th = Theme(tokens, 1920)
-        assertEquals("asset:design/landscape.jpg", th.tileArtUrl(3))
+        assertEquals("asset:designs/clear/landscape.jpg", th.tileArtUrl(3))
         assertNull(Theme(JSONObject(), 1920).tileArtUrl(0))
     }
 
@@ -79,5 +79,29 @@ class ThemeTest {
         assertEquals("living-room", roomArt(th, "Fitness"))
         assertEquals("living-room", roomArt(th, "Büro Tessa"))
         assertEquals("living-room", roomArt(th, null))
+    }
+
+    @Test fun aModeIsLaidOverTheTokensGroupByGroup() {
+        val json = JSONObject(
+            """{ "tokens": { "margin": 96, "ink": "#111111", "colors": { "calm": "#ffffff12", "row": "#ffffff0a" } },
+                 "modes": { "light": { "ink": "#16181d", "colors": { "calm": "#0000000a" } } } }""",
+        )
+        val light = Theme(json, 1920, Designs.FOCUS, Designs.LIGHT)
+        assertEquals(0xFF16181D.toInt(), light.ink)
+        assertEquals(0x0A000000, light.calm)
+        // Kept from `tokens`: the group's other keys and the lengths.
+        assertEquals(0x0AFFFFFF, light.rowFill)
+        assertEquals(96f, light.margin, 0f)
+        // A mode the file does not have: the tokens alone.
+        assertEquals(0xFF111111.toInt(), Theme(json, 1920, Designs.FOCUS, Designs.DARK).ink)
+    }
+
+    @Test fun designsFallBackToKlarAndTheirFirstMode() {
+        assertEquals(Designs.CLEAR, Designs.byId("navi").id)
+        assertEquals(Designs.CLEAR, Designs.byId(null).id)
+        val focus = Designs.byId(Designs.FOCUS)
+        assertEquals(Designs.DARK, Designs.mode(focus, ""))
+        assertEquals(Designs.LIGHT, Designs.mode(focus, Designs.LIGHT))
+        assertEquals("", Designs.mode(Designs.byId(Designs.CLEAR), Designs.LIGHT))
     }
 }

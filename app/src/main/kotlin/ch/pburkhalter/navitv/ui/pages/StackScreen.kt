@@ -7,6 +7,8 @@ import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.GlassCard
 import ch.pburkhalter.navitv.ui.Sounds
+import ch.pburkhalter.navitv.ui.focus.FocusHeader
+import ch.pburkhalter.navitv.host.Crumb
 import ch.pburkhalter.navitv.host.Screen
 
 /**
@@ -38,6 +40,24 @@ abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(a
 
     override fun defaultFocus(): View? = top.defaultFocus()
 
+    override fun views(): (() -> Unit)? = top.looks
+
+    /** The first view names the destination (its own [StackPage.crumb], else the destination's title), then every view above it that names itself. */
+    override fun crumbs(): List<Crumb> {
+        val out = ArrayList<Crumb>()
+        val first = stack.firstOrNull()?.crumb ?: super.crumbs().firstOrNull()?.label
+        first?.let { out += Crumb(it) { popToIndex(0) } }
+        for (i in 1 until stack.size) stack[i].crumb?.let { l -> out += Crumb(l) { popToIndex(i) } }
+        return out
+    }
+
+    /** Back to the [i]-th view of the stack (a part of the path chosen), one animated step. */
+    fun popToIndex(i: Int) {
+        if (i !in 0 until stack.size - 1) return
+        while (stack.size > i + 2) retire(stack.removeAt(stack.size - 2))
+        pop(animate = true)
+    }
+
     override fun headerDown(): View? = top.headerDown()
 
     override fun onShow() {
@@ -64,11 +84,14 @@ abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(a
         unwound = true
     }
 
-    /**
-     * The top view closes what it has open first (an overview's „Darstellung“ panel), then the focus goes up to its
-     * chooser ([StackPage.backToTop]), else it is popped.
-     */
-    override fun onBack(): Boolean = top.closeSheet() || top.dismiss() || top.backToTop() || pop(animate = true)
+    /** Close overlays first. From content, back focuses the header's section chooser before leaving the page. */
+    override fun onBack(): Boolean {
+        if (top.closeSheet()) return true
+        if (FocusHeader.sectionHasFocus(act.root)) return pop(animate = true)
+        if (top.dismiss()) return true
+        if (top.hasFocus() && FocusHeader.sectionPart(act.root)?.requestFocus() == true) return true
+        return top.backToTop() || pop(animate = true)
+    }
 
     override fun push(page: StackPage) {
         val old = top

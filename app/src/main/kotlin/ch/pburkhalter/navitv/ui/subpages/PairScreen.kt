@@ -25,6 +25,7 @@ import ch.pburkhalter.navitv.host.PageLayout
 class PairScreen(act: PageActivity, private val id: String) : SubpageScreen(act) {
     override val key = Routes.pair(id)
     override val oneShot = true
+    override val pathTitle: String get() = t("pair.title")
 
     private val req = Pairing.get(id)
     private val header = SubHeader(act, t("pair.title"), t("pair.subtitle"), R.drawable.ic_link) { act.back() }

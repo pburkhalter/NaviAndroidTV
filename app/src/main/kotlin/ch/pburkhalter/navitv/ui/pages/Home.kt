@@ -30,7 +30,15 @@ import kotlin.math.abs
  * watches the entities it shows while it is on top (Home Assistant pushes, nothing polls) and closes the watch when it
  * is covered or the page is hidden. Changes are optimistic; the pushed state corrects them.
  */
-class HomeScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
+/** What Start's live card asks of Zuhause, whatever the design builds it as (Klar's [HomeScreen], Fokus's own). */
+interface HomeEntry {
+    /** A favourite's control page (a scene's page) over Zuhause's first view. */
+    fun openFavorite(id: String)
+    /** The favourites page over Zuhause's first view („Favoriten wählen ›“). */
+    fun openFavorites()
+}
+
+class HomeScreen(act: PageActivity, th: Theme) : StackScreen(act, th), HomeEntry {
     override val key = "home"
     private val home = HomePage(this)
 
@@ -40,13 +48,13 @@ class HomeScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
     override fun prepare() = home.load(force = false)
 
     /** Start's live card: a favourite's control page (a scene's page) over Zuhause's first view; Back returns to it. */
-    fun openFavorite(id: String) {
+    override fun openFavorite(id: String) {
         popToFirst()
         home.openFavorite(id)
     }
 
     /** Start's live card without favourites („Favoriten wählen ›“): the favourites page over Zuhause's first view. */
-    fun openFavorites() {
+    override fun openFavorites() {
         popToFirst()
         home.openEdit()
     }
@@ -118,6 +126,9 @@ class HomePage(host: StackHost) : StackPage(host) {
 
     private val backItem = back()
     private val head = heading(t("home.title"), "")
+
+    /** In a path (Fokus): Alle Geräte names itself; the Übersicht is the destination. */
+    override val crumb: String? get() = if (allMode) t("home.all") else super.crumb
 
     // The title line (07: 48 px pills, 16 apart, ending at the content edge): the switch, and in Alle Geräte the sort and
     // the filter. The switch's segments keep their width when chosen (measured bold).

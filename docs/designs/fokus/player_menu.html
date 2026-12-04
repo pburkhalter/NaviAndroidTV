@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · player_menu</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+.video{position:absolute;inset:0;background:url(../../../app/src/main/assets/weather/night-thunder.jpg) center/cover}
+.shade-top{position:absolute;left:0;right:0;top:0;height:260px;background:linear-gradient(180deg,rgba(0,0,0,.7),rgba(0,0,0,0))}
+.shade-bot{position:absolute;left:0;right:0;bottom:0;height:460px;background:linear-gradient(0deg,rgba(0,0,0,.85),rgba(0,0,0,0))}
+.ptitle{position:absolute;left:var(--margin);top:56px}.ptitle b{display:block;font-size:40px;font-weight:700}
+.ptitle span{font-size:24px;color:#c4c8cf}
+.ptime{position:absolute;right:var(--margin);top:56px;text-align:right}.ptime b{font-size:26px;font-weight:400}
+.ptime small{display:block;font-size:18px;color:var(--muted)}
+.pbar{position:absolute;left:var(--margin);right:var(--margin);bottom:200px}
+.pbar .progress{height:6px}.pbar .progress i{position:relative}
+.pbar .knob{position:absolute;top:-7px;width:20px;height:20px;border-radius:10px;background:var(--ink)}
+.pbar .t{display:flex;justify-content:space-between;margin-top:14px;font-size:22px;color:#c4c8cf;font-variant-numeric:tabular-nums}
+.ctl{position:absolute;left:0;right:0;bottom:70px;display:flex;justify-content:center;align-items:center;gap:26px}
+.ctl span{width:76px;height:76px;border-radius:38px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.ctl span svg{width:32px;height:32px;fill:currentColor}
+.ctl span .skip{width:38px;height:38px}
+.ctl span.big{width:96px;height:96px;border-radius:48px}.ctl span.big svg{width:38px;height:38px}
+.ctl span.focus{background:var(--ink);color:#0b0c0e}
+
+.panel{position:absolute;z-index:6;padding:22px;border-radius:18px;background:rgba(24,25,29,.985);box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.panel h3{font-size:20px;color:var(--muted);font-weight:500;margin:4px 8px 12px}
+.seg3{display:flex;gap:8px;margin-bottom:14px}.seg3 div{flex:1;height:52px;border-radius:26px;background:var(--calm);display:flex;align-items:center;justify-content:center;font-size:21px;color:var(--muted)}
+.seg3 .on{background:rgba(255,255,255,.2);color:var(--ink);font-weight:500}
+.prow{display:flex;align-items:center;min-height:56px;padding:8px 14px;border-radius:12px;font-size:22px}
+.prow span{margin-left:auto;color:var(--muted)}
+.prow.focus{background:var(--ink);color:#0b0c0e}.prow.focus span{color:#3a3d44}
+.prow i{margin-left:auto;width:50px;height:28px;border-radius:14px;background:rgba(255,255,255,.2);position:relative}
+.prow i::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:11px;background:var(--ink)}
+.prow i.on{background:var(--accent)}.prow i.on::after{left:25px;background:#0b0c0e}
+.prow.focus i{background:rgba(0,0,0,.2)}.prow.focus i::after{background:#0b0c0e}
+.prow .ok{width:24px;height:24px;stroke:var(--ink);fill:none;stroke-width:2.5;margin-left:auto}
+.prow.focus .ok{stroke:#0b0c0e}
+.prow small{display:block;font-size:17px;color:var(--muted);margin-top:2px}.prow.focus small{color:#3a3d44}
+.az{display:flex;flex-wrap:wrap;gap:4px;padding:8px 6px 2px}.az b{width:30px;height:34px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:500;color:var(--muted);border-radius:8px}
+.az b.on{color:var(--ink);background:rgba(255,255,255,.14)}
+.psep{height:1px;background:var(--line);margin:10px 8px}
+
+.bar{position:absolute;left:var(--margin);right:var(--margin);bottom:56px;display:flex;gap:10px;justify-content:center}
+.bar div{height:52px;padding:0 24px;border-radius:26px;font-size:21px;color:#c4c8cf;display:flex;align-items:center}
+.bar .on{background:rgba(255,255,255,.2);color:var(--ink);font-weight:500}
+.pbar{bottom:150px}
+</style></head>
+<body style="--img:url(../../../app/src/main/assets/weather/night-thunder.jpg)">
+  <div class="field"></div><div class="veil"></div>
+  <div class="header"></div>
+<div class="video"></div><div class="shade-top"></div><div class="shade-bot"></div>
+<div class="ptitle"><b>Nordlicht</b><span>Staffel 2 · Folge 4 · Die lange Nacht</span></div>
+<div class="ptime"><b>20:14</b><small>endet um 20:32</small></div>
+<div class="pbar"><div class="progress"><i style="width:62%"></i></div><div class="knob" style="left:calc(62% - 10px)"></div>
+<div class="t"><span>29:46</span><span>−18:14</span></div></div><div class="bar"><div class=on>Audio</div><div>Untertitel</div><div>Qualität</div><div>Geschwindigkeit</div><div>Bild</div><div>Kapitel</div><div>Folgen</div><div>Info</div></div>
+<div class="panel" style="left:450px;bottom:250px;width:440px"><h3>Audio</h3><div class="prow"><div>Deutsch · E-AC3 · 5.1<small>Standard</small></div><svg class="ok" viewBox="0 0 24 24"><path d="M5 12.5 10 17l9-10"/></svg></div><div class="prow focus"><div>Englisch · E-AC3 · 5.1<small>Original</small></div></div><div class="prow"><div>Deutsch · AAC · Stereo</div></div><div class="prow"><div>Englisch · AAC · Stereo<small>Audiodeskription</small></div></div></div>
+</body></html>

@@ -147,7 +147,7 @@ class SectionSummary(private val ctx: Context, private val kind: MediaKind) : Su
  * Musik: what plays (album cover, title, artist, prev / play-pause / next), else what played last; over every ready
  * music service by [MusicRepo]'s rule (the first that plays, else the first that has something).
  */
-class MusicSummary(private val ctx: Context) : SummarySource {
+class MusicSummary(private val ctx: Context, private val highResolution: Boolean = false) : SummarySource {
     // The Musik page asks every 5 s while visible; Start is calmer.
     override val refreshMs = 10_000L
     private var recent: MusicEntry? = null
@@ -170,7 +170,7 @@ class MusicSummary(private val ctx: Context) : SummarySource {
                     status = t("start.card.music.album"),
                     title = np.title,
                     detail = if (np.playing) np.artist else t("start.card.music.paused", np.artist),
-                    image = np.imageUrl, imageShape = ArtShape.ALBUM,
+                    image = (if (highResolution) np.largeImageUrl else null) ?: np.imageUrl, imageShape = ArtShape.ALBUM,
                     progress = if (np.durationMs > 0) (np.progressMs.toFloat() / np.durationMs).coerceIn(0f, 1f) else -1f,
                     actions = controls(np.playing),
                 ), false)
@@ -181,7 +181,7 @@ class MusicSummary(private val ctx: Context) : SummarySource {
             val item = g.last?.item ?: return@glance cb(null, false)
             cb(DestinationSummary(
                 status = t("start.card.music.last"), title = item.title, detail = item.subtitle,
-                image = item.imageUrl, imageShape = ArtShape.ALBUM, actions = controls(false),
+                image = (if (highResolution) item.largeImageUrl else null) ?: item.imageUrl, imageShape = ArtShape.ALBUM, actions = controls(false),
             ), false)
         }
     }
@@ -208,7 +208,7 @@ class MusicSummary(private val ctx: Context) : SummarySource {
  * Spielen: the console that matters now (the one online, else the one of the last played game, else the first) with
  * its card art, and "›" to put it on the TV ([GamesRepo]: the same consoles and game data as the Spielen pages).
  */
-class PlaySummary(private val ctx: Context) : SummarySource {
+class PlaySummary(private val ctx: Context, private val fullscreen: Boolean = false) : SummarySource {
     // GamesRepo asks the game accounts at most every 5 minutes for every page and card together.
     override val refreshMs = 5 * 60_000L
 
@@ -224,11 +224,13 @@ class PlaySummary(private val ctx: Context) : SummarySource {
         return DestinationSummary(
             status = t("start.card.play.ready"),
             title = when {
+                fullscreen -> c.name
                 online === c -> t("start.card.play.online", c.short)
                 played != null -> played.name
                 else -> c.name
             },
             detail = when {
+                fullscreen -> game?.name ?: c.sourceRef.substringAfter(':')
                 game != null -> t("start.card.play.playing", game.name)
                 online === c && played != null -> t("start.card.play.last_game", played.name)
                 played?.lastPlayed != null -> t("start.card.play.last_played", TimeText.ago(played.lastPlayed ?: 0L))
@@ -257,7 +259,8 @@ class PlaySummary(private val ctx: Context) : SummarySource {
  * Start page opens Zuhause's favourites page), with or without a weather (owner 2026-11-28: every live card has its
  * action row). States from [HomeRepo], pushed while the card shows.
  */
-class HomeSummary(private val ctx: Context) : SummarySource {
+class HomeSummary(private val ctx: Context, private val featureScene: Boolean = false) : SummarySource {
+    private var featured: HomeRepo.Scene? = null
     // Changes are pushed ([watch]); the rhythm is only a fallback for a home without push.
     override val refreshMs = 10 * 60_000L
 
@@ -277,6 +280,21 @@ class HomeSummary(private val ctx: Context) : SummarySource {
 
     override fun load(cb: (DestinationSummary?, Boolean) -> Unit) {
         if (!HomeRepo.ready(ctx)) return cb(null, false)
+        if (featureScene) {
+            HomeRepo.scenes(ctx, null) { found ->
+                val allowed = found.orEmpty().filterNot { it.id in Config.get(ctx).hiddenHomeItems(Config.HomeShelf.SCENES) }
+                val scene = allowed.firstOrNull { it.id in favs() } ?: allowed.firstOrNull()
+                featured = scene
+                if (scene == null) weather(cb) else cb(DestinationSummary(
+                    status = t("home.scene"), title = scene.name, detail = t("home.scene"),
+                    image = "asset:designs/clear/living-room.jpg",
+                    actions = listOf(SummaryAction(SCENE + scene.id, t("start.card.home.start_scene"), "play_fill")),
+                ), false)
+            }
+        } else weather(cb)
+    }
+
+    private fun weather(cb: (DestinationSummary?, Boolean) -> Unit) {
         // Which entity is the weather may have to be asked first (none chosen: the home's first one).
         HomeRepo.weather(ctx) {
             val ids = ids()
@@ -327,9 +345,13 @@ class HomeSummary(private val ctx: Context) : SummarySource {
     }
 
     /** A favourite and „Favoriten wählen ›“ open (the Start page does that); nothing to switch here. */
-    override fun perform(actionId: String, say: (String?) -> Unit) = say(null)
+    override fun perform(actionId: String, say: (String?) -> Unit) {
+        val scene = featured?.takeIf { actionId == SCENE + it.id } ?: return say(null)
+        HomeRepo.activate(ctx, scene) { error -> say(error ?: t("home.scene_done", scene.name)) }
+    }
 
     companion object {
+        private const val SCENE = "scene-start:"
         /** A favourite's mini tile: [SummaryAction.id] = this + its entity id. */
         const val OPEN = "open:"
         /** „Favoriten wählen ›“ (no favourites yet): Zuhause's favourites page. */

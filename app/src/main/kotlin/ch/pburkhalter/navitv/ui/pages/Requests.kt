@@ -270,7 +270,7 @@ class RequestField(ctx: Context, th: Theme) : FocusItem(ctx, th) {
  * section shows, Meine Anfragen again each time it opens.
  */
 @SuppressLint("ViewConstructor")
-class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
+class RequestsSection(private val page: StackPage, private val inlineSearch: Boolean = true) : FrameLayout(page.context) {
     private val host = page.host
     private val act = host.main
     private val th = host.th
@@ -284,15 +284,21 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
         private set
     /** Down from the section's pills (the switch, the tabs) and the page's first focus: set by [show]. */
     var onUp: () -> Boolean = { false }
+    internal var onTitleFocus: ((RequestTitle) -> Unit)? = null
 
     // ---- Entdecken (s2) ----
-    private val discover = object : ScrollLayer(context, px(FIELD_Y), px(1080f), px(32f)) {
+    private val discover = object : ScrollLayer(
+        context, px(if (inlineSearch) Shelves.CLIP else FOCUS_CLIP),
+        px(if (inlineSearch) 1080f else CONTENT_BOTTOM),
+        fadeTop = px(if (inlineSearch) 0f else 34f), fadeBottom = px(if (inlineSearch) 0f else 32f),
+    ) {
         override fun requestChildFocus(child: View?, focused: View?) {
             super.requestChildFocus(child, focused)
             follow(focused)
         }
     }
     private val field = discover.item(RequestField(context, th), m, px(FIELD_Y), px(920f), px(72f))
+    private val scope = discover.text(textPaint(th.body, th.muted), m + px(952f), px(FIELD_Y + 46f), px(500f), text = t("requests.search.scope"))
     private val cardW = CoverSize.cellWidth(contentW, th.cardGap, 6)
     private val cardH = cardW * 1.5f
     private val pad = rimPad(th)
@@ -321,6 +327,7 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
         fun focusHeadingOrCards(): Boolean = focusMore() || row.focusCurrent()
 
         init {
+            row.onFocusIndex = { i -> items.getOrNull(i)?.let { onTitleFocus?.invoke(it) } }
             discover.put(row, m - pad, 0f, contentW + 2 * pad, cardH + 2 * pad)
             if (feeds.isNotEmpty()) {
                 val w = textPaint(th.caption, th.ink).measureText(more.label) + px(40f)
@@ -352,11 +359,13 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
     private val genreW = CoverSize.cellWidth(contentW, th.cardGap, 4)
     private val genreH = genreW * 9 / 16
     private val genres = requestGenreRow(context, th, genreW, genreH, { genreGroups.getOrNull(it) }, ::openGenres) { code ->
-        code == KeyEvent.KEYCODE_DPAD_UP && (shownRows.lastOrNull()?.row?.focusCurrent() ?: field.requestFocus()) ||
+        code == KeyEvent.KEYCODE_DPAD_UP && (shownRows.lastOrNull()?.row?.focusCurrent() ?: if (inlineSearch) field.requestFocus() else onUp()) ||
             code == KeyEvent.KEYCODE_DPAD_DOWN
     }
     private var query = ""
-    private val message = discover.text(textPaint(th.body, th.muted), m, px(FIELD_Y + 150f), contentW, maxLines = 2)
+    private val message = discover.text(
+        textPaint(th.body, th.muted), m, px(if (inlineSearch) FIELD_Y + 150f else DISCOVER_TITLE + 25f), contentW, maxLines = 2,
+    )
 
     // ---- Meine Anfragen (s3) ----
     private val mine = FixedLayer(context)
@@ -374,6 +383,8 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
     init {
         addView(discover, LayoutParams(-1, -1))
         addView(mine, LayoutParams(-1, -1))
+        field.visibility = if (inlineSearch) VISIBLE else GONE
+        scope.visibility = field.visibility
         field.onClick = { openSearch() }
         discover.put(genres, m - pad, 0f, contentW + 2 * pad, genreH + 2 * pad)
         genreTitle.visibility = GONE
@@ -419,7 +430,13 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
     fun refresh() { if (askedChanges != RequestsRepo.changes) load(force = true) }
 
     /** The first focus: the field (Entdecken), the first row of the list, else the chosen filter. */
-    fun first(): View? = if (tab == DISCOVER) field else list.first() ?: filters[filter]
+    fun first(): View? = if (tab == MINE) list.first() ?: filters[filter]
+        else if (inlineSearch) field
+        else shownRows.firstOrNull()?.row?.let { it.cellFor(it.focusIndex) }
+
+    internal fun focusFirst(): Boolean =
+        if (tab == DISCOVER && !inlineSearch) shownRows.firstOrNull()?.row?.focusCurrent() == true
+        else first()?.requestFocus() == true
 
     /** Back from the scrolled content returns to the chooser with Entdecken at the top. */
     fun backToTop(): Boolean {
@@ -454,7 +471,8 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
                 placeRows()
             }
         }
-        if (query.isNotEmpty()) RequestsRepo.search(act, query) { found ->
+
+        if (query.isNotBlank()) RequestsRepo.search(act, query) { found ->
             if (r != req) return@search
             hits.items = found.orEmpty()
             placeRows()
@@ -476,7 +494,7 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
         hits.title.text = if (query.isEmpty()) "" else t("requests.hits", query)
         hits.count.text = if (query.isEmpty()) "" else if (hits.items.size == 1) t("requests.count_one") else t("requests.count", hits.items.size)
         shownRows = allRows.filter { it.items.isNotEmpty() }
-        var y = ROW1_TITLE
+        var y = if (inlineSearch) ROW1_TITLE else DISCOVER_TITLE
         for (r in allRows) {
             val on = r in shownRows
             val v = if (on) VISIBLE else GONE
@@ -511,7 +529,7 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
 
     private fun up(r: Row): Boolean {
         val k = shownRows.indexOf(r)
-        return if (k <= 0) field.requestFocus() else shownRows[k - 1].row.focusCurrent()
+        return if (k > 0) shownRows[k - 1].row.focusCurrent() else if (inlineSearch) field.requestFocus() else onUp()
     }
 
     private fun down(r: Row): Boolean {
@@ -526,7 +544,10 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
             v.parent === genres -> genreTop
             else -> shownRows.asSequence().drop(1).firstOrNull { v.parent === it.row || v === it.more }?.top ?: 0f
         }
-        discover.to(px((top - SCROLL_TITLE).coerceAtLeast(0f)).toInt(), discover.isShown)
+        val preferred = if (inlineSearch) SCROLL_TITLE else FOCUS_CLIP + 20f
+        val focusedHeight = if (v.parent === genres) genreH else cardH
+        val required = if (inlineSearch || top == 0f) 0f else top + 30f + (focusedHeight + pad) / th.scale - (CONTENT_BOTTOM - 36f)
+        discover.to(px(maxOf(0f, top - preferred, required)).toInt(), discover.isShown)
     }
 
     /** OK on the field: the keyboard (Suche's, its hits from the request service); Back brings the query here. */
@@ -592,6 +613,7 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
             val row = rows.getOrNull(i) ?: RequestRow(context, th).also { rw ->
                 rw.layoutParams = android.view.ViewGroup.LayoutParams((contentW + 2 * pad).toInt(), (px(ROW_H) + 2 * pad).toInt())
                 rw.onClick = { (rw.payload)?.let { picked(it) } }
+                rw.setOnFocusChangeListener { _, focused -> if (focused) requestTitle(rw.payload)?.let { onTitleFocus?.invoke(it) } }
                 keys(rw) { code -> code == KeyEvent.KEYCODE_DPAD_UP && list.first() === rw && filters[filter].requestFocus() }
                 rows += rw
             }
@@ -600,16 +622,20 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
                 is MediaIssue -> { row.title = e.title.title; row.line = RequestText.issueLine(e); row.state = RequestText.issueState(e) }
             }
             row.payload = e
-            val poster = (e as? MediaRequest)?.title?.poster ?: (e as? MediaIssue)?.title?.poster
+            val title = requestTitle(e)
+            if (row.isFocused && title != null) onTitleFocus?.invoke(title)
+            val poster = title?.poster
             row.loadPicture(poster, px(70f).toInt(), px(97f).toInt()) { row.image = it }
             row to px(ROW_PITCH).toInt()
         }, keepScroll = true)
         if (focused && list.findFocus() == null) (list.first() ?: filters[filter]).requestFocus()
     }
 
+    private fun requestTitle(entry: Any?) = (entry as? MediaRequest)?.title ?: (entry as? MediaIssue)?.title
+
     /** An available title opens in the library; any other its page at the service. */
     private fun picked(e: Any) {
-        val title = (e as? MediaRequest)?.title ?: (e as? MediaIssue)?.title ?: return
+        val title = requestTitle(e) ?: return
         openRequestTitle(host, title)
     }
 
@@ -627,6 +653,8 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
         private const val ROW1_TITLE = 403f
         private const val PITCH = 496f
         private const val SCROLL_TITLE = 300f
+        private const val DISCOVER_TITLE = 238f
+        private const val FOCUS_CLIP = 206f
         private const val ROW_MAX = 20
         /** s3: the filters at 250, the list from 330, rows 105 high and 118 apart. */
         private const val FILTER_Y = 250f
@@ -645,10 +673,11 @@ internal fun openRequestTitle(host: StackHost, r: RequestTitle) {
     if (id != null && ch.pburkhalter.navitv.content.MediaRepo.ready(host.main)) {
         ch.pburkhalter.navitv.content.MediaRepo.details(host.main, id) { d ->
             if (d != null) openItem(host, d.item)
-            else host.push(host.page(RequestTitlePage::class.java) { RequestTitlePage(host) }.also { it.bind(r) })
+            else if (!host.main.kit.openRequestTitle(host, r)) host.push(host.page(RequestTitlePage::class.java) { RequestTitlePage(host) }.also { it.bind(r) })
         }
         return
     }
+    if (host.main.kit.openRequestTitle(host, r)) return
     host.push(host.page(RequestTitlePage::class.java) { RequestTitlePage(host) }.also { it.bind(r) })
 }
 

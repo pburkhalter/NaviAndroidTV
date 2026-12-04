@@ -7,7 +7,7 @@ import android.widget.FrameLayout
 import ch.pburkhalter.navitv.core.TvChannel
 import ch.pburkhalter.navitv.data.AppRef
 import ch.pburkhalter.navitv.fairy.FairyLayer
-import ch.pburkhalter.navitv.ui.pages.PageKit
+import ch.pburkhalter.navitv.theme.DesignKit
 
 /**
  * What pages and the settings use of the launcher: going places, Back, the fairy, messages, starting apps and
@@ -21,8 +21,8 @@ interface PageHost {
     val current: Screen?
     /** Navi is in front (between onStart and onStop). */
     val isVisible: Boolean
-    /** The pages' kit: which page a key is, their backgrounds, the header. */
-    val kit: PageKit
+    /** The design's kit ([ch.pburkhalter.navitv.theme.Designs]): which page a key is, their backgrounds, the header. */
+    val kit: DesignKit
     val fairy: FairyLayer
 
     /** Opens a page or subpage; Back returns to the page it was opened on. */

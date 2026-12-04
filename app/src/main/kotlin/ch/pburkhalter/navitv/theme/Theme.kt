@@ -4,19 +4,21 @@ import android.content.Context
 import android.graphics.Color
 import android.util.Log
 import ch.pburkhalter.navitv.core.Bg
+import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.data.Images
 import ch.pburkhalter.navitv.ui.Ui
 import org.json.JSONObject
 
 /**
- * Navi's design tokens (docs/design.md → Tokens): `assets/design/design.json` parsed once into plain fields, so nothing
- * is looked up or parsed while drawing. Lengths are px of the design's canvas (1920 × 1080), scaled once by
+ * The current design's tokens (docs/design.md → Tokens, docs/designs.md): `assets/designs/<id>/design.json` of design
+ * [id] ([Designs]), its `modes.<mode>` laid over `tokens` (a design with dark and light), parsed once into plain fields,
+ * so nothing is looked up or parsed while drawing. Lengths are px of the design's canvas (1920 × 1080), scaled once by
  * `screenWidth / canvas_width` (exactly 1 on the box); colours `#rrggbb` or `#rrggbbaa` (alpha last, the design's
  * order) become ARGB ints. Missing tokens take the design's values. `tokens.colors` and `tokens.radii` are Navi's own
  * fills and corner radii (render.py writes them as literals; the design's tokens.json has none yet).
  */
-class Theme(json: JSONObject, screenW: Int) {
-    private val tokens: JSONObject = json.optJSONObject("tokens") ?: JSONObject()
+class Theme(json: JSONObject, screenW: Int, val id: String = Designs.CLEAR, val mode: String = "") {
+    private val tokens: JSONObject = overlay(json.optJSONObject("tokens") ?: JSONObject(), json.optJSONObject("modes")?.optJSONObject(mode))
     private val types: JSONObject = tokens.optJSONObject("type_scale") ?: JSONObject()
     private val fills: JSONObject = tokens.optJSONObject("colors") ?: JSONObject()
     private val radii: JSONObject = tokens.optJSONObject("radii") ?: JSONObject()
@@ -66,10 +68,18 @@ class Theme(json: JSONObject, screenW: Int) {
      * control's label, the soft light around it and the faint shadow below it ([ch.pburkhalter.navitv.ui.pages.FocusItem]).
      */
     val focusLift = fill("focus_lift", 0xC4FFFFFF.toInt())
+    /**
+     * A design whose focused controls fill solid (Fokus: white with dark text, docs/designs.md → Focus): the fill and
+     * the text on it; null = Klar's light seam with the text in ink.
+     */
+    val focusSolid: Int? = if (fills.has("focus_solid")) fill("focus_solid", 0) else null
+    val focusInk = fill("focus_ink", ink)
     val focusGlow = fill("focus_glow", Color.WHITE)
     val focusShadow = fill("focus_shadow", 0xFF1B2848.toInt())
     /** A split view's info panel. */
     val panel = fill("panel", 0x44FFFFFF)
+    /** A glass panel's hairline edge (Fokus's cards); transparent where the design has none. */
+    val glassLine = fill("glass_line", 0)
     /** A split list's row (calmer than [calm]). */
     val rowFill = fill("row", 0x3DFFFFFF)
     /** A secondary pill on a dark picture, a past broadcast. */
@@ -104,6 +114,9 @@ class Theme(json: JSONObject, screenW: Int) {
     val divider = fill("divider", 0x331B2848)
     /** A chip on the page („Fortlaufend“, c1): a light veil with ink text. */
     val chipLight = fill("chip_light", 0xAAFFFFFF.toInt())
+    /** A numbered step's disc and its number (Gäste's three steps): ink with light text unless the design says otherwise. */
+    val stepDisc = fill("step_disc", ink)
+    val stepNumber = fill("step_number", light)
     /** Zuhause: the icon disc of a device that is on (the owner's warm yellow), a heating that heats, the card of either. */
     val on = fill("on", 0xFFF6C56B.toInt())
     /** Spielen: a console's state dot, ready or online (green), else off or unknown (grey). */
@@ -207,8 +220,8 @@ class Theme(json: JSONObject, screenW: Int) {
             return m
         }
 
-        /** The design's file: tokens, art and which page shows which art (written by tools/design_sync.py). */
-        private const val FILE = "design/design.json"
+        /** Where the designs' files are: `<id>/design.json` (tokens, art, which page shows which art; Klar's is written by tools/design_sync.py). */
+        const val DIR = "designs"
         private const val TAG = "NaviTheme"
         private var current: Theme? = null
 
@@ -223,16 +236,42 @@ class Theme(json: JSONObject, screenW: Int) {
          * data names its pictures so, content/ knows no design) resolve through its art from then on.
          */
         @Synchronized
-        fun get(ctx: Context): Theme = current ?: Theme(read(ctx), Ui.screenW).also {
+        fun get(ctx: Context): Theme = current ?: run {
+            val cfg = Config.get(ctx)
+            val d = Designs.byId(cfg.design)
+            Theme(read(ctx, d.id), Ui.screenW, d.id, Designs.mode(d, cfg.designMode))
+        }.also {
             current = it
             Images.art = it::artPath
         }
 
-        private fun read(ctx: Context): JSONObject = try {
-            JSONObject(ctx.assets.open(FILE).bufferedReader().use { it.readText() })
-        } catch (e: Exception) {
-            Log.w(TAG, "$FILE unreadable: ${e.message}")
-            JSONObject()
+        /** Full-bleed artwork always uses the dark, high-contrast header and action colours. */
+        internal fun spotlight(ctx: Context, screenWidth: Int): Theme =
+            Theme(read(ctx, Designs.FOCUS), screenWidth, Designs.FOCUS, Designs.DARK)
+
+        /** The design and mode this process runs (Einstellungen offers a restart when the config wants another). */
+        fun running(): Theme? = current
+
+        private fun read(ctx: Context, id: String): JSONObject {
+            val file = "$DIR/$id/design.json"
+            return try {
+                JSONObject(ctx.assets.open(file).bufferedReader().use { it.readText() })
+            } catch (e: Exception) {
+                Log.w(TAG, "$file unreadable: ${e.message}")
+                JSONObject()
+            }
+        }
+
+        /** [base] with [mode]'s tokens laid over it; a group (`colors`, `radii`, `type_scale`) is merged key by key. */
+        internal fun overlay(base: JSONObject, mode: JSONObject?): JSONObject {
+            mode ?: return base
+            val out = JSONObject(base.toString())
+            for (k in mode.keys()) {
+                val v = mode.get(k)
+                val b = out.optJSONObject(k)
+                if (v is JSONObject && b != null) for (g in v.keys()) b.put(g, v.get(g)) else out.put(k, v)
+            }
+            return out
         }
     }
 }

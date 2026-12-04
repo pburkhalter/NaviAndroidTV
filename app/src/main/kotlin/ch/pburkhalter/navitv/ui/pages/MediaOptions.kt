@@ -86,15 +86,20 @@ internal fun playItem(page: StackPage, item: MediaItem, from: View?, startMs: Lo
 }
 
 /** An item's details: a movie's (11), a series' (c1), an episode's place in its series' episodes (12). */
-internal fun openDetails(host: StackHost, item: MediaItem) = when (item.kind) {
-    MediaKind.SERIES -> openSeries(host, item)
-    MediaKind.EPISODE -> host.push(host.page(EpisodesPage::class.java) { EpisodesPage(host) }.also { it.bind(item, focus = item) })
-    else -> host.push(host.page(DetailsPage::class.java) { DetailsPage(host) }.also { it.bind(item) })
+internal fun openDetails(host: StackHost, item: MediaItem) {
+    if (host.openItem(item)) return
+    when (item.kind) {
+        MediaKind.SERIES -> openSeries(host, item)
+        MediaKind.EPISODE -> host.push(host.page(EpisodesPage::class.java) { EpisodesPage(host) }.also { it.bind(item, focus = item) })
+        else -> host.push(host.page(DetailsPage::class.java) { DetailsPage(host) }.also { it.bind(item) })
+    }
 }
 
 /** The series' details (c1) of a series, or of an episode's series. */
-internal fun openSeries(host: StackHost, item: MediaItem) =
+internal fun openSeries(host: StackHost, item: MediaItem) {
+    if (item.kind == MediaKind.SERIES && host.openItem(item)) return
     host.push(host.page(SeriesPage::class.java) { SeriesPage(host) }.also { it.bind(item) })
+}
 
 /**
  * A season's watched state on a long OK (owner 2026-11-29, B3): „Staffel 2 als gesehen markieren?“ (or ungesehen, when

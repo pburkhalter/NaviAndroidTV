@@ -6,17 +6,17 @@ import ch.pburkhalter.navitv.fairy.FairyLayer
 import ch.pburkhalter.navitv.ui.BackgroundView
 import ch.pburkhalter.navitv.ui.Glass
 import ch.pburkhalter.navitv.ui.Ui
-import ch.pburkhalter.navitv.ui.pages.PageKit
+import ch.pburkhalter.navitv.theme.DesignKit
 
 /**
- * The picture behind the pages: which one the kit wants for the shown page ([PageKit.backgroundKey]), the crossfade to
+ * The picture behind the pages: which one the kit wants for the shown page ([DesignKit.backgroundKey]), the crossfade to
  * it and the fairy's blending (normal over the light pages, additive over the dark ones). A subpage's glass follows
- * through the kit ([PageKit.onBackground]). Main thread.
+ * through the kit ([DesignKit.onBackground]). Main thread.
  */
 class BackgroundController(
     private val act: PageActivity,
     private val view: BackgroundView,
-    private val kit: PageKit,
+    private val kit: DesignKit,
     private val fairy: FairyLayer,
     /** The page shown now. */
     private val page: () -> Screen?,

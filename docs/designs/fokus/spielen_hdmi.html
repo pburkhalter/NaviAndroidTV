@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · spielen_hdmi</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+.now-line{margin-left:auto;font-size:22px;color:var(--ink);display:flex;align-items:center;gap:12px}
+.now-line i{width:9px;height:9px;border-radius:5px;background:var(--accent)}.now-line span{color:var(--muted)}
+.cap{margin-top:14px;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap small{display:block;font-size:19px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sqr{width:226px;height:226px}
+.tile{width:226px;flex:none}
+.round{border-radius:50%}
+.eq{width:22px;height:22px;fill:var(--accent)}
+.tracks .tr{display:flex;align-items:center;gap:24px;height:64px;padding:0 20px;border-radius:12px;font-size:24px}
+.tracks .tr .n{width:30px;text-align:right;color:var(--muted);font-size:21px}
+.tracks .tr .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tracks .tr .t small{color:var(--muted);font-size:20px;margin-left:12px}
+.tracks .tr .l{color:var(--muted);font-size:21px;font-variant-numeric:tabular-nums}
+.tracks .tr.play .t,.tracks .tr.play .n{color:var(--accent)}
+.tracks .tr.focus{background:var(--ink);color:#0b0c0e}.tracks .tr.focus .n,.tracks .tr.focus .l,.tracks .tr.focus small{color:#3a3d44}
+.tracks .tr .th{width:48px;height:48px;border-radius:6px;background:center/cover;flex:none}
+.cover-l{position:absolute;left:176px;top:170px;width:520px;height:520px;border-radius:12px;background:center/cover;box-shadow:0 40px 90px rgba(0,0,0,.5)}
+.acts{position:absolute;left:176px;top:730px;display:flex;gap:16px}
+.col{position:absolute;left:800px;top:160px;right:var(--margin)}
+.col h1{font-size:72px;font-weight:700;letter-spacing:-.02em;margin-bottom:12px;line-height:1.05}
+.col .tracks{margin-top:40px;margin-left:-20px}
+
+.field{opacity:.45}
+.center{position:absolute;left:0;right:0;top:360px;text-align:center}
+.center .ring{width:120px;height:120px;margin:0 auto 40px;border-radius:60px;border:3px solid var(--line);border-top-color:var(--ink)}
+.center h1{font-size:56px;font-weight:700;letter-spacing:-.01em}
+.center p{font-size:26px;color:var(--muted);margin-top:14px;font-weight:300}
+.hint{position:absolute;left:0;right:0;bottom:70px;text-align:center;font-size:21px;color:var(--dim)}
+.hint b{color:var(--muted);font-weight:500;border:1.5px solid var(--dim);border-radius:6px;padding:2px 10px;margin:0 6px}
+.header .path,.header .right{opacity:.6}
+</style></head>
+<body style="--img:url(../../../app/src/main/assets/designs/clear/console.jpg)">
+  <div class="field"></div><div class="veil"></div>
+  <div class="header"><div class="path"><span class="seg">Home</span><span class="sep">·</span><span class="seg">Spielen</span><span class="sep">·</span><span class="seg here">PlayStation 5</span></div><div class="right"><div class="icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></div><div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div><div class="time"><b>20:14</b><small>Mo., 1. Dezember</small></div></div></div>
+<div class="center"><div class="ring"></div><h1>Wechselt zu HDMI 3 …</h1><p>Konsole · der Fernseher schaltet gleich um</p></div>
+<div class="hint"><b>Zurück</b> bleibt bei Navi</div>
+</body></html>

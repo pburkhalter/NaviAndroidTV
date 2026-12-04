@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · musik_playlist</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+.now-line{margin-left:auto;font-size:22px;color:var(--ink);display:flex;align-items:center;gap:12px}
+.now-line i{width:9px;height:9px;border-radius:5px;background:var(--accent)}.now-line span{color:var(--muted)}
+.cap{margin-top:14px;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap small{display:block;font-size:19px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sqr{width:226px;height:226px}
+.tile{width:226px;flex:none}
+.round{border-radius:50%}
+.eq{width:22px;height:22px;fill:var(--accent)}
+.tracks .tr{display:flex;align-items:center;gap:24px;height:64px;padding:0 20px;border-radius:12px;font-size:24px}
+.tracks .tr .n{width:30px;text-align:right;color:var(--muted);font-size:21px}
+.tracks .tr .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tracks .tr .t small{color:var(--muted);font-size:20px;margin-left:12px}
+.tracks .tr .l{color:var(--muted);font-size:21px;font-variant-numeric:tabular-nums}
+.tracks .tr.play .t,.tracks .tr.play .n{color:var(--accent)}
+.tracks .tr.focus{background:var(--ink);color:#0b0c0e}.tracks .tr.focus .n,.tracks .tr.focus .l,.tracks .tr.focus small{color:#3a3d44}
+.tracks .tr .th{width:48px;height:48px;border-radius:6px;background:center/cover;flex:none}
+.cover-l{position:absolute;left:176px;top:170px;width:520px;height:520px;border-radius:12px;background:center/cover;box-shadow:0 40px 90px rgba(0,0,0,.5)}
+.acts{position:absolute;left:176px;top:730px;display:flex;gap:16px}
+.col{position:absolute;left:800px;top:160px;right:var(--margin)}
+.col h1{font-size:72px;font-weight:700;letter-spacing:-.02em;margin-bottom:12px;line-height:1.05}
+.col .tracks{margin-top:40px;margin-left:-20px}
+
+.mosaic{position:absolute;left:176px;top:170px;width:520px;height:520px;border-radius:12px;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;box-shadow:0 40px 90px rgba(0,0,0,.5)}
+.mosaic div{background:center/cover}
+.col .tracks .tr{height:72px}
+</style></head>
+<body style="--img:url(../../../app/src/main/assets/designs/clear/living-room.jpg)">
+  <div class="field"></div><div class="veil"></div>
+  <div class="header"><div class="path"><span class="seg">Home</span><span class="sep">·</span><span class="seg">Musik</span><span class="sep">·</span><span class="seg here">Abendruhe</span></div><div class="now-line"><i></i>Stille Wasser <span>· Lina Aurel</span></div><div class="right" style="margin-left:56px"><div class="icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></div><div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div><div class="time"><b>20:14</b><small>Mo., 1. Dezember</small></div></div></div>
+<div class="mosaic"><div style="background-image:url(../../../app/src/main/assets/designs/clear/living-room.jpg)"></div><div style="background-image:url(../../../app/src/main/assets/designs/clear/lake.jpg)"></div><div style="background-image:url(../../../app/src/main/assets/weather/night-fog.jpg)"></div><div style="background-image:url(../../../app/src/main/assets/weather/day-clear.jpg)"></div></div>
+<div class="acts"><div class="btn"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>Abspielen</div><div class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>Zufällig</div></div>
+<div class="col"><h1>Abendruhe</h1><div class="meta"><span>Playlist</span><span>42 Titel</span><span>2 Std 48 Min</span></div>
+<div class="tracks"><div class="tr"><div class="n">1</div><div class="th" style="background-image:url(../../../app/src/main/assets/designs/clear/lake.jpg)"></div><div class="t">Abendlicht<small>Lina Aurel</small></div><div class="l">3:50</div></div><div class="tr"><div class="n">2</div><div class="th" style="background-image:url(../../../app/src/main/assets/weather/night-fog.jpg)"></div><div class="t">Kerzenschein<small>Nora Lind</small></div><div class="l">4:12</div></div><div class="tr focus"><div class="n">3</div><div class="th" style="background-image:url(../../../app/src/main/assets/weather/day-clear.jpg)"></div><div class="t">Langsam<small>Die Halden</small></div><div class="l">3:28</div></div><div class="tr"><div class="n">4</div><div class="th" style="background-image:url(../../../app/src/main/assets/designs/clear/bedroom.jpg)"></div><div class="t">Wohnzimmerkonzert<small>Feinstaub</small></div><div class="l">5:01</div></div><div class="tr"><div class="n">5</div><div class="th" style="background-image:url(../../../app/src/main/assets/weather/night-clear.jpg)"></div><div class="t">Ruhige See<small>Orbit Ensemble</small></div><div class="l">6:15</div></div><div class="tr"><div class="n">6</div><div class="th" style="background-image:url(../../../app/src/main/assets/designs/clear/start_music.jpg)"></div><div class="t">Teelicht<small>Mara Wolf</small></div><div class="l">2:54</div></div><div class="tr"><div class="n">7</div><div class="th" style="background-image:url(../../../app/src/main/assets/weather/day-rain.jpg)"></div><div class="t">Fensterplatz<small>Jon Brand</small></div><div class="l">3:39</div></div><div class="tr"><div class="n">8</div><div class="th" style="background-image:url(../../../app/src/main/assets/weather/night-partly-cloudy.jpg)"></div><div class="t">Gute Nacht<small>Nora Lind</small></div><div class="l">4:30</div></div></div></div>
+</body></html>

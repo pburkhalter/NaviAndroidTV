@@ -30,6 +30,7 @@ import ch.pburkhalter.navitv.core.PlaybackFallback
 import ch.pburkhalter.navitv.core.PlaybackReport
 import ch.pburkhalter.navitv.core.PlaybackSource
 import ch.pburkhalter.navitv.core.net.Errors
+import ch.pburkhalter.navitv.core.MediaKind
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.util.TimeText
@@ -343,7 +344,21 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
             keepScreen(false)
             showChrome(dialog = true)
             val line = if (s.durationMs > 0) t("player.resume.line", TimeText.duration(at), TimeText.duration(s.durationMs)) else ""
-            ui.dialog.show(s.source.title, line,
+            ui.soften(true)
+            if (ui.st.fokus) {
+                // Fokus (weiter_frage): the still with its watched part, the series or film, the episode's line.
+                val src = s.source
+                val episode = src.kind == MediaKind.EPISODE && !src.seriesName.isNullOrEmpty()
+                val head = if (episode) src.seriesName!! else src.title
+                val sub = if (episode) listOfNotNull(
+                    src.seasonNumber.takeIf { it > 0 }?.let { t("player.resume.season", it) },
+                    src.episodeNumber.takeIf { it > 0 }?.let { t("player.resume.episode", it) }, src.title).joinToString(" · ")
+                    else line
+                ui.dialog.picture(ui.poster.drawable?.constantState?.newDrawable(resources), if (s.durationMs > 0) at.toFloat() / s.durationMs else 0f)
+                ui.dialog.show(head, sub,
+                    "▶  " + t("player.resume.continue_at", TimeText.duration(at)) to { begin(at) },
+                    t("player.resume.restart") to { begin(0) })
+            } else ui.dialog.show(s.source.title, line,
                 t("player.resume.from", TimeText.duration(at)) to { begin(at) },
                 t("player.resume.restart") to { begin(0) })
         } else {
@@ -357,6 +372,7 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
         val s = session ?: return
         if (!s.prepared) return
         ui.dialog.hide()
+        ui.soften(false)
         state = State.PLAYING
         requestAudioFocus()
         selectLocalAudio(s)
@@ -820,6 +836,7 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
     private fun tick() {
         val pos = if (scrubTarget >= 0) scrubTarget else currentPos()
         ui.progress.set(pos, session?.durationMs ?: 0L, scrubTarget >= 0)
+        ui.ends(pos, session?.durationMs ?: 0L)
         // The picture at the target above the knob while scrubbing (G3), when the library made previews.
         ui.progress.timeLabel = trick.available
         if (scrubTarget >= 0) trick.show(scrubTarget, ui.progress.knobX()) else trick.hide()

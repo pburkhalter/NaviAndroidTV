@@ -65,6 +65,7 @@ open class GlassCard(ctx: Context) : View(ctx), FairyAnchored {
         // Rim highlight: a faint edge that catches the light at the top.
         rimPaint.shader = LinearGradient(0f, content.top, 0f, content.bottom,
             intArrayOf(0x2EFFFFFF, 0x0FFFFFFF, 0x08FFFFFF), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        if (flat) { radius = content.height() / 2; return }
         // After the subclasses' own onSizeChanged (they may set the radius there).
         post(warmGlow)
     }
@@ -76,6 +77,11 @@ open class GlassCard(ctx: Context) : View(ctx), FairyAnchored {
 
     override fun onDraw(canvas: Canvas) {
         val f = isFocused
+        if (flat) {
+            canvas.drawRoundRect(content, radius, radius, if (f) flatFocus else flatIdle)
+            drawContent(canvas, content, f)
+            return
+        }
         drawGlass(canvas, f)
         canvas.drawRoundRect(content, radius, radius, sheenPaint)
         drawContent(canvas, content, f)
@@ -116,8 +122,12 @@ open class GlassCard(ctx: Context) : View(ctx), FairyAnchored {
     /** Subclasses draw icon/label/image here. */
     protected open fun drawContent(canvas: Canvas, r: RectF, focused: Boolean) {}
 
+    /** The flat look's focus: the label's ink changes (dark on the white fill); the subclasses' paints follow here. */
+    protected open fun inkChanged(dark: Boolean) {}
+
     override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+        if (flat) { inkChanged(gainFocus); invalidate(); return }
         val s = if (gainFocus) focusScale else 1f
         animate().scaleX(s).scaleY(s).setDuration(if (gainFocus) 180 else 140)
             .setInterpolator(if (gainFocus) OVERSHOOT else DECEL).start()
@@ -125,14 +135,14 @@ open class GlassCard(ctx: Context) : View(ctx), FairyAnchored {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (isConfirm(keyCode) && event.repeatCount == 0) {
+        if (!flat && isConfirm(keyCode) && event.repeatCount == 0) {
             animate().scaleX(focusScale * 0.95f).scaleY(focusScale * 0.95f).setDuration(80).setInterpolator(DECEL).start()
         }
         return super.onKeyDown(keyCode, event)
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        if (isConfirm(keyCode)) {
+        if (!flat && isConfirm(keyCode)) {
             val s = if (isFocused) focusScale else 1f
             animate().scaleX(s).scaleY(s).setDuration(160).setInterpolator(OVERSHOOT).start()
         }
@@ -167,6 +177,15 @@ open class GlassCard(ctx: Context) : View(ctx), FairyAnchored {
     }
 
     companion object {
+        /**
+         * The flat look (a design without glass: Fokus, set once by its kit): a calm fill, focused white with dark text,
+         * pill-shaped; no glass, glow, rim or scale.
+         */
+        @JvmStatic var flat = false
+        const val FLAT_INK = 0xFF0B0C0E.toInt()
+        private val flatIdle = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x24FFFFFF }
+        private val flatFocus = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF2F3F5.toInt() }
+
         /** [top] composited over [bottom] (both non-premultiplied ARGB), as one colour. */
         private fun over(top: Int, bottom: Int): Int {
             val ta = (top ushr 24) / 255f

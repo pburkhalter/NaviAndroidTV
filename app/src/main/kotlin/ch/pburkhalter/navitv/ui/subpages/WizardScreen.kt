@@ -35,6 +35,7 @@ import ch.pburkhalter.navitv.host.PageLayout
  */
 class WizardScreen(act: PageActivity) : SubpageScreen(act) {
     override val key = "wizard"
+    override val pathTitle: String get() = t("path.wizard")
 
     private companion object {
         fun preset(cat: String, id: String, name: String, short: String, color: Int) =
@@ -68,6 +69,9 @@ class WizardScreen(act: PageActivity) : SubpageScreen(act) {
     private var index = 0
 
     private val stepLabel = label(act, "", 15f, Fonts.medium, Colors.TEXT_DIM)
+    /** A design with a path of its own (Fokus): the steps as a bar, text and buttons at the left, the panel beside them. */
+    private val pathLayout = act.kit.pageBack == false
+    private val bar = StepBar(act)
     private val title = label(act, "", 34f, Fonts.semibold)
     private val text = label(act, "", 17f, Fonts.regular, Colors.TEXT_DIM).apply { setSingleLine(false); maxLines = 4 }
     private val panel = SetupPanel(act, compact = true) { act.fairy.wake() }
@@ -75,13 +79,21 @@ class WizardScreen(act: PageActivity) : SubpageScreen(act) {
     private val next = PillButton(act, t("wizard.skip"), R.drawable.ic_arrow_forward, 54, 17f)
     private val head = LinearLayout(act).apply {
         orientation = LinearLayout.VERTICAL
-        addView(stepLabel)
+        if (pathLayout) {
+            val line = LinearLayout(act).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(bar, LinearLayout.LayoutParams(-2, 6.dp))
+                addView(stepLabel, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = 14.dp })
+            }
+            addView(line, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = 18.dp })
+        } else addView(stepLabel)
         addView(title, LinearLayout.LayoutParams(-2, -2).apply { topMargin = 6.dp })
         addView(text, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8.dp })
     }
     private val buttons = LinearLayout(act).apply {
         orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER
+        gravity = if (pathLayout) Gravity.START else Gravity.CENTER
         addView(primary)
         addView(next, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = (-10).dp })
     }
@@ -93,14 +105,22 @@ class WizardScreen(act: PageActivity) : SubpageScreen(act) {
          */
         override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
             super.onLayout(changed, l, t, r, b)
+            if (pathLayout) return
             val end = buttons.top + primary.glowPad - PANEL_GAP.dp
             val top = minOf(PANEL_TOP.dp, end - panel.height).coerceAtLeast(head.bottom + PANEL_GAP.dp)
             panel.offsetTopAndBottom(top - panel.top)
         }
     }.apply {
-        addView(head, FrameLayout.LayoutParams(-1, -2).apply { leftMargin = ch.pburkhalter.navitv.ui.Grid.EDGE.dp; rightMargin = 140.dp; topMargin = 70.dp })
-        addView(panel, FrameLayout.LayoutParams(-1, -2).apply { topMargin = PANEL_TOP.dp })
-        addView(buttons, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = 40.dp })
+        if (pathLayout) {
+            // Fokus (assistent.png): the bar, the step's text and its buttons at the left half, the panel at the right.
+            head.addView(buttons, LinearLayout.LayoutParams(-2, -2).apply { topMargin = 24.dp; leftMargin = -primary.glowPad })
+            addView(head, FrameLayout.LayoutParams(ch.pburkhalter.navitv.ui.Ui.screenW / 2, -2).apply { leftMargin = ch.pburkhalter.navitv.ui.Grid.EDGE.dp; topMargin = 70.dp })
+            addView(panel, FrameLayout.LayoutParams(ch.pburkhalter.navitv.ui.Ui.screenW * 2 / 5, -2).apply { leftMargin = ch.pburkhalter.navitv.ui.Ui.screenW * 11 / 20; topMargin = 110.dp })
+        } else {
+            addView(head, FrameLayout.LayoutParams(-1, -2).apply { leftMargin = ch.pburkhalter.navitv.ui.Grid.EDGE.dp; rightMargin = 140.dp; topMargin = 70.dp })
+            addView(panel, FrameLayout.LayoutParams(-1, -2).apply { topMargin = PANEL_TOP.dp })
+            addView(buttons, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = 40.dp })
+        }
     }
 
     init {
@@ -143,7 +163,8 @@ class WizardScreen(act: PageActivity) : SubpageScreen(act) {
     private fun showStep(): Boolean {
         val s = steps[index]
         val done = s.flow != null && s.done()
-        stepLabel.text = t("wizard.step", index + 1, steps.size)
+        stepLabel.text = if (pathLayout) t("wizard.step_short", index + 1, steps.size) else t("wizard.step", index + 1, steps.size)
+        bar.set(index, steps.size)
         title.text = s.title + if (done) "  ✓" else ""
         text.text = s.text
         primary.visibility = if (s.action != null) View.VISIBLE else View.GONE
@@ -347,4 +368,35 @@ class WizardScreen(act: PageActivity) : SubpageScreen(act) {
     }
 
     private fun phoneFlow() = WebSetup.flow(act)
+}
+
+/** The wizard's steps as short segments (Fokus): done ones light, the current one in the accent, the others faint. */
+private class StepBar(ctx: android.content.Context) : View(ctx) {
+    private var index = 0
+    private var count = 0
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val seg = 22.dp
+    private val gap = 7.dp
+
+    fun set(i: Int, n: Int) {
+        if (i == index && n == count) return
+        val grow = n != count
+        index = i; count = n
+        if (grow) requestLayout()
+        invalidate()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
+        setMeasuredDimension(maxOf(0, count * seg + (count - 1) * gap), MeasureSpec.getSize(heightMeasureSpec))
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        val h = height.toFloat()
+        for (i in 0 until count) {
+            paint.color = when { i < index -> 0xFFF2F3F5.toInt(); i == index -> ACCENT; else -> 0x33FFFFFF }
+            val x = (i * (seg + gap)).toFloat()
+            canvas.drawRoundRect(x, 0f, x + seg, h, h / 2, h / 2, paint)
+        }
+    }
+
+    companion object { const val ACCENT = 0xFFF5C46B.toInt() }
 }

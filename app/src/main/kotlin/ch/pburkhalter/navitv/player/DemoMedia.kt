@@ -57,7 +57,7 @@ internal object DemoMedia {
         override val id: String, override val title: String, val file: String, val durationMs: Long,
         val frameRate: Float, val width: Int, val height: Int,
         override val kind: MediaKind = MediaKind.MOVIE, override val episodeNumber: Int = 0,
-        val art: String = "design/landscape.jpg",
+        val art: String = "designs/clear/landscape.jpg",
     ) : MediaItem {
         override val subtitle: String get() = if (kind == MediaKind.EPISODE) t("player.crumb.season_episode", seasonNumber, episodeNumber) else ""
         override val seriesName: String? get() = if (kind == MediaKind.EPISODE) "Open Movies" else null
@@ -86,10 +86,10 @@ internal object DemoMedia {
     private fun items(): Map<String, Demo> {
         return listOf(
             Demo("demo:movie", t("player.demo.movie"), "movie.mp4", 300_100, 25f, 320, 240),
-            Demo("demo:s1e1", "Sintel", "e1.mp4", 52_200, 24f, 854, 480, MediaKind.EPISODE, 1, "design/aurora.jpg"),
-            Demo("demo:s1e2", "Big Buck Bunny", "e2.mp4", 33_000, 25f, 640, 360, MediaKind.EPISODE, 2, "design/lake.jpg"),
+            Demo("demo:s1e1", "Sintel", "e1.mp4", 52_200, 24f, 854, 480, MediaKind.EPISODE, 1, "designs/clear/aurora.jpg"),
+            Demo("demo:s1e2", "Big Buck Bunny", "e2.mp4", 33_000, 25f, 640, 360, MediaKind.EPISODE, 2, "designs/clear/lake.jpg"),
             Demo("demo:s1e3", t("player.demo.movie"), "movie.mp4", 300_100, 25f, 320, 240, MediaKind.EPISODE, 3,
-                "design/landscape.jpg"),
+                "designs/clear/landscape.jpg"),
             Demo("demo:hd", "Big Buck Bunny 1080p", "hd.mp4", 10_000, 30f, 1920, 1080),
             Demo("demo:broken", t("player.demo.broken"), "missing.mp4", 60_000, 0f, 0, 0),
             Demo("demo:fallback", t("player.demo.fallback"), "hd.mp4", 10_000, 30f, 1920, 1080),

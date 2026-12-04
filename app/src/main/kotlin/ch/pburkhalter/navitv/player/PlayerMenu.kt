@@ -64,7 +64,7 @@ internal class PlayerMenu(private val ui: PlayerOverlay, private val lib: MediaL
     private val info = InfoPanel(ctx, st).apply { visibility = View.GONE }
 
     var panel = Panel.NONE
-        private set
+        private set(v) { field = v; bar.panelOpen = v != Panel.NONE }
     val open: Boolean get() = panel != Panel.NONE
     private var parentPanel = Panel.NONE
 
@@ -167,6 +167,15 @@ internal class PlayerMenu(private val ui: PlayerOverlay, private val lib: MediaL
             Panel.CHAPTERS, Panel.EPISODES -> strip.visibility = View.VISIBLE
             Panel.INFO -> info.visibility = View.VISIBLE
             else -> list.visibility = View.VISIBLE
+        }
+        // Fokus (player_menu): a list or the info stands above its name in the text row, inside the margins.
+        if (st.fokus && p != Panel.CHAPTERS && p != Panel.EPISODES) {
+            val v = if (p == Panel.INFO) info else list
+            val b = buttonOf(p)
+            v.post {
+                val want = bar.rowStart(b).coerceIn(st.px(st.margin), st.px(st.right) - v.width)
+                v.translationX = want - v.left
+            }
         }
         focus?.requestFocus()
         host.panelChanged()

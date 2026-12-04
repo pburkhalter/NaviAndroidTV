@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · anfragen_entdecken</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+.tabs2{position:absolute;left:var(--margin);top:148px;display:flex;gap:44px;font-size:26px;font-weight:500;color:var(--muted)}
+.tabs2 .on{color:var(--ink);position:relative}.tabs2 .on::after{content:"";position:absolute;left:0;right:0;bottom:-12px;height:3px;border-radius:2px;background:var(--ink)}
+.chip{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:16px;font-size:17px;font-weight:500;
+  background:rgba(11,12,14,.72);color:var(--ink);white-space:nowrap}
+.chip.run{color:var(--accent)}.chip.mut{color:#c4c8cf}.chip.add{background:rgba(242,243,245,.92);color:#0b0c0e}
+.sheet{position:absolute;z-index:6;border-radius:22px;background:rgba(24,25,29,.97);box-shadow:0 40px 100px rgba(0,0,0,.6);padding:40px 44px}
+.sheet h2{font-size:40px;font-weight:700;letter-spacing:-.01em}
+.sheet .lead{font-size:22px;color:var(--muted);margin-top:8px}
+.sheet hr{border:0;height:1px;background:var(--line);margin:24px 0}
+.dimpage{filter:brightness(.42)}
+.btnrow{display:flex;gap:16px;justify-content:flex-end;margin-top:30px}
+
+.search{position:absolute;left:var(--margin);top:232px;width:920px;height:72px;border-radius:36px;background:var(--calm);display:flex;align-items:center;gap:18px;padding:0 30px;font-size:24px;color:var(--muted)}
+.search svg{width:26px;height:26px;stroke:var(--muted);fill:none;stroke-width:2}
+.hint{position:absolute;left:1046px;top:256px;font-size:21px;color:var(--dim)}
+.rows{position:absolute;left:var(--margin);top:350px}.block{margin-bottom:30px}
+.pp{width:212px;flex:none}.pp .poster .t{display:none}
+.cw{position:absolute;left:10px;top:10px}
+.cap{margin-top:12px;font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp .progress{position:absolute;left:10px;right:10px;bottom:10px}
+</style></head>
+<body style="--img:url(../../../app/src/main/assets/designs/clear/aurora.jpg)">
+  <div class="field"></div><div class="veil"></div>
+  <div class="header"><div class="path"><span class="seg">Home</span><span class="sep">·</span><span class="seg here">Anfragen</span></div><div class="right"><div class="icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></div><div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div><div class="time"><b>20:14</b><small>Mo., 1. Dezember</small></div></div></div>
+<div class="tabs2"><span class="on">Entdecken</span><span>Meine Anfragen</span></div>
+<div class="search"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>Titel suchen</div><div class="hint">Bibliothek und Seerr</div>
+<div class="rows">
+ <div class="block"><div class="label">Beliebt</div><div class="row"><div class="pp"><div class="pic poster shade focus" style="background-image:url(../../../app/src/main/assets/designs/clear/aurora.jpg)"><div class="t">Polarstation</div><div class="cw"><span class="chip add">+ Anfragen</span></div></div><div class="cap">Polarstation</div></div><div class="pp"><div class="pic poster shade" style="background-image:url(../../../app/src/main/assets/weather/night-fog.jpg)"><div class="t">Die Nebelfrau</div><div class="cw"><span class="chip mut">✓ Verfügbar</span></div></div><div class="cap">Die Nebelfrau</div></div><div class="pp"><div class="pic poster shade" style="background-image:url(../../../app/src/main/assets/designs/clear/kitchen.jpg)"><div class="t">Familienrat</div><div class="cw"><span class="chip mut">◐ Teilweise</span></div></div><div class="cap">Familienrat</div></div><div class="pp"><div class="pic poster shade" style="background-image:url(../../../app/src/main/assets/weather/day-thunder.jpg)"><div class="t">Gewitterfront</div><div class="progress"><i style="width:45%"></i></div><div class="cw"><span class="chip run">⤓ 45 %</span></div></div><div class="cap">Gewitterfront</div></div><div class="pp"><div class="pic poster shade" style="background-image:url(../../../app/src/main/assets/designs/clear/landscape.jpg)"><div class="t">Hochland</div><div class="cw"><span class="chip mut">🕓 Angefragt</span></div></div><div class="cap">Hochland</div></div><div class="pp"><div class="pic poster shade" style="background-image:url(../../../app/src/main/assets/weather/night-snow.jpg)"><div class="t">Eisnacht</div><div class="cw"><span class="chip add">+ Anfragen</span></div></div><div class="cap">Eisnacht</div></div><div class="pp"><div class="pic poster shade" style="background-image:url(../../../app/src/main/assets/designs/clear/bedroom.jpg)"><div class="t">Spätes Licht</div><div class="cw"><span class="chip add">+ Anfragen</span></div></div><div class="cap">Spätes Licht</div></div></div></div>
+ <div class="block"><div class="label">Demnächst</div><div class="row"><div class="pp"><div class="pic poster shade" style="background-image:url(../../../app/src/main/assets/weather/day-clear.jpg)"><div class="t">Sommerhaus</div><div class="cw"><span class="chip mut">📅 ab 14. Jan.</span></div></div><div class="cap">Sommerhaus</div></div><div class="pp"><div class="pic poster shade" style="background-image:url(../../../app/src/main/assets/weather/night-clear.jpg)"><div class="t">Orbit</div><div class="cw"><span class="chip mut">📅 ab 14. Jan.</span></div></div><div class="cap">Orbit</div></div><div class="pp"><div class="pic poster shade" style="background-image:url(../../../app/src/main/assets/designs/clear/lake.jpg)"><div class="t">Der stille See</div><div class="cw"><span class="chip add">+ Anfragen</span></div></div><div class="cap">Der stille See</div></div><div class="pp"><div class="pic poster shade" style="background-image:url(../../../app/src/main/assets/weather/day-rain.jpg)"><div class="t">Regenbogen</div><div class="cw"><span class="chip mut">📅 ab 14. Jan.</span></div></div><div class="cap">Regenbogen</div></div><div class="pp"><div class="pic poster shade" style="background-image:url(../../../app/src/main/assets/designs/clear/living-room.jpg)"><div class="t">Daheim</div><div class="cw"><span class="chip add">+ Anfragen</span></div></div><div class="cap">Daheim</div></div><div class="pp"><div class="pic poster shade" style="background-image:url(../../../app/src/main/assets/weather/day-fog.jpg)"><div class="t">Grauzone</div><div class="cw"><span class="chip mut">📅 ab 14. Jan.</span></div></div><div class="cap">Grauzone</div></div><div class="pp"><div class="pic poster shade" style="background-image:url(../../../app/src/main/assets/weather/night-rain.jpg)"><div class="t">Letzter Zug</div><div class="cw"><span class="chip add">+ Anfragen</span></div></div><div class="cap">Letzter Zug</div></div></div></div>
+</div>
+</body></html>

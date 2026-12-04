@@ -105,7 +105,8 @@ class Fitted(val paint: TextPaint) {
  * Where lists, grids and the guide end (design px): above the TV's overscan band (the bottom 5 %), so nothing focusable
  * sits where a TV may cut it off.
  */
-const val CONTENT_BOTTOM = 1026f
+private const val TV_BOTTOM_INSET = 0.05f
+const val CONTENT_BOTTOM = 1080f * (1f - TV_BOTTOM_INSET)
 
 /**
  * The view height (screen px, the rim's room above and below included) of a list or grid whose first row's shape starts
@@ -224,6 +225,30 @@ open class FixedLayer(ctx: Context) : FrameLayout(ctx) {
         return v
     }
 
+    /**
+     * Places content below the page's own controls. Height comes from the parent and leaves room for TV overscan.
+     * A child with a preferred height (such as a whole-row grid) can wrap within the same bounds.
+     */
+    internal fun putTvContent(view: View, top: Float, left: Float = 0f, width: Int = LayoutParams.MATCH_PARENT,
+                              height: Int = LayoutParams.MATCH_PARENT) {
+        addView(view, TvContentParams(width, height).apply {
+            leftMargin = left.toInt()
+            topMargin = top.toInt()
+        })
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val safeInset = ceil((MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom)
+            .coerceAtLeast(0) * TV_BOTTOM_INSET).toInt()
+        for (i in 0 until childCount) {
+            val params = getChildAt(i).layoutParams as? TvContentParams ?: continue
+            params.bottomMargin = safeInset
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    private class TvContentParams(width: Int, height: Int) : LayoutParams(width, height)
+
     /** A focusable item whose shape is at x, y, w × h (its view is larger by the rim's room). */
     fun <V : FocusItem> item(v: V, x: Float, y: Float, w: Float, h: Float): V = put(v, x - v.pad, y - v.pad, w + 2 * v.pad, h + 2 * v.pad)
 
@@ -266,13 +291,13 @@ open class FixedLayer(ctx: Context) : FrameLayout(ctx) {
  */
 @SuppressLint("ViewConstructor")
 open class ScrollLayer(
-    ctx: Context, private val clipTop: Float, private val clipBottom: Float, private val edgeFade: Float = 0f,
+    ctx: Context, private val clipTop: Float, private val clipBottom: Float, edgeFade: Float = 0f, private val fadeTop: Float = edgeFade, private val fadeBottom: Float = edgeFade,
 ) : FixedLayer(ctx) {
-    private val edgeShader = if (edgeFade > 0f) LinearGradient(0f, 0f, 0f, edgeFade, 0, -1, Shader.TileMode.CLAMP) else null
+    private val edgeShader = LinearGradient(0f, 0f, 0f, 1f, 0, -1, Shader.TileMode.CLAMP)
     private val edgeMatrix = Matrix()
     private val edgePaint = Paint().apply {
         shader = edgeShader
-        if (edgeShader != null) xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
     }
     private var anim: ValueAnimator? = null
     /** Where it rests (the end of a scroll under way). */
@@ -295,21 +320,20 @@ open class ScrollLayer(
     override fun dispatchDraw(canvas: Canvas) {
         val top = if (scrollY == 0) 0f else scrollY + clipTop
         val bottom = scrollY + minOf(clipBottom, height.toFloat())
-        val fadeTop = scrollY != 0 && cutAt(top)
-        val fadeBottom = cutAt(bottom)
-        val first = if (fadeTop) top + edgeFade else top
-        val last = if (fadeBottom) bottom - edgeFade else bottom
+        val cutTop = fadeTop > 0f && scrollY != 0 && cutAt(top)
+        val cutBottom = fadeBottom > 0f && cutAt(bottom)
+        val first = if (cutTop) top + fadeTop else top
+        val last = if (cutBottom) bottom - fadeBottom else bottom
         canvas.save()
         canvas.clipRect(0f, first, width.toFloat(), last)
         super.dispatchDraw(canvas)
         canvas.restore()
-        if (fadeTop) drawEdge(canvas, top, first, true)
-        if (fadeBottom) drawEdge(canvas, last, bottom, false)
+        if (cutTop) drawEdge(canvas, top, first, true)
+        if (cutBottom) drawEdge(canvas, last, bottom, false)
     }
 
     /** Edges only fade when content passes through them. Fully visible rows and buttons stay opaque. */
     private fun cutAt(y: Float): Boolean {
-        if (edgeShader == null) return false
         for (i in 0 until childCount) {
             val child = getChildAt(i)
             if (child.visibility == VISIBLE && child.top < y && child.bottom > y) return true
@@ -323,9 +347,9 @@ open class ScrollLayer(
         canvas.clipRect(0f, top, width.toFloat(), bottom)
         canvas.saveLayer(0f, top, width.toFloat(), bottom, null)
         super.dispatchDraw(canvas)
-        edgeMatrix.setScale(1f, if (atTop) 1f else -1f)
+        edgeMatrix.setScale(1f, if (atTop) bottom - top else top - bottom)
         edgeMatrix.postTranslate(0f, if (atTop) top else bottom)
-        edgeShader?.setLocalMatrix(edgeMatrix)
+        edgeShader.setLocalMatrix(edgeMatrix)
         canvas.drawRect(0f, top, width.toFloat(), bottom, edgePaint)
         canvas.restore()
         canvas.restore()

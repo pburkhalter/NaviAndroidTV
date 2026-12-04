@@ -62,6 +62,19 @@ class ConfigTest {
         assertEquals(Config.DEFAULT_KEYS.toSet(), Config.defaults().keys().asSequence().toSet())
     }
 
+    @Test fun designAndItsFairy() {
+        val c = cfg("{}")
+        assertEquals("clear", c.design)
+        assertEquals("", c.designMode)
+        assertEquals("clear", cfg("""{"ui":{"design":"navi"}}""").design)
+        // Fokus: dark unless light is chosen, the fairy off unless switched on.
+        val f = cfg("""{"ui":{"design":"focus","designMode":"sepia"}}""")
+        assertEquals("dark", f.designMode)
+        assertFalse(f.fairyEnabled)
+        assertTrue(cfg("""{"ui":{"design":"focus"},"fairy":{"enabled":true}}""").fairyEnabled)
+        assertEquals("light", cfg("""{"ui":{"design":"focus","designMode":"light"}}""").designMode)
+    }
+
     @Test fun valuesAreChecked() {
         val c = cfg("""{"ui":{"startStyle":"pills"},"watch":{"player":"moonfin","subtitleMode":"sometimes","subtitleSize":"huge",
             "subtitleBackground":"box","subtitlePosition":"top"},"sound":{"volume":250,"musicVolume":-3},

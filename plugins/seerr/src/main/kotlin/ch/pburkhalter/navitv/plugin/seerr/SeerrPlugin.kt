@@ -138,6 +138,8 @@ class SeerrPlugin : MediaRequests {
             DiscoverList.POPULAR_SERIES -> "/discover/tv"
             DiscoverList.UPCOMING_MOVIES -> "/discover/movies/upcoming"
             DiscoverList.UPCOMING_SERIES -> "/discover/tv/upcoming"
+            DiscoverList.POPULAR_MOVIES -> "/discover/movies"
+            DiscoverList.POPULAR_SERIES -> "/discover/tv"
         }
         val options = if (list == DiscoverList.POPULAR_MOVIES || list == DiscoverList.POPULAR_SERIES) {
             "&sortBy=popularity.desc" + (genreId?.let { "&genre=$it" } ?: "")

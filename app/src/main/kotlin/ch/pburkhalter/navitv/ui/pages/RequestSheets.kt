@@ -18,6 +18,7 @@ import ch.pburkhalter.navitv.core.RequestSeason
 import ch.pburkhalter.navitv.core.RequestTitle
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.theme.Theme
+import ch.pburkhalter.navitv.theme.ThemeArt
 
 /**
  * A row of the request and problem sheets (s1, s4): a box ([CHECK]: ☐/☑), a radio ([RADIO]: ○/◉) or a season the
@@ -33,8 +34,9 @@ class CheckRow(ctx: Context, th: Theme, private val mode: Int, var label: String
     private val text = textPaint(th.bodyLarge, th.ink, 400)
     private val bold = textPaint(th.bodyLarge, th.ink, 700)
     private val hintPaint = textPaint(th.px(20f), th.ink, 400, Paint.Align.RIGHT)
-    private val focusFill = fillPaint(th.primary)
+    private val focusFill = fillPaint(th.focusSolid ?: th.primary)
     private val ink = fillPaint(th.ink)
+    private var lit = false
     private val muted = fillPaint(withAlpha(th.ink, 0x40))
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = th.px(2.5f); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = th.ink
@@ -68,6 +70,14 @@ class CheckRow(ctx: Context, th: Theme, private val mode: Int, var label: String
 
     override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {
         if (focused) canvas.drawRoundRect(r, radius, radius, focusFill)
+        // A design with solid focus (Fokus): the row's marks and texts turn dark on it (set on change only).
+        val dark = focused && th.focusSolid != null
+        if (dark != lit) {
+            lit = dark
+            val c = if (dark) th.focusInk else th.ink
+            text.color = c; bold.color = c; hintPaint.color = c; ink.color = c; stroke.color = c
+            light.color = if (dark) th.focusSolid!! else th.light
+        }
         val s = th.px(24f)
         val x = r.left + th.px(26f)
         val cy = r.centerY()
@@ -391,12 +401,14 @@ class AboutRow(ctx: Context, th: Theme, private val label: String) : FocusItem(c
     var arrows = false
     private val text = textPaint(th.bodyLarge, th.ink, 600)
     private val valuePaint = textPaint(th.bodyLarge, th.ink, 400, Paint.Align.RIGHT)
-    private val focusFill = fillPaint(th.primary)
+    private val focusFill = fillPaint(th.focusSolid ?: th.primary)
 
     override fun sized() { radius = box.height() / 2 }
 
     override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {
         if (focused) canvas.drawRoundRect(r, radius, radius, focusFill)
+        val c = if (focused && th.focusSolid != null) th.focusInk else th.ink
+        if (text.color != c) { text.color = c; valuePaint.color = c }
         val base = r.centerY() + text.textSize * 0.36f
         canvas.drawText(label, r.left + th.px(26f), base, text)
         val end = r.right - th.px(26f)
@@ -434,7 +446,7 @@ class RequestTitlePage(host: StackHost) : StackPage(host) {
         poster.isFocusable = false
     }
 
-    override val art: String? get() = title?.backdrop?.let { PageKit.artOf(th, it) } ?: th.pages["watch"]
+    override val art: String? get() = title?.backdrop?.let { ThemeArt.artOf(th, it) } ?: th.pages["watch"]
 
     override fun defaultFocus(): View? = bar.first() ?: backItem
 

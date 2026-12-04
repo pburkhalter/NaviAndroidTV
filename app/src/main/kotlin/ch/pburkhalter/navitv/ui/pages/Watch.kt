@@ -22,6 +22,7 @@ import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.nav.Nav
 import ch.pburkhalter.navitv.player.Player
 import ch.pburkhalter.navitv.theme.Theme
+import ch.pburkhalter.navitv.theme.Designs
 import ch.pburkhalter.navitv.theme.ThemeArt
 import ch.pburkhalter.navitv.ui.GuideController
 import ch.pburkhalter.navitv.ui.GuidePalette
@@ -36,7 +37,7 @@ import ch.pburkhalter.navitv.util.TimeText
  * Liste); a tab, a card or "Details" pushes a view, Back pops it and restores its focus, Back on the library leaves
  * Ansehen. Data only through [MediaRepo]; the background follows the view's selected item (baked by the kit).
  */
-class WatchScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
+open class WatchScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
     override val key = "watch"
     private val library = LibraryPage(this)
 
@@ -91,6 +92,8 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     private var sections: List<String> = available()
     var section: String = sections.firstOrNull() ?: "apps"
         private set
+    /** In a path the library is its section („Serien“), not Ansehen. */
+    override val crumb: String? get() = Nav.get(section)?.title?.invoke()
     private val kind: MediaKind get() = if (section == "series") MediaKind.SERIES else MediaKind.MOVIE
     private val media: Boolean get() = section == "movies" || section == "series"
 
@@ -442,7 +445,8 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         loading.visibility = GONE
         status.visibility = GONE
         forYou.visibility = VISIBLE
-        heroArt = (fy.series ?: h)?.image(ImageKind.BACKDROP, 1280)?.let { ThemeArt.LIBRARY_HERO + it }
+        val backdrop = (fy.series ?: h)?.image(ImageKind.BACKDROP, 1280)
+        heroArt = if (th.id == Designs.FOCUS) ThemeArt.artOf(th, backdrop) else backdrop?.let { ThemeArt.LIBRARY_HERO + it }
         host.artChanged(this)
         // The view came up before its data (the focus on a stand-in, "Zurück" or nowhere): the first card takes it.
         if (!focusIn && isShown && unchosen()) firstRow()?.focusCurrent(0)
@@ -543,9 +547,15 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     /** A card: a movie opens its details, a series its episodes, an episode plays. */
     private fun open(item: MediaItem) = openItem(host, item)
 
-    private fun details(item: MediaItem) = host.push(host.page(DetailsPage::class.java) { DetailsPage(host) }.also { it.bind(item) })
+    private fun details(item: MediaItem) {
+        if (host.openItem(item)) return
+        host.push(host.page(DetailsPage::class.java) { DetailsPage(host) }.also { it.bind(item) })
+    }
 
-    private fun episodes(series: MediaItem) = host.push(host.page(EpisodesPage::class.java) { EpisodesPage(host) }.also { it.bind(series) })
+    private fun episodes(series: MediaItem) {
+        if (host.openEpisodes(series)) return
+        host.push(host.page(EpisodesPage::class.java) { EpisodesPage(host) }.also { it.bind(series) })
+    }
 
     /** The Alle overview of Filme or Serien (the API's navigate with a view); false in the other sections. */
     fun openAll(): Boolean {
@@ -558,6 +568,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     private fun openTab(i: Int) {
         if (i == 0 || !media) return
         if (i == 2) { host.push(host.page(GenresPage::class.java) { GenresPage(host) }.also { it.show(kind) }); return }
+        if (i == 1 && host.openAll(kind)) return
         val p = host.page(OverviewPage::class.java) { OverviewPage(host) }
         if (i == 1) p.showAll(kind) else p.showList(kind)
         host.push(p)
@@ -620,8 +631,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
 
     private fun liveSection(): LiveSection = live ?: LiveSection(this).also {
         live = it
-        // From under the switch to the content's bottom line (the guide shows whole rows above it).
-        addView(it, FrameLayout.LayoutParams(-1, (px(CONTENT_BOTTOM) - px(250f)).toInt()).apply { topMargin = px(250f).toInt() })
+        putTvContent(it, px(250f))
         it.visibility = if (section == "live") VISIBLE else GONE
     }
 
@@ -642,6 +652,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
 
 /** A card opens: a movie its details, a series its details (owner 2026-11-29, E1), an episode (or anything else) plays. */
 internal fun openItem(host: StackHost, item: MediaItem) {
+    if (item.kind == MediaKind.MOVIE && host.openItem(item)) return
     when (item.kind) {
         MediaKind.MOVIE -> host.push(host.page(DetailsPage::class.java) { DetailsPage(host) }.also { it.bind(item) })
         MediaKind.SERIES -> openSeries(host, item)
@@ -887,7 +898,7 @@ class DetailsPage(host: StackHost) : StackPage(host) {
         collectionPill.visibility = GONE
         shelves.place(rows, emptyList(), FIRST_ROW)
         rows.forEach { r -> (r.content as Recycling).let { if (it is RecyclingRow<*>) it.setCount(0, keepFocus = false) } }
-        itemArt = PageKit.artOf(th, it.image(ImageKind.BACKDROP, 1280))
+        itemArt = ThemeArt.artOf(th, it.image(ImageKind.BACKDROP, 1280))
         details(it)
     }
 
@@ -1133,7 +1144,7 @@ class EpisodesPage(host: StackHost) : StackPage(host) {
     fun bind(s: MediaItem, focus: MediaItem? = null, seasonNumber: Int? = null) {
         series = s
         head.first.text = s.seriesName ?: s.title
-        seriesArt = PageKit.artOf(th, s.image(ImageKind.BACKDROP, 1280))
+        seriesArt = ThemeArt.artOf(th, s.image(ImageKind.BACKDROP, 1280))
         episodes = emptyList()
         list.setCount(0, keepFocus = false)
         clearPanel()

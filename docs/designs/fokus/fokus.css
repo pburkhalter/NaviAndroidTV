@@ -1,0 +1,70 @@
+/* Fokus mockups v2 (docs/designs.md → Fokus): absolutely minimal, the content in front. Dark, 1920 × 1080. */
+@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap");
+
+:root {
+  --bg: #0b0c0e;
+  --ink: #f2f3f5;
+  --muted: #9aa0aa;
+  --dim: #6b707a;
+  --calm: rgba(255, 255, 255, 0.08);
+  --line: rgba(255, 255, 255, 0.14);
+  --accent: #f5c46b;
+  --margin: 96px;
+  --radius: 8px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+body { font-family: Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--ink); position: relative; -webkit-font-smoothing: antialiased; }
+
+/* ---- the background everywhere: the colour field of the content in focus (baked once per item, blurred small) -- */
+.field { position: absolute; inset: -160px; background: var(--img) center / cover; filter: blur(110px) saturate(1.4); opacity: .85; }
+.veil { position: absolute; inset: 0; background: radial-gradient(1500px 1100px at 35% 40%, rgba(11,12,14,.35), rgba(11,12,14,.72) 55%, rgba(11,12,14,.94)); }
+
+/* ---- header: where you are (left, every part selectable), search and the time (right) ------------------------ */
+.header { position: absolute; left: var(--margin); right: var(--margin); top: 40px; height: 64px; display: flex; align-items: center; z-index: 5; }
+.path { display: flex; align-items: center; font-size: 28px; font-weight: 500; }
+.path .seg { height: 52px; padding: 0 16px; margin: 0 -16px; border-radius: 26px; display: flex; align-items: center; color: var(--muted); }
+.path .seg.here { color: var(--ink); }
+.path .seg.focus { background: var(--ink); color: #0b0c0e; margin: 0 2px; }
+
+.path .sep { color: var(--dim); margin: 0 22px; font-size: 36px; line-height: 1; }
+.title { font-size: 28px; font-weight: 500; }
+.right { margin-left: auto; display: flex; align-items: center; gap: 40px; }
+.icon { width: 52px; height: 52px; border-radius: 26px; display: flex; align-items: center; justify-content: center; }
+.icon svg { width: 28px; height: 28px; stroke: var(--ink); fill: none; stroke-width: 2; }
+.icon.focus { background: var(--ink); }
+.icon.focus svg { stroke: #0b0c0e; }
+.time { text-align: right; line-height: 1.15; }
+.time b { display: block; font-size: 26px; font-weight: 400; }
+.time small { font-size: 18px; color: var(--muted); }
+
+/* The chooser a part of the path opens: its siblings, the current one marked. */
+.menu { position: absolute; z-index: 6; width: 360px; padding: 12px; border-radius: 16px; background: rgba(24, 25, 29, .94); box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+.menu div { height: 56px; padding: 0 20px; border-radius: 10px; display: flex; align-items: center; font-size: 24px; color: #d9dce1; }
+.menu div.cur::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-radius: 4px; background: var(--ink); }
+.menu div.focus { background: var(--ink); color: #0b0c0e; }
+.menu div.focus.cur::after { background: #0b0c0e; }
+.menu hr { border: 0; height: 1px; background: var(--line); margin: 8px 10px; }
+
+/* ---- content -------------------------------------------------------------------------------------------- */
+.label { font-size: 21px; color: var(--muted); margin-bottom: 14px; }
+.row { display: flex; gap: 40px; }
+.pic { position: relative; flex: none; border-radius: var(--radius); background: #1b1d22 center / cover no-repeat; box-shadow: 0 12px 30px rgba(0,0,0,.35); }
+.pic.focus { outline: 3px solid var(--ink); outline-offset: 5px; }
+.poster { width: 212px; height: 318px; overflow: hidden; }
+.shade::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(0,0,0,0) 50%, rgba(0,0,0,.75)); }
+.poster .t { position: absolute; left: 14px; right: 14px; bottom: 16px; font-weight: 700; font-size: 21px; line-height: 25px; text-transform: uppercase; letter-spacing: .03em; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
+.poster .t.serif { font-family: Georgia, serif; text-transform: none; font-weight: 400; font-size: 27px; line-height: 29px; letter-spacing: 0; }
+.poster .t.top { bottom: auto; top: 18px; }
+.progress { height: 4px; border-radius: 2px; background: rgba(255,255,255,.25); overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--ink); }
+.pic .progress { position: absolute; left: 12px; right: 12px; bottom: 12px; }
+
+.btn { height: 60px; padding: 0 30px; border-radius: 30px; background: var(--calm); color: var(--ink); font-size: 24px; font-weight: 500; display: inline-flex; align-items: center; gap: 12px; }
+.btn svg { width: 24px; height: 24px; fill: currentColor; }
+.btn.sq { width: 60px; padding: 0; justify-content: center; }
+.btn.focus { background: var(--ink); color: #0b0c0e; }
+.meta { font-size: 22px; color: var(--muted); }
+.meta span + span::before { content: "|"; margin: 0 14px; color: var(--dim); }
+.desc { font-size: 23px; line-height: 35px; color: #c9ccd2; font-weight: 300; }

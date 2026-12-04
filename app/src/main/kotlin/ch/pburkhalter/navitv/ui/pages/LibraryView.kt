@@ -38,6 +38,7 @@ data class LibraryView(
     /** A studio (series: a network) as a filter, its id and the name the row shows. */
     val studioId: String? = null,
     val studioName: String = "",
+    val selectionInfo: Boolean = true,
 ) {
     /** Breitbild (16:10 cards), Poster (2:3 with two lines under them), Liste (one row each), Kompakt (posters only). */
     enum class Look(val id: String) { WIDE("wide"), POSTER("poster"), LIST("list"), COMPACT("compact") }
@@ -77,6 +78,7 @@ data class LibraryView(
         })
         .apply {
             genreId?.let { put("genre", JSONObject().put("id", it).put("name", genreName)) }
+            if (!selectionInfo) put("selectionInfo", false)
             if (year > 0) put("year", year)
             audio?.let { put("audio", it) }
             if (ageMax >= 0) put("age", ageMax)
@@ -140,6 +142,7 @@ data class LibraryView(
                 ageMax = o.optInt("age", -1).takeIf { it in 0..21 } ?: -1,
                 studioId = st?.optString("id")?.ifEmpty { null },
                 studioName = st?.optString("name").orEmpty(),
+                selectionInfo = o.optBoolean("selectionInfo", true),
             )
         }
 

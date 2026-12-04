@@ -35,6 +35,8 @@ import ch.pburkhalter.navitv.settings.SettingItem.Slider
 import ch.pburkhalter.navitv.settings.SettingItem.Toggle
 import ch.pburkhalter.navitv.system.HomeApp
 import ch.pburkhalter.navitv.system.SystemSettings
+import ch.pburkhalter.navitv.theme.Designs
+import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.Music
 import ch.pburkhalter.navitv.ui.Sounds
 
@@ -58,7 +60,9 @@ object SettingsModel {
                 t("settings.cat.setup"))
         }) { general(host) },
         // Only the fairy (the design and its background are gone): named after her; the id stays for the API's navigate.
-        SettingsCategory("look", t("settings.cat.look"), R.drawable.ic_auto_awesome, { emptyList() }) { look(host) },
+        SettingsCategory("look", t("settings.cat.look"), R.drawable.ic_auto_awesome, {
+            listOf(t("settings.section.design"), t("settings.section.fairy"))
+        }) { look(host) },
         SettingsCategory("sounds", t("settings.cat.sounds"), R.drawable.ic_volume_up, {
             listOf(t("settings.section.ui"), t("settings.section.start"))
         }) { sounds(host) },
@@ -98,14 +102,19 @@ object SettingsModel {
         out += Choice(t("settings.language.label"), options, { cfg.language.takeIf { c -> c.isEmpty() || c in I18n.languages } ?: "" }, { cfg.language = it })
         out += Action(t("settings.restart_now"), t("settings.restart_needed"), visible = { I18n.resolve(cfg.language) != I18n.language }) { host.restart() }
 
-        // How Start shows its entries (docs/navigation.md → Start): the design's art cards or live cards; applies at once.
         out += Heading(t("settings.section.controls"))
-        out += Choice(t("settings.start_style.label"),
-            listOf(Config.START_DESIGN to t("settings.start_style.design"), Config.START_CARDS to t("settings.start_style.cards")),
-            { cfg.startStyle }, { cfg.startStyle = it }) { k ->
-            if (k == Config.START_CARDS) t("settings.start_style.cards_sub") else t("settings.start_style.design_sub")
+        out += Choice(t("settings.start_style.label"), listOf(
+            Config.START_DESIGN to t("settings.start_style.design"),
+            Config.START_CARDS to t("settings.start_style.cards"),
+            Config.START_FULLSCREEN to t("settings.start_style.fullscreen"),
+        ), { cfg.startStyle }, { cfg.startStyle = it }) { k ->
+            when (k) {
+                Config.START_CARDS -> t("settings.start_style.cards_sub")
+                Config.START_FULLSCREEN -> t("settings.start_style.fullscreen_sub")
+                else -> t("settings.start_style.design_sub")
+            }
         }
-        out += startCards(cfg)
+        if (cfg.startStyle != Config.START_FULLSCREEN) out += startCards(cfg)
 
         out += areas({ cfg.navHidden }) { cfg.navHidden = it }
 
@@ -183,13 +192,27 @@ object SettingsModel {
     // ---- Fee ---------------------------------------------------------------------------------------------------
 
     /** The fairy: shown or not, lively or calm (the category is hers: no heading of its own). */
+    /**
+     * Aussehen: the design (docs/designs.md) and its brightness where it has two, applied after a restart (offered right
+     * below, like the language); the fairy (a design switch hands her back to the new design's default).
+     */
     private fun look(host: SettingsHost): List<SettingItem> {
         val cfg = Config.get(host.context)
-        return listOf(
+        val out = ArrayList<SettingItem>()
+        out += Heading(t("settings.section.design"))
+        out += Choice(t("settings.design.label"), Designs.all.map { it.id to it.name() }, { cfg.design }, { if (it != cfg.design) { cfg.design = it; host.restart() } }) { id ->
+            Designs.byId(id).description()
+        }
+        // The brightness of the configured design (rows are built when the category shows: after a design switch, next time).
+        val modes = Designs.byId(cfg.design).modes
+        if (modes.size > 1) out += Choice(t("settings.design.mode"), modes.map { it to Designs.modeName(it) }, { cfg.designMode }, { if (it != cfg.designMode) { cfg.designMode = it; host.restart() } })
+        out += Heading(t("settings.section.fairy"))
+        out += listOf(
             Toggle(t("settings.fairy.show"), t("settings.fairy.sub"), { cfg.fairyEnabled }) { cfg.fairyEnabled = it },
             Choice(t("settings.fairy.motion"), listOf("lively" to t("settings.fairy.lively"), "calm" to t("settings.fairy.calm")),
                 { if (cfg.fairyLively) "lively" else "calm" }, { cfg.fairyLively = it == "lively" }),
         )
+        return out
     }
 
     // ---- Klänge ------------------------------------------------------------------------------------------------
@@ -498,15 +521,15 @@ object SettingsModel {
         return listOfNotNull(
             Heading(t("settings.section.navi")),
             Info(t("settings.info.version"), "Navi ${BuildConfig.VERSION_NAME}"),
-            Action(t("share.install_other")) { host.open(Routes.SHARE) },
+            Action(t("share.install_other"), t("focus.system.install_description")) { host.open(Routes.SHARE) },
             // Navi as the home app, where the vendor allows another one (the wizard offers it there): on asks Android
             // which home app to use, off withdraws Navi again.
             if (HomeApp.lockedByVendor(ctx)) null else Toggle(t("settings.home_app"), t("settings.home_app_sub"), { HomeApp.enabled(ctx) }) { on ->
                 if (on) HomeApp.offer(ctx) else HomeApp.withdraw(ctx)
             },
             Heading(t("settings.section.api")),
-            Info(t("settings.info.api"), "${WebSetup.baseUrlNow(ctx)}/api/v1"),
-            Info(t("settings.info.mcp"), "${WebSetup.baseUrlNow(ctx)}/mcp"),
+            Info(t("settings.info.api"), "${WebSetup.baseUrlNow(ctx)}/api/v1", stacked = true),
+            Info(t("settings.info.mcp"), "${WebSetup.baseUrlNow(ctx)}/mcp", stacked = true),
             // The fingerprint may break after any colon (zero-width spaces), not inside a byte.
             Info(t("settings.info.tls"), ServerTls.fingerprint.replace(":", ":​").ifEmpty { t("settings.info.no_tls") }, stacked = true),
             Heading(t("settings.section.android")),

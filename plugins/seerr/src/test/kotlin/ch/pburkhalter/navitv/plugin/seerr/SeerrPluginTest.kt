@@ -31,6 +31,8 @@ private val SPEC: Map<String, Map<String, List<String>?>> = mapOf(
     "GET /settings/public" to emptyMap(),
     "GET /auth/me" to emptyMap(),
     "GET /search" to mapOf("query" to null, "page" to null, "language" to null),
+    "GET /discover/movies" to mapOf("page" to null, "language" to null, "sortBy" to listOf("popularity.desc")),
+    "GET /discover/tv" to mapOf("page" to null, "language" to null, "sortBy" to listOf("popularity.desc")),
     "GET /discover/trending" to mapOf("page" to null, "language" to null, "mediaType" to listOf("all", "movie", "tv"), "timeWindow" to listOf("day", "week")),
     "GET /discover/movies" to mapOf("page" to null, "language" to null, "sortBy" to listOf("popularity.desc"), "genre" to null),
     "GET /discover/tv" to mapOf("page" to null, "language" to null, "sortBy" to listOf("popularity.desc"), "genre" to null),
@@ -282,6 +284,13 @@ class SeerrPluginTest {
         // A picture path that leaves TMDB's tree is refused.
         assertNull(SeerrParse.Images(BASE, false).poster("//evil.test/x.jpg"))
         assertEquals("https://image.tmdb.org/t/p/w342/a.jpg", SeerrParse.Images(BASE, false).poster("/a.jpg"))
+    }
+
+    @Test fun popularListsAcceptResultsWithoutMediaType() {
+        seerr.on("GET", "/discover/movies", JSONObject().put("results", JSONArray().put(JSONObject().put("id", 603).put("title", "Matrix"))))
+        seerr.on("GET", "/discover/tv", JSONObject().put("results", JSONArray().put(JSONObject().put("id", 1399).put("name", "Drachen"))))
+        assertEquals(MediaKind.MOVIE, p.discover(DiscoverList.POPULAR_MOVIES).titles.single().kind)
+        assertEquals(MediaKind.SERIES, p.discover(DiscoverList.POPULAR_SERIES).titles.single().kind)
     }
 
     /**

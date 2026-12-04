@@ -9,11 +9,11 @@ import ch.pburkhalter.navitv.content.MediaRepo
 import ch.pburkhalter.navitv.content.Profiles
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.Backgrounds
-import ch.pburkhalter.navitv.data.Images
 import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.host.Screen
 import ch.pburkhalter.navitv.host.Ticker
 import ch.pburkhalter.navitv.nav.Routes
+import ch.pburkhalter.navitv.theme.DesignKit
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.theme.ThemeArt
 import ch.pburkhalter.navitv.ui.Grid
@@ -22,19 +22,19 @@ import ch.pburkhalter.navitv.ui.subpages.SubpageScreen
 import kotlin.math.roundToInt
 
 /**
- * Navi's pages (docs/design.md → Pages): which page a key is (every destination, plus search and profile; anything else
+ * The design „Klar“ (docs/design.md → Pages; [ch.pburkhalter.navitv.theme.Designs.CLEAR]): its pages in `ui/pages`, which page a key is (every destination, plus search and profile; anything else
  * is a subpage, [ch.pburkhalter.navitv.host.Subpages]), the background behind each, and the header's tools (search,
  * settings, profile, clock) as one row over the pages. The subpages (wizard, phone page, setup, pairing) are on the
  * design's dark gradient, so their light text stays readable, placed on the design's margin; they read as a mode of
  * their own (no header tools). One per activity (it holds that activity's header).
  */
-class PageKit(val theme: Theme) {
+class ClearKit(override val theme: Theme) : DesignKit {
     private var tools: HeaderTools? = null
 
-    fun start(act: PageActivity): Screen = StartScreen(act, theme)
+    override fun start(act: PageActivity): Screen = StartStyles(act, theme) { StartScreen(act, theme) }
 
     /** The page for [key], or null: a subpage. */
-    fun screen(act: PageActivity, key: String): Screen? = when (key) {
+    override fun screen(act: PageActivity, key: String): Screen? = when (key) {
         "watch" -> WatchScreen(act, theme)
         "home" -> HomeScreen(act, theme)
         "settings" -> SettingsScreen(act, theme)
@@ -47,13 +47,13 @@ class PageKit(val theme: Theme) {
     }
 
     /** The background behind [s] (null: Start's): its view's art (an item's picture or the page's), baked at 24 %. */
-    fun backgroundKey(s: Screen?): String = ThemeArt.key(s?.art ?: theme.pages[s?.key ?: "start"])
+    override fun backgroundKey(s: Screen?): String = ThemeArt.key(s?.art ?: theme.pages[s?.key ?: "start"])
 
     /** Over the light pages the fairy is drawn normally, over the dark ones additively (she glows). */
-    fun isBright(key: String?): Boolean = !ThemeArt.isDark(key)
+    override fun isBright(key: String?): Boolean = !ThemeArt.isDark(key)
 
     /** Adds the header's tools above the pages, below the fairy; their clock follows the activity's [Ticker]. */
-    fun decorate(act: PageActivity, root: FrameLayout, ticker: Ticker) {
+    override fun decorate(act: PageActivity, root: FrameLayout, ticker: Ticker) {
         val t = HeaderTools(act, theme)
         root.addView(t, root.indexOfChild(act.fairy), FrameLayout.LayoutParams(-1, (theme.px(112f)).toInt()))
         ticker.listen { t.clock.update() }
@@ -81,20 +81,16 @@ class PageKit(val theme: Theme) {
     }
 
     /** [s] is shown: the tools hide over full-screen views (player, HDMI) and the subpages (their own Back, G7). */
-    fun onShow(s: Screen) {
+    override fun onShow(s: Screen) {
         val t = tools ?: return
         val v = if (s.fullscreen) View.INVISIBLE else View.VISIBLE
         if (t.visibility != v) t.visibility = v
         profileInitial()
     }
 
-    /** Einstellungen at Dienste & Zugänge: the accounts (the picker's „Konten und Dienste“, the tool without a library). */
-    fun openServices(act: PageActivity) {
-        if (act.navigate("settings")) act.current?.showSection("services")
-    }
 
     /** The profile tool: the active profile's initial while there are several (I1), else the person glyph. */
-    fun profileInitial() {
+    override fun profileInitial() {
         val t = tools ?: return
         val p = Profiles.refreshNames(t.context)
         val active = Profiles.active(t.context)
@@ -102,31 +98,16 @@ class PageKit(val theme: Theme) {
     }
 
     /** [s] shows over [loaded]: a subpage's glass samples it (the design's pages sample no glass, D9). */
-    fun onBackground(s: Screen, loaded: Backgrounds.Loaded) {
+    override fun onBackground(s: Screen, loaded: Backgrounds.Loaded) {
         (s as? SubpageScreen)?.glassOver(loaded)
     }
 
     /** The subpages on the design's margin (112 px instead of their 72 dp edge; G7); the pages fill the screen. */
-    fun pageInset(s: Screen): Int = if (s is SubpageScreen) (theme.margin - Grid.EDGE.dp).roundToInt() else 0
+    override fun pageInset(s: Screen): Int = if (s is SubpageScreen) (theme.margin - Grid.EDGE.dp).roundToInt() else 0
 
     companion object {
         /** The fairy's size at her home spot on Start, without a focus (full size = 1). */
         const val HOME_SCALE = 0.75f
-
-        /**
-         * The background art for an item's picture [url]: the design's own art name when the picture is one of its arts
-         * (demo data names them, [Images.ART]; or one of its assets: no second copy in the cache), else `img:<url>`;
-         * null without a picture.
-         */
-        fun artOf(th: Theme, url: String?): String? {
-            url ?: return null
-            if (url.startsWith(Images.ART)) th.artName(url.removePrefix(Images.ART))?.let { return it }
-            if (url.startsWith(Images.ASSET)) {
-                val path = url.removePrefix(Images.ASSET)
-                th.art.entries.firstOrNull { it.value == path }?.let { return it.key }
-            }
-            return ThemeArt.IMG + url
-        }
     }
 }
 

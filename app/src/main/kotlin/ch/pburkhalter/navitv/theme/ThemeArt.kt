@@ -10,6 +10,7 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PorterDuff
+import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.Shader
 import android.util.Log
@@ -74,6 +75,7 @@ object ThemeArt {
         val spec = spec(key)
         val dark = spec == DARK || spec.startsWith(DARK_ART)
         val art = spec.removePrefix(DARK_ART)
+        if (th.id == Designs.FOCUS) return field(ctx, th, art, w, h)
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
         // The SVG gradient runs from the top left to the bottom right corner in the canvas's own units: drawn in a unit
@@ -163,6 +165,76 @@ object ThemeArt {
         c.drawBitmap(layer, 0f, 0f, Paint().apply { isDither = true })
         layer.recycle()
     }
+
+    /**
+     * The background art for an item's picture [url]: the design's own art name when the picture is one of its arts
+     * (demo data names them, [Images.ART]; or one of its assets: no second copy in the cache), else `img:<url>`;
+     * null without a picture.
+     */
+    fun artOf(th: Theme, url: String?): String? {
+        url ?: return null
+        if (url.startsWith(Images.ART)) th.artName(url.removePrefix(Images.ART))?.let { return it }
+        if (url.startsWith(Images.ASSET)) {
+            val path = url.removePrefix(Images.ASSET)
+            th.art.entries.firstOrNull { it.value == path }?.let { return it.key }
+        }
+        return IMG + url
+    }
+
+    /**
+     * Fokus's background (docs/designs.md → Fokus): the colour field of [art], its picture decoded small, blurred there
+     * (a few box passes on 160 × 90 px: smooth transitions, owner 2026-12-01: „sanfte Farbübergänge, nicht verpixelt“)
+     * and stretched over the screen, under a veil of the design's bottom colour that darkens
+     * towards the edges; without a picture the design's gradient alone. One bitmap, like Klar's.
+     */
+    private fun field(ctx: Context, th: Theme, art: String, w: Int, h: Int): Bitmap {
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        val g = LinearGradient(0f, 0f, 1f, 1f, th.top, th.bottom, Shader.TileMode.CLAMP)
+        g.setLocalMatrix(Matrix().apply { setScale(w.toFloat(), h.toFloat()) })
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = g; isDither = true })
+        val src = try {
+            when {
+                art == DARK || art == PLAIN -> null
+                art.startsWith(IMG) -> Images.source(ctx, art.removePrefix(IMG))
+                art.startsWith(COVER) -> Images.source(ctx, art.removePrefix(COVER))
+                else -> th.art[art]?.let { ImageDecoder.createSource(ctx.assets, it) }
+            }
+        } catch (e: Exception) { Log.w(TAG, "field $art: ${e.message}"); null }
+        if (src != null) try {
+            val sw = max(8, w / FIELD_DIV)
+            val sh = max(5, h / FIELD_DIV)
+            val decoded = ImageDecoder.decodeBitmap(src) { dec, info, _ ->
+                dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val s = max(sw / info.size.width.toFloat(), sh / info.size.height.toFloat())
+                val tw = max(sw, ceil(info.size.width * s).toInt())
+                val th2 = max(sh, ceil(info.size.height * s).toInt())
+                dec.setTargetSize(tw, th2)
+                val x = (tw - sw) / 2
+                val y = (th2 - sh) / 2
+                dec.crop = Rect(x, y, x + sw, y + sh)
+            }
+            val tiny = if (decoded.isMutable && decoded.config == Bitmap.Config.ARGB_8888) decoded
+                else decoded.copy(Bitmap.Config.ARGB_8888, true).also { decoded.recycle() }
+            Backgrounds.blurSmall(tiny, FIELD_BLUR, 3)
+            c.drawBitmap(tiny, null, Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG).apply { alpha = 230 })
+            tiny.recycle()
+        } catch (e: Exception) { Log.w(TAG, "field $art: ${e.message}") }
+        // The veil: lighter where the content sits (upper left third), the design's bottom colour at the edges.
+        // Light mode: a lighter veil, or the field all but disappears under the light colour (owner 2026-12-01: „hell fast
+        // nicht bemerkbar“); dark keeps its depth.
+        val b = th.bottom and 0xFFFFFF
+        val stops = if (th.mode == Designs.LIGHT) intArrayOf(0x52000000, 0x8C000000.toInt(), 0xCC000000.toInt())
+            else intArrayOf(0x8C000000.toInt(), 0xCC000000.toInt(), 0xF2000000.toInt())
+        val veil = RadialGradient(w * .35f, h * .4f, w * .85f,
+            intArrayOf(b or stops[0], b or stops[1], b or stops[2]), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = veil; isDither = true })
+        return out
+    }
+
+    /** The colour field's picture is decoded at 1/[FIELD_DIV] of the screen (1080p: 160 × 90 px) and blurred with [FIELD_BLUR]. */
+    private const val FIELD_DIV = 12
+    private const val FIELD_BLUR = 9
 
     private const val TAG = "NaviThemeArt"
 }

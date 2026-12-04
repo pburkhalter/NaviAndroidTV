@@ -49,10 +49,17 @@ internal class ControlBar(ctx: Context, private val st: Style) : View(ctx) {
         playW + st.px(36f)
     }
     private val left = FloatArray(shown.size)
+    private val menuLeft = FloatArray(shown.size)
+    private val focusPlay = ctx.getDrawable(R.drawable.ic_play_fill)!!.mutate()
+    private val focusPause = ctx.getDrawable(R.drawable.ic_pause)!!.mutate()
+    private val seekBack = ctx.getDrawable(R.drawable.ic_replay_10)!!.mutate()
+    private val seekForward = ctx.getDrawable(R.drawable.ic_forward_30)!!.mutate()
     private val r = RectF()
 
     /** The pill with the rim; null when progress or a floater has focus. */
     var selected: Button? = Button.PLAY
+        set(v) { if (v != field) { field = v; invalidate() } }
+    var panelOpen = false
         set(v) { if (v != field) { field = v; invalidate() } }
     var paused = false
         set(v) { if (v != field) { field = v; invalidate() } }
@@ -72,9 +79,17 @@ internal class ControlBar(ctx: Context, private val st: Style) : View(ctx) {
         left[2] = left[1] + widths[1] + gap
         left[4] = st.px(st.right) - widths[4]
         left[3] = left[4] - gap - widths[3]
+        menuLeft[3] = (w - widths[3] - widths[4] - gap) / 2f
+        menuLeft[4] = menuLeft[3] + widths[3] + gap
     }
 
+    fun rowStart(button: Button): Float = menuLeft[shown.indexOf(button).coerceAtLeast(0)]
+
     override fun onDraw(c: Canvas) {
+        if (st.fokus) {
+            drawFocus(c)
+            return
+        }
         val top = st.px(BUTTON_TOP - TOP)
         val height = st.px(SIZE)
         val rad = height / 2
@@ -110,6 +125,51 @@ internal class ControlBar(ctx: Context, private val st: Style) : View(ctx) {
             }
             label.color = if (play) st.ink else st.light
             c.drawText(text, cx, r.centerY() - (label.ascent() + label.descent()) / 2, label)
+        }
+    }
+
+    private fun drawFocus(c: Canvas) {
+        val top = st.px(BUTTON_TOP - TOP)
+        val size = st.px(SIZE)
+        val gap = st.px(GAP)
+        if (selected == Button.TRACKS || selected == Button.OPTIONS) {
+            for (i in 3..4) {
+                val chosen = shown[i] == selected
+                val lit = chosen && !panelOpen
+                r.set(menuLeft[i], top, menuLeft[i] + widths[i], top + size)
+                if (chosen) {
+                    paint.style = Paint.Style.FILL
+                    paint.color = if (lit) Style.LIT else Style.SECONDARY
+                    c.drawRoundRect(r, size / 2, size / 2, paint)
+                }
+                label.color = if (lit) Style.LIT_INK else st.light
+                c.drawText(captions[i], r.centerX(), r.centerY() - (label.ascent() + label.descent()) / 2, label)
+            }
+            return
+        }
+        val first = (width - 3 * size - 2 * gap) / 2
+        for (i in 0..2) {
+            val lit = shown[i] == selected
+            val x = first + i * (size + gap)
+            r.set(x, top, x + size, top + size)
+            paint.style = Paint.Style.FILL
+            paint.color = if (lit) Style.LIT else Style.SECONDARY
+            c.drawRoundRect(r, size / 2, size / 2, paint)
+            val icon = when (i) {
+                0 -> seekBack
+                1 -> if (paused) focusPlay else focusPause
+                else -> seekForward
+            }
+            icon.setTint(if (lit) Style.LIT_INK else st.light)
+            val inset = size * 0.22f
+            icon.setBounds((r.left + inset).toInt(), (r.top + inset).toInt(),
+                (r.right - inset).toInt(), (r.bottom - inset).toInt())
+            icon.draw(c)
+            if (lit) {
+                label.color = st.light
+                val text = if (i == 1 && !paused) pauseName else captions[i]
+                c.drawText(text, r.centerX(), top - st.px(16f), label)
+            }
         }
     }
 
@@ -259,6 +319,16 @@ internal class ValueRow(
         val focus = isFocused
         r.set(pad, pad, width - pad, height - pad)
         val rad = r.height() / 2
+        if (st.fokus) {
+            // Fokus: the focused row white with dark text, no rim.
+            if (focus) { paint.style = Paint.Style.FILL; paint.color = Style.LIT; c.drawRoundRect(r, rad, rad, paint) }
+            val base = r.centerY() + baseOffset
+            text.color = if (focus) Style.LIT_INK else st.light
+            c.drawText(label, r.left + st.px(64f), base, text)
+            dim.color = if (focus) Style.LIT_INK else Style.DIM
+            c.drawText(shown, r.right - st.px(28f), base, dim)
+            return
+        }
         if (focus) {
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = st.px(st.focusWidth + 4)
@@ -366,7 +436,7 @@ internal class MenuCard(ctx: Context, private val st: Style) : View(ctx) {
                 r.bottom - st.px(10f), paint)
         }
         if (current) {
-            paint.color = Style.BADGE
+            paint.color = st.badge
             r.set(pad + st.px(10f), pad + st.px(10f), pad + st.px(10f) + nowWidth, pad + st.px(42f))
             c.drawRoundRect(r, r.height() / 2, r.height() / 2, paint)
             linePaint.color = st.light

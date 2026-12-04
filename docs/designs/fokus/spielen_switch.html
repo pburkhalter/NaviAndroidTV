@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · spielen_switch</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+.now-line{margin-left:auto;font-size:22px;color:var(--ink);display:flex;align-items:center;gap:12px}
+.now-line i{width:9px;height:9px;border-radius:5px;background:var(--accent)}.now-line span{color:var(--muted)}
+.cap{margin-top:14px;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap small{display:block;font-size:19px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sqr{width:226px;height:226px}
+.tile{width:226px;flex:none}
+.round{border-radius:50%}
+.eq{width:22px;height:22px;fill:var(--accent)}
+.tracks .tr{display:flex;align-items:center;gap:24px;height:64px;padding:0 20px;border-radius:12px;font-size:24px}
+.tracks .tr .n{width:30px;text-align:right;color:var(--muted);font-size:21px}
+.tracks .tr .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tracks .tr .t small{color:var(--muted);font-size:20px;margin-left:12px}
+.tracks .tr .l{color:var(--muted);font-size:21px;font-variant-numeric:tabular-nums}
+.tracks .tr.play .t,.tracks .tr.play .n{color:var(--accent)}
+.tracks .tr.focus{background:var(--ink);color:#0b0c0e}.tracks .tr.focus .n,.tracks .tr.focus .l,.tracks .tr.focus small{color:#3a3d44}
+.tracks .tr .th{width:48px;height:48px;border-radius:6px;background:center/cover;flex:none}
+.cover-l{position:absolute;left:176px;top:170px;width:520px;height:520px;border-radius:12px;background:center/cover;box-shadow:0 40px 90px rgba(0,0,0,.5)}
+.acts{position:absolute;left:176px;top:730px;display:flex;gap:16px}
+.col{position:absolute;left:800px;top:160px;right:var(--margin)}
+.col h1{font-size:72px;font-weight:700;letter-spacing:-.02em;margin-bottom:12px;line-height:1.05}
+.col .tracks{margin-top:40px;margin-left:-20px}
+
+.game{width:226px;flex:none}.game .pic{width:226px;height:300px}
+.state{display:flex;align-items:center;gap:10px;font-size:21px;color:var(--muted)}
+.state i{width:10px;height:10px;border-radius:5px;background:var(--dim)}.state.on{color:var(--accent)}.state.on i{background:var(--accent)}
+
+.stage{position:absolute;left:0;right:0;top:120px;height:720px}
+.con{position:absolute;top:0;width:760px;text-align:center}
+.con .shot{width:760px;height:507px;background:center/contain no-repeat;position:relative;z-index:1}
+.con .floor{position:absolute;left:130px;right:130px;top:440px;height:90px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.24),rgba(255,255,255,0))}
+.con.dim .shot{opacity:.38;filter:saturate(.5)}.con.dim .floor{opacity:0}
+.con b{display:block;font-size:34px;font-weight:500;margin-top:4px}.con.dim b{color:var(--muted)}
+.con .st{margin-top:8px;font-size:22px;color:var(--muted);display:inline-flex;align-items:center;gap:10px}
+.con .st.on{color:var(--accent)}.con .st i{width:9px;height:9px;border-radius:5px;background:currentColor}
+.con .hint{font-size:20px;color:var(--dim);margin-top:10px}
+.con .buttons{display:flex;gap:16px;justify-content:center;margin-top:20px}
+.con.dim .hint,.con.dim .buttons{display:none}
+.con.solo{width:780px}.con.solo .shot{width:780px;height:520px}.con.solo .floor{left:140px;right:140px;top:452px}
+.recent{position:absolute;left:var(--margin);top:900px}
+</style></head>
+<body style="--img:url(../../../app/src/main/assets/designs/clear/console.jpg)">
+  <div class="field"></div><div class="veil"></div>
+  <div class="header"><div class="path"><span class="seg">Home</span><span class="sep">·</span><span class="seg here">Spielen</span></div><div class="right"><div class="icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></div><div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div><div class="time"><b>20:14</b><small>Mo., 1. Dezember</small></div></div></div>
+<div class="stage"><div class="con dim" style="left:190px"><div class="floor"></div><div class="shot" style="background-image:url(../../../app/src/main/assets/sources/ps5_shot.png)"></div>
+  <b>PlayStation 5</b><div class="st on"><i></i>Bereit · HDMI 3</div><div class="hint">OK startet die Konsole</div>
+  <div class="buttons"><div class="btn">Ausschalten</div><div class="btn">Quellen</div></div></div><div class="con" style="left:970px"><div class="floor"></div><div class="shot" style="background-image:url(../../../app/src/main/assets/sources/switch_shot.png)"></div>
+  <b>Switch 2</b><div class="st"><i></i>Aus · weckt über Zuhause</div><div class="hint">OK startet die Konsole</div>
+  <div class="buttons"><div class="btn">Ausschalten</div><div class="btn">Quellen</div></div></div></div>
+<div class="recent"><div class="label">Zuletzt gespielt · Switch 2</div><div class="row"><div class="game"><div class="pic" style="background-image:url(../../../app/src/main/assets/weather/day-partly-cloudy.jpg)"></div><div class="cap">Wolkeninsel<small>Heute</small></div></div><div class="game"><div class="pic" style="background-image:url(../../../app/src/main/assets/designs/clear/living-room.jpg)"></div><div class="cap">Hausgeister<small>Gestern</small></div></div><div class="game"><div class="pic" style="background-image:url(../../../app/src/main/assets/weather/day-snow.jpg)"></div><div class="cap">Schneeballschlacht<small>Vor 4 Tagen</small></div></div><div class="game"><div class="pic" style="background-image:url(../../../app/src/main/assets/designs/clear/lake.jpg)"></div><div class="cap">Seeufer<small>Letzte Woche</small></div></div><div class="game"><div class="pic" style="background-image:url(../../../app/src/main/assets/weather/night-thunder.jpg)"></div><div class="cap">Donnerritt<small>Letzte Woche</small></div></div><div class="game"><div class="pic" style="background-image:url(../../../app/src/main/assets/designs/clear/bedroom.jpg)"></div><div class="cap">Traumwandler<small>Im November</small></div></div><div class="game"><div class="pic" style="background-image:url(../../../app/src/main/assets/weather/day-rain.jpg)"></div><div class="cap">Pfützenhüpfer<small>Im Oktober</small></div></div></div></div>
+</body></html>

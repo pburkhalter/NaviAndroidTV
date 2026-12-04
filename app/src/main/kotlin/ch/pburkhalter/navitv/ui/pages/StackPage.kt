@@ -6,8 +6,10 @@ import android.graphics.RectF
 import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
-import ch.pburkhalter.navitv.host.PageActivity
+import ch.pburkhalter.navitv.core.MediaItem
+import ch.pburkhalter.navitv.core.MediaKind
 import ch.pburkhalter.navitv.core.t
+import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.Ui
 
@@ -49,6 +51,12 @@ interface StackHost {
     fun artChanged(page: StackPage)
     /** Back to the screen's first page, showing [section] (an empty list's "Filme entdecken"). */
     fun home(section: String)
+    /** A design's own view of [item]'s details (Fokus, from any page: [DesignKit.openItem]); false: the shared views ([openDetails]). */
+    fun openItem(item: MediaItem): Boolean = main.kit.openItem(this, item)
+    /** A design's own overview of every title of [kind] (Fokus); false: [OverviewPage]. */
+    fun openAll(kind: MediaKind): Boolean = main.kit.openAll(this, kind)
+    /** A design's own view of [series]' episodes (Fokus); false: [EpisodesPage]. */
+    fun openEpisodes(series: MediaItem): Boolean = main.kit.openEpisodes(this, series)
 }
 
 /**
@@ -65,6 +73,18 @@ abstract class StackPage(val host: StackHost) : FixedLayer(host.main) {
     protected val contentW = right - m
     /** The focused view when the page was covered by another one (Back restores it). */
     var lastFocus: View? = null
+
+    /** The view's own heading ([heading]): its title names the view in a path ([crumb]). */
+    private var headingText: BaselineText? = null
+
+    /**
+     * The view's name in the way back ([StackScreen.crumbs], the Fokus design's path): its heading's title by default;
+     * null = the view adds no place of its own.
+     */
+    open val crumb: String? get() = headingText?.text?.takeIf { it.isNotBlank() }
+
+    /** The view's own looks (the Fokus header's view tool opens them, its „Darstellung“); null = none. */
+    open val looks: (() -> Unit)? get() = null
 
     /** The background art of this view (see [Screen.art]). */
     open val art: String? get() = null
@@ -220,6 +240,8 @@ abstract class StackPage(val host: StackHost) : FixedLayer(host.main) {
         val b = BackButton(context, th, label)
         b.light = light
         b.onClick = { act.goBack() }
+        // A design with a path of its own (Fokus) leads back there; the view keeps no „‹ Zurück“ of its own.
+        if (!act.kit.pageBack) { b.visibility = View.GONE; b.isFocusable = false }
         val h = px(48f)
         val cy = px(80f) - b.text.textSize * 0.36f
         return item(b, m - px(BackButton.INSET), cy - h / 2, b.widthFor(), h)
@@ -258,7 +280,7 @@ abstract class StackPage(val host: StackHost) : FixedLayer(host.main) {
 
     /** The page title (title size, bold) and its subtitle (body, muted) at the design's baselines. */
     protected fun heading(title: String, subtitle: String, subBase: Float = 218f): Pair<BaselineText, BaselineText> =
-        text(textPaint(th.title, th.ink, 700), m, px(176f), contentW * 0.55f, text = title) to
+        (text(textPaint(th.title, th.ink, 700), m, px(176f), contentW * 0.55f, text = title).also { headingText = it }) to
             text(textPaint(th.body, th.muted), m, px(subBase), contentW * 0.55f, text = subtitle)
 }
 

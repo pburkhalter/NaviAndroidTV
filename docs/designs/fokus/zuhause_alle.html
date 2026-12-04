@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Fokus · zuhause_alle</title>
+<link rel="stylesheet" href="fokus.css">
+<style>
+.buttons{display:flex;gap:16px}
+.ico svg{width:100%;height:100%;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tile{background:var(--calm);border-radius:14px;padding:22px 22px 20px;display:flex;flex-direction:column}
+.tile .ico{width:38px;height:38px;color:var(--muted)}
+.tile b{font-size:23px;font-weight:500;margin-top:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile small{font-size:19px;color:var(--muted);margin-top:4px}
+.tile.on .ico,.tile.on small{color:var(--accent)}
+.tile.focus{background:var(--ink);color:#0b0c0e}.tile.focus .ico,.tile.focus small{color:#0b0c0e}
+.tile.focus.on small{color:#7a5a12}
+.h{font-size:21px;color:var(--muted);margin-bottom:14px}
+.rowi{display:flex;align-items:center;gap:20px;height:68px;padding:0 20px;border-radius:12px;font-size:23px}
+.rowi .ico{width:30px;height:30px;color:var(--muted);flex:none}
+.rowi .v{margin-left:auto;color:var(--muted);font-size:21px}
+.rowi.on .ico,.rowi.on .v{color:var(--accent)}
+.rowi.focus{background:var(--ink);color:#0b0c0e}.rowi.focus .ico,.rowi.focus .v{color:#0b0c0e}
+.slider{position:relative;height:10px;border-radius:5px;background:rgba(255,255,255,.18)}
+.slider i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--ink)}
+.slider u{position:absolute;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:15px;background:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.ctl{padding:24px 28px 30px;border-radius:16px;margin-bottom:18px}
+.ctl .top{display:flex;font-size:23px;margin-bottom:22px}.ctl .top span{margin-left:auto;color:var(--muted)}
+.ctl.focus{background:rgba(255,255,255,.1);outline:3px solid var(--ink);outline-offset:2px}
+.ctl.focus .top span{color:var(--ink)}
+.dim{position:absolute;inset:0;background:rgba(6,7,9,.35);z-index:4}
+.dialog{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:760px;padding:52px 56px 48px;border-radius:22px;background:rgba(24,25,29,.96);box-shadow:0 40px 120px rgba(0,0,0,.6);z-index:5}
+.dialog h2{font-size:44px;font-weight:700;letter-spacing:-.01em;margin-bottom:14px}
+.dialog p{font-size:23px;line-height:34px;color:#c4c8cf;font-weight:300}
+.dialog .buttons{display:flex;gap:16px;margin-top:40px}
+.dialog .note{font-size:19px;color:var(--muted);margin-top:26px}
+.sub{font-size:24px;color:var(--muted);margin-top:8px;font-weight:300}
+
+.state{position:absolute;right:var(--margin);top:150px;font-size:21px;color:var(--muted)}
+.state b{color:var(--ink);font-weight:500}
+.cols{position:absolute;left:var(--margin);right:var(--margin);top:150px;display:grid;grid-template-columns:repeat(4,1fr);gap:40px}
+.cols .h{display:flex;align-items:baseline;gap:10px;font-size:24px;color:var(--ink);font-weight:500;margin:0 0 16px 20px}
+.cols .h small{font-size:19px;color:var(--muted);font-weight:400}
+.rowi{height:64px;font-size:22px;padding:0 18px;gap:16px}.rowi .ico{width:28px;height:28px}.rowi .v{font-size:19px}
+</style></head>
+<body style="--img:url(../../../app/src/main/assets/designs/clear/living-room.jpg)">
+  <div class="field"></div><div class="veil"></div>
+  <div class="header"><div class="path"><span class="seg">Home</span><span class="sep">·</span><span class="seg">Zuhause</span><span class="sep">·</span><span class="seg here">Alle Geräte</span></div><div class="right"><div class="icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></div><div class="icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></div><div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div><div class="time"><b>20:14</b><small>Mo., 1. Dezember</small></div></div></div>
+<div class="cols" style="top:200px"><div><div class="h">Wohnzimmer<small>2 an</small></div><div class="rowi on focus"><span class="ico"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span>Deckenlicht<span class="v">70 %</span></div><div class="rowi"><span class="ico"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span>Leselampe<span class="v">Aus</span></div><div class="rowi"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 4h16M5 4v16M19 4v16M5 8h14M5 12h14M5 16h14"/></svg></span>Rollo<span class="v">40 % zu</span></div><div class="rowi on"><span class="ico"><svg viewBox="0 0 24 24"><path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/></svg></span>Heizung<span class="v">21,5°</span></div><div class="rowi"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg></span>Fernseher<span class="v">Aus</span></div><div class="rowi"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6"/></svg></span>Lautsprecher<span class="v">Aus</span></div></div><div><div class="h">Küche<small>1 an</small></div><div class="rowi on"><span class="ico"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span>Arbeitslicht<span class="v">100 %</span></div><div class="rowi"><span class="ico"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span>Tischlampe<span class="v">Aus</span></div><div class="rowi"><span class="ico"><svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"/></svg></span>Kaffeemaschine<span class="v">Aus</span></div><div class="rowi"><span class="ico"><svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"/></svg></span>Geschirrspüler<span class="v">Aus</span></div></div><div><div class="h">Schlafzimmer<small>alles aus</small></div><div class="rowi"><span class="ico"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span>Nachtlicht<span class="v">Aus</span></div><div class="rowi"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 4h16M5 4v16M19 4v16M5 8h14M5 12h14M5 16h14"/></svg></span>Rollo<span class="v">Offen</span></div><div class="rowi"><span class="ico"><svg viewBox="0 0 24 24"><path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/></svg></span>Heizung<span class="v">18°</span></div></div><div><div class="h">Balkon<small>alles aus</small></div><div class="rowi"><span class="ico"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span>Lichterkette<span class="v">Aus</span></div><div class="rowi"><span class="ico"><svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"/></svg></span>Steckdose<span class="v">Aus</span></div></div></div><div class="state">Nach Raum · <b>Alle Geräte</b> · 15</div>
+</body></html>

@@ -115,7 +115,8 @@ class RequestSheet(page: StackPage, from: View?, private val d: RequestDetails, 
     private val open = d.seasons.filter { it.status == Availability.UNKNOWN }
     private val all: CheckRow?
     private val seasonRows = ArrayList<Pair<RequestSeason, CheckRow>>()
-    private val k4: CheckRow?
+    private val quality = ArrayList<ChoicePill>(2)
+    private var is4k = only4k
     private val send = TextButton(context, th, t("requests.send"), primary = true)
     private val cancel = TextButton(context, th, t("action.cancel"), primary = false)
     private val line = fillPaint(th.divider)
@@ -129,16 +130,32 @@ class RequestSheet(page: StackPage, from: View?, private val d: RequestDetails, 
         val rowH = px(64f)
         val visible = if (series) minOf(d.seasons.size, MAX_ROWS) else 0
         val listH = if (series) rowH * (visible + 1) else 0f
-        val h = pad + px(78f) + px(18f) + listH + (if (d.can4k && !only4k) px(18f) + rowH else 0f) + px(70f) + th.buttonHeight + pad
+        val showQuality = d.can4k && !only4k
+        val h = pad + px(78f) + px(18f) + listH + (if (showQuality) rowH else 0f) + px(70f) + th.buttonHeight + pad
         place(w, h)
         val x = box.left + pad
         val iw = w - 2 * pad
         text(textPaint(px(32f), th.ink, 700), x, box.top + pad + px(30f), iw,
-            text = t(if (series) "requests.dialog.series" else if (only4k) "requests.dialog.movie_4k" else "requests.dialog.movie"))
-        text(textPaint(th.caption, th.muted), x, box.top + pad + px(66f), iw, text = t("requests.dialog.meta", d.title.title))
+            text = t(if (only4k) "requests.title_ask_4k" else "requests.title_ask", d.title.title))
+        text(textPaint(th.caption, th.muted), x, box.top + pad + px(66f), iw,
+            text = t(if (series) "requests.choose_season" else "search.kind.movie"))
         var y = box.top + pad + px(78f)
         lines += RectF(x, y, x + iw, y + 1)
         y += px(18f)
+        if (showQuality) {
+            for ((index, label) in listOf("HD", "4K").withIndex()) {
+                val pill = ChoicePill(context, th, label, th.primary, th.calm)
+                pill.chosen = index == 0
+                item(pill, x + index * px(94f), y, px(80f), px(48f))
+                quality += pill
+                pill.onClick = {
+                    is4k = index == 1
+                    quality.forEachIndexed { j, q -> q.chosen = j == index }
+                }
+                keys(pill) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && (all ?: send).requestFocus() }
+            }
+            y += rowH
+        }
         if (series) {
             val list = ScrollList(context)
             val rp = rimPad(th)
@@ -161,36 +178,31 @@ class RequestSheet(page: StackPage, from: View?, private val d: RequestDetails, 
                     else -> ""
                 })
                 if (!have && !asked) {
-                    row.on = preset?.contains(s.number) ?: true
+                    row.on = preset?.contains(s.number) ?: (!d.partial || s == open.firstOrNull())
                     // A server without season choice takes the series whole: the boxes follow „Alle Staffeln“.
-                    if (d.partial) row.onClick = { row.on = !row.on; syncAll() } else row.isFocusable = false
+                    if (d.partial) row.onClick = { row.on = !row.on; syncSelection() } else row.isFocusable = false
                 }
                 lp(row); made += row to rowH.toInt()
                 seasonRows += s to row
             }
             list.set(made)
-            // The list keeps Down at its last row: from there on to 4K or „Anfrage senden“.
-            for ((v, _) in made) keys(v) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && v === lastRow() && (k4 ?: send).requestFocus() }
+            for ((v, _) in made) keys(v) { code ->
+                code == KeyEvent.KEYCODE_DPAD_DOWN && v === lastRow() && send.requestFocus() ||
+                    code == KeyEvent.KEYCODE_DPAD_UP && v === all && qualityFocus()
+            }
             y += listH
-            syncAll()
         } else all = null
-        k4 = if (d.can4k && !only4k) {
-            y += px(18f)
-            if (series) lines += RectF(x, y - px(9f), x + iw, y - px(9f) + 1)
-            item(CheckRow(context, th, CheckRow.CHECK, t("requests.k4_ask"), t("requests.k4_extra")).also { r -> r.onClick = { r.on = !r.on } },
-                x - px(14f), y, iw + px(28f), rowH).also { y += rowH }
-        } else null
         text(textPaint(th.caption, th.ink), x, y + px(44f), iw, text = t("requests.dialog.note"))
         val by = box.bottom - pad - th.buttonHeight
-        val sw = send.widthFor()
-        val cw = cancel.widthFor()
-        item(send, box.right - pad - sw, by, sw, th.buttonHeight)
-        item(cancel, box.right - pad - sw - px(16f) - cw, by, cw, th.buttonHeight)
+        val cancelW = cancel.widthFor()
+        item(send, box.right - pad, by, 0f, th.buttonHeight)
+        item(cancel, box.right - pad, by, cancelW, th.buttonHeight)
+        syncSelection()
         send.onClick = { submit() }
         cancel.onClick = { page.closeSheet() }
-        k4?.let { r -> keys(r) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && send.requestFocus() } }
-        keys(send) { code -> code == KeyEvent.KEYCODE_DPAD_UP && (k4?.requestFocus() ?: lastRow()?.requestFocus()) == true }
-        keys(cancel) { code -> code == KeyEvent.KEYCODE_DPAD_UP && (k4?.requestFocus() ?: lastRow()?.requestFocus()) == true }
+        for (button in listOf(send, cancel)) keys(button) { code ->
+            code == KeyEvent.KEYCODE_DPAD_UP && (lastRow()?.requestFocus() ?: qualityFocus())
+        }
     }
 
     private fun lastRow(): View? = seasonRows.lastOrNull { it.second.isFocusable }?.second ?: all
@@ -198,16 +210,26 @@ class RequestSheet(page: StackPage, from: View?, private val d: RequestDetails, 
     private fun toggleAll() {
         val on = !(all?.on ?: false)
         for ((s, r) in seasonRows) if (s.status == Availability.UNKNOWN) r.on = on
-        all?.on = on
+        syncSelection()
     }
 
-    private fun syncAll() {
-        val todo = seasonRows.filter { it.first.status == Availability.UNKNOWN }
-        all?.on = todo.isNotEmpty() && todo.all { it.second.on }
+    private fun qualityFocus(): Boolean = quality.getOrNull(if (is4k) 1 else 0)?.requestFocus() == true
+
+    private fun syncSelection() {
+        val selected = seasonRows.filter { it.first.status == Availability.UNKNOWN && it.second.on }
+        all?.on = open.isNotEmpty() && selected.size == open.size
+        send.label = selected.singleOrNull()?.first?.number?.takeIf { d.partial }
+            ?.let { t("requests.ask_one_season", it) } ?: t("requests.send")
+        val w = send.widthFor()
+        val right = box.right - px(34f)
+        val y = box.bottom - px(34f) - th.buttonHeight
+        resize(send, w)
+        move(send, right - w, y)
+        move(cancel, right - w - px(16f) - cancel.widthFor(), y)
     }
 
-    /** A series: „Alle Staffeln“; a film: „Anfrage senden“ (4K above it). */
-    override fun first(): View? = if (d.title.kind == MediaKind.SERIES) (all ?: send) else send
+    override fun first(): View? =
+        seasonRows.firstOrNull { it.second.on && it.second.isFocusable }?.second ?: all ?: send
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -218,12 +240,10 @@ class RequestSheet(page: StackPage, from: View?, private val d: RequestDetails, 
         val series = d.title.kind == MediaKind.SERIES
         val chosen = seasonRows.filter { it.first.status == Availability.UNKNOWN && it.second.on }.map { it.first.number }
         if (series && chosen.isEmpty()) { page.host.main.say(t("requests.choose_season"), 4); return }
-        // Every missing season ticked: the whole series ("all"), so seasons still to come are fetched too.
-        val seasons = if (!series || chosen.size == open.size) null else chosen
-        val k = only4k || k4?.on == true
+        val seasons = chosen.takeIf { series && d.partial }
         page.closeSheet()
         val act = page.host.main
-        RequestsRepo.request(act, d.title.kind, d.title.tmdbId, seasons, k) { err ->
+        RequestsRepo.request(act, d.title.kind, d.title.tmdbId, seasons, is4k) { err ->
             act.say(err ?: t("requests.sent", d.title.title), if (err == null) 4 else 6)
             if (err == null) done()
         }

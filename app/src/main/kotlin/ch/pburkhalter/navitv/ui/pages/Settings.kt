@@ -41,13 +41,9 @@ class SettingsScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
 abstract class SettingsSplitPage(host: StackHost) : StackPage(host) {
     protected val backItem = back()
     protected val head = heading("", "")
-    private val panel = put(PanelSurface(context, th.panel, th.panelRadius), m, px(278f), px(570f), px(540f))
-    protected val hero = text(textPaint(th.displaySmall, th.ink, 700), m + px(36f), px(350f), px(498f), maxLines = 2)
-    protected val meta = text(textPaint(th.body, th.muted), m + px(36f), px(398f), px(498f))
-    private val desc2 = text(textPaint(th.body, th.ink), m + px(36f), px(453f), px(498f), maxLines = 2)
-    private val desc4 = text(textPaint(th.body, th.ink), m + px(36f), px(453f), px(498f), maxLines = 4)
-    /** A longer explanation (a7: six lines, the action at the panel's foot). */
-    private val desc6 = text(textPaint(th.body, th.ink), m + px(36f), px(453f), px(498f), maxLines = 6)
+    protected val hero = text(textPaint(th.displaySmall, th.ink, 700), m, px(304f), px(498f), maxLines = 2)
+    private val meta = text(textPaint(th.body, th.muted), m, px(352f), px(498f))
+    private val description = text(textPaint(th.body, th.muted), m, px(352f), px(498f), maxLines = 6)
     protected val action = TextButton(context, th, "", primary = true)
     protected val listX = m + px(646f)
     protected val list = ScrollList(context)
@@ -56,7 +52,7 @@ abstract class SettingsSplitPage(host: StackHost) : StackPage(host) {
     protected var shownRow: View? = null
 
     init {
-        item(action, m + px(36f), px(520f), px(160f), th.buttonHeight)
+        item(action, m, px(610f), px(160f), th.buttonHeight)
         put(list, listX - pad, px(LIST_TOP) - pad, right - listX + 2 * pad, px(CONTENT_BOTTOM - LIST_TOP) + 2 * pad)
         // From the panel's action Right goes back to the row it explains (geometry would pick the nearest row); Up stays
         // (the geometry found a row of the list a few px higher and switched the explained row, V6).
@@ -68,28 +64,23 @@ abstract class SettingsSplitPage(host: StackHost) : StackPage(host) {
 
     override val art: String? get() = th.pages["settings"]
 
-    /** The panel: [label] (hero), [value] (muted), [text] (up to two lines with an action, four without), the action. */
-    /** The panel's text runs to six lines and its action sits at the panel's foot (a7: the order page). */
-    protected var longText = false
-
-    protected fun panel(label: String, value: String, text: String, actionLabel: String, onAction: (() -> Unit)?) {
-        val long = longText
-        // A long name wraps to a second line in its size (render.py's word wrap; the type scale stays), and the panel's
-        // lines and action below move down by one line.
+    protected fun panel(label: String, value: String, text: String, actionLabel: String = "", onAction: (() -> Unit)? = null) {
         hero.text = label
-        val shift = if (label.indexOf(' ') >= 0 && hero.paint.measureText(label) > px(498f)) hero.lineHeight else 0f
-        if (meta.translationY != shift) { meta.translationY = shift; desc2.translationY = shift; desc4.translationY = shift; desc6.translationY = shift }
+        val shift = when {
+            label.isEmpty() -> -px(48f)
+            label.indexOf(' ') >= 0 && hero.paint.measureText(label) > px(498f) -> hero.lineHeight
+            else -> 0f
+        }
         meta.text = value
+        meta.translationY = shift
+        description.text = text
+        description.translationY = shift + if (value.isNotEmpty()) px(42f) else 0f
         val withAction = actionLabel.isNotEmpty() && onAction != null
-        desc2.text = if (withAction && !long) text else ""
-        desc4.text = if (withAction || long) "" else text
-        desc6.text = if (long) text else ""
         action.visibility = if (withAction) VISIBLE else INVISIBLE
         if (withAction) {
             action.label = actionLabel
             action.onClick = onAction
             resize(action, action.widthFor())
-            move(action, m + px(36f), px(if (long) 744f else 520f) + if (long) 0f else shift)
         }
     }
 
@@ -117,14 +108,11 @@ abstract class SettingsSplitPage(host: StackHost) : StackPage(host) {
 /** The areas (17): the categories as rows, the focused one explained in the panel ("Anzeige öffnen"). */
 @SuppressLint("ViewConstructor")
 class AreasPage(host: StackHost, private val categories: List<SettingsCategory>) : SettingsSplitPage(host) {
-    private val rows = categories.map { c -> ListRow(context, th).apply { title = c.label; link = true; payload = c } }
-    /** The section headings per category ("Sprache · Bedienung · TV-Box"), made when the page is shown. */
-    private val sections = HashMap<String, String>()
+    private val rows = categories.map { c -> ListRow(context, th, divided = true).apply { title = c.label; link = true; payload = c } }
 
     init {
         head.first.text = t("settings.title")
-        head.second.text = t("settings.subtitle")
-        list.set(listOf(headingView(t("settings.areas"), true)) + rows.map { rowLayout(it) })
+        list.set(rows.map { rowLayout(it) })
         rows.forEach { r ->
             r.onClick = { open(r.payload as SettingsCategory) }
             r.onFocusChangeListener = View.OnFocusChangeListener { v, has -> if (has) explain(v as ListRow) }
@@ -134,16 +122,10 @@ class AreasPage(host: StackHost, private val categories: List<SettingsCategory>)
 
     override fun defaultFocus(): View = rows.firstOrNull { it === shownRow } ?: rows[0]
 
-    override fun onShown() {
-        sections.clear()
-        (shownRow as? ListRow)?.let { explain(it) }
-    }
-
     private fun explain(r: ListRow) {
         shownRow = r
         val c = r.payload as SettingsCategory
-        val meta = sections.getOrPut(c.id) { c.headings().take(3).joinToString(" · ") }
-        panel(c.label, meta, categoryText(c.id), t("settings.open_area", c.label)) { open(c) }
+        panel(c.label, "", categoryText(c.id), "", null)
     }
 
     /** Opens [c]'s rows; Back returns here with [c] explained. */
@@ -232,7 +214,7 @@ class CategoryPage(host: StackHost) : SettingsSplitPage(host) {
         if (category !== c) shownRow = null
         category = c
         head.first.text = c.label
-        head.second.text = categoryText(c.id)
+        head.second.text = ""
         rebuild()
     }
 
@@ -274,7 +256,7 @@ class CategoryPage(host: StackHost) : SettingsSplitPage(host) {
         if (keep && target != null && isShown) target.requestFocus()
     }
 
-    private fun newRow(): ListRow = ListRow(context, th).also { r ->
+    private fun newRow(): ListRow = ListRow(context, th, divided = true).also { r ->
         r.onClick = { activate(r) }
         r.onFocusChangeListener = View.OnFocusChangeListener { v, has ->
             if (has) explain(v as ListRow) else if (armed === v) disarm()
@@ -316,17 +298,15 @@ class CategoryPage(host: StackHost) : SettingsSplitPage(host) {
         val b = bound[r] ?: return
         val note = b.note
         when (val item = b.item) {
-            is SettingItem.Choice -> panel(item.label, item.current(), item.describe?.invoke(item.get())?.ifEmpty { null } ?: note.ifEmpty { t("settings.choice_text") },
-                t("settings.change")) { activate(r) }
-            is SettingItem.Toggle -> panel(item.label, onOff(item.get()), item.subtitle().ifEmpty { note },
-                if (item.get()) t("home.turn_off") else t("home.turn_on")) { activate(r) }
-            is SettingItem.Slider -> panel(item.label, t("format.percent", item.get()), t("settings.slider_text"), "", null)
-            is SettingItem.Action -> panel(item.label, item.value, item.sub.ifEmpty { note }, if (item.run != null) t("settings.open") else "", item.run?.let { { activate(r) } })
+            is SettingItem.Choice -> panel(item.label, "", item.describe?.invoke(item.get())?.ifEmpty { null } ?: note)
+            is SettingItem.Toggle -> panel(item.label, "", item.subtitle().ifEmpty { note })
+            is SettingItem.Slider -> panel(item.label, "", t("settings.slider_text"))
+            is SettingItem.Action -> panel(item.label, "", item.sub.ifEmpty { note })
             is SettingItem.Removable -> panel(item.label, item.sub, note,
                 if (armed === r) t("settings.remove_confirm") else if (r.faded) "" else t("settings.remove")) { activate(r) }
             is SettingItem.Info -> panel(item.label, "", item.value, "", null)
-            is SettingItem.Apps -> panel(t("settings.apps_row"), r.value, note, t("settings.choose_apps")) { activate(r) }
-            is SettingItem.Order -> panel(item.label, orderValue(item), item.text, t("settings.open")) { activate(r) }
+            is SettingItem.Apps -> panel(t("settings.apps_row"), "", note)
+            is SettingItem.Order -> panel(item.label, "", item.text)
             is SettingItem.Note -> panel(b.section.ifEmpty { category?.label.orEmpty() }, "", item.text, "", null)
             else -> {}
         }
@@ -352,7 +332,7 @@ class CategoryPage(host: StackHost) : SettingsSplitPage(host) {
                 it.bindApps(item, pathOf(b.section))
             })
             is SettingItem.Order -> host.push(host.page(OrderPage::class.java) { OrderPage(host) }.also {
-                it.bindOrder(item, category?.label.orEmpty(), categoryText(category?.id.orEmpty()))
+                it.bindOrder(item, category?.label.orEmpty())
             })
             else -> {}
         }
@@ -399,8 +379,7 @@ class CategoryPage(host: StackHost) : SettingsSplitPage(host) {
 class ChoicePage(host: StackHost) : StackPage(host) {
     private val backItem = back()
     private val head = heading("", "")
-    private val hero = text(textPaint(th.displaySmall, th.ink, 700), m, px(332f), px(1400f))
-    private val description = text(textPaint(th.body, th.muted), m, px(382f), px(1400f))
+    private val description = text(textPaint(th.body, th.muted), m, px(289f), px(1400f), maxLines = 2)
     private val list = ScrollList(context)
     private val pad = rimPad(th)
     private val pool = ArrayList<ListRow>()
@@ -409,7 +388,7 @@ class ChoicePage(host: StackHost) : StackPage(host) {
     private var entries: List<AppEntry> = emptyList()
 
     init {
-        put(list, m - pad, px(435f) - pad, px(1000f) + 2 * pad, px(CONTENT_BOTTOM - 435f) + 2 * pad)
+        put(list, m - pad, px(344f) - pad, px(1000f) + 2 * pad, px(CONTENT_BOTTOM - 344f) + 2 * pad)
     }
 
     override val art: String? get() = th.pages["settings"]
@@ -418,7 +397,7 @@ class ChoicePage(host: StackHost) : StackPage(host) {
 
     private fun rows(): List<ListRow> = (0 until list.childCount).mapNotNull { list.getChildAt(it) as? ListRow }
 
-    private fun row(i: Int): ListRow = pool.getOrNull(i) ?: ListRow(context, th, th.calm).also { r ->
+    private fun row(i: Int): ListRow = pool.getOrNull(i) ?: ListRow(context, th, divided = true).also { r ->
         pool += r
         r.layoutParams = android.view.ViewGroup.LayoutParams(px(1000f).toInt() + 2 * pad, px(80f).toInt() + 2 * pad)
         r.onClick = { picked(r) }
@@ -429,7 +408,6 @@ class ChoicePage(host: StackHost) : StackPage(host) {
         apps = null
         head.first.text = c.label
         head.second.text = path
-        hero.text = t("settings.choose", c.label)
         describe()
         list.set(c.options.mapIndexed { i, (value, label) ->
             row(i).apply { title = label; value.let { payload = it }; this.value = ""; link = false; level = -1; faded = false; checked = value == c.get() } to px(100f).toInt()
@@ -441,7 +419,6 @@ class ChoicePage(host: StackHost) : StackPage(host) {
         apps = a
         head.first.text = if (a.page == "watch") t("settings.apps.watch") else t("settings.apps.music")
         head.second.text = path
-        hero.text = t("settings.choose_apps")
         description.text = t("settings.apps.hint")
         list.set(emptyList())
         a.all(act) { all ->
@@ -456,7 +433,7 @@ class ChoicePage(host: StackHost) : StackPage(host) {
 
     private fun describe() {
         val c = choice ?: return
-        description.text = c.describe?.invoke(c.get())?.ifEmpty { null } ?: t("settings.choice_text")
+        description.text = c.describe?.invoke(c.get())?.ifEmpty { null } ?: ""
     }
 
     private fun picked(r: ListRow) {
@@ -485,23 +462,20 @@ class OrderPage(host: StackHost) : SettingsSplitPage(host) {
     private var item: SettingItem.Order? = null
     private var rows: List<Pair<String, Boolean>> = emptyList()
     private val views = ArrayList<OrderRow>()
-    private val title = SlotText(context, textPaint(th.section, th.ink, 700), 0f, pad.toFloat())
     /** The row being moved (its index now) and the order before it was lifted. */
     private var lifted = -1
     private var before: List<Pair<String, Boolean>> = emptyList()
 
-    init { longText = true }
-
     override fun defaultFocus(): View? = views.firstOrNull() ?: backItem
 
-    fun bindOrder(o: SettingItem.Order, category: String, text: String) {
+    fun bindOrder(o: SettingItem.Order, category: String) {
         item = o
-        head.first.text = category
-        head.second.text = text
+        head.first.text = o.label
+        head.second.text = category
         lifted = -1
         rows = o.get()
         while (views.size < rows.size) views += OrderRow(context, th).also { r -> r.onClick = { clicked(r) }; keys(r) { code -> key(r, code) } }
-        list.set(listOf(headingView(o.label, true, title)) + views.take(rows.size).map { r ->
+        list.set(views.take(rows.size).map { r ->
             r.layoutParams = android.view.ViewGroup.LayoutParams((right - listX).toInt() + 2 * pad, px(82f).toInt() + 2 * pad)
             r to px(100f).toInt()
         })
@@ -515,7 +489,7 @@ class OrderPage(host: StackHost) : SettingsSplitPage(host) {
             val (name, hint) = o.names(id)
             views[i].bind(i + 1, name, hint, on, lifted == i)
         }
-        panel(o.title, o.meta?.invoke(rows.size, rows.count { it.second }) ?: t("settings.for_you.meta", rows.size, rows.count { it.second }, o.what),
+        panel("", o.meta?.invoke(rows.size, rows.count { it.second }) ?: t("settings.for_you.meta", rows.size, rows.count { it.second }, o.what),
             o.text, t("settings.order.reset")) {
             o.set(null)
             rows = o.get()
@@ -582,8 +556,7 @@ class OrderRow(ctx: android.content.Context, th: ch.pburkhalter.navitv.theme.The
     private var hint = ""
     private var on = true
     private var lifted = false
-    private val fillOn = fillPaint(th.rowFill)
-    private val fillOff = fillPaint(th.veil)
+    private val divider = fillPaint(inkAlpha(th, 0x20)).apply { strokeWidth = th.px(1f) }
     private val focusFill = fillPaint(th.focusFill)
     private val liftFill = fillPaint(th.primary)
     private val shadow = fillPaint(withAlpha(th.ink, 0x1F))
@@ -643,7 +616,8 @@ class OrderRow(ctx: android.content.Context, th: ch.pburkhalter.navitv.theme.The
     }
 
     override fun drawOver(canvas: android.graphics.Canvas, r: android.graphics.RectF, focused: Boolean) {
-        canvas.drawRoundRect(r, radius, radius, when { lifted -> liftFill; focused -> focusFill; on -> fillOn; else -> fillOff })
+        if (lifted || focused) canvas.drawRoundRect(r, radius, radius, if (lifted) liftFill else focusFill)
+        else canvas.drawLine(r.left, r.bottom, r.right, r.bottom, divider)
         val cy = r.centerY()
         val dx = r.left + th.px(40f)
         disc.alpha = if (on) 0xE6 else 0x40

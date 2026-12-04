@@ -63,6 +63,41 @@ class ProfilesTest {
         assertTrue(p.accounts().isEmpty())
     }
 
+    @Test fun settingsAreMergedInNavisNamespaceWithTheRequestedAccountsLogin() {
+        val path = "/DisplayPreferences/usersettings"
+        val server = server()
+            .onBody("GET", path, """{"Id":"prefs","SortBy":"Name","CustomPrefs":{"navi.movies.view":"wide","other":"keep"}}""")
+            .on("POST", path, null, code = 204)
+        val p = plugin(server)
+        assertNull(p.signIn("Ben", ""))
+        val defaults = mapOf("movies.view" to "poster", "movies.size" to "medium")
+        val changes = mapOf("displayName" to "Benjamin")
+        assertEquals(mapOf("displayName" to "Benjamin", "movies.view" to "wide", "movies.size" to "medium"),
+            p.syncPreferences(BASE, ben, defaults, changes))
+        for (method in listOf("GET", "POST")) {
+            val req = server.only(method, path)
+            assertEquals(mapOf("userId" to ben, "client" to "navi"), req.params)
+            assertTrue(req.headers["Authorization"]!!.endsWith("Token=\"tok-ben\""))
+        }
+        val post = server.only("POST", path).json
+        assertEquals("Name", post.getString("SortBy"))
+        val prefs = post.getJSONObject("CustomPrefs")
+        assertEquals("keep", prefs.getString("other"))
+        assertEquals("Benjamin", prefs.getString("navi.displayName"))
+        assertEquals("wide", prefs.getString("navi.movies.view"))
+        assertEquals("medium", prefs.getString("navi.movies.size"))
+        assertEquals(USER, p.account)
+    }
+
+    @Test fun readingExistingPreferencesDoesNotRewriteThem() {
+        val path = "/DisplayPreferences/usersettings"
+        val server = FakeServer().onBody("GET", path, """{"CustomPrefs":{"navi.displayName":"","navi.series.size":"small"}}""")
+        val p = plugin(server)
+        assertEquals(mapOf("displayName" to "", "series.size" to "small"),
+            p.syncPreferences(BASE, USER, mapOf("displayName" to "Legacy"), emptyMap()))
+        assertEquals(listOf("GET"), server.requests.map { it.method })
+    }
+
     @Test fun aWrongPasswordSaysSo() {
         val server = FakeServer().on("POST", "/Users/AuthenticateByName", null, code = 401)
         assertEquals(t("jellyfin.profiles.wrong"), plugin(server).signIn("Ben", "x"))

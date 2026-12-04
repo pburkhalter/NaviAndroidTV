@@ -13,6 +13,14 @@ object GuestWifi {
     const val PASSWORD_MIN = 8
     const val PASSWORD_MAX = 63
 
+    /** A newly entered password takes precedence over the form's open-network checkbox. */
+    fun passwordForSave(entered: String, open: Boolean, stored: () -> String): String =
+        when {
+            entered.isNotEmpty() -> entered
+            open -> ""
+            else -> stored()
+        }
+
     /** The QR code's text for [ssid] and [password] ("" = an open network); null without a name. */
     fun qrText(ssid: String, password: String): String? {
         if (ssid.isEmpty()) return null

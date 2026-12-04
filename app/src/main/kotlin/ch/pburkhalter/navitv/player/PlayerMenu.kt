@@ -53,7 +53,7 @@ internal class PlayerMenu(private val ui: PlayerOverlay, private val lib: MediaL
         fun videoSize(): Long
     }
 
-    enum class Panel { NONE, AUDIO, SUBTITLES, QUALITY, SPEED, PICTURE, CHAPTERS, EPISODES, INFO }
+    enum class Panel { NONE, TRACKS, OPTIONS, AUDIO, SUBTITLES, QUALITY, SPEED, PICTURE, CHAPTERS, EPISODES, INFO }
 
     private val st = ui.st
     private val ctx = ui.root.context
@@ -66,6 +66,7 @@ internal class PlayerMenu(private val ui: PlayerOverlay, private val lib: MediaL
     var panel = Panel.NONE
         private set
     val open: Boolean get() = panel != Panel.NONE
+    private var parentPanel = Panel.NONE
 
     /** "Qualität" for this player (kept for the next episode, not saved). */
     var quality = Quality.AUTO
@@ -117,13 +118,6 @@ internal class PlayerMenu(private val ui: PlayerOverlay, private val lib: MediaL
             delayMs = 0L
             speedRefused = false
         }
-        val episode = src.kind == MediaKind.EPISODE && !src.seriesId.isNullOrEmpty()
-        bar.offer(
-            previous = episode && (src.episodeNumber > 1 || src.seasonNumber > 1),
-            next = src.next != null,
-            chapters = src.chapters.size > 1,
-            episodes = episode,
-        )
         val key = src.seriesId + "/" + src.seasonId
         if (key != episodesOf) { episodes = null; episodesOf = key }
     }
@@ -135,27 +129,30 @@ internal class PlayerMenu(private val ui: PlayerOverlay, private val lib: MediaL
 
     /** OK on the bar: a transport button acts, a menu button opens its panel. */
     fun activate() {
-        val b = bar.selected ?: return
-        if (b.transport) { host.transport(b); return }
-        open(when (b) {
-            ControlBar.Button.AUDIO -> Panel.AUDIO
-            ControlBar.Button.SUBTITLES -> Panel.SUBTITLES
-            ControlBar.Button.QUALITY -> Panel.QUALITY
-            ControlBar.Button.SPEED -> Panel.SPEED
-            ControlBar.Button.PICTURE -> Panel.PICTURE
-            ControlBar.Button.CHAPTERS -> Panel.CHAPTERS
-            ControlBar.Button.EPISODES -> Panel.EPISODES
-            else -> Panel.INFO
-        })
+        when (val button = bar.selected) {
+            null -> Unit
+            ControlBar.Button.TRACKS -> open(Panel.TRACKS)
+            ControlBar.Button.OPTIONS -> open(Panel.OPTIONS)
+            else -> host.transport(button)
+        }
     }
 
-    fun open(p: Panel) {
+    fun open(p: Panel) = show(p, if (p == panel) parentPanel else Panel.NONE)
+
+    fun back() {
+        if (parentPanel == Panel.NONE) close() else show(parentPanel, Panel.NONE)
+    }
+
+    private fun show(p: Panel, parent: Panel) {
         val s = host.session() ?: return
         if (!s.prepared) return
         hideViews()
         panel = p
+        parentPanel = parent
         bar.selected = buttonOf(p)
         val focus: View? = when (p) {
+            Panel.TRACKS -> tracks()
+            Panel.OPTIONS -> options(s)
             Panel.AUDIO -> audio(s)
             Panel.SUBTITLES -> subtitles(s)
             Panel.QUALITY -> quality(s)
@@ -178,6 +175,7 @@ internal class PlayerMenu(private val ui: PlayerOverlay, private val lib: MediaL
     fun close() {
         if (panel == Panel.NONE) return
         panel = Panel.NONE
+        parentPanel = Panel.NONE
         ui.root.findFocus()?.clearFocus()
         hideViews()
         host.panelChanged()
@@ -196,17 +194,41 @@ internal class PlayerMenu(private val ui: PlayerOverlay, private val lib: MediaL
     }
 
     private fun buttonOf(p: Panel) = when (p) {
-        Panel.AUDIO -> ControlBar.Button.AUDIO
-        Panel.SUBTITLES -> ControlBar.Button.SUBTITLES
-        Panel.QUALITY -> ControlBar.Button.QUALITY
-        Panel.SPEED -> ControlBar.Button.SPEED
-        Panel.PICTURE -> ControlBar.Button.PICTURE
-        Panel.CHAPTERS -> ControlBar.Button.CHAPTERS
-        Panel.EPISODES -> ControlBar.Button.EPISODES
-        else -> ControlBar.Button.INFO
+        Panel.TRACKS, Panel.AUDIO, Panel.SUBTITLES -> ControlBar.Button.TRACKS
+        else -> ControlBar.Button.OPTIONS
     }
 
     // ---- the panels ------------------------------------------------------------------------------------------------
+
+    private fun tracks(): View {
+        list.reset(t("player.menu.tracks"))
+        val first = list.choice(t("player.tracks.audio") + "  ›", false) { show(Panel.AUDIO, Panel.TRACKS) }
+        list.choice(t("player.tracks.subtitles") + "  ›", false) { show(Panel.SUBTITLES, Panel.TRACKS) }
+        return first
+    }
+
+    private fun options(s: PlaybackSession): View {
+        list.reset(t("player.menu.options"))
+        val first = option("player.menu.picture", Panel.PICTURE)
+        option("player.menu.quality", Panel.QUALITY)
+        option("player.menu.speed", Panel.SPEED)
+        val src = s.source
+        if (src.chapters.size > 1) option("player.menu.chapters", Panel.CHAPTERS)
+        if (src.kind == MediaKind.EPISODE && !src.seriesId.isNullOrEmpty()) {
+            option("player.menu.episodes", Panel.EPISODES)
+            if (src.episodeNumber > 1 || src.seasonNumber > 1) episodeOption("player.bar.previous", ControlBar.Button.PREVIOUS)
+        }
+        if (src.next != null) episodeOption("player.bar.next", ControlBar.Button.NEXT)
+        option("player.menu.info", Panel.INFO)
+        return first
+    }
+
+    private fun option(key: String, p: Panel): View =
+        list.choice(t(key) + "  ›", false) { show(p, Panel.OPTIONS) }
+
+    private fun episodeOption(key: String, button: ControlBar.Button) {
+        list.choice(t(key), false) { close(); host.transport(button) }
+    }
 
     private fun audio(s: PlaybackSession): View? {
         val src = s.source

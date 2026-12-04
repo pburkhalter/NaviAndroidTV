@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RectF
 import android.os.SystemClock
+import android.text.TextUtils
 import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
@@ -33,9 +34,8 @@ import ch.pburkhalter.navitv.util.TimeText
  * Musik's start view, Für dich (owner 2026-11-29, variant A, drafts musik-a-*; docs/design.md → Musik): „Musik“ with
  * the tabs Für dich · Alben · Interpreten · Playlists (· Radio) and „Gäste“ left of them. The hero shows what plays —
  * on the music service, or on a speaker of the home (its state from Home Assistant, pushed; the controls go there) —
- * with its progress, ⏮ ⏯ ⏭ ⛶ and the output's volume 🔈 (owner 2026-11-29, variant A: it grows into „🔈 ‹ 35 % ›“
- * when focused, Left/Right in steps of 5; [ActiveOutputs]), the output chip („🔈 Navi ›“ opens the Audioausgabe); with nothing playing what
- * played last, „Weiter bei …“ and „Weiterhören“. Then the rows Zuletzt gehört, Deine Top-Künstler, Deine Playlists.
+ * with its progress and transport controls. The player and audio controls sit at the right of the transport row.
+ * When nothing is playing, the last track can be resumed or its context opened.
  * With the focus in a lower row the view scrolls, the title and tabs give way to the place, and while something plays a
  * slim strip with its cover, title and ⏯ stays at the top (OK on it scrolls back up to the hero). The backdrop is the
  * cover as a colour field ([ThemeArt.COVER]). Data only through [MusicRepo] and [HomeRepo].
@@ -51,14 +51,14 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
     }
 
     private val backItem = back()
-    private val head = heading(t("music.title"), t("music.albums_subtitle"), subBase = 215f)
+    private val head = heading(t("music.title"), "")
     private var tabGroup: TabGroup? = null
     private var tabKey = ""
     private var tabFeatures: List<MusicFeature> = emptyList()
     private val guests = ToolPill(context, th, Glyphs.PEOPLE, segment = false).apply { label = t("music.guests") }
     private val place = text(textPaint(th.body, th.muted), m + backItem.widthFor() - 2 * px(BackButton.INSET) + px(24f), px(80f), contentW * 0.4f)
 
-    private val layer = object : ScrollLayer(context, px(SCROLL_CLIP), px(1080f)) {
+    private val layer = object : ScrollLayer(context, px(SCROLL_CLIP), px(1080f), px(34f)) {
         override fun requestChildFocus(child: View?, focused: View?) {
             super.requestChildFocus(child, focused)
             follow(focused)
@@ -66,18 +66,25 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
     }
     private val hx = m + px(400f)
     private val cover = MediaCard(context, th, MediaCard.PICTURE).apply { isFocusable = false; radius = th.coverRadius }
-    private val label = layer.text(textPaint(th.caption, th.ink, 700), hx, px(LABEL), right - hx)
     private val title = layer.text(textPaint(th.title, th.ink, 700), hx, px(TITLE), right - hx)
     private val meta = layer.text(textPaint(th.bodyLarge, th.muted), hx, px(META), right - hx)
+    private val player = ToolPill(context, th, Glyphs.EXPAND, segment = false).apply {
+        label = t("music.player_short")
+        contentDescription = t("music.open_player")
+    }
     private val chip = ToolPill(context, th, Glyphs.SPEAKER, segment = false)
+    private val volume = ChoicePill(context, th, "", th.primary, th.calm)
+    private val outputActions = listOf(player, chip, volume)
+    private val actionY = px(COVER_Y + COVER) - th.buttonHeight
+    private val namePaint = textPaint(th.caption, th.ink)
     /** A volume set here, shown until the answers carry it ([ActiveOutputs.HOLD_MS]). */
     private var heldVolume = -1
     private var heldAt = 0L
+    private var heldOutput: String? = null
     private val progress = HeroProgress(context, th)
     private val elapsed = layer.text(textPaint(th.caption, th.muted), hx, px(TIMES), px(200f))
-    private val total = layer.text(textPaint(th.caption, th.muted, 400, android.graphics.Paint.Align.RIGHT), hx + px(PROGRESS_W), px(TIMES), px(200f))
-    private val line = layer.text(textPaint(th.body, th.ink), hx, px(LINE), right - hx)
-    private val bar = ActionBar(layer, th, hx, px(ACTIONS))
+    private val total = layer.text(textPaint(th.caption, th.muted, 400, android.graphics.Paint.Align.RIGHT), right, px(TIMES), px(200f))
+    private val bar = ActionBar(layer, th, hx, actionY)
     private var barKey = ""
 
     /** One of the rows: its title, „Alle ansehen ›“, its cards and its items. */
@@ -149,8 +156,8 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
 
     init {
         layer.item(cover, m, px(COVER_Y), px(COVER), px(COVER))
-        layer.item(chip, hx, px(CHIP_Y), px(160f), px(CHIP_H))
-        layer.put(progress, hx, px(BAR_TOP), px(PROGRESS_W), px(6f))
+        for (control in outputActions) layer.item(control, hx, actionY, px(112f), th.buttonHeight)
+        layer.put(progress, hx, px(BAR_TOP), right - hx, px(6f))
         addView(layer, FrameLayout.LayoutParams(-1, -1))
         rows = listOf(
             Row(0, round = false) { openList(t("music.recent"), rows[0].items) },
@@ -160,11 +167,33 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
         rows[0].title.text = t("music.recent")
         rows[1].title.text = t("music.top_artists")
         rows[2].title.text = t("music.your_playlists")
+        player.onClick = { showPlayer(host) }
         chip.onClick = { openOutput() }
-        keys(chip) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && bar.focus() || code == KeyEvent.KEYCODE_DPAD_UP && chosenTab()?.requestFocus() == true }
-        bar.up = { chip.visibility == VISIBLE && chip.requestFocus() || chosenTab()?.requestFocus() == true }
+        volume.onClick = {
+            val output = activeOutput()
+            if (output != null) shownVolume(output)?.let { level ->
+                openSheet(VolumeSheet(outputKey(output), level))
+            }
+        }
+        for (control in outputActions) keys(control) { code ->
+            val visible = outputActions.filter { it.visibility == VISIBLE }
+            val index = visible.indexOf(control)
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> visible.getOrNull(index - 1)?.requestFocus() ?: bar.focus()
+                KeyEvent.KEYCODE_DPAD_RIGHT -> { visible.getOrNull(index + 1)?.requestFocus(); true }
+                KeyEvent.KEYCODE_DPAD_UP -> bar.up()
+                KeyEvent.KEYCODE_DPAD_DOWN -> bar.down()
+                else -> false
+            }
+        }
+        bar.up = { chosenTab()?.requestFocus() == true }
         bar.down = { rows.firstOrNull { it.items.isNotEmpty() }?.row?.focusCurrent() == true }
-        guests.onClick = { openSheet(GuestSheet(this, guests)) }
+        bar.right = { outputActions.firstOrNull { it.visibility == VISIBLE }?.requestFocus() == true }
+        guests.onClick = {
+            val sheet = GuestSheet(this, guests, ::changeVolume)
+            bindGuestPlayback(sheet)
+            openSheet(sheet)
+        }
         keys(guests) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && heroFocus() }
         // The strip: in the header line between the place and the tools, ⏯ beside it.
         item(strip, px(STRIP_X), px(STRIP_Y), px(STRIP_W), px(STRIP_H))
@@ -336,53 +365,49 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
         when (h) {
             is Hero.Now -> {
                 val np = h.n.np
-                label.text = t(if (playing) "music.now_playing" else "music.paused")
                 title.text = np.title
-                meta.text = listOfNotNull(np.artist.ifEmpty { null }, np.album).joinToString(" · ")
+                meta.text = trackMeta(np.artist, np.album)
                 chipLabel(ActiveOutputs.name(h.out, speakers))
-                line.text = ""
                 coverUrl = np.largeImageUrl ?: np.imageUrl
                 field = np.imageUrl ?: coverUrl
                 actions(playing)
             }
             is Hero.Spk -> {
                 val md = h.st.media!!
-                label.text = t(if (playing) "music.now_playing" else "music.paused")
                 title.text = md.title.orEmpty()
-                meta.text = listOfNotNull(md.artist, md.album).joinToString(" · ")
+                meta.text = trackMeta(md.artist, md.album)
                 chipLabel(ActiveOutputs.name(h.out, speakers))
-                line.text = ""
                 coverUrl = md.image
                 field = md.image
                 actions(playing)
             }
             is Hero.Last -> {
                 val l = h.last
-                label.text = if (l.playedAt > 0) t("music.last_played", TimeText.ago(l.playedAt)) else t("music.recent")
-                title.text = l.context.title
-                meta.text = l.context.subtitle
+                title.text = l.track.title.ifBlank { l.context.title }
+                val album = l.track.detail?.takeIf { it.isNotBlank() }
+                    ?: l.context.title.takeIf { l.context.kind == MusicKind.ALBUM }
+                meta.text = trackMeta(l.track.subtitle, album)
                 chipLabel(ActiveOutputs.NAVI)
-                line.text = if (l.positionMs > 0) t("music.continue_at", l.track.title, TimeText.duration(l.positionMs)) else t("music.continue_with", l.track.title)
-                coverUrl = l.context.largeImageUrl ?: l.context.imageUrl
-                field = l.context.imageUrl ?: coverUrl
-                setActions("last:${l.context.uri}", listOf(
+                coverUrl = l.track.largeImageUrl ?: l.track.imageUrl ?: l.context.largeImageUrl ?: l.context.imageUrl
+                field = l.track.imageUrl ?: l.context.imageUrl ?: coverUrl
+                setActions("last:${h.src.id}:${l.context.uri}:${l.track.uri}:${l.positionMs}", listOf(
                     ActionBar.Action(Glyphs.PLAY, t("music.resume"), primary = true) { MusicRepo.resume(h.src, l) { e -> e?.let(act::toast) } },
-                    ActionBar.Action(Glyphs.SHUFFLE, t("music.shuffle")) { MusicRepo.shuffle(MusicEntry(h.src, l.context)) { e -> e?.let(act::toast) } },
-                    ActionBar.Action(Glyphs.LINES, openLabel(l.context.kind)) { openMusic(host, MusicEntry(h.src, l.context)) },
+                    ActionBar.Action(Glyphs.LINES, openLabel(l.context.kind), quiet = true, showLabel = true) {
+                        openMusic(host, MusicEntry(h.src, l.context))
+                    },
                 ), first = 0)
             }
             Hero.None -> {
-                label.text = ""; title.text = ""; meta.text = ""; line.text = ""
+                title.text = ""; meta.text = ""
                 setActions("none", emptyList(), first = 0)
             }
         }
         val moving = h is Hero.Now || h is Hero.Spk
-        chip.visibility = if (h is Hero.None) INVISIBLE else VISIBLE
+        bindOutputActions(moving)
         cover.visibility = if (h is Hero.None) INVISIBLE else VISIBLE
         progress.visibility = if (moving) VISIBLE else INVISIBLE
         elapsed.visibility = progress.visibility
         total.visibility = progress.visibility
-        line.visibility = if (h is Hero.Last) VISIBLE else INVISIBLE
         position()
         image(coverUrl, field)
         bindStrip()
@@ -396,34 +421,109 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
         return o
     }
 
-    /**
-     * ⏮ ⏯ ⏭ ⛶ (the player follows the active output too) and the output's volume 🔈 at the end while it is known (a
-     * Connect device without volume: none): ⏯ is the primary, the first focus.
-     */
+    private fun trackMeta(artist: String?, album: String?) = listOfNotNull(
+        artist?.takeIf { it.isNotBlank() && !it.equals(title.text, true) },
+        album?.takeIf { it.isNotBlank() && !it.equals(title.text, true) && !it.equals(artist, true) },
+    ).joinToString(" · ")
+
     private fun actions(playing: Boolean) {
-        val list = arrayListOf(
+        setActions("now:$playing", listOf(
             ActionBar.Action(Glyphs.PREVIOUS, t("music.previous")) { control(MusicControl.PREVIOUS) },
             ActionBar.Action(if (playing) Glyphs.PAUSE else Glyphs.PLAY, t(if (playing) "music.pause" else "music.play"), primary = true) { toggle() },
             ActionBar.Action(Glyphs.NEXT, t("music.next")) { control(MusicControl.NEXT) },
-            ActionBar.Action(Glyphs.EXPAND, t("music.open_player")) { showPlayer(host) },
-        )
-        val v = shownVolume()
-        if (v != null) list += ActionBar.Action(Glyphs.SPEAKER, "‹  " + t("format.percent", v) + "  ›", step = { up -> stepVolume(up) }) {}
-        setActions("now:$playing:$v", list, first = 1)
+        ), first = 1)
     }
 
-    /** The active output's volume, or one set here until the answers carry it ([ActiveOutputs.HOLD_MS]); null unknown. */
-    private fun shownVolume(): Int? {
-        val o = when (val h = hero) { is Hero.Now -> h.out; is Hero.Spk -> h.out; else -> return null }
+    private fun activeOutput(): ActiveOutput? = when (val h = hero) {
+        is Hero.Now -> h.out
+        is Hero.Spk -> h.out
+        else -> null
+    }
+
+    private fun outputKey(o: ActiveOutput): String = when (o) {
+        is ActiveOutput.Service -> "service:${o.now.service.id}:${o.now.np.deviceId ?: o.now.np.device.orEmpty()}"
+        is ActiveOutput.Home -> "home:" + o.ids.sorted().joinToString(",")
+    }
+
+    private fun shownVolume(o: ActiveOutput): Int? {
         val real = ActiveOutputs.volume(o, speakerStates)
-        if (heldVolume >= 0 && ActiveOutputs.clock() - heldAt < ActiveOutputs.HOLD_MS && heldVolume != real) return heldVolume
+        if (heldOutput == outputKey(o) && heldVolume >= 0 && ActiveOutputs.clock() - heldAt < ActiveOutputs.HOLD_MS && heldVolume != real)
+            return heldVolume
         heldVolume = -1
+        heldOutput = null
         return real
     }
 
-    private fun stepVolume(up: Boolean) {
-        val o = when (val h = hero) { is Hero.Now -> h.out; is Hero.Spk -> h.out; else -> return }
-        ActiveOutputs.step(act, o, shownVolume(), up) { e -> act.toast(e) }?.let { heldVolume = it; heldAt = ActiveOutputs.clock(); actions(playingNow(hero)) }
+    private fun bindOutputActions(moving: Boolean) {
+        val output = activeOutput()
+        val level = output?.let(::shownVolume)
+        val lostFocus = player.isFocused && !moving || volume.isFocused && level == null || chip.isFocused && hero is Hero.None
+        player.visibility = if (moving) VISIBLE else INVISIBLE
+        chip.visibility = if (hero is Hero.None) INVISIBLE else VISIBLE
+        volume.visibility = if (level != null) VISIBLE else INVISIBLE
+        if (level != null) {
+            volume.label = t("format.percent", level)
+            volume.contentDescription = t("music.volume") + " " + volume.label
+        }
+        var x = right
+        for (control in outputActions.asReversed().filter { it.visibility == VISIBLE }) {
+            val w = when (control) {
+                player -> player.widthFor()
+                chip -> chip.widthFor()
+                else -> px(112f)
+            }
+            x -= w
+            layer.resize(control, w)
+            layer.move(control, x, actionY)
+            x -= px(16f)
+        }
+        (sheet as? VolumeSheet)?.let {
+            if (output == null || level == null || it.key != outputKey(output)) closeSheet()
+            else it.bind(level)
+        }
+        (sheet as? GuestSheet)?.let(::bindGuestPlayback)
+        if (lostFocus) bar.focus() || rows.firstOrNull { it.items.isNotEmpty() }?.row?.focusCurrent() == true
+    }
+
+    private fun bindGuestPlayback(sheet: GuestSheet) {
+        val o = activeOutput() ?: speakers.sortedBy { it.group }.firstNotNullOfOrNull { speaker ->
+            val state = SpeakerVolume.state(speaker, speakerStates)?.takeIf { !it.media?.title.isNullOrBlank() }
+            state?.let { ActiveOutput.Home(speaker, it, SpeakerVolume.members(speaker, speakerStates, together = true)) }
+        }
+        sheet.bind(o, o?.let { ActiveOutputs.name(it, speakers) }, o?.let(::shownVolume))
+    }
+
+    private fun changeVolume(o: ActiveOutput, up: Boolean) {
+        ActiveOutputs.step(act, o, shownVolume(o), up, act::toast)?.let { next ->
+            heldOutput = outputKey(o)
+            heldVolume = next
+            heldAt = ActiveOutputs.clock()
+            bindOutputActions(moving = activeOutput() != null)
+        }
+    }
+
+    private inner class VolumeSheet(val key: String, level: Int) : Sheet(this@MusicForYouPage, volume) {
+        override val centred = true
+        private val control = ChoicePill(context, th, "", th.primary, th.calm)
+
+        init {
+            place(px(352f), px(196f))
+            text(textPaint(th.section, th.ink, 700), box.left + px(36f), box.top + px(58f), box.width() - px(72f),
+                text = t("music.volume"))
+            item(control, box.left + px(36f), box.top + px(92f), box.width() - px(72f), th.buttonHeight)
+            bind(level)
+            control.onClick = { closeSheet() }
+            keys(control) { code ->
+                if (code != KeyEvent.KEYCODE_DPAD_UP && code != KeyEvent.KEYCODE_DPAD_DOWN) return@keys false
+                val o = activeOutput()?.takeIf { outputKey(it) == key } ?: return@keys true
+                changeVolume(o, code == KeyEvent.KEYCODE_DPAD_UP)
+                true
+            }
+        }
+
+        fun bind(level: Int) { control.label = "↑   " + t("format.percent", level) + "   ↓" }
+
+        override fun first(): View = control
     }
 
     private fun setActions(key: String, list: List<ActionBar.Action>, first: Int) {
@@ -447,10 +547,9 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
     }
 
     private fun chipLabel(device: String) {
-        val l = "$device  ›"
-        if (chip.label == l) return
-        chip.label = l
-        layer.resize(chip, chip.widthFor())
+        val arrow = "  ›"
+        chip.label = TextUtils.ellipsize(device, namePaint, px(256f) - namePaint.measureText(arrow), TextUtils.TruncateAt.END).toString() + arrow
+        chip.contentDescription = device + arrow
     }
 
     private fun toggle() {
@@ -577,18 +676,12 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
     private companion object {
         const val COVER_Y = 270f
         const val COVER = 350f
-        const val LABEL = 298f
         const val TITLE = 362f
         const val META = 408f
-        const val CHIP_Y = 430f
-        const val CHIP_H = 40f
-        const val BAR_TOP = 494f
-        const val PROGRESS_W = 560f
-        const val TIMES = 532f
-        const val LINE = 512f
-        const val ACTIONS = 556f
+        const val BAR_TOP = 458f
+        const val TIMES = 495f
         /** The rows (drafts musik-a-*): the first title's baseline, the cards 32 below it. */
-        const val ROW0 = 682f
+        const val ROW0 = 710f
         const val CARDS_BELOW = 32f
         const val ROUND_D = 160f
         /** A cover row's cover (8 a row, 24 apart, over the 1696 of content) and its second line's baseline under it. */
@@ -600,7 +693,7 @@ class MusicForYouPage(host: StackHost) : StackPage(host) {
          * From a row's last line to the next heading (team-lead 2026-11-29: the room of Ansehen's Für dich, 72 from a
          * row's cards to the next title; + 8 for the line's descent).
          */
-        const val ROW_GAP = 80f
+        const val ROW_GAP = 94f
         const val PITCH_SQUARE = CARDS_BELOW + COVER_CELL + COVER_LAST_LINE + ROW_GAP
         const val PITCH_ROUND = CARDS_BELOW + ROUND_LAST_LINE + ROW_GAP
         /** Scrolled (musik-a-weiter-unten): the first row's title here, nothing drawn above [SCROLL_CLIP]. */

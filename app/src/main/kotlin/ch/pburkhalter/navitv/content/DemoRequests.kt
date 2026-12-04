@@ -2,6 +2,8 @@ package ch.pburkhalter.navitv.content
 
 import ch.pburkhalter.navitv.core.Availability
 import ch.pburkhalter.navitv.core.DiscoverList
+import ch.pburkhalter.navitv.core.DiscoverPage
+import ch.pburkhalter.navitv.core.RequestGenre
 import ch.pburkhalter.navitv.core.ImageKind
 import ch.pburkhalter.navitv.core.IssueKind
 import ch.pburkhalter.navitv.core.MediaIssue
@@ -116,15 +118,23 @@ object DemoRequests : MediaRequests {
         return all().filter { it.title.contains(q, ignoreCase = true) }.sortedBy { !it.title.startsWith(q, ignoreCase = true) }.take(20)
     }
 
-    override fun discover(list: DiscoverList): List<RequestTitle> {
+    override fun discover(list: DiscoverList, page: Int, genreId: Int?): DiscoverPage {
+        if (page > 1) return DiscoverPage(emptyList())
         val lib = libraryTitles().filter { it.tmdbId > 0 }.map(::fromLibrary)
         val extras = EXTRAS.map { extra(it.tmdb) }
-        return when (list) {
+        return DiscoverPage(when (list) {
             DiscoverList.TRENDING -> listOf(lib[2], extras[3], extras[0], extras[2], lib.first { it.kind == MediaKind.SERIES }, lib[5], extras[8], lib[9])
+            DiscoverList.POPULAR_MOVIES, DiscoverList.POPULAR_SERIES -> (lib + extras).filter { it.kind == list.kind }
             DiscoverList.UPCOMING_MOVIES -> extras.filter { it.kind == MediaKind.MOVIE && it.year >= 2026 }
             DiscoverList.UPCOMING_SERIES -> extras.filter { it.kind == MediaKind.SERIES && it.status == Availability.UNKNOWN }
-        }
+        })
     }
+
+    override fun genres(kind: MediaKind): List<RequestGenre> = listOf(
+        28 to t("requests.genre.action"), 18 to t("requests.genre.drama"),
+        878 to t("requests.genre.scifi"), 99 to t("requests.genre.documentary"),
+    ).mapIndexed { index, (id, name) -> RequestGenre(id, name, "art:tile/$index", kind) }
+
 
     override fun details(kind: MediaKind, tmdbId: Int): RequestDetails? {
         val t = all().firstOrNull { it.kind == kind && it.tmdbId == tmdbId } ?: return null

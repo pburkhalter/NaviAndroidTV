@@ -159,6 +159,7 @@ curl -s $B/api/v1/state -H "Authorization: Bearer $T"
 | GET | `/api/v1/state` | – | Navi in front (`visible`), visible page (`screen`, e.g. `watch`), the focused item (`focused`), `player` (short, see Player), `tv` (as `/tv/state`, at most 5 s old), `version`, plugin status (`plugins`) |
 | GET | `/api/v1/apps` | – | installed apps (`package`, `label`) |
 | POST | `/api/v1/launch` | `{"app":"Netflix"}` | starts an app (name, part of a name, or package; `package` is taken for `app` too; empty: `400`) |
+| POST | `/api/v1/omni` | `{"kind":"music","query":"Self Control"}` | shows a title in the foreground, `play:true` opens its player |
 | POST | `/api/v1/navigate` | `{"screen":"series","view":"poster"}` | Navi to the front on a destination, a view, an item's details, a settings category, Back or Start (see Navigation) |
 | POST | `/api/v1/keys` | `{"keys":["down","ok"]}` | presses the remote's keys in Navi (its pages or its player) while Navi is in front (see Keys) |
 | POST | `/api/v1/play` | `{"continue":true}` | plays from the media library in Navi's player (see Playback) |
@@ -201,6 +202,12 @@ curl -s $B/api/v1/state -H "Authorization: Bearer $T"
 | PATCH | `/api/v1/config` | JSON patch | deep merge; `null` removes a key (see Config below); a `home.scenes[i]` the home plugin does not run as a scene is `400` |
 | PUT | `/api/v1/secrets/<name>` | value | admin token only: `api`, `guests.wifi` (the guests' Wi-Fi password, Musik → Gäste; its name is config `guests.ssid`) or a plugin secret such as `jellyfin.token`, `homeassistant.token` |
 | POST | `/api/v1/tools/<name>` | arguments | runs any MCP tool (also plugin tools) |
+
+### Omni (`POST /api/v1/omni`, MCP `navi_omni`)
+
+Provide a `query` with `kind` set to `movie`, `series` or `music`, or provide a known video library `itemId`.
+The title opens on its own foreground page. Back returns to the previous Navi screen. With `play:true`, the relevant
+player opens and starts playback. `navi_open_screen` also accepts `{"screen":"omni","itemId":"…"}` for a known video.
 
 ### Navigation (`POST /api/v1/navigate`)
 

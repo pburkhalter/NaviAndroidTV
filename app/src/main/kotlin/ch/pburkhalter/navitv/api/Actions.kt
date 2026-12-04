@@ -14,14 +14,18 @@ import ch.pburkhalter.navitv.content.HomeRepo
 import ch.pburkhalter.navitv.content.SpeakerVolume
 import ch.pburkhalter.navitv.content.LiveTvRepo
 import ch.pburkhalter.navitv.content.MediaRepo
+import ch.pburkhalter.navitv.content.ProfilePreferences
 import ch.pburkhalter.navitv.content.Profiles
 import ch.pburkhalter.navitv.content.MusicRepo
+import ch.pburkhalter.navitv.content.SearchRepo
+import ch.pburkhalter.navitv.host.OmniContent
 import ch.pburkhalter.navitv.core.Bg
 import ch.pburkhalter.navitv.core.Genre
 import ch.pburkhalter.navitv.core.MediaItem
 import ch.pburkhalter.navitv.core.MediaKind
 import ch.pburkhalter.navitv.core.MediaLibrary
 import ch.pburkhalter.navitv.core.MusicControl
+import ch.pburkhalter.navitv.core.MusicKind
 import ch.pburkhalter.navitv.core.TvState
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.player.Player
@@ -119,6 +123,7 @@ class Actions(private val app: Context) {
         if (a.back) { keys(listOf(RemoteKey("back", KeyEvent.KEYCODE_BACK))); return "Back." }
         if (a.home) { menuKey(); return "Navi shows Start." }
         a.itemId?.let { id ->
+            if (a.screen == Routes.OMNI) return omni(OmniArgs(null, null, id, false)).getString("message")
             readyLibrary()
             val item = details(id)?.item ?: throw ApiError(404, t("api.play.unknown_item"))
             open(Nav.WATCH) { putExtra(MainActivity.EXTRA_ITEM, id) }
@@ -128,10 +133,7 @@ class Actions(private val app: Context) {
         val view = a.view
         if (view != null && (screen == "movies" || screen == "series")) {
             // The library's look (as its Darstellung panel keeps it); its Alle overview opens in it.
-            ui {
-                val cfg = Config.get(app)
-                cfg.setLibraryView(screen, (cfg.libraryView(screen) ?: JSONObject()).put("view", view))
-            }
+            ui { ProfilePreferences.selectView(app, screen, view) }
         }
         return open(screen) {
             view?.let { putExtra(MainActivity.EXTRA_VIEW, it) }
@@ -285,6 +287,54 @@ class Actions(private val app: Context) {
         val title = titleOf(item)
         return JSONObject().put("ok", true).put("title", title).put("itemId", item.id)
             .put("message", if (a.autoPlay) "Playing '$title'." else "Details of '$title' in the library's app.")
+    }
+
+    /** Resolves explicit foreground commands before leaving the current screen. */
+    internal fun omni(a: OmniArgs): JSONObject {
+        if (a.kind == "music") {
+            if (!MusicRepo.ready(app)) throw ApiError(409, "No music service is ready.")
+            val query = requireNotNull(a.query)
+            val hits = SearchRepo.musicBlocking(app, query)
+            val tracks = hits.filter { it.item.kind == MusicKind.TRACK }
+            val words = query.split(Regex("\\s+"))
+            val entry = tracks.firstOrNull { it.item.title.equals(query, ignoreCase = true) }
+                ?: hits.firstOrNull { it.item.title.equals(query, ignoreCase = true) }
+                ?: tracks.firstOrNull { hit ->
+                    words.all { word -> hit.item.title.contains(word, true) || hit.item.subtitle.contains(word, true) }
+                }
+                ?: tracks.firstOrNull() ?: hits.firstOrNull()
+                ?: throw ApiError(404, t("api.play.not_found", query))
+            MainActivity.showOmni(app, OmniContent.Audio(entry, a.play))
+            return JSONObject().put("ok", true).put("title", entry.item.title)
+                .put("message", if (a.play) "Opening the music player." else "Navi shows '${entry.item.title}' in Omni.")
+        }
+        readyLibrary()
+        val accepted = when (a.kind) {
+            "movie" -> setOf(MediaKind.MOVIE)
+            "series" -> setOf(MediaKind.SERIES, MediaKind.EPISODE)
+            else -> setOf(MediaKind.MOVIE, MediaKind.SERIES, MediaKind.EPISODE)
+        }
+        val id = a.itemId ?: run {
+            val query = requireNotNull(a.query)
+            val hits = MediaRepo.searchBlocking(app, query, 25).orEmpty().filter { it.kind in accepted }
+            (hits.firstOrNull { it.title.equals(query, ignoreCase = true) } ?: hits.firstOrNull())?.id
+                ?: throw ApiError(404, t("api.play.not_found", query))
+        }
+        val detail = details(id)?.takeIf { it.item.kind in accepted } ?: throw ApiError(404, t("api.play.unknown_item"))
+        val item = detail.item
+        val episode = when (item.kind) {
+            MediaKind.SERIES -> MediaRepo.episodeForOmni(app, detail)
+            MediaKind.EPISODE -> item
+            else -> null
+        }
+        if (a.play) {
+            val playableId = if (item.kind != MediaKind.SERIES) id
+                else episode?.id ?: throw ApiError(404, t("api.play.no_next", item.title))
+            return play(PlayArgs(PlayTarget.Item(playableId), fromStart = false, audio = null, subtitle = null, autoPlay = true))
+        }
+        MainActivity.showOmni(app, OmniContent.Video(detail, episode))
+        return JSONObject().put("ok", true).put("title", item.title).put("itemId", id)
+            .put("message", "Navi shows '${item.title}' in Omni.")
     }
 
     /** "Slow Horses S2E3 · Name" for an episode, else the title. */

@@ -17,16 +17,22 @@ internal object McpTools {
         ToolSpec("navi_get_state", "State of the TV launcher Navi: whether it is in front, the visible screen, the " +
             "focus, the video player (short: item, position, paused), the TV (power, input, volume, mute; null = " +
             "unknown) and every plugin's status.", obj()),
+        ToolSpec("navi_omni", "Bring a specific movie, series or music item to the foreground. Use for 'show me' requests; " +
+            "play=true opens the matching player and starts playback. For a query supply kind. A library itemId may be supplied instead.",
+            obj("kind" to str("Catalogue to search", listOf("movie", "series", "music")),
+                "query" to str("Title, optionally with artist for music"),
+                "itemId" to str("A known movie, series or episode ID"),
+                "play" to bool("Start playing immediately; defaults to showing the item in Omni"))),
         ToolSpec("navi_open_screen", "Brings Navi to the front and opens a screen: a destination (start, watch, music, " +
             "play, home, settings, or Ansehen's sections for_you, live, movies, series, apps) or a subpage (phone, share, " +
             "setup:<plugin>). Optional: view (home: overview|all; movies/series: poster|wide|list|compact, opens " +
             "the library's 'Alle' overview in that view), category (settings), or instead itemId (the item's details " +
             "page), back (like the remote's Back) or home (Start, like the Menu key).",
             obj(
-                "screen" to str("Destination or subpage", screens),
+                "screen" to str("Destination or subpage; omni with itemId", screens + "omni"),
                 "view" to str("A view of the screen", ApiArgs.VIEWS.values.flatten().distinct()),
                 "category" to str("Settings category (with screen settings)", categories),
-                "itemId" to str("A library item's id: opens its details page (alone)"),
+                "itemId" to str("A library item ID. Alone it opens details; use screen=omni for the foreground presentation"),
                 "back" to bool("One step back, like the remote's Back (alone)"),
                 "home" to bool("Start with nothing selected, like the Menu key (alone)"),
             )),

@@ -5,6 +5,11 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Shader
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -260,7 +265,15 @@ open class FixedLayer(ctx: Context) : FrameLayout(ctx) {
  * scroll for the focus; the focus search, [Ui.layoutPos] (the fairy) and the pointer include the scroll.
  */
 @SuppressLint("ViewConstructor")
-open class ScrollLayer(ctx: Context, private val clipTop: Float, private val clipBottom: Float) : FixedLayer(ctx) {
+open class ScrollLayer(
+    ctx: Context, private val clipTop: Float, private val clipBottom: Float, private val edgeFade: Float = 0f,
+) : FixedLayer(ctx) {
+    private val edgeShader = if (edgeFade > 0f) LinearGradient(0f, 0f, 0f, edgeFade, 0, -1, Shader.TileMode.CLAMP) else null
+    private val edgeMatrix = Matrix()
+    private val edgePaint = Paint().apply {
+        shader = edgeShader
+        if (edgeShader != null) xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+    }
     private var anim: ValueAnimator? = null
     /** Where it rests (the end of a scroll under way). */
     private var target = 0
@@ -280,9 +293,41 @@ open class ScrollLayer(ctx: Context, private val clipTop: Float, private val cli
     }
 
     override fun dispatchDraw(canvas: Canvas) {
+        val top = if (scrollY == 0) 0f else scrollY + clipTop
+        val bottom = scrollY + minOf(clipBottom, height.toFloat())
+        val fadeTop = scrollY != 0 && cutAt(top)
+        val fadeBottom = cutAt(bottom)
+        val first = if (fadeTop) top + edgeFade else top
+        val last = if (fadeBottom) bottom - edgeFade else bottom
         canvas.save()
-        canvas.clipRect(0f, if (scrollY == 0) 0f else scrollY + clipTop, width.toFloat(), scrollY + clipBottom)
+        canvas.clipRect(0f, first, width.toFloat(), last)
         super.dispatchDraw(canvas)
+        canvas.restore()
+        if (fadeTop) drawEdge(canvas, top, first, true)
+        if (fadeBottom) drawEdge(canvas, last, bottom, false)
+    }
+
+    /** Edges only fade when content passes through them. Fully visible rows and buttons stay opaque. */
+    private fun cutAt(y: Float): Boolean {
+        if (edgeShader == null) return false
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child.visibility == VISIBLE && child.top < y && child.bottom > y) return true
+        }
+        return false
+    }
+
+    /** Composite only the narrow clipped strip offscreen, leaving the full body and header on their normal layers. */
+    private fun drawEdge(canvas: Canvas, top: Float, bottom: Float, atTop: Boolean) {
+        canvas.save()
+        canvas.clipRect(0f, top, width.toFloat(), bottom)
+        canvas.saveLayer(0f, top, width.toFloat(), bottom, null)
+        super.dispatchDraw(canvas)
+        edgeMatrix.setScale(1f, if (atTop) 1f else -1f)
+        edgeMatrix.postTranslate(0f, if (atTop) top else bottom)
+        edgeShader?.setLocalMatrix(edgeMatrix)
+        canvas.drawRect(0f, top, width.toFloat(), bottom, edgePaint)
+        canvas.restore()
         canvas.restore()
     }
 }

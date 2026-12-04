@@ -294,7 +294,10 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
     /** The chip's icon ([Glyphs]; requests' states, H2: ✓ ◐ 🕓 ⤓, + of „Anfragen“). */
     var chipKind = Glyphs.PLAY
         set(v) { if (v == field) return; field = v; invalidate() }
-    /** A light chip with ink and a › after it: an action („+ Anfragen ›“, s2), not a state. */
+    /** Show the action and subtitle on focus, while leaving status chips visible. */
+    var quietWhenUnfocused = false
+        set(v) { if (field == v) return; field = v; invalidate() }
+    /** A light chip with ink and a › after it: an action („+ Anfragen ›“, s2). */
     var chipAction = false
         set(v) { if (v == field) return; field = v; invalidate() }
 
@@ -396,13 +399,14 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
         // above the bottom, clear of the bar.
         val x = r.left + th.px(20)
         val w = r.width() - th.px(40)
+        val showSubtitle = subtitle.isNotEmpty() && (!quietWhenUnfocused || focused)
         when {
-            barRoom && subtitle.isEmpty() -> canvas.drawText(titleFit.of(title, w), x, r.bottom - th.px(40), titlePaint)
+            barRoom && !showSubtitle -> canvas.drawText(titleFit.of(title, w), x, r.bottom - th.px(40), titlePaint)
             barRoom -> {
                 canvas.drawText(titleFit.of(title, w), x, r.bottom - th.px(58), titlePaint)
                 canvas.drawText(subFit.of(subtitle, w), x, r.bottom - th.px(30), subFit.paint)
             }
-            subtitle.isEmpty() -> canvas.drawText(titleFit.of(title, w), x, r.top + r.height() * (if (row) 165 else 167) / 200, titlePaint)
+            !showSubtitle -> canvas.drawText(titleFit.of(title, w), x, r.top + r.height() * (if (row) 165 else 167) / 200, titlePaint)
             else -> {
                 canvas.drawText(titleFit.of(title, w), x, r.top + r.height() * (if (row) 155 else 151) / 200, titlePaint)
                 canvas.drawText(subFit.of(subtitle, w), x, r.top + r.height() * (if (row) 185 else 182) / 200, subFit.paint)
@@ -415,7 +419,7 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
             canvas.drawRoundRect(x, y - h, x + w * progress.coerceIn(0f, 1f), y, h / 2, h / 2, bar)
         }
         if (watched) marks.check(canvas, r.right - th.px(30), r.top + th.px(30), th.px(15))
-        if (chip.isNotEmpty()) drawChip(canvas, r)
+        if (chip.isNotEmpty() && (!quietWhenUnfocused || !chipAction || focused)) drawChip(canvas, r)
         if (playMark) {
             val cx = r.left + th.px(34f)
             val cy = r.top + th.px(34f)

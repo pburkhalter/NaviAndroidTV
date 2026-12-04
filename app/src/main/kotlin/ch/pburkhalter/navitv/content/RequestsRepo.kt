@@ -4,6 +4,8 @@ import android.content.Context
 import ch.pburkhalter.navitv.core.Availability
 import ch.pburkhalter.navitv.core.Bg
 import ch.pburkhalter.navitv.core.DiscoverList
+import ch.pburkhalter.navitv.core.DiscoverPage
+import ch.pburkhalter.navitv.core.RequestGenre
 import ch.pburkhalter.navitv.core.IssueKind
 import ch.pburkhalter.navitv.core.MediaIssue
 import ch.pburkhalter.navitv.core.MediaKind
@@ -68,8 +70,11 @@ object RequestsRepo {
         fetch(ctx, "rq.search:" + q.lowercase(), cb) { it.search(q) }
     }
 
-    fun discover(ctx: Context, list: DiscoverList, cb: (List<RequestTitle>?) -> Unit) =
-        fetch(ctx, "rq.discover:$list", cb) { it.discover(list) }
+    fun discover(ctx: Context, list: DiscoverList, page: Int, genreId: Int?, cb: (DiscoverPage?) -> Unit) =
+        fetch(ctx, "rq.discover:$list:$page:$genreId", cb) { it.discover(list, page, genreId) }
+
+    fun genres(ctx: Context, kind: MediaKind, cb: (List<RequestGenre>?) -> Unit) =
+        fetch(ctx, "rq.genres:$kind", cb) { it.genres(kind) }
 
     fun details(ctx: Context, kind: MediaKind, tmdbId: Int, cb: (RequestDetails?) -> Unit) {
         if (tmdbId <= 0) return cb(null)

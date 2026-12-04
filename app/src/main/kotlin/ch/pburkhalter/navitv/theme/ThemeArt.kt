@@ -2,11 +2,14 @@ package ch.pburkhalter.navitv.theme
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.ComposeShader
 import android.graphics.ImageDecoder
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.PorterDuff
 import android.graphics.Rect
 import android.graphics.Shader
 import android.util.Log
@@ -34,6 +37,10 @@ object ThemeArt {
     const val DARK_ART = "dark/"
     /** Prefix of an item's own picture as art (`img:<url>`, the url as [Images] loads it). */
     const val IMG = "img:"
+    /** Omni's artwork is quiet behind the title and fully visible toward the right. */
+    const val HERO = "hero:"
+    /** Library artwork stays subdued behind the navigation and shelves. */
+    const val LIBRARY_HERO = "library-hero:"
     /**
      * Prefix of a cover as a colour field (owner 2026-11-29, Musik's Für dich): decoded at [COVER_PX]² (no lettering
      * survives), softened, scaled over the canvas at [COVER_ALPHA] and fading back to the gradient over the lower half.
@@ -54,7 +61,7 @@ object ThemeArt {
      * A background of an item's own picture (a hero, details, an album, what plays): changes with the item, so it is
      * cached apart from the pages' art and baked smaller ([Backgrounds]).
      */
-    fun isItem(key: String): Boolean = spec(key).removePrefix(DARK_ART).let { it.startsWith(IMG) || it.startsWith(COVER) }
+    fun isItem(key: String): Boolean = spec(key).removePrefix(DARK_ART).let { it.startsWith(IMG) || it.startsWith(COVER) || it.startsWith(HERO) || it.startsWith(LIBRARY_HERO) }
 
     /** Glass samples the blurred copy only behind the subpages (wizard, phone page …: the dark gradient). */
     fun needsBlur(key: String): Boolean = spec(key) == DARK
@@ -86,6 +93,8 @@ object ThemeArt {
                 art == DARK || art == PLAIN -> null
                 // The item's picture through the pages' resolver and disk cache (its card loaded it already).
                 art.startsWith(IMG) -> Images.source(ctx, art.removePrefix(IMG))
+                art.startsWith(HERO) -> Images.source(ctx, art.removePrefix(HERO))
+                art.startsWith(LIBRARY_HERO) -> Images.source(ctx, art.removePrefix(LIBRARY_HERO))
                 else -> th.art[art]?.let { ImageDecoder.createSource(ctx.assets, it) }
             }
         } catch (e: Exception) { Log.w(TAG, "art $art: ${e.message}"); null }
@@ -103,7 +112,28 @@ object ThemeArt {
                 val y = (th2 - h) / 2
                 dec.crop = Rect(x, y, x + w, y + h)
             }
-            c.drawBitmap(bmp, null, Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = (ART_ALPHA * 255).roundToInt() })
+            val library = art.startsWith(LIBRARY_HERO)
+            if (library || art.startsWith(HERO)) {
+                val photo = BitmapShader(bmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+                val fade = LinearGradient(0f, 0f, w.toFloat(), 0f,
+                    intArrayOf(0x10000000, 0x55000000, 0xDF000000.toInt()),
+                    floatArrayOf(0f, .43f, 1f), Shader.TileMode.CLAMP)
+                val horizontal = if (library) LinearGradient(0f, 0f, w.toFloat(), 0f,
+                    intArrayOf(0x08000000, 0x26000000, 0xA6000000.toInt()),
+                    floatArrayOf(0f, .52f, 1f), Shader.TileMode.CLAMP) else fade
+                val mask = if (library) {
+                    val vertical = LinearGradient(0f, 0f, 0f, h.toFloat(),
+                        intArrayOf(0x8C000000.toInt(), 0xFF000000.toInt(), 0xA6000000.toInt()),
+                        floatArrayOf(0f, .46f, 1f), Shader.TileMode.CLAMP)
+                    ComposeShader(horizontal, vertical, PorterDuff.Mode.DST_IN)
+                } else horizontal
+                val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+                    shader = ComposeShader(photo, mask, PorterDuff.Mode.DST_IN)
+                }
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+            } else c.drawBitmap(bmp, null, Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG).apply {
+                alpha = (ART_ALPHA * 255).roundToInt()
+            })
             bmp.recycle()
         } catch (e: Exception) { Log.w(TAG, "art $art: ${e.message}") }
         return out

@@ -169,6 +169,7 @@ class Api(private val app: Context) {
             p.startsWith("/api/v1/tools/") && m == "POST" -> Response.json(200, mcp.callTool(p.removePrefix("/api/v1/tools/"), body(req), admin = who == Principal.ADMIN))
             p == "/api/v1/apps" && m == "GET" -> Response.json(200, actions.listApps())
             p == "/api/v1/launch" && m == "POST" -> ok(actions.launchApp(ApiArgs.launch(body(req))))
+            p == "/api/v1/omni" && m == "POST" -> Response.json(200, actions.omni(ApiArgs.omni(body(req))))
             p == "/api/v1/navigate" && m == "POST" -> ok(actions.navigate(ApiArgs.navigate(body(req), actions.categories)))
             p == "/api/v1/keys" && m == "POST" -> ok(actions.keys(ApiArgs.keys(body(req))))
             p == "/api/v1/tv/keys" && m == "POST" -> ok(actions.tvKeys(ApiArgs.tvKeys(body(req))))

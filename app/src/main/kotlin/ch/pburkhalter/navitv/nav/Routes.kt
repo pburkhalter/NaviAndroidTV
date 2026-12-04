@@ -11,6 +11,7 @@ object Routes {
     /** The phone setup page (QR code, PIN) without a section. */
     const val PHONE = "phone"
     const val SHARE = "share"
+    const val OMNI = "omni"
 
     private const val SETUP_AT = "setup:"
     private const val PHONE_AT = "phone:"

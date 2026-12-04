@@ -13,6 +13,7 @@ import ch.pburkhalter.navitv.data.Images
 import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.host.Screen
 import ch.pburkhalter.navitv.host.Ticker
+import ch.pburkhalter.navitv.nav.Routes
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.theme.ThemeArt
 import ch.pburkhalter.navitv.ui.Grid
@@ -38,6 +39,7 @@ class PageKit(val theme: Theme) {
         "home" -> HomeScreen(act, theme)
         "settings" -> SettingsScreen(act, theme)
         "music" -> MusicScreen(act, theme)
+        Routes.OMNI -> OmniScreen(act, theme)
         "play" -> PlayScreen(act, theme)
         "search" -> SearchScreen(act, theme)
         "profile" -> ProfilesScreen(act, theme)

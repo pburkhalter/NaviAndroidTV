@@ -35,6 +35,8 @@ internal class JfApi(private val userId: String) {
 
     private fun q(path: String) = Q(path).p("userId", userId)
 
+    fun naviPreferences() = q("/DisplayPreferences/usersettings").p("client", "navi").toString()
+
     // ---- continue watching, search ----
 
     fun resume(limit: Int) = q("/UserItems/Resume").p("limit", limit).p("mediaTypes", "Video").cards().toString()

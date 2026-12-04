@@ -24,8 +24,8 @@ data class DestinationSummary(
     val actions: List<SummaryAction> = emptyList(),
 )
 
-/** WIDE: a banner across the card (backdrop, console art); SQUARE: a cover beside the text (album). */
-enum class ArtShape { WIDE, SQUARE }
+/** WIDE fills the stage; ALBUM shows a square cover over its blurred backdrop. */
+enum class ArtShape { WIDE, ALBUM }
 
 /**
  * A control inside a card. [id] goes back to the summary that made it. A button shows [icon] ([label] is its

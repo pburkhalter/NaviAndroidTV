@@ -25,6 +25,7 @@ import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.AppRef
 import ch.pburkhalter.navitv.data.Apps
 import ch.pburkhalter.navitv.data.Backgrounds
+import ch.pburkhalter.navitv.content.ProfilePreferences
 import ch.pburkhalter.navitv.content.Profiles
 import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.data.Images
@@ -44,6 +45,8 @@ import ch.pburkhalter.navitv.host.Subpages
 import ch.pburkhalter.navitv.host.Ticker
 import ch.pburkhalter.navitv.host.UserActions
 import ch.pburkhalter.navitv.nav.Nav
+import ch.pburkhalter.navitv.host.OmniContent
+import ch.pburkhalter.navitv.ui.pages.OmniScreen
 import ch.pburkhalter.navitv.nav.Routes
 import ch.pburkhalter.navitv.player.Player
 import ch.pburkhalter.navitv.theme.Theme
@@ -198,6 +201,18 @@ class MainActivity : PageActivity() {
         // A subpage (the phone page's PIN, the share code, pairing, a setup) and playback come only from Navi itself,
         // through the alias no other app can start (internal).
         val own = i.component?.className == INTERNAL
+        if (i.hasExtra(EXTRA_OMNI)) {
+            val id = i.getLongExtra(EXTRA_OMNI, 0)
+            i.removeExtra(EXTRA_OMNI)
+            if (own) {
+                val pending = pendingOmni.get()
+                if (pending?.id == id && pendingOmni.compareAndSet(pending, null)) {
+                    nav.open(Routes.OMNI, Focus.DEFAULT)
+                    (current as OmniScreen).present(pending.content)
+                }
+            }
+            return
+        }
         i.getStringExtra(EXTRA_PLAY)?.let { id ->
             val start = i.getLongExtra(EXTRA_START, Player.RESUME)
             val audio = i.getStringExtra(EXTRA_AUDIO)
@@ -372,7 +387,7 @@ class MainActivity : PageActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         Idle.touch()
-        if (intent.hasExtra(EXTRA_SCREEN) || intent.hasExtra(EXTRA_PLAY)) {
+        if (intent.hasExtra(EXTRA_SCREEN) || intent.hasExtra(EXTRA_PLAY) || intent.hasExtra(EXTRA_OMNI)) {
             handleIntent(intent)
         } else if (current?.key != Routes.WIZARD || intent.getBooleanExtra(EXTRA_HOME, false)) {
             // Menu key: back to Start with nothing selected, like the mockup (not during setup, its key test uses it;
@@ -414,6 +429,7 @@ class MainActivity : PageActivity() {
         background.load(fade = false)
         // The page hidden in onStop (or one switched to while Navi was stopped) shows again: it polls again.
         nav.started()
+        ProfilePreferences.sync(this)
         askProfile()
     }
 
@@ -728,6 +744,24 @@ class MainActivity : PageActivity() {
         const val EXTRA_SUBTITLE = "subtitle"
         /** The manifest's non-exported alias of this activity: only Navi itself starts it ([handleIntent] trusts it). */
         private const val INTERNAL = "ch.pburkhalter.navitv.Internal"
+        private const val EXTRA_OMNI = "omni"
+        private class OmniLaunch(val id: Long, val content: OmniContent)
+        private var omniId = 0L
+        // One pending foreground request. A newer request supersedes any older intent still in transit.
+        private val pendingOmni = java.util.concurrent.atomic.AtomicReference<OmniLaunch>()
+
+        @Synchronized
+        internal fun showOmni(ctx: Context, content: OmniContent) {
+            val launch = OmniLaunch(++omniId, content)
+            pendingOmni.set(launch)
+            try {
+                ctx.startActivity(internal(ctx).putExtra(EXTRA_OMNI, launch.id)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            } catch (e: RuntimeException) {
+                pendingOmni.compareAndSet(launch, null)
+                throw e
+            }
+        }
 
         /** Navi's own way to this activity (with a subpage, playback, a page of the API or the Menu key's `navi:<key>`). */
         fun internal(ctx: Context): Intent = Intent().setClassName(ctx.packageName, INTERNAL)

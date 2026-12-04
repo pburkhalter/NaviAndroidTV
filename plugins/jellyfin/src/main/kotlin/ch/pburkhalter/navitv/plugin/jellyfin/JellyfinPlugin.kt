@@ -7,6 +7,7 @@ import android.util.Log
 import ch.pburkhalter.navitv.core.CollectionRef
 import ch.pburkhalter.navitv.core.Field
 import ch.pburkhalter.navitv.core.Genre
+import ch.pburkhalter.navitv.core.LibraryProfilePreferences
 import ch.pburkhalter.navitv.core.LibraryAccount
 import ch.pburkhalter.navitv.core.MediaDetails
 import ch.pburkhalter.navitv.core.MediaFact
@@ -52,7 +53,7 @@ import java.util.concurrent.Future
  * Secret: `jellyfin.token`. A 401 makes [status] "expired" until Quick Connect stores a new token (or a call succeeds).
  * Ids are checked before they go into a path (32 hex digits); anything else fails without a request.
  */
-class JellyfinPlugin : MediaLibrary {
+class JellyfinPlugin : MediaLibrary, LibraryProfilePreferences {
     override val id = "jellyfin"
     override val name = "Jellyfin"
     override val description get() = t("jellyfin.description")
@@ -216,6 +217,39 @@ class JellyfinPlugin : MediaLibrary {
     // ---- Ansehen phase 2 (owner 2026-11-29) ----
 
     override val account: String? get() = userId.ifEmpty { null }
+
+    override val preferencesServer: String? get() = base.ifEmpty { null }
+
+    override fun syncPreferences(
+        server: String, account: String, defaults: Map<String, String>, changes: Map<String, String>,
+    ): Map<String, String> {
+        val tok = synchronized(accountLock) {
+            check(base == server && ID.matches(account)) { "Jellyfin preferences account changed" }
+            tokens().optString(account).ifEmpty { if (userId == account) token else "" }
+        }
+        check(tok.isNotEmpty()) { "Jellyfin preferences account is signed out" }
+        val url = server + JfApi(account).naviPreferences()
+        val headers = authWith(tok)
+        val dto = Http.requireOk(transport("GET", url, headers, null, 8000), "Jellyfin preferences").json()
+        val prefs = dto.optJSONObject("CustomPrefs") ?: JSONObject()
+        val values = mutableMapOf<String, String>()
+        var modified = false
+        for (key in LibraryProfilePreferences.KEYS) {
+            val field = "navi.$key"
+            val existing = prefs.opt(field) as? String
+            val value = changes[key] ?: existing ?: defaults[key] ?: continue
+            if (existing != value) {
+                prefs.put(field, value)
+                modified = true
+            }
+            values[key] = value
+        }
+        if (modified) {
+            dto.put("CustomPrefs", prefs)
+            Http.requireOk(transport("POST", url, headers, dto.toString().toByteArray(), 8000), "Jellyfin preferences")
+        }
+        return values
+    }
 
     /** A movie: the one watched to its end last; series: the series of the episode watched to its end last (two requests). */
     override fun lastFinished(kind: MediaKind): MediaItem? {
@@ -496,7 +530,7 @@ class JellyfinPlugin : MediaLibrary {
     }
 
     /** The user first, then the token: status() is ready only once both belong to this login. */
-    private fun activate(uid: String, tok: String) {
+    private fun activate(uid: String, tok: String) = synchronized(accountLock) {
         host.editSettings(id) { it.put("userId", uid) }
         host.setSecret("$id.token", tok)
         login.succeeded()

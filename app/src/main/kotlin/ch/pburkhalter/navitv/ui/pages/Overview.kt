@@ -11,6 +11,7 @@ import android.view.FocusFinder
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewOutlineProvider
+import ch.pburkhalter.navitv.content.ProfilePreferences
 import ch.pburkhalter.navitv.content.MediaRepo
 import ch.pburkhalter.navitv.core.Genre
 import ch.pburkhalter.navitv.core.ImageKind
@@ -42,6 +43,7 @@ class OverviewPage(host: StackHost) : StackPage(host), ViewPanel.Listener {
     private var kind = MediaKind.MOVIE
     private var genre: Genre? = null
     private var view = LibraryView()
+    private var preferenceAccount: ProfilePreferences.Account? = null
     private val backItem = back()
     private val head = heading("", "")
     private val rowTitle = text(textPaint(th.section, th.ink, 700), m, px(310f), contentW)
@@ -110,6 +112,9 @@ class OverviewPage(host: StackHost) : StackPage(host), ViewPanel.Listener {
         loading.visibility = GONE
         status.visibility = GONE
         apply(view)
+        cfg.onChange(act) {
+            if (isShown) showPreferences()
+        }
     }
 
     override val art: String? get() = th.pages[if (kind == MediaKind.SERIES) "watch.series" else "watch"]
@@ -136,7 +141,16 @@ class OverviewPage(host: StackHost) : StackPage(host), ViewPanel.Listener {
         return v
     }
 
-    override fun onShown() = buildPanelAhead()
+    override fun onShown() {
+        buildPanelAhead()
+        showPreferences()
+        ProfilePreferences.sync(act)
+    }
+
+    private fun showPreferences() {
+        val saved = LibraryView.from(ProfilePreferences.view(cfg, preferenceAccount, key))
+        if (saved != view) showChangedView(saved)
+    }
 
     override fun onHidden() {
         removeCallbacks(jump)
@@ -182,7 +196,8 @@ class OverviewPage(host: StackHost) : StackPage(host), ViewPanel.Listener {
         kind = k
         genre = g
         closePanel(focus = false)
-        apply(LibraryView.from(cfg.libraryView(key)))
+        preferenceAccount = ProfilePreferences.account(act)
+        apply(LibraryView.from(ProfilePreferences.view(cfg, preferenceAccount, key)))
         req++
         items = emptyArray()
         itemsReq = -1
@@ -529,7 +544,16 @@ class OverviewPage(host: StackHost) : StackPage(host), ViewPanel.Listener {
     private fun change(v: LibraryView) {
         val old = view
         if (v == old) return
-        cfg.setLibraryView(key, v.toJson())
+        val fields = buildSet {
+            if (old.look != v.look) add("view")
+            if (old.size != v.size) add("size")
+        }
+        ProfilePreferences.saveView(cfg, preferenceAccount, key, v.toJson(), fields)
+        showChangedView(v)
+    }
+
+    private fun showChangedView(v: LibraryView) {
+        val old = view
         apply(v)
         val sameList = old.copy(look = v.look, size = v.size) == v
         when {

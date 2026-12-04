@@ -141,8 +141,12 @@ object SearchRepo {
         }
     }
 
-    private fun music(services: List<MusicService>, q: String): List<Hit> =
-        merged(services) { s -> s.search(q).take(PER_SOURCE).map { item -> musicHit(s, item) } }
+    /** The music catalogue for a foreground command, reusing the TV search's service selection. */
+    fun musicBlocking(ctx: Context, query: String): List<MusicEntry> =
+        music(MusicRepo.services(ctx), query, limit = Int.MAX_VALUE).mapNotNull { it.music }
+
+    private fun music(services: List<MusicService>, q: String, limit: Int = PER_SOURCE): List<Hit> =
+        merged(services) { s -> s.search(q).take(limit).map { item -> musicHit(s, item) } }
 
     /**
      * The hits of every one of [sources] that answered ([search]); when none did, the first failure is thrown: the

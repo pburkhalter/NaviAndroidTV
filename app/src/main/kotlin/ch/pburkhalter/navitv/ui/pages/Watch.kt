@@ -7,6 +7,7 @@ import android.view.View
 import android.widget.FrameLayout
 import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.content.MediaRepo
+import ch.pburkhalter.navitv.core.Bg
 import ch.pburkhalter.navitv.core.Genre
 import ch.pburkhalter.navitv.core.ImageKind
 import ch.pburkhalter.navitv.core.MediaItem
@@ -21,6 +22,7 @@ import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.nav.Nav
 import ch.pburkhalter.navitv.player.Player
 import ch.pburkhalter.navitv.theme.Theme
+import ch.pburkhalter.navitv.theme.ThemeArt
 import ch.pburkhalter.navitv.ui.GuideController
 import ch.pburkhalter.navitv.ui.GuidePalette
 import ch.pburkhalter.navitv.ui.GuideView
@@ -95,7 +97,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     private val backItem = back()
     private val head = heading("", "", subBase = 215f)
     private val switch = ArrayList<ChoicePill>()
-    private val tabLabels = listOf(t("tab.for_you"), t("tab.all"), t("tab.genres"), t("tab.studios"), t("tab.list"))
+    private val tabLabels = listOf(t("tab.for_you"), t("tab.all"), t("tab.genres"), t("tab.list"))
     private val tabGroup: TabGroup
     private val tabs: List<ChoicePill>
     /** Anfragen's tabs (H2, s2/s3): Entdecken · Meine Anfragen, where Filme/Serien have theirs. */
@@ -106,15 +108,15 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     // („Weiterschauen“, „Als Nächstes“), „Neu hinzugefügt“ with „Alle ansehen“, „Weil du … geschaut hast“, „Nochmals
     // ansehen“, 300 px apart from 642/670. The second row peeks in; with the focus in a lower row the layer scrolls so
     // that row and the two above it show from y 190, the title, switch and tabs go and the header names the place.
-    private val forYou = object : ScrollLayer(context, px(SCROLL_CLIP), px(1080f)) {
+    private val forYou = object : ScrollLayer(context, px(SCROLL_CLIP), px(1080f), px(34f)) {
         override fun requestChildFocus(child: View?, focused: View?) {
             super.requestChildFocus(child, focused)
             follow(focused)
         }
     }
-    private val heroTitle = forYou.text(textPaint(th.hero, th.ink, 700), m, px(347f), contentW)
+    private val heroTitle = forYou.text(textPaint(th.hero, th.ink, 700), m, px(347f), contentW * 0.65f)
     private val heroMeta = forYou.text(textPaint(th.bodyLarge, th.muted), m, px(391f), contentW)
-    private val heroText = forYou.text(textPaint(th.bodyLarge, th.ink), m, px(443f), contentW)
+    private val heroText = forYou.text(textPaint(th.bodyLarge, th.ink), m, px(427f), contentW * 0.56f, maxLines = 2)
     private val play = TextButton(context, th, "", primary = true, play = true)
     private val more = TextButton(context, th, "", primary = false)
     private val seeAll = ChoicePill(context, th, t("see_all") + "  ›", 0, inset = px(16f))
@@ -141,6 +143,9 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     private val status = StatusBlock(this, th)
     private val appsBox = FixedLayer(context)
     private var appsGrid: CoverGrid<AppCard>? = null
+    private var appsRequest = 0
+    private var appsSelection = cfg.apps("watch")
+    private val appsEmpty = appsBox.text(textPaint(th.body, th.muted), m, px(310f), contentW)
     private var apps: List<AppEntry> = emptyList()
     private var live: LiveSection? = null
     private var requests: RequestsSection? = null
@@ -199,6 +204,9 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         addView(appsBox, FrameLayout.LayoutParams(-1, -1))
         // Texts and visibility only; the data is asked when the page is prepared or shown.
         select(section, force = true, load = false)
+        cfg.onChange(act) {
+            if (showing && section == "apps" && cfg.apps("watch") != appsSelection) loadApps()
+        }
     }
 
     override val art: String? get() = when (section) {
@@ -295,16 +303,17 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         head.second.text = when (k) {
             "movies" -> t("movies.subtitle")
             "series" -> t("series.subtitle")
+            "live", "apps" -> ""
             else -> d?.subtitle?.invoke().orEmpty()
         }
         tabGroup.show(media)
-        tabGroup.relabel(3, if (k == "series") t("tab.networks") else t("tab.studios"))
         rqTabs.show(k == "requests")
         appsBox.visibility = if (k == "apps") VISIBLE else GONE
         live?.visibility = if (k == "live") VISIBLE else GONE
         if (k == "requests") requestsSection().let { r ->
             RequestsSection.nextTab.takeIf { it >= 0 }?.let { tab -> RequestsSection.nextTab = -1; r.show(tab) }
             rqTabs.pills.forEachIndexed { i, p -> p.chosen = i == r.tab }
+            head.second.text = requestsSubtitle(r.tab)
             r.visibility = VISIBLE
         } else requests?.visibility = GONE
         if (changed) { hero = null; heroArt = null; shelves.values.forEach { it.items = emptyList() }; scroll(0) }
@@ -346,6 +355,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     override fun onShown() {
         showing = true
         if (section == "live") liveSection().start()
+        if (section == "apps" && cfg.apps("watch") != appsSelection) loadApps()
     }
 
     // ---- Für dich ---------------------------------------------------------------------------------------------------
@@ -405,14 +415,14 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         shelves.getValue("again").items = fy.again
         val h = fy.hero
         val series = section == "series"
-        head.second.text = if (series) t("series.subtitle") else t("movies.subtitle")
+        head.second.text = if (h != null) "" else t(if (series) "series.subtitle" else "movies.subtitle")
         heroTitle.text = (fy.series ?: h)?.title.orEmpty()
         heroMeta.text = when {
             h == null -> ""
             h.kind == MediaKind.EPISODE -> MediaText.episode(h, minutes = false)
             fy.resume -> t("hero.resume", MediaText.runtime(h.remainingMinutes))
             series -> t("hero.new_series")
-            else -> t("hero.new_movie")
+            else -> MediaText.movie(h, h.genres)
         }
         heroText.text = (fy.series?.overview ?: h?.overview).orEmpty()
         play.label = when { fy.resume -> t("action.resume"); series -> t("action.watch_episode"); else -> t("action.watch_movie") }
@@ -432,8 +442,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         loading.visibility = GONE
         status.visibility = GONE
         forYou.visibility = VISIBLE
-        // The page's background: the hero's picture (the design: the selected item's art at 24 %).
-        heroArt = PageKit.artOf(th, (fy.series ?: h)?.image(ImageKind.BACKDROP, 1280))
+        heroArt = (fy.series ?: h)?.image(ImageKind.BACKDROP, 1280)?.let { ThemeArt.LIBRARY_HERO + it }
         host.artChanged(this)
         // The view came up before its data (the focus on a stand-in, "Zurück" or nowhere): the first card takes it.
         if (!focusIn && isShown && unchosen()) firstRow()?.focusCurrent(0)
@@ -509,6 +518,10 @@ class LibraryPage(host: StackHost) : StackPage(host) {
 
     /** Back from a lower row (scrolled): up to the section switch first (owner 2026-11-25: „Zurück führt zuerst nach oben“). */
     override fun dismiss(): Boolean {
+        if (section == "requests" && requests?.backToTop() == true) {
+            chosenPill()?.requestFocus()
+            return true
+        }
         if (!scrolled) return false
         shown.forEach { it.row.toStart() }
         scroll(0)
@@ -541,11 +554,10 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         return true
     }
 
-    /** Für dich stays here; Alle, Genres, Studios / Sender and Liste are views of their own (21/22 and 01–05, 23/24, f5, 19). */
+    /** Für dich stays here; Alle, Genres and Liste are views of their own. */
     private fun openTab(i: Int) {
         if (i == 0 || !media) return
         if (i == 2) { host.push(host.page(GenresPage::class.java) { GenresPage(host) }.also { it.show(kind) }); return }
-        if (i == 3) { openStudios(host, kind); return }
         val p = host.page(OverviewPage::class.java) { OverviewPage(host) }
         if (i == 1) p.showAll(kind) else p.showList(kind)
         host.push(p)
@@ -555,7 +567,6 @@ class LibraryPage(host: StackHost) : StackPage(host) {
 
     private fun loadApps() {
         val grid = appsGrid?.grid ?: run {
-            appsBox.text(textPaint(th.section, th.ink, 700), m, px(310f), contentW, text = t("apps.row"))
             // App banners (16:9) five a row like the design's cards, rows 24 px apart.
             val g = CoverGrid(appsBox, th, px(350f), (contentW - 4 * th.cardGap) / 5 * 9 / 16, px(24f), { AppCard(context, th) }) { c, i ->
                 val e = apps.getOrNull(i)
@@ -565,10 +576,21 @@ class LibraryPage(host: StackHost) : StackPage(host) {
             appsGrid = g
             g.grid
         }
-        Apps.all(act) { all ->
-            apps = all
-            grid.setCount(all.size)
-            grid.rebind()
+        val request = ++appsRequest
+        val selection = cfg.apps("watch")
+        appsSelection = selection
+        Bg.io.execute {
+            val selected = selection.mapNotNull { Apps.resolve(act, it) }
+            Bg.main.post {
+                if (request == appsRequest) {
+                    val focusInGrid = grid.hasFocus()
+                    apps = selected
+                    grid.setCount(selected.size)
+                    grid.rebind()
+                    appsEmpty.text = if (selected.isEmpty()) t("apps.none_selected") else ""
+                    if (focusInGrid && selected.isEmpty() && section == "apps") chosenPill()?.requestFocus()
+                }
+            }
         }
     }
 
@@ -587,8 +609,12 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         rqTabs.pills.forEachIndexed { j, p -> p.chosen = j == i }
         if (r.tab == i) return
         r.show(i)
+        head.second.text = requestsSubtitle(i)
         r.load(force = i == RequestsSection.MINE)
     }
+
+    private fun requestsSubtitle(tab: Int) =
+        if (tab == RequestsSection.MINE) t("requests.mine.subtitle") else ""
 
     // ---- Live-TV ----------------------------------------------------------------------------------------------------
 
@@ -630,8 +656,8 @@ internal fun openItem(host: StackHost, item: MediaItem) {
  * focus layer lies over the texts), whole rows only.
  */
 internal fun guidePalette(th: Theme) = GuidePalette(
-    cell = th.calm, cellFocus = th.veil, block = th.calm, blockRunning = th.focusFill,
-    blockPast = th.inverse, blockFocus = th.veil, progress = th.ink, now = th.ink, tick = (th.ink and 0xFFFFFF) or 0x59000000,
+    cell = inkAlpha(th, 0x0C), cellFocus = th.veil, block = th.calm, blockRunning = th.calm,
+    blockPast = inkAlpha(th, 0x18), blockFocus = th.focusFill, progress = th.ink, now = th.ink, tick = (th.ink and 0xFFFFFF) or 0x59000000,
     text = th.ink, textDim = th.muted, textFaint = (th.muted and 0xFFFFFF) or 0x99000000.toInt(), focusRim = th.focusColor,
     focusWidth = th.focusWidth, focusOuter = th.focusOuter, edge = th.margin.toInt(),
     titleSize = th.body, lineSize = th.caption, focusRoom = rimPad(th) + 1,
@@ -763,7 +789,7 @@ class GenresPage(host: StackHost) : StackPage(host) {
 class DetailsPage(host: StackHost) : StackPage(host) {
     private val backItem = back()
     private val head = heading(t("details.title"), t("details.subtitle"), subBase = 215f)
-    private val body: ScrollLayer = object : ScrollLayer(context, px(Shelves.CLIP), px(1080f)) {
+    private val body: ScrollLayer = object : ScrollLayer(context, px(Shelves.CLIP), px(1080f), px(34f)) {
         override fun requestChildFocus(child: View?, focused: View?) {
             super.requestChildFocus(child, focused)
             shelves.follow(focused)

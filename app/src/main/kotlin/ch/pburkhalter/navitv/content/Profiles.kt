@@ -54,12 +54,19 @@ object Profiles {
         val cfg = Config.get(ctx)
         val pins = pins(ctx)
         val guest = cfg.profilesGuest
-        val all = lib.accounts().map { Profile(it, pins.has(it.id), it.id == guest, displayName(cfg, it)) }
+        val all = lib.accounts().map {
+            ProfilePreferences.sync(ctx, it.id)
+            Profile(it, pins.has(it.id), it.id == guest, displayName(ctx, it))
+        }
         return (all.filter { !it.guest } + all.filter { it.guest }).also { known = it }
     }
 
-    /** [a]'s name in Navi: the one given on the phone page (`profiles.names`), else [derive]d from its user name. */
-    fun displayName(cfg: Config, a: LibraryAccount): String = cfg.profileName(a.id) ?: derive(a.name)
+    /** The synced name, the legacy local name, or a name derived from the login. */
+    fun displayName(ctx: Context, a: LibraryAccount): String {
+        val cfg = Config.get(ctx)
+        val given = ProfilePreferences.name(cfg, ProfilePreferences.account(ctx, a.id)) ?: cfg.profileName(a.id)
+        return given?.trim()?.take(NAME_MAX)?.takeIf { it.isNotEmpty() && it.none(Char::isISOControl) } ?: derive(a.name)
+    }
 
     /**
      * A user name as a person's name: „patrik.burkhalter“ → „Patrik Burkhalter“ (split at . _ - and spaces, each part
@@ -79,7 +86,7 @@ object Profiles {
     fun rename(ctx: Context, id: String, name: String?) {
         val given = name?.trim()?.takeIf { it.isNotEmpty() }
         known = known.map { p -> if (p.id == id) Profile(p.account, p.pin, p.guest, given ?: derive(p.account.name)) else p }
-        Config.get(ctx).setProfileName(id, given)
+        ProfilePreferences.rename(ctx, id, given)
     }
 
     /** The active profile (its name for the greeting), when the profiles were read; null without one. Cheap. */
@@ -90,10 +97,9 @@ object Profiles {
      * itself is kept when nothing changed. Cheap (a few profiles), any thread.
      */
     fun refreshNames(ctx: Context): List<Profile> {
-        val cfg = Config.get(ctx)
         val now = known
-        if (now.all { it.name == displayName(cfg, it.account) }) return now
-        return now.map { p -> Profile(p.account, p.pin, p.guest, displayName(cfg, p.account)) }.also { known = it }
+        if (now.all { it.name == displayName(ctx, it.account) }) return now
+        return now.map { p -> Profile(p.account, p.pin, p.guest, displayName(ctx, p.account)) }.also { known = it }
     }
 
 
@@ -104,11 +110,11 @@ object Profiles {
     fun use(ctx: Context, id: String, cb: (Boolean) -> Unit) {
         val app = ctx.applicationContext
         val lib = MediaRepo.library(app) ?: return cb(false)
-        if (lib.account == id) return cb(true)
+        if (lib.account == id) { ProfilePreferences.sync(app); return cb(true) }
         Bg.io.execute {
             val ok = try { lib.switchAccount(id) } catch (e: Exception) { Log.w(TAG, "switch: ${e.message}"); false }
             main.post {
-                if (ok) MediaRepo.accountChanged()
+                if (ok) { MediaRepo.accountChanged(); ProfilePreferences.sync(app) }
                 cb(ok)
             }
         }

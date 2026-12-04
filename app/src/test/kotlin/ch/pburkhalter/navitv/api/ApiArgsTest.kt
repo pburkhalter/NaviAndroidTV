@@ -30,6 +30,19 @@ class ApiArgsTest {
         }
     }
 
+    @Test fun omniAcceptsTypedSearchOrALibraryId() {
+        val music = ApiArgs.omni(j("""{"kind":"music","query":"Self Control","play":true}"""))
+        assertEquals("music", music.kind)
+        assertEquals("Self Control", music.query)
+        assertTrue(music.play)
+        assertFalse(ApiArgs.omni(j("""{"itemId":"demo:movie"}""")).play)
+        assertEquals("omni", ApiArgs.navigate(j("""{"screen":"omni","itemId":"demo:movie"}"""), emptyList()).screen)
+        assertNull(ApiArgs.navigate(j("""{"itemId":"demo:movie"}"""), emptyList()).screen)
+        refused("kind") { ApiArgs.omni(j("""{"query":"Dune"}""")) }
+        refused("exactly one") { ApiArgs.omni(j("""{"kind":"movie","query":"Dune","itemId":"demo:movie"}""")) }
+        refused("music uses query") { ApiArgs.omni(j("""{"kind":"music","itemId":"demo:movie"}""")) }
+    }
+
     // ---- play -------------------------------------------------------------------------------------------------------
 
     @Test fun playTargets() {

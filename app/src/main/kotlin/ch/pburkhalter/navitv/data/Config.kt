@@ -133,6 +133,40 @@ class Config private constructor(private val file: File, src: JSONObject) {
         obj("watch").optJSONObject("views")?.optJSONObject(key)?.let { JSONObject(it.toString()) }
     }
 
+    internal data class ProfilePreferences(
+        val values: Map<String, String> = emptyMap(), val pending: Map<String, String> = emptyMap(),
+    ) {
+        fun confirmed(sent: Map<String, String>, remote: Map<String, String>): ProfilePreferences {
+            val unconfirmed = pending.filter { (key, value) -> sent[key] != value }
+            return ProfilePreferences(values + remote + unconfirmed, unconfirmed)
+        }
+    }
+
+    /** A local cache and unconfirmed edits, stored together so a restart can retry an offline change. */
+    internal fun profilePreferences(
+        key: String, edit: ((ProfilePreferences) -> ProfilePreferences)? = null,
+    ): ProfilePreferences {
+        var updated = false
+        val next = synchronized(lock) {
+            val profiles = obj("profiles")
+            val entry = profiles.optJSONObject("serverPreferences")?.optJSONObject(key)
+            fun read(name: String): Map<String, String> {
+                val o = entry?.optJSONObject(name) ?: return emptyMap()
+                return o.keys().asSequence().mapNotNull { k -> (o.opt(k) as? String)?.let { k to it } }.toMap()
+            }
+            val old = ProfilePreferences(read("values"), read("pending"))
+            val result = edit?.invoke(old) ?: old
+            if (result != old) {
+                child(profiles, "serverPreferences").put(key, locked(JSONObject()
+                    .put("values", JSONObject(result.values)).put("pending", JSONObject(result.pending))))
+                updated = true
+            }
+            result
+        }
+        if (updated) changed()
+        return next
+    }
+
     /** Keeps [v] as the library [key]'s look (written shortly after; no listeners: only the page that set it reads it). */
     fun setLibraryView(key: String, v: JSONObject) {
         synchronized(lock) { child(obj("watch"), "views").put(key, locked(v)) }

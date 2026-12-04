@@ -56,7 +56,7 @@ class HttpError(val status: Int, msg: String) : IOException(msg)
  * at once), [AddressLimits.REQUESTS] requests per 10 s per client address (then 429, the Tizen app's limit). An upload
  * body is read only after [uploadRefusal] accepted the request's headers, and goes to a file in [uploads]' directory
  * (asked on the server's thread: finding an app's files directory looks at the disk), never into memory. Every answer
- * says not to keep it, not to guess its type and to send no referrer; a handler's failure is "internal error" (the
+ * defaults to no caching, no content sniffing and no referrer; a handler's failure is "internal error" (the
  * detail in the log only).
  *
  * [tls] runs on the server's own thread before it listens (the first start creates the key, ≈ 1 s); null = plain HTTP.
@@ -214,7 +214,9 @@ class HttpServer(
             .append("HTTP/1.1 ").append(r.status).append(' ').append(reason).append("\r\n")
             .append("Content-Type: ").append(r.contentType).append("\r\n")
             .append("Content-Length: ").append(r.body.size).append("\r\n")
-            .append("Connection: close\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n")
+            .append("Connection: close\r\nX-Content-Type-Options: nosniff\r\n")
+        if (r.headers.keys.none { it.equals("Referrer-Policy", ignoreCase = true) })
+            head.append("Referrer-Policy: no-referrer\r\n")
         // Nothing is kept by a browser or proxy (pages with config values, tokens), but what says otherwise (proxied pictures).
         if ("Cache-Control" !in r.headers) head.append("Cache-Control: no-store\r\n")
         for ((k, v) in r.headers) head.append(k).append(": ").append(v).append("\r\n")

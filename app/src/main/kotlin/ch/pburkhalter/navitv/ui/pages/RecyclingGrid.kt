@@ -77,6 +77,21 @@ class RecyclingGrid<C : FocusItem>(
         clipChildren = true
         isFocusable = false
         descendantFocusability = FOCUS_AFTER_DESCENDANTS
+        isVerticalFadingEdgeEnabled = true
+        setFadingEdgeLength((cellH / 12).toInt())
+    }
+
+    override fun getTopFadingEdgeStrength(): Float =
+        if (scrollY > 0 && rowCutAt(scrollY.toFloat())) 1f else 0f
+
+    override fun getBottomFadingEdgeStrength(): Float =
+        if (rowCutAt(scrollY + height.toFloat())) 1f else 0f
+
+    private fun rowCutAt(y: Float): Boolean {
+        val relative = y - pad
+        if (relative <= 0f || pitchY <= 0f) return false
+        val row = (relative / pitchY).toInt()
+        return row < rows && relative - row * pitchY in 1f..<cellH
     }
 
     override fun hasOverlappingRendering() = false
@@ -164,6 +179,7 @@ class RecyclingGrid<C : FocusItem>(
         this.columns = columns
         this.cellW = cellW
         this.cellH = cellH
+        setFadingEdgeLength((cellH / 12).toInt())
         this.gapX = gapX
         this.pitchY = pitchY
         scroll?.cancel()

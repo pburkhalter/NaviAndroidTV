@@ -117,7 +117,7 @@ class HomePage(host: StackHost) : StackPage(host) {
     private val collator by lazy { Collator.getInstance(I18n.locale).apply { strength = Collator.SECONDARY }.let { c -> Comparator<String> { a, b -> c.compare(a, b) } } }
 
     private val backItem = back()
-    private val head = heading(t("home.title"), t("home.subtitle"))
+    private val head = heading(t("home.title"), "")
 
     // The title line (07: 48 px pills, 16 apart, ending at the content edge): the switch, and in Alle Geräte the sort and
     // the filter. The switch's segments keep their width when chosen (measured bold).
@@ -129,13 +129,10 @@ class HomePage(host: StackHost) : StackPage(host) {
     private val sortPill = item(toolbarPill(sortLabel(), R.drawable.ic_home_sort).apply { onClick = { nextSort() } }, 0f, px(130f), px(160f), px(48f))
     private val filterPill = item(toolbarPill(t("home.only_on"), R.drawable.ic_home_filter).apply { onClick = { toggleFilter() } }, 0f, px(130f), px(160f), px(48f))
 
-    // Übersicht (06): Favoriten at 310, six tiles from 350 (190 tall), the hint at 584; Deine Szenen at 668, the scenes
-    // from 708 (30's cards: 200 tall, five across like the rooms, more scroll sideways), the scene run last at its right;
-    // Deine Räume [SHIFT] lower (992), the rooms from 1032 (250 tall, five across; more rows scroll in their band). Without
-    // scenes the rooms take their place (668/708, all on one screen).
-    private val overview = ScrollLayer(context, px(CLIP_TOP), px(ROW_TOP + SHIFT + PEEK))
+    private val overview = ScrollLayer(context, px(CLIP_TOP), px(ROW_TOP + SHIFT + PEEK), edgeFade = px(20f))
     private val favTitle = overview.text(textPaint(th.section, th.ink, 700), m, px(310f), contentW * 0.6f, text = t("home.favorites"))
-    private val editLink = ChoicePill(context, th, t("home.edit_favorites") + "  ›", 0, inset = px(16f))
+    private val editLink = ChoicePill(context, th, "", 0, th.calm)
+    private val favoriteDivider = overview.put(PanelSurface(context, inkAlpha(th, 0x20), 0f), m, px(346f), contentW, px(1f))
     private val tileW = (contentW - (HomeFavorites.MAX - 1) * th.cardGap) / HomeFavorites.MAX
     private val tiles = List(HomeFavorites.MAX) { i ->
         overview.item(FavoriteTile(context, th).apply { onClick = { openTile(i) } }, m + i * (tileW + th.cardGap), px(350f), tileW, px(190f))
@@ -159,8 +156,7 @@ class HomePage(host: StackHost) : StackPage(host) {
 
     init {
         Bg.cpu.execute { collator }
-        val sw = textPaint(th.caption, th.ink).measureText(editLink.label) + px(32f)
-        overview.item(editLink, right + px(16f) - sw, px(310f - 7f - 20f), sw, px(40f))
+        overview.item(editLink, right, px(283f), 0f, px(40f))
         editLink.onClick = { openEdit() }
         val cw = (contentW - 4 * th.cardGap) / 5
         val pad = rimPad(th)
@@ -199,7 +195,16 @@ class HomePage(host: StackHost) : StackPage(host) {
         status.visibility == VISIBLE -> status.primary
         allMode -> board.firstRow() ?: segs[1]
         favs.isNotEmpty() -> tiles[0]
-        else -> firstRow.takeIf { it.count > 0 && it.ready() }?.let { it.cellFor(it.focusIndex) } ?: backItem
+        else -> firstRow.takeIf { it.count > 0 && it.ready() }?.let { it.cellFor(it.focusIndex) } ?: editLink
+    }
+
+    override fun focusSearch(focused: View?, direction: Int): View? {
+        if (!allMode && favs.isEmpty() && overview.visibility == VISIBLE) {
+            if (direction == FOCUS_UP && focused?.parent === firstRow) return editLink
+            if (direction == FOCUS_DOWN && focused === editLink)
+                return firstRow.cellFor(firstRow.focusIndex) ?: focused
+        }
+        return super.focusSearch(focused, direction)
     }
 
     /** Every focus in the page: the Übersicht follows it ([follow]). */
@@ -367,7 +372,7 @@ class HomePage(host: StackHost) : StackPage(host) {
     }
 
     private fun subtitle() {
-        head.second.text = if (!allMode) t("home.subtitle")
+        head.second.text = if (!allMode) ""
         else devices.count { HomeBoard.isOn(HomeRepo.state(it.id)) }.let { on ->
             if (devices.size == 1) t("home.all_sub_one", 1, on) else t("home.all_sub", devices.size, on)
         }
@@ -423,17 +428,24 @@ class HomePage(host: StackHost) : StackPage(host) {
 
     // ---- Übersicht -------------------------------------------------------------------------------------------------
 
-    /** The favourite tiles (a placeholder "Favoriten wählen" without any), the hint and the edit link. */
+    /** The favourites and their edit action, or one compact action when the list is empty. */
     private fun bindFavorites() {
         favs = HomeRepo.favorites(act)
-        editLink.visibility = if (favs.isEmpty()) INVISIBLE else VISIBLE
-        hint.text = if (favs.isEmpty()) t("home.fav_empty_hint") else t("home.fav_hint")
+        val empty = favs.isEmpty()
+        editLink.label = t(if (empty) "home.fav_choose" else "home.edit_favorites") + "  ›"
+        val width = textPaint(th.caption, th.ink, 600).measureText(editLink.label) + px(36f)
+        overview.resize(editLink, width)
+        overview.move(editLink, right - width, px(283f))
+        favoriteDivider.visibility = if (empty) VISIBLE else INVISIBLE
+        hint.text = if (empty) "" else t("home.fav_hint")
         tiles.forEachIndexed { i, tile ->
             val id = favs.getOrNull(i)
-            val v = if (id != null || i == 0) VISIBLE else INVISIBLE
+            val v = if (id != null) VISIBLE else INVISIBLE
             if (tile.visibility != v) tile.visibility = v
-            if (id != null) binder.bind(tile, id) { bindFavorites() } else if (i == 0) binder.placeholder(tile)
+            if (id != null) binder.bind(tile, id) { bindFavorites() }
         }
+        placeRows()
+        follow(act.root.findFocus(), animate = false)
     }
 
     /** The scenes' row: anew only when the scenes changed (their names and order), so no picture blinks. */
@@ -462,22 +474,26 @@ class HomePage(host: StackHost) : StackPage(host) {
         lastScene.text = HomeRepo.lastScene?.let { t("home.last_scene", it) }.orEmpty()
     }
 
-    /** The scenes' row while there are any; Deine Räume under it, or in its place without (nothing to scroll then). */
     private fun placeRows() {
         val v = if (scenes.isEmpty()) INVISIBLE else VISIBLE
         if (sceneRow.visibility != v) { scenesTitle.visibility = v; lastScene.visibility = v; sceneRow.visibility = v }
         roomsTitle.visibility = if (rooms.isEmpty()) INVISIBLE else VISIBLE
-        val dy = if (scenes.isEmpty()) 0f else px(SHIFT)
-        overview.moveY(roomsTitle, px(ROW_TITLE) + dy - roomsTitle.ascent)
-        overview.moveY(grid, px(ROW_TOP) + dy - rimPad(th))
+        val titleY = if (favs.isEmpty()) 406f else ROW_TITLE
+        val cardY = titleY + (ROW_TOP - ROW_TITLE)
+        val dy = when {
+            scenes.isEmpty() -> 0f
+            favs.isEmpty() -> px(284f)
+            else -> px(SHIFT)
+        }
+        overview.moveY(scenesTitle, px(titleY) - scenesTitle.ascent)
+        overview.moveY(lastScene, px(titleY) - lastScene.ascent)
+        overview.moveY(sceneRow, px(cardY) - rimPad(th))
+        overview.moveY(roomsTitle, px(titleY) + dy - roomsTitle.ascent)
+        overview.moveY(grid, px(cardY) + dy - rimPad(th))
     }
 
-    /**
-     * The Übersicht with scenes is taller than the screen: while a room has the focus it rests [SHIFT] up (the scenes
-     * where the favourites were, the rooms in their usual place), else at its top.
-     */
     private fun follow(focused: View?, animate: Boolean) {
-        val down = scenes.isNotEmpty() && focused != null && Ui.contains(grid, focused)
+        val down = favs.isNotEmpty() && scenes.isNotEmpty() && focused != null && Ui.contains(grid, focused)
         overview.to(if (down) px(SHIFT).toInt() else 0, animate)
     }
 
@@ -536,8 +552,7 @@ class HomePage(host: StackHost) : StackPage(host) {
     // ---- opening -----------------------------------------------------------------------------------------------------
 
     private fun openTile(i: Int) {
-        // The placeholder: the favourites page, which leads to every device and every scene (like Start's „Favoriten wählen ›“).
-        val id = favs.getOrNull(i) ?: return openEdit()
+        val id = favs.getOrNull(i) ?: return
         val sc = binder.scene(id)
         if (sc != null) startScene(sc) else openDevice(id)
     }

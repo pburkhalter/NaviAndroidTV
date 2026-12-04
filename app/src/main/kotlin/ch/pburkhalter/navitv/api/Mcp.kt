@@ -23,6 +23,7 @@ class Mcp(private val actions: Actions) {
     /** What each of [McpTools.base] runs; the arguments are checked by [ApiArgs] (the same as the REST bodies). */
     private val runners: Map<String, (JSONObject, Boolean) -> Any> = mapOf(
         "navi_get_state" to { _, _ -> actions.state() },
+        "navi_omni" to { a, _ -> actions.omni(ApiArgs.omni(a)) },
         "navi_open_screen" to { a, _ -> actions.navigate(ApiArgs.navigate(a, actions.categories)) },
         "navi_list_apps" to { _, _ -> actions.listApps() },
         "navi_launch_app" to { a, _ -> actions.launchApp(ApiArgs.launch(a)) },

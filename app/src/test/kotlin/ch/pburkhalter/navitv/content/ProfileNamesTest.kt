@@ -1,6 +1,7 @@
 package ch.pburkhalter.navitv.content
 
 import ch.pburkhalter.navitv.core.LibraryAccount
+import ch.pburkhalter.navitv.data.Config
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -22,6 +23,19 @@ class ProfileNamesTest {
         assertEquals("Patrik", Profiles.Profile(LibraryAccount("1", "patrik.burkhalter"), pin = false, guest = false).firstName)
         assertEquals("Mia", Profiles.Profile(LibraryAccount("2", "x"), pin = false, guest = false, name = "Mia Sophie").firstName)
     }
+
+    @Test fun pullKeepsEditsMadeWhileTheRequestWasPending() {
+        val local = Config.ProfilePreferences(
+            values = mapOf("displayName" to "", "movies.size" to "large"),
+            pending = mapOf("displayName" to "", "movies.size" to "large"),
+        )
+        val result = local.confirmed(
+            sent = mapOf("displayName" to "Previous", "movies.size" to "large"),
+            remote = mapOf("displayName" to "Previous", "movies.size" to "large", "series.view" to "wide"),
+        )
+        assertEquals(mapOf("displayName" to ""), result.pending)
+        assertEquals(mapOf("displayName" to "", "movies.size" to "large", "series.view" to "wide"), result.values)
+    }
 }
 
 /** Start's title (owner 2026-11-29): the hour's greeting with the first name, without one when there is no profile. */
@@ -40,4 +54,5 @@ class GreetingTest {
         assertEquals("Good evening.", g.title(21, null))
         assertEquals("Good morning.", g.title(6, " "))
     }
+
 }

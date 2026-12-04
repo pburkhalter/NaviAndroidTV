@@ -129,15 +129,10 @@ class ConsolesPage(host: StackHost) : StackPage(host) {
     private val backItem = back()
     // The stage first: its haze and picture lie under everything else.
     private val stage = put(ConsoleStage(context, th), px(ConsoleStage.X), px(ConsoleStage.Y), px(ConsoleStage.W), px(ConsoleStage.H))
-    private val head = heading(t("play.title"), t("play.subtitle"))
-    // The renderings' geometry, 40 px lower (owner: the block sat close under the title, far above the games): the pad
-    // (124 px) at y 310 with a 2 px line at x 268, the name (hero, bold) at 370, the state at 416, a third line at 454,
-    // the pills (64 px, 16 apart) at 492; „Zuletzt gespielt auf …“ at 664, the games (four across, 16:9) at 694.
-    private val glyph = put(Glyph(context, th, R.drawable.ic_console_pad), m, px(310f), px(124f), px(124f))
-    private val line = put(PanelSurface(context, inkAlpha(th, 0x40), 0f), px(268f), px(304f), px(2f), px(136f))
-    private val name = text(textPaint(th.hero, th.ink, 700), px(300f), px(370f), px(ConsoleStage.X - 320f))
-    private val state = StateLine(context, th).also { put(it, px(302f), px(416f) - it.ascent, px(700f), it.boxHeight.toFloat()) }
-    private val extra = text(textPaint(th.body, th.muted), px(302f), px(454f), contentW - px(190f))
+    private val head = heading(t("play.title"), "")
+    private val name = text(textPaint(th.hero, th.ink, 700), m, px(370f), px(ConsoleStage.X - 20f) - m)
+    private val state = StateLine(context, th).also { put(it, m, px(416f) - it.ascent, px(700f), it.boxHeight.toFloat()) }
+    private val extra = text(textPaint(th.body, th.muted), m, px(454f), contentW * 0.55f)
     private val pills = ArrayList<ConsolePill>()
     private val rowTitle = text(textPaint(th.section, th.ink, 700), m, px(664f), contentW)
     private val cardW = (contentW - 3 * th.cardGap) / 4
@@ -248,8 +243,6 @@ class ConsolesPage(host: StackHost) : StackPage(host) {
         val same = c.id == shown?.id
         shown = c
         status.visibility = GONE
-        glyph.visibility = VISIBLE
-        line.visibility = VISIBLE
         name.text = c.name
         state.bind(stateLine(c), active(c))
         extra.text = when {
@@ -259,7 +252,7 @@ class ConsolesPage(host: StackHost) : StackPage(host) {
         }
         stage.show(c)
         for (p in pills) p.chosen = p.console?.id == c.id
-        rowTitle.text = t("play.recent_on", c.name)
+        rowTitle.text = t("play.recent")
         val list = listOfNotNull(c.playing) + c.recent
         val changed = list.map { it.id } != games.map { it.id }
         games = list
@@ -286,8 +279,6 @@ class ConsolesPage(host: StackHost) : StackPage(host) {
      */
     private fun showNone() {
         shown = null
-        glyph.visibility = INVISIBLE
-        line.visibility = INVISIBLE
         name.text = ""
         state.bind("", false)
         extra.text = ""

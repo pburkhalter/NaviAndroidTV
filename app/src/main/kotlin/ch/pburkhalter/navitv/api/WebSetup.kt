@@ -10,6 +10,7 @@ import ch.pburkhalter.navitv.core.I18n
 import ch.pburkhalter.navitv.core.PhoneStep
 import ch.pburkhalter.navitv.core.SetupFlow
 import ch.pburkhalter.navitv.core.t
+import ch.pburkhalter.navitv.content.ProfilePreferences
 import ch.pburkhalter.navitv.content.Profiles
 import ch.pburkhalter.navitv.content.MediaRepo
 import ch.pburkhalter.navitv.data.Config
@@ -22,6 +23,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.URLDecoder
 import java.net.URLEncoder
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 
@@ -40,9 +42,13 @@ object WebSetup {
     /** Increments on every successful save (the TV page shows progress). */
     @Volatile var saves = 0
         private set
-    private val sessions = ConcurrentHashMap<String, Long>()
+    private class SetupSession(val expiresAt: Long, val guestFormToken: String)
+    private val sessions = ConcurrentHashMap<String, SetupSession>()
     private val rnd = SecureRandom()
     private const val COOKIE = "navi_setup"
+    private const val GUEST_SAVE = "/setup/guests"
+    private const val GUEST_REMOVE = "/setup/guests/remove"
+    private const val GUEST_FORM_TOKEN = "guest_form_token"
     private const val TTL = 30 * 60_000L
     /** Sections of the page besides the plugins (their ids are the plugin ids). */
     const val ANCHOR_HOME = "home"
@@ -150,24 +156,29 @@ object WebSetup {
     /** The request carries a valid page session (checked before an upload's body is read). */
     fun hasSession(req: Request): Boolean = session(req) != null
 
-    private fun session(req: Request): String? = cookie(req)?.takeIf { (sessions[it] ?: 0L) > System.currentTimeMillis() }
+    private fun session(req: Request): SetupSession? =
+        cookie(req)?.let(sessions::get)?.takeIf { it.expiresAt > System.currentTimeMillis() }
 
     fun handle(app: Context, req: Request): Response {
         val path = req.path.trimEnd('/')
-        // A form or upload from another site's page (CSRF: every site under the proxy's domain is "same-site").
-        if (Access.crossSite(req.method, req.header("origin"), req.header("sec-fetch-site"), req.header("host")))
+        val guestForm = req.method == "POST" && (path == GUEST_SAVE || path == GUEST_REMOVE)
+        // Guest Wi-Fi uses a synchronizer token, so a phone browser or proxy can omit or rewrite origin information.
+        // Other forms and uploads use the origin check.
+        if (!guestForm && Access.crossSite(req.method, req.header("origin"), req.header("sec-fetch-site"), req.header("host")))
             return shell(page403(t("web.cross_site")), 403)
         val session = session(req)
         if (path == "/setup" && req.method == "GET") {
             val q = req.query["pin"]
             if (session == null && q != null) return login(app, q)
-            return if (session != null) page(app, Note(req.query["msg"], req.query["ok"] == "1", req.query["at"].orEmpty())) else pinPage(null)
+            if (session == null) return pinPage(null)
+            return page(app, session, Note(req.query["msg"], req.query["ok"] == "1", req.query["at"].orEmpty()))
         }
         if (path == "/setup" && req.method == "POST") {
             val form = parseForm(req.text())
             return form["pin"]?.let { login(app, it) } ?: pinPage(null)
         }
         if (session == null) return pinPage(t("web.session_expired"))
+        if (guestForm) return saveGuestForm(app, session, path, parseForm(req.text()))
         return when {
             path == "/setup/input" && req.method == "POST" -> {
                 val f = parseForm(req.text())
@@ -254,29 +265,6 @@ object WebSetup {
                 saves++
                 Response.json(200, JSONObject().put("ok", true))
             }
-            path == "/setup/guests" && req.method == "POST" -> {
-                val f = parseForm(req.text())
-                val ssid = f["ssid"].orEmpty().trim()
-                // An empty password keeps the stored one (the field never shows it); „open“ is a network without one.
-                val open = f["open"] == "1"
-                val pw = if (open) "" else f["password"].orEmpty().ifEmpty { ch.pburkhalter.navitv.data.Secrets.get(app, GuestWifi.SECRET) }
-                when (GuestWifi.problem(ssid, pw)) {
-                    "ssid" -> back(t("web.guests.ssid_format", GuestWifi.SSID_MAX), false, ANCHOR_GUESTS)
-                    "password" -> back(t("web.guests.password_format", GuestWifi.PASSWORD_MIN, GuestWifi.PASSWORD_MAX), false, ANCHOR_GUESTS)
-                    else -> {
-                        ch.pburkhalter.navitv.data.Secrets.set(app, GuestWifi.SECRET, pw)
-                        Config.get(app).guestSsid = ssid
-                        saves++
-                        back(t("web.guests.saved"), true, ANCHOR_GUESTS)
-                    }
-                }
-            }
-            path == "/setup/guests/remove" && req.method == "POST" -> {
-                ch.pburkhalter.navitv.data.Secrets.set(app, GuestWifi.SECRET, null)
-                Config.get(app).guestSsid = ""
-                saves++
-                back(t("web.guests.removed"), true, ANCHOR_GUESTS)
-            }
             path == "/setup/music/remove" && req.method == "POST" -> { MusicFile.remove(app); saves++; back(t("web.music.removed"), true, ANCHOR_MUSIC) }
             path == "/setup/weather/remove" && req.method == "POST" -> { WeatherArt.remove(app); saves++; back(t("web.weather.reset_done"), true, ANCHOR_WEATHER) }
             // One picture of the section's picker, scaled on the phone (a 960 × 540 JPEG); its id from the file's name.
@@ -292,6 +280,34 @@ object WebSetup {
         }
     }
 
+    private fun saveGuestForm(app: Context, session: SetupSession, path: String, form: Map<String, String>): Response {
+        val token = form[GUEST_FORM_TOKEN].orEmpty()
+        if (!MessageDigest.isEqual(session.guestFormToken.toByteArray(), token.toByteArray()))
+            return back(t("web.guests.form_expired"), false, ANCHOR_GUESTS)
+        if (path == GUEST_REMOVE) {
+            ch.pburkhalter.navitv.data.Secrets.set(app, GuestWifi.SECRET, null)
+            Config.get(app).guestSsid = ""
+            saves++
+            return back(t("web.guests.removed"), true, ANCHOR_GUESTS)
+        }
+        val ssid = form["ssid"].orEmpty().trim()
+        val pw = GuestWifi.passwordForSave(form["password"].orEmpty(), form["open"] == "1") {
+            ch.pburkhalter.navitv.data.Secrets.get(app, GuestWifi.SECRET)
+        }
+        return when (GuestWifi.problem(ssid, pw)) {
+            "ssid" -> back(t("web.guests.ssid_format", GuestWifi.SSID_MAX), false, ANCHOR_GUESTS)
+            "password" -> back(t("web.guests.password_format", GuestWifi.PASSWORD_MIN, GuestWifi.PASSWORD_MAX), false, ANCHOR_GUESTS)
+            else -> {
+                ch.pburkhalter.navitv.data.Secrets.set(app, GuestWifi.SECRET, pw)
+                Config.get(app).guestSsid = ssid
+                saves++
+                back(t("web.guests.saved"), true, ANCHOR_GUESTS)
+            }
+        }
+    }
+
+    private fun randomToken() = ByteArray(24).also { rnd.nextBytes(it) }.joinToString("") { "%02x".format(it) }
+
     private fun login(app: Context, given: String): Response {
         val current = pin?.takeIf { System.currentTimeMillis() < pinUntil }
             ?: return pinPage(t("web.not_open"))
@@ -299,8 +315,10 @@ object WebSetup {
             if (++failures >= 5) pin = null
             return pinPage(t("web.wrong_pin"))
         }
-        val id = ByteArray(24).also { rnd.nextBytes(it) }.joinToString("") { "%02x".format(it) }
-        sessions[id] = System.currentTimeMillis() + TTL
+        val id = randomToken()
+        val now = System.currentTimeMillis()
+        sessions.entries.removeIf { it.value.expiresAt <= now }
+        sessions[id] = SetupSession(now + TTL, randomToken())
         val secure = if (baseUrl(app).startsWith("https")) "; Secure" else ""
         return Response(303, "text/plain", ByteArray(0), mapOf(
             "Location" to "/setup",
@@ -360,7 +378,12 @@ small{color:#9aa5c8;display:block;margin-top:4px}.copy{display:flex;align-items:
      */
     private fun shell(body: String, status: Int = 200) = Response(status, "text/html; charset=utf-8", ("<!doctype html><html lang=\"${I18n.language}\"><head><meta charset=\"utf-8\">" +
         "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${esc(t("web.title"))}</title><style>$STYLE</style></head><body><main>" +
-        body + "</main></body></html>").toByteArray(), mapOf("Content-Security-Policy" to CSP, "X-Frame-Options" to "DENY"))
+        body + "</main></body></html>").toByteArray(), mapOf(
+            "Content-Security-Policy" to CSP,
+            "X-Frame-Options" to "DENY",
+            // Form submissions need a same-origin Origin header. External links still send no referrer.
+            "Referrer-Policy" to "same-origin",
+        ))
 
     private const val CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob:; " +
         "connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
@@ -373,7 +396,7 @@ small{color:#9aa5c8;display:block;margin-top:4px}.copy{display:flex;align-items:
             "<form method=\"post\" action=\"/setup\"><label for=\"pin\">${esc(t("web.pin.label"))}</label>" +
             "<input id=\"pin\" name=\"pin\" inputmode=\"numeric\" autocomplete=\"one-time-code\" required><button>${esc(t("common.next"))}</button></form>")
 
-    private fun page(app: Context, note: Note): Response {
+    private fun page(app: Context, session: SetupSession, note: Note): Response {
         val sb = StringBuilder("<h1>${esc(t("web.title"))}</h1><p>${esc(t("web.intro"))}</p>")
         val top = sb.length
         var n = 0
@@ -418,7 +441,7 @@ small{color:#9aa5c8;display:block;margin-top:4px}.copy{display:flex;align-items:
         homeSection(app, sb, note)?.let { (all, offered) -> wakeSection(app, sb, note, all, offered) }
         weatherSection(sb, note)
         musicSection(app, sb, note)
-        guestsSection(app, sb, note)
+        guestsSection(app, sb, note, session.guestFormToken)
         profilesSection(app, sb, note)
         // Suche's field (H1): the phone's keyboard types or dictates, the TV searches.
         sb.append("<section id=\"").append(ANCHOR_SEARCH).append("\"><h2>").append(esc(t("web.search.title"))).append("</h2>")
@@ -540,10 +563,10 @@ next()}
         sb.append("<section id=\"$ANCHOR_PROFILES\"><h2>").append(esc(t("web.profiles.title"))).append("</h2>")
         note.put(sb, ANCHOR_PROFILES)
         sb.append("<p>").append(esc(t("web.profiles.intro"))).append("</p>")
-        val cfg = Config.get(app)
         for (a in accounts) {
+            ProfilePreferences.sync(app, a.id)
             val pin = Profiles.hasPin(app, a.id)
-            val shown = Profiles.displayName(cfg, a)
+            val shown = Profiles.displayName(app, a)
             sb.append("<h3>").append(esc(shown)).append(if (a.id == active) " <span class=\"badge ok\">${esc(t("web.profiles.active"))}</span>" else "")
                 .append(if (pin) " <span class=\"badge\">${esc(t("web.profiles.has_pin"))}</span>" else "").append("</h3>")
                 .append("<form method=\"post\" action=\"/setup/profiles/name\"><input type=\"hidden\" name=\"account\" value=\"").append(esc(a.id))
@@ -651,24 +674,27 @@ next()}
     // ---- guests' Wi-Fi (Musik's „Gäste“) ----------------------------------------------------------------------------
 
     /** The Wi-Fi's name (shown) and password (never shown: the field stays empty, empty keeps the stored one). */
-    private fun guestsSection(app: Context, sb: StringBuilder, note: Note) {
+    private fun guestsSection(app: Context, sb: StringBuilder, note: Note, token: String) {
         val ssid = Config.get(app).guestSsid
         val hasPw = ch.pburkhalter.navitv.data.Secrets.has(app, GuestWifi.SECRET)
         sb.append("<section id=\"$ANCHOR_GUESTS\"><h2>").append(esc(t("web.guests.title")))
         if (ssid.isNotEmpty()) sb.append("<span class=\"badge ok\">").append(esc(ssid)).append("</span>")
         sb.append("</h2>")
         note.put(sb, ANCHOR_GUESTS)
-        sb.append("<p>").append(esc(t("web.guests.intro"))).append("</p><form method=\"post\" action=\"/setup/guests\">")
+        val tokenField = "<input type=\"hidden\" name=\"$GUEST_FORM_TOKEN\" value=\"$token\">"
+        sb.append("<p>").append(esc(t("web.guests.intro"))).append("</p><form method=\"post\" action=\"$GUEST_SAVE\">")
+            .append(tokenField)
             .append("<label for=\"gs\">").append(esc(t("web.guests.ssid"))).append("</label>")
             .append("<input id=\"gs\" name=\"ssid\" type=\"text\" autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\" maxlength=\"")
             .append(GuestWifi.SSID_MAX).append("\" value=\"").append(esc(ssid)).append("\" required>")
             .append("<label for=\"gp\">").append(esc(t("web.guests.password"))).append("</label>")
-            .append("<input id=\"gp\" name=\"password\" type=\"password\" autocomplete=\"off\" maxlength=\"").append(GuestWifi.PASSWORD_MAX)
+            .append("<input id=\"gp\" name=\"password\" type=\"password\" autocomplete=\"new-password\" oninput=\"if(this.value)this.form.elements.open.checked=false\" maxlength=\"").append(GuestWifi.PASSWORD_MAX)
             .append("\" placeholder=\"").append(esc(if (hasPw) t("web.guests.password_kept") else "")).append("\">")
-            .append("<label class=\"check\"><input type=\"checkbox\" name=\"open\" value=\"1\"").append(if (ssid.isNotEmpty() && !hasPw) " checked" else "")
+            .append("<label class=\"check\"><input type=\"checkbox\" name=\"open\" value=\"1\" onchange=\"if(this.checked)this.form.elements.password.value=''\"").append(if (ssid.isNotEmpty() && !hasPw) " checked" else "")
             .append("> ").append(esc(t("web.guests.open"))).append("</label>")
             .append("<button>").append(esc(t("web.save"))).append("</button></form>")
-        if (ssid.isNotEmpty()) sb.append("<form method=\"post\" action=\"/setup/guests/remove\"><button>").append(esc(t("web.guests.remove"))).append("</button></form>")
+        if (ssid.isNotEmpty()) sb.append("<form method=\"post\" action=\"$GUEST_REMOVE\">").append(tokenField)
+            .append("<button>").append(esc(t("web.guests.remove"))).append("</button></form>")
         sb.append("</section>")
     }
 

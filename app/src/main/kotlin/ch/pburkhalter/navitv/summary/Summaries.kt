@@ -168,9 +168,9 @@ class MusicSummary(private val ctx: Context) : SummarySource {
                 playing = np.playing
                 return@glance cb(DestinationSummary(
                     status = t("start.card.music.album"),
-                    title = np.album ?: np.title,
+                    title = np.title,
                     detail = if (np.playing) np.artist else t("start.card.music.paused", np.artist),
-                    image = np.imageUrl, imageShape = ArtShape.SQUARE,
+                    image = np.imageUrl, imageShape = ArtShape.ALBUM,
                     progress = if (np.durationMs > 0) (np.progressMs.toFloat() / np.durationMs).coerceIn(0f, 1f) else -1f,
                     actions = controls(np.playing),
                 ), false)
@@ -181,7 +181,7 @@ class MusicSummary(private val ctx: Context) : SummarySource {
             val item = g.last?.item ?: return@glance cb(null, false)
             cb(DestinationSummary(
                 status = t("start.card.music.last"), title = item.title, detail = item.subtitle,
-                image = item.imageUrl, imageShape = ArtShape.SQUARE, actions = controls(false),
+                image = item.imageUrl, imageShape = ArtShape.ALBUM, actions = controls(false),
             ), false)
         }
     }

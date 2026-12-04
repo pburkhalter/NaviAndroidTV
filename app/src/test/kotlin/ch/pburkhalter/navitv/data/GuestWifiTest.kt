@@ -24,4 +24,10 @@ class GuestWifiTest {
         assertEquals("password", GuestWifi.problem("Netz", "kurz"))
         assertEquals("password", GuestWifi.problem("Netz", "x".repeat(64)))
     }
+    @Test fun passwordSaveCanSwitchAnOpenNetworkToProtected() {
+        assertEquals("new-password", GuestWifi.passwordForSave("new-password", open = true) { error("unused") })
+        assertEquals("new-password", GuestWifi.passwordForSave("new-password", open = false) { error("unused") })
+        assertEquals("", GuestWifi.passwordForSave("", open = true) { error("unused") })
+        assertEquals("old-password", GuestWifi.passwordForSave("", open = false) { "old-password" })
+    }
 }

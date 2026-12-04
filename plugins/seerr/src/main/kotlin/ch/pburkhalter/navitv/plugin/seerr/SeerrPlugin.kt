@@ -2,6 +2,8 @@ package ch.pburkhalter.navitv.plugin.seerr
 
 import android.util.Log
 import ch.pburkhalter.navitv.core.DiscoverList
+import ch.pburkhalter.navitv.core.DiscoverPage
+import ch.pburkhalter.navitv.core.RequestGenre
 import ch.pburkhalter.navitv.core.Field
 import ch.pburkhalter.navitv.core.I18n
 import ch.pburkhalter.navitv.core.IssueKind
@@ -129,13 +131,34 @@ class SeerrPlugin : MediaRequests {
         return SeerrParse.titles(get("/search?query=$enc&page=1&language=${lang()}"), images(), clock()).onEach(::remember)
     }
 
-    override fun discover(list: DiscoverList): List<RequestTitle> {
+    override fun discover(list: DiscoverList, page: Int, genreId: Int?): DiscoverPage {
         val path = when (list) {
             DiscoverList.TRENDING -> "/discover/trending"
+            DiscoverList.POPULAR_MOVIES -> "/discover/movies"
+            DiscoverList.POPULAR_SERIES -> "/discover/tv"
             DiscoverList.UPCOMING_MOVIES -> "/discover/movies/upcoming"
             DiscoverList.UPCOMING_SERIES -> "/discover/tv/upcoming"
         }
-        return SeerrParse.titles(get("$path?page=1&language=${lang()}"), images(), clock()).onEach(::remember)
+        val options = if (list == DiscoverList.POPULAR_MOVIES || list == DiscoverList.POPULAR_SERIES) {
+            "&sortBy=popularity.desc" + (genreId?.let { "&genre=$it" } ?: "")
+        } else ""
+        val result = get("$path?page=$page&language=${lang()}$options")
+        val titles = SeerrParse.titles(result, images(), clock(), list.kind).onEach(::remember)
+        return DiscoverPage(titles, page < result.optInt("totalPages", page))
+    }
+
+    override fun genres(kind: MediaKind): List<RequestGenre> {
+        val path = "/discover/genreslider/${SeerrParse.typeOf(kind)}?language=${lang()}"
+        val response = call("GET", path, null)
+        if (response.code == 403) throw Http.Unauthorized("Seerr $path")
+        val entries = JSONArray(Http.requireOk(response, "Seerr ${path.substringBefore('?')}").text())
+        val images = images()
+        return entries.objects().mapNotNull { genre ->
+            val id = genre.optInt("id").takeIf { it > 0 } ?: return@mapNotNull null
+            val name = genre.str("name") ?: return@mapNotNull null
+            val backdrop = genre.optJSONArray("backdrops")?.optString(0)?.takeIf { it.startsWith("/") }
+            RequestGenre(id, name, backdrop?.let(images::backdrop), kind)
+        }
     }
 
     override fun details(kind: MediaKind, tmdbId: Int): RequestDetails? {

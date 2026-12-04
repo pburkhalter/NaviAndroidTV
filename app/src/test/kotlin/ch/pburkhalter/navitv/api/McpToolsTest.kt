@@ -46,6 +46,7 @@ class McpToolsTest {
         val samples = mapOf(
             "navi_play_media" to { o: JSONObject -> ApiArgs.play(o.put("query", "x")) },
             "navi_player_control" to { o: JSONObject -> ApiArgs.player(o) },
+            "navi_omni" to { o: JSONObject -> ApiArgs.omni(o) },
             "navi_open_screen" to { o: JSONObject -> ApiArgs.navigate(o, listOf("general")) },
             "navi_tv_volume" to { o: JSONObject -> ApiArgs.volume(o) },
             "navi_library_search" to { o: JSONObject -> ApiArgs.library(o) },

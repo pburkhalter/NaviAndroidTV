@@ -135,6 +135,19 @@ class ProfilePickerPage(host: StackHost) : StackPage(host) {
         addView(status, LayoutParams(-1, -1))
         status.visibility = GONE
         accounts.onClick = { host.main.kit.openServices(host.main) }
+        ch.pburkhalter.navitv.data.Config.get(act).onChange(act) {
+            if (isShown && shown.isNotEmpty() && status.visibility != VISIBLE) {
+                val names = Profiles.refreshNames(act)
+                if (names.map { it.id } == shown.map { it.id } && names.map { it.name } != shown.map { it.name }) {
+                    shown = names
+                    names.forEachIndexed { i, profile ->
+                        cells[i].payload = profile
+                        cells[i].name = nameOf(profile)
+                        cells[i].initial = initialOf(profile)
+                    }
+                }
+            }
+        }
     }
 
     override val art: String? get() = th.pages["profile"] ?: th.pages["settings"]

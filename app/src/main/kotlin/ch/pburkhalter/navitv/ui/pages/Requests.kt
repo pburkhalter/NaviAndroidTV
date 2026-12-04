@@ -13,6 +13,8 @@ import android.widget.FrameLayout
 import ch.pburkhalter.navitv.content.RequestsRepo
 import ch.pburkhalter.navitv.core.Availability
 import ch.pburkhalter.navitv.core.DiscoverList
+import ch.pburkhalter.navitv.core.DiscoverPage
+import ch.pburkhalter.navitv.core.RequestGenre
 import ch.pburkhalter.navitv.core.MediaIssue
 import ch.pburkhalter.navitv.core.MediaKind
 import ch.pburkhalter.navitv.core.MediaRequest
@@ -263,7 +265,7 @@ class RequestField(ctx: Context, th: Theme) : FocusItem(ctx, th) {
 
 /**
  * Ansehen → Anfragen (owner 2026-11-29, H2, drafts s2/s3), the section's content under the title line: Entdecken (the
- * field, the hits of the last query, „Beliebt“ and „Demnächst“ as rows of posters with their state) and Meine Anfragen
+ * field, search hits, trending, popular films, popular series, upcoming titles and genres) and Meine Anfragen
  * (filter pills and the list of the person's requests and problems). Data only through [RequestsRepo]; asked when the
  * section shows, Meine Anfragen again each time it opens.
  */
@@ -284,34 +286,75 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
     var onUp: () -> Boolean = { false }
 
     // ---- Entdecken (s2) ----
-    private val discover = object : ScrollLayer(context, px(Shelves.CLIP), px(1080f)) {
+    private val discover = object : ScrollLayer(context, px(FIELD_Y), px(1080f), px(32f)) {
         override fun requestChildFocus(child: View?, focused: View?) {
             super.requestChildFocus(child, focused)
             follow(focused)
         }
     }
     private val field = discover.item(RequestField(context, th), m, px(FIELD_Y), px(920f), px(72f))
-    private val scope = discover.text(textPaint(th.body, th.muted), m + px(952f), px(FIELD_Y + 46f), px(500f), text = t("requests.search.scope"))
-    private inner class Row(val id: String) {
+    private val cardW = CoverSize.cellWidth(contentW, th.cardGap, 6)
+    private val cardH = cardW * 1.5f
+    private val pad = rimPad(th)
+    private inner class Row(val titleKey: String, val feeds: List<RequestFeed> = emptyList()) {
         var items: List<RequestTitle> = emptyList()
         var top = 0f
         val title = discover.text(textPaint(th.section, th.ink, 700), m, 0f, contentW * 0.7f)
         val count = discover.text(textPaint(th.caption, th.muted, 400, Paint.Align.RIGHT), right, 0f, px(400f))
+        val more = ChoicePill(context, th, t("see_all") + "  ›", 0, inset = px(16f))
         val row: RecyclingRow<MediaCard> = RecyclingRow(context, cardW, cardH, th.cardGap, {
             MediaCard(context, th, row = true).also { c ->
-                c.onClick = { (c.payload as? RequestTitle)?.let { openTitle(it, c) } }
-                keys(c) { code -> code == KeyEvent.KEYCODE_DPAD_UP && up(this@Row) || code == KeyEvent.KEYCODE_DPAD_DOWN && down(this@Row) }
+                c.onClick = { (c.payload as? RequestTitle)?.let { openRequestTitle(host, it) } }
+                keys(c) { code ->
+                    code == KeyEvent.KEYCODE_DPAD_UP && (focusMore() || up(this@Row)) ||
+                        code == KeyEvent.KEYCODE_DPAD_DOWN && down(this@Row) ||
+                        code == KeyEvent.KEYCODE_DPAD_RIGHT && lastCard(c) && focusMore()
+                }
             }
-        }) { c, i -> bindCard(c, items.getOrNull(i)) }.also { r ->
-            discover.put(r, m - rimPad(th), 0f, contentW + 2 * rimPad(th), cardH + 2 * rimPad(th))
+        }) { c, i -> items.getOrNull(i)?.let { bindRequestPoster(c, it, cardW, cardH) } }
+
+        private fun lastCard(c: MediaCard): Boolean = row.cellFor(row.count - 1) === c
+
+        private fun focusMore(): Boolean = more.isShown && more.requestFocus()
+
+        /** Down enters the heading action first, or the cards when this row has none. */
+        fun focusHeadingOrCards(): Boolean = focusMore() || row.focusCurrent()
+
+        init {
+            discover.put(row, m - pad, 0f, contentW + 2 * pad, cardH + 2 * pad)
+            if (feeds.isNotEmpty()) {
+                val w = textPaint(th.caption, th.ink).measureText(more.label) + px(40f)
+                discover.item(more, right - w, 0f, w, px(40f))
+                more.onClick = { openBrowse(t(titleKey), feeds) }
+                keys(more) { code ->
+                    when (code) {
+                        KeyEvent.KEYCODE_DPAD_UP -> up(this)
+                        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_DOWN -> row.focusCurrent()
+                        else -> false
+                    }
+                }
+            }
         }
     }
-    private val cardW = (contentW - 5 * th.cardGap) / 6
-    private val cardH = cardW * 1.5f
-    private val hits = Row("hits")
-    private val trending = Row("trending")
-    private val upcoming = Row("upcoming")
+
+    private val hits = Row("")
+    private val rowsToLoad = listOf(
+        Row("requests.trending", listOf(RequestFeed(DiscoverList.TRENDING))),
+        Row("requests.popular_movies", listOf(RequestFeed(DiscoverList.POPULAR_MOVIES))),
+        Row("requests.popular_series", listOf(RequestFeed(DiscoverList.POPULAR_SERIES))),
+        Row("requests.upcoming", listOf(RequestFeed(DiscoverList.UPCOMING_MOVIES), RequestFeed(DiscoverList.UPCOMING_SERIES))),
+    )
+    private val allRows = listOf(hits) + rowsToLoad
     private var shownRows: List<Row> = emptyList()
+    private var genreGroups: List<List<RequestGenre>> = emptyList()
+    private var genreTop = 0f
+    private val genreTitle = discover.text(textPaint(th.section, th.ink, 700), m, 0f, contentW, text = t("tab.genres"))
+    private val genreW = CoverSize.cellWidth(contentW, th.cardGap, 4)
+    private val genreH = genreW * 9 / 16
+    private val genres = requestGenreRow(context, th, genreW, genreH, { genreGroups.getOrNull(it) }, ::openGenres) { code ->
+        code == KeyEvent.KEYCODE_DPAD_UP && (shownRows.lastOrNull()?.row?.focusCurrent() ?: field.requestFocus()) ||
+            code == KeyEvent.KEYCODE_DPAD_DOWN
+    }
     private var query = ""
     private val message = discover.text(textPaint(th.body, th.muted), m, px(FIELD_Y + 150f), contentW, maxLines = 2)
 
@@ -332,7 +375,13 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
         addView(discover, LayoutParams(-1, -1))
         addView(mine, LayoutParams(-1, -1))
         field.onClick = { openSearch() }
-        keys(field) { code -> code == KeyEvent.KEYCODE_DPAD_UP && onUp() || code == KeyEvent.KEYCODE_DPAD_DOWN && shownRows.firstOrNull()?.row?.focusCurrent() == true }
+        discover.put(genres, m - pad, 0f, contentW + 2 * pad, genreH + 2 * pad)
+        genreTitle.visibility = GONE
+        genres.visibility = GONE
+        keys(field) { code ->
+            code == KeyEvent.KEYCODE_DPAD_UP && onUp() ||
+                code == KeyEvent.KEYCODE_DPAD_DOWN && (shownRows.firstOrNull()?.focusHeadingOrCards() ?: genres.focusCurrent())
+        }
         // s3: four pills from the margin, 52 high; the list from 330, rows 105 high, 118 apart.
         val labels = listOf(t("requests.filter.all"), t("requests.filter.running"), t("requests.filter.available"), t("requests.filter.problems"))
         var x = m
@@ -372,34 +421,37 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
     /** The first focus: the field (Entdecken), the first row of the list, else the chosen filter. */
     fun first(): View? = if (tab == DISCOVER) field else list.first() ?: filters[filter]
 
-    /** Back from the content: [StackPage.backToTop]'s chooser is the page's; the rows go to their start. */
-    fun toTop() { shownRows.forEach { it.row.toStart() }; discover.to(0, false) }
+    /** Back from the scrolled content returns to the chooser with Entdecken at the top. */
+    fun backToTop(): Boolean {
+        if (tab != DISCOVER || discover.scrollY == 0) return false
+        shownRows.forEach { it.row.toStart() }
+        genres.toStart()
+        discover.to(0, false)
+        return true
+    }
 
     // ---- Entdecken -------------------------------------------------------------------------------------------------
 
     private fun loadDiscover() {
         val r = req
-        var waiting = 2
+        var waiting = rowsToLoad.size
         var failed: String? = null
-        fun done() {
-            if (r != req) return
-            placeRows()
-            message.text = if (shownRows.isEmpty()) failed ?: t("requests.discover.empty") else ""
+        for (row in rowsToLoad) {
+            loadRequestFeeds(act, row.feeds, 1) { pages ->
+                if (r != req) return@loadRequestFeeds
+                if (pages.values.all { it == null }) failed = RequestsRepo.lastError
+                row.items = interleaveTitles(pages, ROW_MAX)
+                placeRows()
+                if (--waiting == 0) message.text = if (shownRows.isEmpty()) failed ?: t("requests.discover.empty") else ""
+            }
         }
-        RequestsRepo.discover(act, DiscoverList.TRENDING) { list ->
-            if (r != req) return@discover
-            if (list == null) failed = RequestsRepo.lastError
-            trending.items = list.orEmpty()
-            if (--waiting == 0) done() else placeRows()
-        }
-        // Demnächst: the films and series to come, alternating.
-        var films: List<RequestTitle>? = null
-        RequestsRepo.discover(act, DiscoverList.UPCOMING_MOVIES) { movies ->
-            films = movies.orEmpty()
-            RequestsRepo.discover(act, DiscoverList.UPCOMING_SERIES) { series ->
-                if (r != req) return@discover
-                upcoming.items = zip(films.orEmpty(), series.orEmpty())
-                if (--waiting == 0) done() else placeRows()
+        val byKind = LinkedHashMap<MediaKind, List<RequestGenre>>()
+        for (kind in listOf(MediaKind.MOVIE, MediaKind.SERIES)) RequestsRepo.genres(act, kind) { offered ->
+            if (r != req) return@genres
+            byKind[kind] = offered.orEmpty()
+            if (byKind.size == 2) {
+                genreGroups = (byKind[MediaKind.MOVIE].orEmpty() + byKind[MediaKind.SERIES].orEmpty()).groupBy { it.id }.values.toList()
+                placeRows()
             }
         }
         if (query.isNotEmpty()) RequestsRepo.search(act, query) { found ->
@@ -409,49 +461,52 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
         }
     }
 
-    private fun zip(a: List<RequestTitle>, b: List<RequestTitle>): List<RequestTitle> {
-        val out = ArrayList<RequestTitle>(a.size + b.size)
-        for (i in 0 until maxOf(a.size, b.size)) { a.getOrNull(i)?.let(out::add); b.getOrNull(i)?.let(out::add) }
-        return out.take(ROW_MAX)
+    private fun openBrowse(title: String, feeds: List<RequestFeed>) {
+        host.push(host.page(RequestBrowsePage::class.java) { RequestBrowsePage(host) }.also { it.bind(title, feeds) })
     }
 
-    /** The rows with titles, from under the field, [PITCH] apart (s2: title 375, cards 405, the next title 849). */
+    private fun openGenres(group: List<RequestGenre>) {
+        host.push(host.page(RequestBrowsePage::class.java) { RequestBrowsePage(host) }.also {
+            it.bind(t("watch.tab.requests"), genreFeeds(group), genreGroups, group)
+        })
+    }
+
+    /** Stable slots during asynchronous loads, with a shared clipping line below the title. */
     private fun placeRows() {
         hits.title.text = if (query.isEmpty()) "" else t("requests.hits", query)
         hits.count.text = if (query.isEmpty()) "" else if (hits.items.size == 1) t("requests.count_one") else t("requests.count", hits.items.size)
-        trending.title.text = t("requests.trending")
-        upcoming.title.text = t("requests.upcoming")
-        val show = listOf(hits, trending, upcoming).filter { it.items.isNotEmpty() }
+        shownRows = allRows.filter { it.items.isNotEmpty() }
         var y = ROW1_TITLE
-        for (r in listOf(hits, trending, upcoming)) {
-            val on = r in show
+        for (r in allRows) {
+            val on = r in shownRows
             val v = if (on) VISIBLE else GONE
-            r.title.visibility = v; r.count.visibility = v; r.row.visibility = v
-            if (!on) { r.row.setCount(0, keepFocus = false); continue }
+            r.title.visibility = v
+            r.count.visibility = if (on && r === hits) VISIBLE else GONE
+            r.more.visibility = if (on && r.feeds.isNotEmpty()) VISIBLE else GONE
+            r.row.visibility = v
+            if (!on) {
+                if (r.row.count > 0) r.row.setCount(0, keepFocus = false)
+                continue
+            }
+            if (r !== hits) r.title.text = t(r.titleKey)
             r.top = y
             discover.moveY(r.title, px(y) - r.title.ascent)
             discover.moveY(r.count, px(y) - r.count.ascent)
-            discover.moveY(r.row, px(y + 30f) - rimPad(th))
-            r.row.setCount(minOf(r.items.size, ROW_MAX))
+            if (r.feeds.isNotEmpty()) discover.moveY(r.more, px(y - 29f) - r.more.pad)
+            discover.moveY(r.row, px(y + 30f) - pad)
+            val count = minOf(r.items.size, ROW_MAX)
+            if (r.row.count != count) r.row.setCount(count)
             r.row.rebind()
             y += PITCH
         }
-        shownRows = show
-    }
-
-    private fun bindCard(c: MediaCard, r: RequestTitle?) {
-        c.payload = r
-        r ?: return
-        c.title = r.title
-        c.subtitle = RequestText.kindYear(r)
-        val chip = RequestText.chip(r)
-        c.chip = chip.label
-        c.chipKind = chip.icon
-        c.chipAction = chip.action
-        // Tall posters: the title and its line low on the card, clear of a download's bar (s2).
-        c.barRoom = true
-        c.progress = if (r.status == Availability.PROCESSING) r.progress else -1f
-        c.loadPicture(r.poster, cardW.toInt(), cardH.toInt()) { c.image = it }
+        genreTop = y
+        genreTitle.visibility = if (genreGroups.isEmpty()) GONE else VISIBLE
+        genres.visibility = genreTitle.visibility
+        discover.moveY(genreTitle, px(y) - genreTitle.ascent)
+        discover.moveY(genres, px(y + 30f) - pad)
+        if (genres.count != genreGroups.size) genres.setCount(genreGroups.size)
+        genres.rebind()
+        follow(discover.findFocus())
     }
 
     private fun up(r: Row): Boolean {
@@ -461,14 +516,17 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
 
     private fun down(r: Row): Boolean {
         val k = shownRows.indexOf(r)
-        return k + 1 >= shownRows.size || shownRows[k + 1].row.focusCurrent()
+        return shownRows.getOrNull(k + 1)?.focusHeadingOrCards() ?: (genres.focusCurrent() || k >= 0)
     }
 
-    /** A lower row has the focus: it and the one above it show (from y 190, like Für dich). */
+    /** Focused rows scroll to a line with enough room for their heading, full posters and focus ring. */
     private fun follow(v: View?) {
-        val k = shownRows.indexOfFirst { v != null && v.parent === it.row }
-        if (k <= 0) return discover.to(0, discover.isShown)
-        discover.to(px(shownRows[k - 1].top - Shelves.SCROLLED_TITLE).toInt(), discover.isShown)
+        val top = when {
+            v == null -> return
+            v.parent === genres -> genreTop
+            else -> shownRows.asSequence().drop(1).firstOrNull { v.parent === it.row || v === it.more }?.top ?: 0f
+        }
+        discover.to(px((top - SCROLL_TITLE).coerceAtLeast(0f)).toInt(), discover.isShown)
     }
 
     /** OK on the field: the keyboard (Suche's, its hits from the request service); Back brings the query here. */
@@ -483,8 +541,6 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
             }
         })
     }
-
-    private fun openTitle(r: RequestTitle, from: View) = openRequestTitle(host, r)
 
     // ---- Meine Anfragen --------------------------------------------------------------------------------------------
 
@@ -566,10 +622,11 @@ class RequestsSection(private val page: StackPage) : FrameLayout(page.context) {
         private const val RUNNING = 1
         private const val AVAILABLE = 2
         private const val PROBLEMS = 3
-        /** s2: the field 250–322; the first row's title at 375, its cards 30 below; rows 474 apart. */
-        private const val FIELD_Y = 250f
-        private const val ROW1_TITLE = 375f
-        private const val PITCH = 474f
+        /** The search field and the row headings have space between them and their posters. */
+        private const val FIELD_Y = 266f
+        private const val ROW1_TITLE = 403f
+        private const val PITCH = 496f
+        private const val SCROLL_TITLE = 300f
         private const val ROW_MAX = 20
         /** s3: the filters at 250, the list from 330, rows 105 high and 118 apart. */
         private const val FILTER_Y = 250f
@@ -593,4 +650,192 @@ internal fun openRequestTitle(host: StackHost, r: RequestTitle) {
         return
     }
     host.push(host.page(RequestTitlePage::class.java) { RequestTitlePage(host) }.also { it.bind(r) })
+}
+
+private data class RequestFeed(val list: DiscoverList, val genreId: Int? = null)
+
+private fun genreFeeds(genres: List<RequestGenre>): List<RequestFeed> = genres.map {
+    RequestFeed(if (it.kind == MediaKind.MOVIE) DiscoverList.POPULAR_MOVIES else DiscoverList.POPULAR_SERIES, it.id)
+}
+
+/** Both halves of a mixed row use the same page number. A failed half keeps the other usable. */
+private fun loadRequestFeeds(ctx: Context, feeds: List<RequestFeed>, page: Int, done: (Map<RequestFeed, DiscoverPage?>) -> Unit) {
+    val results = LinkedHashMap<RequestFeed, DiscoverPage?>()
+    for (feed in feeds) RequestsRepo.discover(ctx, feed.list, page, feed.genreId) { result ->
+        results[feed] = result
+        if (results.size == feeds.size) done(feeds.associateWith { results[it] })
+    }
+}
+
+private fun interleaveTitles(pages: Map<RequestFeed, DiscoverPage?>, limit: Int = Int.MAX_VALUE): List<RequestTitle> {
+    val lists = pages.values.map { it?.titles.orEmpty() }
+    return (0 until (lists.maxOfOrNull { it.size } ?: 0))
+        .flatMap { index -> lists.mapNotNull { it.getOrNull(index) } }
+        .distinctBy { it.key }.take(limit)
+}
+
+private fun bindRequestPoster(card: MediaCard, item: RequestTitle, width: Float, height: Float) {
+    card.payload = item
+    card.title = item.title
+    card.subtitle = RequestText.kindYear(item)
+    val chip = RequestText.chip(item)
+    card.chip = chip.label
+    card.chipKind = chip.icon
+    card.chipAction = chip.action
+    card.quietWhenUnfocused = true
+    card.barRoom = true
+    card.progress = if (item.status == Availability.PROCESSING) item.progress else -1f
+    card.contentDescription = MediaText.join(item.title, card.subtitle, chip.label)
+    card.loadPicture(item.poster, width.toInt(), height.toInt()) { card.image = it }
+}
+
+private fun requestGenreRow(
+    ctx: Context, th: Theme, width: Float, height: Float,
+    at: (Int) -> List<RequestGenre>?, open: (List<RequestGenre>) -> Unit, key: (Int) -> Boolean,
+): RecyclingRow<MediaCard> = RecyclingRow(ctx, width, height, th.cardGap, {
+    MediaCard(ctx, th, row = true).also { card ->
+        card.onClick = { at(card.tag as Int)?.let(open) }
+        keys(card, key)
+    }
+}) { card, index ->
+    val group = at(index) ?: return@RecyclingRow
+    card.tag = index
+    card.title = group.first().name
+    val image = group.firstNotNullOfOrNull { it.backdrop }
+    card.loadPicture(image, width.toInt(), height.toInt()) { card.image = it }
+}
+
+/** Full lists reached from a discover row, and results below the genre strip. */
+@SuppressLint("ViewConstructor")
+private class RequestBrowsePage(host: StackHost) : StackPage(host) {
+    private val backItem = back()
+    private val head = heading("", "")
+    private val loading = LoadingBlock(this, th)
+    private val status = StatusBlock(this, th)
+    private val cardW = CoverSize.cellWidth(contentW, th.cardGap, 6)
+    private val cardH = cardW * 1.5f
+    private val pad = rimPad(th)
+    private val genreW = CoverSize.cellWidth(contentW, th.cardGap, 4)
+    private val genreH = genreW * 9 / 16
+    private val genreTop = px(290f)
+    private val genreLabel = text(textPaint(th.section, th.ink, 700), m, genreTop - px(18f), contentW, text = t("tab.genres"))
+    private val genreResults = text(textPaint(th.section, th.ink, 700), m, genreTop + genreH + px(50f), contentW)
+    private var genreGroups: List<List<RequestGenre>> = emptyList()
+    private val genres = requestGenreRow(context, th, genreW, genreH, { genreGroups.getOrNull(it) }, ::chooseGenre) { code ->
+        code == KeyEvent.KEYCODE_DPAD_DOWN && grid.focusCurrent()
+    }
+    private val items = ArrayList<RequestTitle>()
+    private val seen = HashSet<String>()
+    private val grid: RecyclingGrid<MediaCard> = RecyclingGrid(context, 6, cardW, cardH, th.cardGap, cardH + px(20f), {
+        MediaCard(context, th, row = true).apply {
+            onClick = { (payload as? RequestTitle)?.let { openRequestTitle(host, it) } }
+            keys(this) { code ->
+                code == KeyEvent.KEYCODE_DPAD_UP && firstPosterRow() && genres.focusCurrent()
+            }
+        }
+    }) { card, index -> items.getOrNull(index)?.let { bindRequestPoster(card, it, cardW, cardH) } }
+    private fun firstPosterRow() = grid.focusIndex < grid.columns
+
+    private var activeFeeds: List<RequestFeed> = emptyList()
+    private var nextPage = 1
+    private var querying = false
+    private var request = 0
+
+    init {
+        put(genres, m - pad, genreTop - pad, contentW + 2 * pad, genreH + 2 * pad)
+        put(grid, m - pad, 0f, contentW + 2 * pad, 0f)
+        addView(loading, FrameLayout.LayoutParams(-1, -1))
+        addView(status, FrameLayout.LayoutParams(-1, -1))
+        grid.onFocusIndex = { if (it >= items.size - 6) loadNext() }
+    }
+
+    override val content: Recycling? get() = grid.takeIf { genreGroups.isEmpty() && it.visibility == VISIBLE }
+
+    override fun defaultFocus(): View? = when {
+        status.visibility == VISIBLE -> status.primary
+        genreGroups.isNotEmpty() -> genres.cellFor(genres.focusIndex) ?: backItem
+        else -> grid.cellFor(grid.focusIndex) ?: backItem
+    }
+
+    override fun onShown() {
+        super.onShown()
+        if (genreGroups.isNotEmpty() && (findFocus() == null || findFocus() === backItem)) genres.focusCurrent()
+    }
+
+    fun bind(title: String, feeds: List<RequestFeed>, groups: List<List<RequestGenre>> = emptyList(), genre: List<RequestGenre>? = null) {
+        head.first.text = title
+        head.second.text = if (groups.isEmpty()) t("watch.tab.requests") else t("requests.genres.subtitle")
+        genreGroups = groups
+        genres.visibility = if (groups.isEmpty()) GONE else VISIBLE
+        genreLabel.visibility = genres.visibility
+        genreResults.visibility = genres.visibility
+        genres.setCount(groups.size, keepFocus = false)
+        genres.rebind()
+        val cardsTop = if (groups.isEmpty()) px(252f) else genreTop + genreH + px(73f)
+        grid.layoutParams = (grid.layoutParams as FrameLayout.LayoutParams).apply {
+            topMargin = (cardsTop - pad).toInt()
+            height = ((px(CONTENT_BOTTOM) - cardsTop).coerceAtLeast(cardH) + 2 * pad).toInt()
+        }
+        if (genre != null) {
+            genreResults.text = genre.first().name
+            genres.focusCurrent(groups.indexOf(genre))
+        }
+        loading.bind(title)
+        reset(feeds)
+    }
+
+    private fun chooseGenre(group: List<RequestGenre>) {
+        genreResults.text = group.first().name
+        reset(genreFeeds(group))
+    }
+
+    private fun reset(feeds: List<RequestFeed>) {
+        request++
+        items.clear()
+        seen.clear()
+        grid.setCount(0, keepFocus = false)
+        grid.rebind()
+        activeFeeds = feeds
+        nextPage = 1
+        querying = false
+        status.visibility = GONE
+        loading.visibility = if (genreGroups.isEmpty()) VISIBLE else GONE
+        loadNext()
+    }
+
+    private fun loadNext() {
+        if (querying || activeFeeds.isEmpty()) return
+        val token = request
+        querying = true
+        loadRequestFeeds(act, activeFeeds, nextPage) { pages ->
+            if (token != request) return@loadRequestFeeds
+            querying = false
+            loading.visibility = GONE
+            val combined = interleaveTitles(pages).filter { seen.add(it.key) }
+            items += combined
+            if (pages.values.any { it != null }) {
+                activeFeeds = pages.filterValues { it?.hasMore == true }.keys.toList()
+                nextPage++
+            }
+            grid.setCount(items.size)
+            grid.rebind()
+            if (items.isEmpty() && activeFeeds.isNotEmpty() && pages.values.any { it != null }) {
+                post { if (token == request) loadNext() }
+            } else if (items.isEmpty()) {
+                val error = if (pages.values.all { it == null }) RequestsRepo.lastError else null
+                if (genreGroups.isNotEmpty()) genreResults.text = error ?: t("requests.discover.empty")
+                else {
+                    status.bind(t("requests.discover.empty"), "", error.orEmpty(),
+                        if (error != null) t("action.retry") else t("common.back"), {
+                            if (error != null) loadNext() else backItem.performClick()
+                        })
+                    status.visibility = VISIBLE
+                    if (isShown) status.primary.requestFocus()
+                }
+            } else {
+                status.visibility = GONE
+                if (isShown && genreGroups.isEmpty() && (unchosen() || findFocus() === backItem)) grid.focusCurrent()
+            }
+        }
+    }
 }

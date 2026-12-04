@@ -579,7 +579,7 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
         if (menu.open) {
             if (code == KeyEvent.KEYCODE_MEDIA_STOP) { if (down) finishPlayback(); return true }
             val closes = back || (menu.panel == PlayerMenu.Panel.INFO && (code == KeyEvent.KEYCODE_INFO || isOk(code)))
-            if (closes) { if (down && e.repeatCount == 0) menu.close(); return true }
+            if (closes) { if (down && e.repeatCount == 0) menu.back(); return true }
             if (menu.panel == PlayerMenu.Panel.INFO) {
                 if (down && !isArrow(code)) onKey(code, e.repeatCount)
                 return true

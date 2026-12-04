@@ -68,6 +68,8 @@ internal sealed interface PlayerCommand {
 internal class NavigateArgs(val screen: String?, val view: String? = null, val itemId: String? = null, val category: String? = null,
                    val back: Boolean = false, val home: Boolean = false)
 
+internal class OmniArgs(val kind: String?, val query: String?, val itemId: String?, val play: Boolean)
+
 /** A key of `POST /keys`: [code] the remote's key code, or [MENU] (Navi's Start, like the Menu key). */
 internal class RemoteKey(val name: String, val code: Int)
 
@@ -243,6 +245,19 @@ internal object ApiArgs {
      * [categories]: the settings' category ids. The screen itself is checked where it opens (destinations change with
      * the plugins: [Actions.open]).
      */
+    fun omni(o: JSONObject): OmniArgs {
+        known(o, "kind", "query", "itemId", "play")
+        val kind = text(o, "kind")?.lowercase()
+        val query = text(o, "query")
+        val itemId = text(o, "itemId")
+        if ((query == null) == (itemId == null)) bad("Give exactly one of query or itemId")
+        if (itemId != null && !ID.matches(itemId)) bad("Invalid library itemId")
+        if (query != null && kind == null) bad("kind is required with query")
+        if (kind != null && kind !in listOf("movie", "series", "music")) bad("kind: movie, series or music")
+        if (kind == "music" && itemId != null) bad("music uses query")
+        return OmniArgs(kind, query, itemId, bool(o, "play") ?: false)
+    }
+
     fun navigate(o: JSONObject, categories: List<String>): NavigateArgs {
         known(o, "screen", "view", "itemId", "category", "back", "home")
         val back = bool(o, "back") ?: false
@@ -257,7 +272,8 @@ internal object ApiArgs {
             return NavigateArgs(null, back = back, home = home)
         }
         if (itemId != null) {
-            if (others.size > 1) bad("itemId stands alone (it opens the item's details page)")
+            if (screen == "omni" && view == null && category == null) return NavigateArgs(screen, itemId = itemId)
+            if (others.size > 1) bad("itemId stands alone or goes with screen omni")
             return NavigateArgs(null, itemId = itemId)
         }
         val s = screen ?: if (view != null || category != null) bad("view and category need a screen") else "start"

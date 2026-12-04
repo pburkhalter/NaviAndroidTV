@@ -114,11 +114,11 @@ class SearchField(ctx: Context, private val th: Theme) : View(ctx) {
 @SuppressLint("ViewConstructor")
 class SearchPage(host: StackHost) : StackPage(host) {
     private val backItem = back()
-    private val head = heading(t("search.title"), t("search.subtitle"))
+    private val head = heading(t("search.title"), "")
     private val field = put(SearchField(context, th), m, px(275f), px(920f), px(82f))
     private val letters = (('A'..'Z') + ('0'..'9')).map { it.toString() }
     private val letterKeys = letters.mapIndexed { i, k ->
-        item(KeyButton(context, th, k, th.calm, th.focusFill, th.bodyLarge, th.keyRadius), m + (i % 9) * px(102f), px(390f) + (i / 9) * px(94f), px(86f), px(76f))
+        item(KeyButton(context, th, k, inkAlpha(th, 0x16), th.focusFill, th.bodyLarge, th.keyRadius), m + (i % 9) * px(102f), px(390f) + (i / 9) * px(94f), px(86f), px(76f))
             .apply { onClick = { type(k) } }
     }
     // The bottom row (h1): Leerzeichen · Löschen · Sprechen.
@@ -289,14 +289,14 @@ class SearchPage(host: StackHost) : StackPage(host) {
         // The hits the focus was on go away: it moves to the first recent search, else to the keyboard.
         if (f != null && f.parent === list) post { if (isShown) (list.first() ?: letterKeys[0]).requestFocus() }
         list.set(recent.mapIndexed { i, q ->
-            val r = recentRows.getOrNull(i) ?: row(0f).also { recentRows += it }
+            val r = recentRows.getOrNull(i) ?: row(0f, divided = true).also { recentRows += it }
             r.title = q; r.value = ""; r.payload = q
             r.loadPicture(null, 0, 0) { r.image = it }
             r to px(105f).toInt()
         })
     }
 
-    private fun row(thumb: Float) = ListRow(context, th, th.calm, th.body, thumb).also { r ->
+    private fun row(thumb: Float, divided: Boolean = false) = ListRow(context, th, th.calm, th.body, thumb, divided = divided).also { r ->
         r.link = true
         r.layoutParams = android.view.ViewGroup.LayoutParams(px(648f).toInt() + 2 * pad, px(84f).toInt() + 2 * pad)
         r.onClick = { picked(r) }

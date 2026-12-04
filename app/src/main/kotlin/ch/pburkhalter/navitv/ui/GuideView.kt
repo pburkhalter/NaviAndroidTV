@@ -470,6 +470,13 @@ class GuideView(ctx: Context, private val palette: GuidePalette) : FrameLayout(c
             canvas.drawRoundRect(f, radius, radius, focusOuter)
             fill.color = palette.blockFocus
             canvas.drawRoundRect(f, radius, radius, fill)
+            canvas.save()
+            canvas.clipRect(f)
+            val now = System.currentTimeMillis()
+            val nowX = x(now, drawFrom)
+            if (nowX in f.left..f.right) canvas.drawLine(nowX, f.top, nowX, f.bottom, nowPaint)
+            focused?.let { drawBlock(canvas, it, y, drawFrom, now, TEXT) }
+            canvas.restore()
             canvas.drawRoundRect(f, radius, radius, focusRim)
         }
         canvas.restore()

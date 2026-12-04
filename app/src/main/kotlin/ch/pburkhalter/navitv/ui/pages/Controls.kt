@@ -306,6 +306,7 @@ class KeyButton(ctx: Context, th: Theme, label: String, private val idle: Int, p
 class ListRow(
     ctx: Context, th: Theme, private val idleFill: Int = th.rowFill, size: Float = th.bodyLarge,
     private val thumbW: Float = 0f, private val valueRight: Boolean = false,
+    private val divided: Boolean = false,
 ) : FocusItem(ctx, th) {
     var title = ""
         set(v) { if (v == field) return; field = v; label = null; contentDescription = v; invalidate() }
@@ -338,6 +339,7 @@ class ListRow(
     private var label: String? = null
     private val idle = fillPaint(idleFill)
     private val focus = fillPaint(th.focusFill)
+    private val divider = fillPaint(inkAlpha(th, 0x20)).apply { strokeWidth = th.px(1f) }
     private val titleFit = Fitted(textPaint(size, th.ink, 600))
     private val valuePaint = textPaint(th.caption, th.muted, 400, Paint.Align.RIGHT)
     private val round = RoundImage()
@@ -360,7 +362,8 @@ class ListRow(
     }
 
     override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {
-        canvas.drawRoundRect(r, radius, radius, if (focused) focus else idle)
+        if (focused || !divided) canvas.drawRoundRect(r, radius, radius, if (focused) focus else idle)
+        else canvas.drawLine(r.left, r.bottom, r.right, r.bottom, divider)
         var x = r.left + th.px(28f)
         if (thumbW > 0f) {
             val i = th.px(4f)

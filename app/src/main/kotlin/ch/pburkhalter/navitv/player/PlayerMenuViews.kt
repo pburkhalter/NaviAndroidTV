@@ -7,7 +7,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.drawable.Drawable
 import android.text.TextPaint
 import android.text.TextUtils
 import android.view.Gravity
@@ -31,97 +30,58 @@ import kotlin.math.max
  * above it, like "Spulen" above the knob. Canvas y [TOP] … [TOP] + [HEIGHT].
  */
 internal class ControlBar(ctx: Context, private val st: Style) : View(ctx) {
-    enum class Button(val icon: Int, val transport: Boolean) {
-        PREVIOUS(R.drawable.ic_skip_previous, true), BACK(R.drawable.ic_replay_10, true), PLAY(R.drawable.ic_play_fill, true),
-        FORWARD(R.drawable.ic_forward_30, true), NEXT(R.drawable.ic_skip_next, true),
-        AUDIO(R.drawable.ic_volume_up, false), SUBTITLES(R.drawable.ic_subtitles, false), QUALITY(R.drawable.ic_high_quality, false),
-        SPEED(R.drawable.ic_speed, false), PICTURE(R.drawable.ic_aspect_ratio, false), CHAPTERS(R.drawable.ic_list, false),
-        EPISODES(R.drawable.ic_video_library, false), INFO(R.drawable.ic_info, false),
-    }
+    enum class Button { PREVIOUS, BACK, PLAY, FORWARD, NEXT, TRACKS, OPTIONS }
 
-    private val all = Button.values()
-    private val icons: Array<Drawable> = Array(all.size) { i ->
-        ctx.getDrawable(all[i].icon)!!.mutate().apply { setTint(if (all[i] == Button.PLAY) st.ink else st.light) }
-    }
-    private val pauseIcon: Drawable = ctx.getDrawable(R.drawable.ic_pause)!!.mutate().apply { setTint(st.ink) }
-    private val names: Array<String> = Array(all.size) { name(all[it]) }
+    private val shown = listOf(Button.BACK, Button.PLAY, Button.FORWARD, Button.TRACKS, Button.OPTIONS)
+    private val captions = listOf("−10 s", t("player.bar.resume"), "+30 s", t("player.menu.tracks"), t("player.menu.options") + "  ›")
     private val pauseName = t("player.bar.pause")
-    /** Shown buttons, in order; their left edges in px. */
-    private val shown = BooleanArray(all.size) { true }
-    private val left = FloatArray(all.size)
+    private val playIcon = ctx.getDrawable(R.drawable.ic_play_fill)!!.mutate().apply { setTint(st.ink) }
+    private val pauseIcon = ctx.getDrawable(R.drawable.ic_pause)!!.mutate().apply { setTint(st.ink) }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = st.light; textSize = st.px(st.caption); typeface = Fonts.semibold; textAlign = Paint.Align.CENTER
+        textSize = st.px(st.caption)
+        typeface = Fonts.semibold
+        textAlign = Paint.Align.CENTER
     }
+    private val widths = FloatArray(shown.size) { i ->
+        val textW = label.measureText(captions[i])
+        val playW = if (shown[i] == Button.PLAY) maxOf(textW, label.measureText(pauseName)) + st.px(30f) else textW
+        playW + st.px(36f)
+    }
+    private val left = FloatArray(shown.size)
     private val r = RectF()
 
-    /** The button with the rim; null = none (the progress row or a floater has the focus). */
+    /** The pill with the rim; null when progress or a floater has focus. */
     var selected: Button? = Button.PLAY
         set(v) { if (v != field) { field = v; invalidate() } }
-    /** ⏯ shows "play" while paused, else "pause". */
     var paused = false
         set(v) { if (v != field) { field = v; invalidate() } }
 
     init { isFocusable = false }
 
-    /** Which buttons this item offers (⏮/⏭ with episodes around it, Kapitel with chapters, Folgen for episodes). */
-    fun offer(previous: Boolean, next: Boolean, chapters: Boolean, episodes: Boolean) {
-        shown[Button.PREVIOUS.ordinal] = previous
-        shown[Button.NEXT.ordinal] = next
-        shown[Button.CHAPTERS.ordinal] = chapters
-        shown[Button.EPISODES.ordinal] = episodes
-        if (selected?.let { !shown[it.ordinal] } == true) selected = Button.PLAY
-        place()
-        invalidate()
-    }
-
-    /** Moves the rim [dir] buttons along the bar (-1 left, +1 right); false at an end. */
     fun move(dir: Int): Boolean {
-        var i = (selected ?: Button.PLAY).ordinal
-        do { i += dir } while (i in all.indices && !shown[i])
-        if (i !in all.indices) return false
-        selected = all[i]
+        val i = shown.indexOf(selected ?: Button.PLAY) + dir
+        selected = shown.getOrNull(i) ?: return false
         return true
     }
 
-    private fun name(b: Button): String = when (b) {
-        Button.PREVIOUS -> t("player.bar.previous")
-        Button.BACK -> t("player.bar.back")
-        Button.PLAY -> t("player.bar.play")
-        Button.FORWARD -> t("player.bar.forward")
-        Button.NEXT -> t("player.bar.next")
-        Button.AUDIO -> t("player.tracks.audio")
-        Button.SUBTITLES -> t("player.tracks.subtitles")
-        Button.QUALITY -> t("player.menu.quality")
-        Button.SPEED -> t("player.menu.speed")
-        Button.PICTURE -> t("player.menu.picture")
-        Button.CHAPTERS -> t("player.menu.chapters")
-        Button.EPISODES -> t("player.menu.episodes")
-        Button.INFO -> t("player.menu.info")
-    }
-
-    /** Transport from the left margin, menus ending at the right margin. */
-    private fun place() {
-        val size = st.px(SIZE)
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         val gap = st.px(GAP)
-        var x = st.px(st.margin)
-        for (i in all.indices) if (all[i].transport && shown[i]) { left[i] = x; x += size + gap }
-        x = st.px(st.right)
-        for (i in all.indices.reversed()) if (!all[i].transport && shown[i]) { x -= size; left[i] = x; x -= gap }
+        left[0] = st.px(st.margin)
+        left[1] = left[0] + widths[0] + gap
+        left[2] = left[1] + widths[1] + gap
+        left[4] = st.px(st.right) - widths[4]
+        left[3] = left[4] - gap - widths[3]
     }
-
-    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = place()
 
     override fun onDraw(c: Canvas) {
-        val size = st.px(SIZE)
         val top = st.px(BUTTON_TOP - TOP)
-        val rad = size / 2
-        val inset = size * 0.22f
-        for (i in all.indices) {
-            if (!shown[i]) continue
-            val b = all[i]
-            val focus = b == selected
-            r.set(left[i], top, left[i] + size, top + size)
+        val height = st.px(SIZE)
+        val rad = height / 2
+        for ((i, button) in shown.withIndex()) {
+            val focus = button == selected
+            val play = button == Button.PLAY
+            r.set(left[i], top, left[i] + widths[i], top + height)
             if (focus) {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = st.px(st.focusWidth + 4)
@@ -129,9 +89,7 @@ internal class ControlBar(ctx: Context, private val st: Style) : View(ctx) {
                 c.drawRoundRect(r, rad, rad, paint)
             }
             paint.style = Paint.Style.FILL
-            paint.color = if (b == Button.PLAY) st.primary else Style.SECONDARY
-            // Idle a little dimmer on the dark video (as the pills): the focused one stands out.
-            if (!focus) paint.alpha = paint.alpha * 3 / 4
+            paint.color = if (play) st.primary else Style.SECONDARY
             c.drawRoundRect(r, rad, rad, paint)
             if (focus) {
                 paint.style = Paint.Style.STROKE
@@ -139,28 +97,30 @@ internal class ControlBar(ctx: Context, private val st: Style) : View(ctx) {
                 paint.color = st.focusColor
                 c.drawRoundRect(r, rad, rad, paint)
             }
-            val d = if (b == Button.PLAY && !paused) pauseIcon else icons[i]
-            d.setBounds((r.left + inset).toInt(), (r.top + inset).toInt(), (r.right - inset).toInt(), (r.bottom - inset).toInt())
-            d.draw(c)
-            if (focus) {
-                val text = if (b == Button.PLAY && !paused) pauseName else names[i]
-                // Kept inside the margins: the outermost buttons' names do not run off the edge.
-                val half = label.measureText(text) / 2
-                val cx = (r.centerX()).coerceIn(st.px(st.margin) + half, st.px(st.right) - half)
-                c.drawText(text, cx, st.px(LABEL_BASELINE - TOP), label)
+            var cx = r.centerX()
+            val text = if (play && !paused) pauseName else captions[i]
+            if (play) {
+                val d = if (paused) playIcon else pauseIcon
+                val icon = st.px(22f)
+                val x = cx - (label.measureText(text) + st.px(30f)) / 2f
+                d.setBounds(x.toInt(), (r.centerY() - icon / 2).toInt(),
+                    (x + icon).toInt(), (r.centerY() + icon / 2).toInt())
+                d.draw(c)
+                cx += st.px(15f)
             }
+            label.color = if (play) st.ink else st.light
+            c.drawText(text, cx, r.centerY() - (label.ascent() + label.descent()) / 2, label)
         }
     }
 
     override fun hasOverlappingRendering() = false
 
     companion object {
-        /** Canvas y of this view and its height: the button's name above, the round buttons below. */
+        /** Canvas y of the view and of the control pills. */
         const val TOP = 884f
         const val HEIGHT = 124f
         const val BUTTON_TOP = 932f
-        const val LABEL_BASELINE = 916f
-        const val SIZE = 64f
+        const val SIZE = 60f
         const val GAP = 16f
         /** How far title and progress move up while the bar shows (canvas px). */
         const val LIFT = 76f

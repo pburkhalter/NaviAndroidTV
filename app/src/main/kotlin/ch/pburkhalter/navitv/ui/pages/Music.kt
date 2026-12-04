@@ -848,6 +848,13 @@ class MusicPlayerPage(host: StackHost) : StackPage(host) {
         item(volume, dx(1226f) - d / 2, px(592f) - d / 2, d, d)
         resize(volume, volume.full)
         volume.onStep = { up -> stepVolume(up) }
+        keys(volume) { code ->
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> next.requestFocus() || output.requestFocus()
+                KeyEvent.KEYCODE_DPAD_RIGHT -> queue.open() || output.requestFocus()
+                else -> false
+            }
+        }
         volume.visibility = INVISIBLE
         item(stop, dx(800f), px(560f), stop.widthFor(), th.buttonHeight)
         stop.onDark = true
@@ -1065,7 +1072,7 @@ private const val OUTPUT_MARK = "  ›"
 
 /**
  * The player's volume (owner 2026-11-29, variant A, vol-a-player-gruppe): a round 🔈 at the end of ⏮ ⏯ ⏭ that grows
- * into „🔈 ‹ 35 % ›“ on the veil with the rim when focused; Left/Right ask [onStep]. Its view is as wide as the grown
+ * into „🔈 ↑ 35 % ↓“ on the veil with the rim when focused; Up/Down ask [onStep]. Its view is as wide as the grown
  * pill (nothing lays out on a focus step).
  */
 @SuppressLint("ViewConstructor")
@@ -1074,7 +1081,7 @@ class VolumeButton(ctx: android.content.Context, th: Theme) : FocusItem(ctx, th)
         set(v) {
             if (v == field) return
             field = v
-            label = "‹  " + t("format.percent", v) + "  ›"
+            label = "↑  " + t("format.percent", v) + "  ↓"
             grown = round + text.measureText(label) + th.px(26f)
             contentDescription = t("music.volume") + " " + t("format.percent", v)
             if (isFocused && width > 0) box.right = box.left + grown
@@ -1086,9 +1093,9 @@ class VolumeButton(ctx: android.content.Context, th: Theme) : FocusItem(ctx, th)
     private val veil = fillPaint(th.veil)
     private val stroke = Glyphs.paint(th.px(30f), th.light)
     private val path = android.graphics.Path()
-    private var label = "‹  " + t("format.percent", 0) + "  ›"
+    private var label = "↑  " + t("format.percent", 0) + "  ↓"
     /** The view's width: the grown pill with the widest value („100 %“). */
-    val full: Float = round + text.measureText("‹  " + t("format.percent", 100) + "  ›") + th.px(26f)
+    val full: Float = round + text.measureText("↑  " + t("format.percent", 100) + "  ↓") + th.px(26f)
     /** The grown pill around the value it shows. */
     private var grown = round + text.measureText(label) + th.px(26f)
 
@@ -1108,7 +1115,10 @@ class VolumeButton(ctx: android.content.Context, th: Theme) : FocusItem(ctx, th)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) { onStep?.invoke(keyCode == KeyEvent.KEYCODE_DPAD_RIGHT); return true }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+            onStep?.invoke(keyCode == KeyEvent.KEYCODE_DPAD_UP)
+            return true
+        }
         return super.onKeyDown(keyCode, event)
     }
 

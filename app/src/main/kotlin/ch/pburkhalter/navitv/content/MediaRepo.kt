@@ -280,6 +280,18 @@ object MediaRepo {
 
     fun nextUpBlocking(ctx: Context, seriesId: String): MediaItem? = await(ctx, "nextup:$seriesId") { it.nextUp(seriesId) }
 
+    /** Prefer an in-progress episode, then the library's next episode, then an episode in the first regular season. */
+    fun episodeForOmni(ctx: Context, series: MediaDetails): MediaItem? {
+        val id = series.item.id
+        continueBlocking(ctx, CONTINUE)?.firstOrNull { it.kind == MediaKind.EPISODE && it.seriesId == id }?.let { return it }
+        nextUpBlocking(ctx, id)?.let { return it }
+        val seasons = series.seasons.ifEmpty { await(ctx, "seasons:$id") { it.seasons(id) }.orEmpty() }
+        val season = seasons.filter { it.number > 0 }.minByOrNull { it.number } ?: seasons.firstOrNull()
+        val seasonId = season?.id
+        val episodes = await(ctx, "episodes:$id:$seasonId") { it.episodes(id, seasonId) }.orEmpty()
+        return episodes.firstOrNull { !it.played } ?: episodes.firstOrNull()
+    }
+
     /**
      * [MediaLibrary.setPlayed] or [MediaLibrary.setFavorite] for the API, on the caller's worker thread (never the main
      * thread); what it throws comes through. The pages' answers about it go afterwards, as for theirs.

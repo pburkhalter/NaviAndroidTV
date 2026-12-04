@@ -64,7 +64,7 @@ object Images {
     }
 
     /** One fetch and the requests waiting for it; [cancelled] when none is left (the fetch is skipped). */
-    private class Job(val url: String, val w: Int, val h: Int, val fit: Boolean, val alignX: Float = 0.5f) {
+    private class Job(val url: String, val w: Int, val h: Int, val fit: Boolean, val alignX: Float, val blur: Boolean) {
         val waiters = ArrayList<Request>(2)
         @Volatile var cancelled = false
     }
@@ -77,12 +77,12 @@ object Images {
      * [cb] runs on the main thread (immediately when cached: then the result is null). The returned request can be
      * cancelled; a fetch nobody waits for any more is not made (fast scrolling queues no pictures that scrolled away).
      */
-    fun load(url: String, w: Int, h: Int, fit: Boolean = false, alignX: Float = 0.5f, cb: (Bitmap?) -> Unit): Request? {
-        val key = if (alignX == 0.5f) "$url|$w|$h|$fit" else "$url|$w|$h|$fit|$alignX"
+    fun load(url: String, w: Int, h: Int, fit: Boolean = false, alignX: Float = 0.5f, blur: Boolean = false, cb: (Bitmap?) -> Unit): Request? {
+        val key = "$url|$w|$h|$fit|$alignX|$blur"
         cache.get(key)?.let { cb(it); return null }
         val r = Request(key, cb)
         pending[key]?.let { it.waiters += r; it.cancelled = false; return r }
-        val job = Job(url, w, h, fit, alignX)
+        val job = Job(url, w, h, fit, alignX, blur)
         job.waiters += r
         pending[key] = job
         run(key, job)
@@ -99,7 +99,7 @@ object Images {
                 }
                 return@execute
             }
-            val bmp = try { fetch(job.url, job.w, job.h, job.fit, job.alignX) } catch (e: Exception) { Log.d(TAG, "load failed: ${e.message}"); null }
+            val bmp = try { fetch(job.url, job.w, job.h, job.fit, job.alignX, job.blur) } catch (e: Exception) { Log.d(TAG, "load failed: ${e.message}"); null }
             Bg.main.post {
                 if (bmp != null) cache.put(key, bmp)
                 if (pending[key] === job) pending.remove(key)
@@ -176,10 +176,14 @@ object Images {
      */
     internal fun decodeUncached(ctx: Context, url: String, w: Int, h: Int): Bitmap? = source(ctx, url)?.let { decode(it, w, h, fit = false) }
 
-    private fun fetch(url: String, w: Int, h: Int, fit: Boolean, alignX: Float = 0.5f): Bitmap? {
+    private fun fetch(url: String, w: Int, h: Int, fit: Boolean, alignX: Float, blur: Boolean): Bitmap? {
         val content = url.startsWith("content://")
         val src = source(app ?: return null, url) ?: return null
-        val bmp = try { decode(src, w, h, fit, alignX) } catch (e: Exception) {
+        val bmp = try {
+            if (blur) decode(src, maxOf(1, w / 8), maxOf(1, h / 8), false, alignX, mutable = true)
+                .also { Backgrounds.blurSmall(it, 4, 3) }
+            else decode(src, w, h, fit, alignX)
+        } catch (e: Exception) {
             if (content) Log.w(TAG, "content image ${Uri.parse(url).authority}: ${e.javaClass.simpleName} ${e.message}")
             throw e
         }
@@ -190,10 +194,15 @@ object Images {
         return bmp
     }
 
-    private fun decode(src: ImageDecoder.Source, w: Int, h: Int, fit: Boolean, alignX: Float = 0.5f): Bitmap =
+    private fun decode(src: ImageDecoder.Source, w: Int, h: Int, fit: Boolean, alignX: Float = 0.5f, mutable: Boolean = false): Bitmap =
         ImageDecoder.decodeBitmap(src) { dec, info, _ ->
-            dec.allocator = ImageDecoder.ALLOCATOR_HARDWARE
-            dec.memorySizePolicy = ImageDecoder.MEMORY_POLICY_LOW_RAM
+            if (mutable) {
+                dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                dec.isMutableRequired = true
+            } else {
+                dec.allocator = ImageDecoder.ALLOCATOR_HARDWARE
+                dec.memorySizePolicy = ImageDecoder.MEMORY_POLICY_LOW_RAM
+            }
             val iw = info.size.width
             val ih = info.size.height
             if (fit) {

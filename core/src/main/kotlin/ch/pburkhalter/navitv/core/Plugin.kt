@@ -173,6 +173,20 @@ interface HttpCallback : Plugin {
 
 // ---- capabilities ---------------------------------------------------------------------------------------------
 
+/** Optional server storage for the current Navi profile and media display preferences. All sync calls are blocking. */
+interface LibraryProfilePreferences {
+    /** Identifies the configured server. The caller keeps a separate cache for each server and account. */
+    val preferencesServer: String?
+
+    /** Reads the account's values, fills missing defaults and applies explicit changes. */
+    fun syncPreferences(server: String, account: String, defaults: Map<String, String>, changes: Map<String, String>): Map<String, String>
+
+    companion object {
+        const val NAME = "displayName"
+        val KEYS = setOf(NAME, "movies.view", "movies.size", "series.view", "series.size")
+    }
+}
+
 /**
  * A media library (Jellyfin, Plex, …): what to show on "Watch" and how to play it. A new library implements one model,
  * the full library ([items] … [nextUp], [continueWatching]).

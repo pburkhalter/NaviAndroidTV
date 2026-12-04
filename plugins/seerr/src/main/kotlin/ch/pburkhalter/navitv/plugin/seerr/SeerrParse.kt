@@ -105,8 +105,8 @@ internal object SeerrParse {
     }
 
     /** `{results: [...]}` of search and discover: the films and series (people and collections left out). */
-    fun titles(o: JSONObject, images: Images, now: Long = System.currentTimeMillis()): List<RequestTitle> =
-        (o.optJSONArray("results") ?: JSONArray()).objects().mapNotNull { title(it, images, now) }
+    fun titles(o: JSONObject, images: Images, now: Long = System.currentTimeMillis(), kind: MediaKind? = null): List<RequestTitle> =
+        (o.optJSONArray("results") ?: JSONArray()).objects().mapNotNull { title(it, images, now, kind) }
 
     /**
      * `/movie/{id}` or `/tv/{id}`: the title, its seasons (season 0, the specials, left out) with the library's state of

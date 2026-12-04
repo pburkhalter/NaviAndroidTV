@@ -32,6 +32,10 @@ private val SPEC: Map<String, Map<String, List<String>?>> = mapOf(
     "GET /auth/me" to emptyMap(),
     "GET /search" to mapOf("query" to null, "page" to null, "language" to null),
     "GET /discover/trending" to mapOf("page" to null, "language" to null, "mediaType" to listOf("all", "movie", "tv"), "timeWindow" to listOf("day", "week")),
+    "GET /discover/movies" to mapOf("page" to null, "language" to null, "sortBy" to listOf("popularity.desc"), "genre" to null),
+    "GET /discover/tv" to mapOf("page" to null, "language" to null, "sortBy" to listOf("popularity.desc"), "genre" to null),
+    "GET /discover/genreslider/movie" to mapOf("language" to null),
+    "GET /discover/genreslider/tv" to mapOf("language" to null),
     "GET /discover/movies/upcoming" to mapOf("page" to null, "language" to null),
     "GET /discover/tv/upcoming" to mapOf("page" to null, "language" to null),
     "GET /movie/{id}" to mapOf("language" to null),
@@ -161,7 +165,7 @@ class SeerrPluginTest {
         seerr.on("GET", "/discover/trending", JSONObject().put("results", JSONArray().put(movie(1, "A"))))
         p.discover(DiscoverList.TRENDING)
         seerr.sessions.clear()
-        assertEquals(1, p.discover(DiscoverList.TRENDING).size)
+        assertEquals(1, p.discover(DiscoverList.TRENDING).titles.size)
         assertEquals(2, host.approved.size)
     }
 
@@ -287,7 +291,7 @@ class SeerrPluginTest {
      */
     @Test fun everyQueryParameterIsInSeerrsSpec() {
         seerr.on("GET", "/search", JSONObject().put("results", JSONArray()))
-        for (d in listOf("/discover/trending", "/discover/movies/upcoming", "/discover/tv/upcoming")) seerr.on("GET", d, JSONObject().put("results", JSONArray()))
+        for (d in listOf("/discover/trending", "/discover/movies", "/discover/tv", "/discover/movies/upcoming", "/discover/tv/upcoming")) seerr.on("GET", d, JSONObject().put("results", JSONArray()))
         seerr.on("GET", "/movie/603", movie(603, "Matrix", 5))
         seerr.on("GET", "/tv/1399", JSONObject().put("id", 1399).put("name", "Drachen"))
         seerr.on("GET", "/request", JSONObject().put("results", JSONArray()))
@@ -296,6 +300,15 @@ class SeerrPluginTest {
         seerr.on("POST", "/issue", "{}", 201)
         p.search("die matrix")
         DiscoverList.entries.forEach { p.discover(it) }
+        seerr.on("GET", "/discover/genreslider/movie", """[{"id":878,"name":"Science Fiction","backdrops":["/scifi.jpg"]}]""")
+        seerr.on("GET", "/discover/genreslider/tv", "[]")
+        assertEquals(878, p.genres(MediaKind.MOVIE).single().id)
+        assertTrue(p.genres(MediaKind.SERIES).isEmpty())
+        seerr.on("GET", "/discover/movies", JSONObject().put("totalPages", 3).put("results",
+            JSONArray().put(movie(99, "Science Fiction").apply { remove("mediaType") })))
+        val filtered = p.discover(DiscoverList.POPULAR_MOVIES, page = 2, genreId = 878)
+        assertEquals(MediaKind.MOVIE, filtered.titles.single().kind)
+        assertTrue(filtered.hasMore)
         p.details(MediaKind.MOVIE, 603)
         p.details(MediaKind.SERIES, 1399)
         p.myRequests()

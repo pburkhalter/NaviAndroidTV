@@ -84,7 +84,14 @@ class MediaIssue(
 )
 
 /** The service's suggestion lists. */
-enum class DiscoverList { TRENDING, UPCOMING_MOVIES, UPCOMING_SERIES }
+enum class DiscoverList(val kind: MediaKind?) {
+    TRENDING(null), POPULAR_MOVIES(MediaKind.MOVIE), POPULAR_SERIES(MediaKind.SERIES),
+    UPCOMING_MOVIES(MediaKind.MOVIE), UPCOMING_SERIES(MediaKind.SERIES)
+}
+
+class DiscoverPage(val titles: List<RequestTitle>, val hasMore: Boolean = false)
+
+data class RequestGenre(val id: Int, val name: String, val backdrop: String?, val kind: MediaKind)
 
 /**
  * A request service (Seerr). Every call is blocking (a worker) and per the active profile's own login. Errors throw
@@ -95,7 +102,9 @@ interface MediaRequests : Plugin {
     /** Films and series by name, also those the library does not have. */
     fun search(query: String): List<RequestTitle>
 
-    fun discover(list: DiscoverList): List<RequestTitle>
+    fun discover(list: DiscoverList, page: Int = 1, genreId: Int? = null): DiscoverPage
+
+    fun genres(kind: MediaKind): List<RequestGenre>
 
     /** [kind] MOVIE or SERIES; null when the service does not know the title. */
     fun details(kind: MediaKind, tmdbId: Int): RequestDetails?

@@ -23,10 +23,10 @@ import ch.pburkhalter.navitv.theme.Theme
  * card per Start entry, the owner's card system (2026-11-28, variant A „gemeinsames Raster“: card_varianten.py,
  * card_interaktiv.py, wetterkarten.py): every card has the same structure on the same lines, whatever it shows. The
  * header (the destination, bold, and the status line, muted), the picture stage (a wide picture cropped to fill it, or
- * Musik's square cover at its left edge; Ansehen's progress inside its bottom over a soft shade), the main and the
+ * Musik's square cover over a blurred copy of its art; Ansehen's progress inside its bottom over a soft shade), the main and the
  * second line below it,
  * and the action row: one wide button (Ansehen „Weiter ansehen ›“, Spielen „Konsole öffnen ›“, Zuhause without
- * favourites „Favoriten wählen ›“), ⏮ ⏯ ⏭ (Musik) or two mini tiles (Zuhause: label, live value, ›). Data from the
+ * favourites „Favoriten wählen ›“), three spaced transport buttons on one surface (Musik) or two mini tiles (Zuhause: label, live value, ›). Data from the
  * [ch.pburkhalter.navitv.summary.SummaryPoller] (Zuhause's stage is its weather picture, its main line the temperature). Without data: the header with the Start subtitle and
  * the destination's own art on the stage, no lines and no row. Colours and controls as before that layout (owner
  * 2026-11-28: „farblich wie zuvor“): the card `chosen`, texts ink and `muted`, controls `calm`, focused `focus_fill`
@@ -73,6 +73,9 @@ class LiveCard(
     /** The card is laid out and its stage's picture is there (or there is none, or it failed). */
     val pictureLoaded: Boolean get() = face.pictureLoaded
 
+    private fun hasTransport(actions: List<SummaryAction>) =
+        entry.key == "music" && actions.size == 3 && actions.none { it.tile }
+
     /** ⏮ ⏯ ⏭: the middle one; otherwise the first control. */
     private fun downTarget(): View? = if (ctrl.size == 3 && ctrl.none { it.action.tile }) ctrl[1] else ctrl.firstOrNull()
 
@@ -103,7 +106,7 @@ class LiveCard(
 
     /**
      * The action row's controls in card coordinates (card_interaktiv.py): mini tiles side by side across the row, one
-     * wide button across it, or round keys 117 px apart around the card's centre.
+     * wide button, or the music transport with a slightly wider middle button.
      */
     private fun slots(acts: List<SummaryAction>): List<Slot> {
         val n = acts.size
@@ -117,6 +120,18 @@ class LiveCard(
             return List(n) { i -> Slot(TILE, RectF(side + i * (tw + gap), top, side + i * (tw + gap) + tw, bottom)) }
         }
         if (n == 1) return listOf(Slot(WIDE, RectF(side, top, w - side, bottom)))
+        if (hasTransport(acts)) {
+            val inset = th.px(TRANSPORT_INSET)
+            val gap = th.px(TRANSPORT_GAP)
+            val left = side + inset
+            val right = w - left
+            val sideWidth = (right - left - 2 * gap) / (2 + TRANSPORT_MAIN_RATIO)
+            return listOf(
+                Slot(KEY_SEGMENT, RectF(left, top + inset, left + sideWidth, bottom - inset)),
+                Slot(KEY_MAIN, RectF(left + sideWidth + gap, top + inset, right - sideWidth - gap, bottom - inset)),
+                Slot(KEY_SEGMENT, RectF(right - sideWidth, top + inset, right, bottom - inset)),
+            )
+        }
         val d = th.px(KEY)
         // 117 apart, closer on a narrow card so the outer keys keep the row's side room.
         val pitch = minOf(th.px(KEY_PITCH), (w - 2 * side - d) / maxOf(1, n - 1))
@@ -136,11 +151,16 @@ class LiveCard(
     inner class Face : FocusItem(context, th) {
         private var s: DestinationSummary? = null
         private val bg = fillPaint(th.chosen)
+        private val transportSurface = fillPaint(withAlpha(th.calm, 0x32))
         private val titleFit = Fitted(textPaint(th.px(TITLE_SIZE), th.ink, 700))
         private val statusFit = Fitted(textPaint(th.px(STATUS_SIZE), th.muted))
         private val mainFit = Fitted(textPaint(th.px(MAIN_SIZE), th.ink, 700))
         private val detailFit = Fitted(textPaint(th.px(DETAIL_SIZE), th.muted))
         private val round = RoundImage()
+        private val roundCover = RoundImage()
+        private val coverBox = RectF()
+        private var cover: Bitmap? = null
+        private val coverShade = fillPaint(0x26000000)
         private val placeholder = fillPaint(th.calm)
         private val shade = Paint(Paint.ANTI_ALIAS_FLAG)
         private val track = fillPaint(th.calm)
@@ -149,7 +169,9 @@ class LiveCard(
         private var picture: Bitmap? = null
         private var pictureKey = ""
         private var pictureReq: Images.Request? = null
-        val pictureLoaded: Boolean get() = box.width() > 0f && pictureReq == null
+        private var coverReq: Images.Request? = null
+        private var loadingPicture = false
+        val pictureLoaded: Boolean get() = box.width() > 0f && !loadingPicture
 
         init {
             radius = th.startRadius
@@ -168,13 +190,15 @@ class LiveCard(
 
         override fun sized() = place()
 
-        /** The stage for the data (a square cover, else the whole stage) and the shade under a progress; loads the picture. */
+        /** Full-width artwork stage and, for albums, the centered square foreground. */
         private fun place() {
             if (box.width() <= 0f) return
             val l = box.left + th.px(P)
             val t = box.top + th.px(STAGE_TOP)
             val sh = th.px(STAGE_H)
-            if (s?.imageShape == ArtShape.SQUARE) pic.set(l, t, l + sh, t + sh) else pic.set(l, t, box.right - th.px(P), t + sh)
+            pic.set(l, t, box.right - th.px(P), t + sh)
+            val half = minOf(pic.width() * .48f, sh * .88f) / 2
+            coverBox.set(pic.centerX() - half, pic.centerY() - half, pic.centerX() + half, pic.centerY() + half)
             shade.shader = LinearGradient(0f, pic.top + pic.height() * 0.45f, 0f, pic.bottom,
                 th.shadeBottom and 0xFFFFFF, th.shadeBottom, Shader.TileMode.CLAMP)
             loadPicture()
@@ -188,15 +212,40 @@ class LiveCard(
             val url = s?.image ?: art()
             val pw = pic.width().toInt()
             val ph = pic.height().toInt()
+            val cw = coverBox.width().toInt().coerceAtLeast(1)
+            val album = s?.imageShape == ArtShape.ALBUM && s?.image != null
             val align = s?.imageAlignX ?: 0.5f
-            val key = if (url == null || pw <= 0 || ph <= 0) "" else "$url@$pw×$ph@$align"
+            val key = if (url == null || pw <= 0 || ph <= 0) "" else "$url@$pw×$ph@$align@$album"
             if (key == pictureKey) return
             pictureKey = key
             pictureReq?.cancel()
+            coverReq?.cancel()
             pictureReq = null
-            if (key.isEmpty()) picture = null
-            else pictureReq = Images.load(url!!, pw, ph, alignX = align) { b ->
-                if (pictureKey == key) { pictureReq = null; picture = b; invalidate(); onPicture() }
+            coverReq = null
+            loadingPicture = key.isNotEmpty()
+            if (key.isEmpty() || url == null) {
+                picture = null
+                cover = null
+                return
+            }
+            var pending = if (album) 2 else 1
+            var background: Bitmap? = null
+            var foreground: Bitmap? = null
+            fun publish() {
+                if (pictureKey != key || --pending != 0) return
+                picture = background
+                cover = foreground
+                loadingPicture = false
+                invalidate()
+                onPicture()
+            }
+            pictureReq = Images.load(url, pw, ph, alignX = align, blur = album) {
+                background = it
+                publish()
+            }
+            if (album) coverReq = Images.load(url, cw, cw) {
+                foreground = it
+                publish()
             }
         }
 
@@ -207,6 +256,7 @@ class LiveCard(
         /** The card left Start (another look or other entries): nothing is fetched for it any more. */
         override fun onDetachedFromWindow() {
             pictureReq?.cancel(); pictureReq = null; pictureKey = ""; picture = null
+            coverReq?.cancel(); coverReq = null; cover = null; loadingPicture = false
             super.onDetachedFromWindow()
         }
 
@@ -225,6 +275,10 @@ class LiveCard(
             line(canvas, statusFit, sum?.status?.ifEmpty { null } ?: entry.subtitle, x, r.top, STATUS_TOP, STATUS_SIZE, tw)
             val rad = th.keyRadius
             round.drawOr(canvas, picture, pic, rad, placeholder)
+            cover?.let {
+                canvas.drawRoundRect(pic, rad, rad, coverShade)
+                roundCover.draw(canvas, it, coverBox, rad * .65f)
+            }
             sum ?: return
             // Ansehen's progress (a wide picture; Musik's cover shows none, as the renderings).
             if (sum.progress >= 0f && sum.imageShape == ArtShape.WIDE) {
@@ -238,6 +292,12 @@ class LiveCard(
             }
             line(canvas, mainFit, sum.title, x, r.top, MAIN_TOP, MAIN_SIZE, tw)
             line(canvas, detailFit, sum.detail, x, r.top, DETAIL_TOP, DETAIL_SIZE, tw)
+            if (hasTransport(sum.actions)) {
+                val side = th.px(ROW_SIDE)
+                val top = r.top + th.px(ROW_TOP)
+                canvas.drawRoundRect(r.left + side, top, r.right - side, top + th.px(ROW_H),
+                    th.coverRadius, th.coverRadius, transportSurface)
+            }
         }
 
         /** A text whose top (the design's Pillow position) is [top] below the card's [y]. */
@@ -249,8 +309,7 @@ class LiveCard(
     // ---- the action row ---------------------------------------------------------------------------------------------
 
     /**
-     * A control of the action row (card_interaktiv.py): a wide button (label, ›), a round key (⏮ ⏯ ⏭: ink glyphs) or a
-     * mini tile (label, live value, ›): `calm` on the card, `focus_fill` with the rim when focused, a mini tile that is on
+     * A control of the action row: a wide button (label, ›), a transport key (⏮ ⏯ ⏭: ink glyphs) or a mini tile (label, live value, ›): `calm` on the card, `focus_fill` with the rim when focused, a mini tile that is on
      * `primary`. OK shows the expected result at once (⏯ the other glyph, a tile that switches its state) and runs the
      * action; the next summary brings the real state.
      */
@@ -295,9 +354,12 @@ class LiveCard(
             }
         }
 
-        /** Round keys are round; tiles and the wide button take the tiles' radius (`cover`). */
         override fun sized() {
-            radius = if (kind == KEY_ROUND) box.height() / 2 else th.coverRadius
+            radius = when (kind) {
+                KEY_ROUND -> box.height() / 2
+                KEY_SEGMENT, KEY_MAIN -> (th.coverRadius - th.px(TRANSPORT_INSET)).coerceAtLeast(0f)
+                else -> th.coverRadius
+            }
             pathFor = ""
             fitLabel()
         }
@@ -328,7 +390,12 @@ class LiveCard(
 
         override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {
             val a = action
-            canvas.drawRoundRect(r, radius, radius, if (a.tile && a.active) on else if (focused) focusFill else idle)
+            val fill = when {
+                kind == KEY_MAIN || (a.tile && a.active) -> on
+                focused -> focusFill
+                else -> idle
+            }
+            canvas.drawRoundRect(r, radius, radius, fill)
             when (kind) {
                 TILE -> {
                     val x = r.left + th.px(TILE_PAD)
@@ -392,10 +459,12 @@ class LiveCard(
     }
 
     companion object {
-        /** A control's look: a mini tile, a wide button, a round key. */
+        /** A control's look: mini tile, wide button, or transport key. */
         private const val TILE = 0
         private const val WIDE = 1
         private const val KEY_ROUND = 2
+        private const val KEY_SEGMENT = 3
+        private const val KEY_MAIN = 4
         private const val CHEVRON = "›"
         /** Pillow places a text by its ascender line: the baseline is this share of the size below it (Arial). */
         private const val ASCENT = 0.905f
@@ -417,6 +486,9 @@ class LiveCard(
         private const val ROW_SIDE = 24f
         private const val KEY = 64f
         private const val KEY_PITCH = 117f
+        private const val TRANSPORT_INSET = 5f
+        private const val TRANSPORT_GAP = 12f
+        private const val TRANSPORT_MAIN_RATIO = 1.25f
         private const val TILE_GAP = 12f
         private const val TILE_PAD = 15f
         private const val TILE_LABEL = 18f

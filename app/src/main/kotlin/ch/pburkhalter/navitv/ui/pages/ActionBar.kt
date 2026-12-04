@@ -26,12 +26,17 @@ class BarButton(ctx: Context, th: Theme) : FocusItem(ctx, th, seam = true) {
         set(v) { if (v == field) return; field = v; contentDescription = v; full = round + text.measureText(v) + th.px(30f); shape(); invalidate() }
     var primary = false
         set(v) { if (v == field) return; field = v; shape(); invalidate() }
+    var showLabel = false
+        set(v) { if (v == field) return; field = v; shape(); invalidate() }
+    var quiet = false
+        set(v) { if (v == field) return; field = v; invalidate() }
     var on = false
         set(v) { if (v == field) return; field = v; invalidate() }
     private val round = th.buttonHeight
     private val text = textPaint(th.body, th.ink, 600)
     private val light = fillPaint(th.primary)
     private val calm = fillPaint(th.surface)
+    private val quietFill = fillPaint(withAlpha(th.surface, 0x36))
     private val ink = fillPaint(th.ink)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = th.px(2.5f); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = th.ink
@@ -48,7 +53,7 @@ class BarButton(ctx: Context, th: Theme) : FocusItem(ctx, th, seam = true) {
     }
 
     /** Its label shows: the primary always, the others while focused. */
-    val wide: Boolean get() = primary || isFocused
+    val wide: Boolean get() = showLabel || primary || isFocused
 
     /** The shape: the circle, or the pill with the label ([wide]). */
     private fun shape() {
@@ -69,19 +74,19 @@ class BarButton(ctx: Context, th: Theme) : FocusItem(ctx, th, seam = true) {
     }
 
     override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
-        box.right = box.left + if (gainFocus || primary) full else round
+        box.right = box.left + if (gainFocus || primary || showLabel) full else round
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
     }
 
     override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {
-        canvas.drawRoundRect(r, radius, radius, if (primary) light else calm)
+        canvas.drawRoundRect(r, radius, radius, if (primary) light else if (quiet && !focused) quietFill else calm)
         val cx = r.left + round / 2
         when {
             on && icon == Glyphs.TICK -> marks.check(canvas, cx, r.centerY(), th.px(15f), dark = true)
             on -> canvas.drawPath(path, filled)
             else -> canvas.drawPath(path, stroke)
         }
-        if (focused || primary) canvas.drawText(label, r.left + round - th.px(4f), r.centerY() + text.textSize * 0.36f, text)
+        if (focused || primary || showLabel) canvas.drawText(label, r.left + round - th.px(4f), r.centerY() + text.textSize * 0.36f, text)
     }
 
     /** The fairy finds the circle where it is drawn (moved by translationX, which the layout position leaves out). */
@@ -99,11 +104,11 @@ class BarButton(ctx: Context, th: Theme) : FocusItem(ctx, th, seam = true) {
  */
 class ActionBar(private val layer: FixedLayer, private val th: Theme, private val x: Float, private val y: Float) {
     /**
-     * One button; [step] makes it a value that Left/Right change instead of moving on (Musik's volume, variant A:
-     * „🔈 ‹ 35 % ›“; true = up).
+     * One button; [step] makes it a value that Up/Down change (Musik's volume, variant A:
+     * „🔈 ↑ 35 % ↓“; true = up).
      */
     class Action(val icon: Int, val label: String, val primary: Boolean = false, val on: Boolean = false,
-                 val step: ((Boolean) -> Unit)? = null, val run: () -> Unit)
+                 val step: ((Boolean) -> Unit)? = null, val quiet: Boolean = false, val showLabel: Boolean = false, val run: () -> Unit)
 
     private val rows = listOf(ArrayList<BarButton>(), ArrayList<BarButton>())
     private val actions = listOf(ArrayList<Action>(), ArrayList<Action>())
@@ -137,7 +142,10 @@ class ActionBar(private val layer: FixedLayer, private val th: Theme, private va
             list.forEachIndexed { i, b ->
                 val a = actions[r].getOrNull(i)
                 b.visibility = if (a != null && (r == 0 || open)) View.VISIBLE else View.INVISIBLE
-                if (a != null) { b.icon = a.icon; b.label = a.label; b.primary = a.primary; b.on = a.on; b.payload = a }
+                if (a != null) {
+                    b.icon = a.icon; b.label = a.label; b.primary = a.primary
+                    b.on = a.on; b.quiet = a.quiet; b.showLabel = a.showLabel; b.payload = a
+                }
             }
             current[r] = current[r].coerceIn(0, maxOf(0, actions[r].size - 1))
         }
@@ -169,7 +177,10 @@ class ActionBar(private val layer: FixedLayer, private val th: Theme, private va
         keys(b) { code ->
             val i = rows[r].indexOf(b)
             val step = (b.payload as? Action)?.step
-            if (step != null && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) { step(code == KeyEvent.KEYCODE_DPAD_RIGHT); return@keys true }
+            if (step != null && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
+                step(code == KeyEvent.KEYCODE_DPAD_UP)
+                return@keys true
+            }
             when (code) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> { if (i > 0) rows[r][i - 1].requestFocus(); true }
                 KeyEvent.KEYCODE_DPAD_RIGHT -> if (i + 1 < actions[r].size) { rows[r][i + 1].requestFocus(); true } else r == 0 && right() || true

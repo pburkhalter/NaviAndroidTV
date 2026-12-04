@@ -100,7 +100,8 @@ class Fitted(val paint: TextPaint) {
  * Where lists, grids and the guide end (design px): above the TV's overscan band (the bottom 5 %), so nothing focusable
  * sits where a TV may cut it off.
  */
-const val CONTENT_BOTTOM = 1026f
+private const val TV_BOTTOM_INSET = 0.05f
+const val CONTENT_BOTTOM = 1080f * (1f - TV_BOTTOM_INSET)
 
 /**
  * The view height (screen px, the rim's room above and below included) of a list or grid whose first row's shape starts
@@ -219,6 +220,30 @@ open class FixedLayer(ctx: Context) : FrameLayout(ctx) {
         return v
     }
 
+    /**
+     * Places content below the page's own controls. Height comes from the parent and leaves room for TV overscan.
+     * A child with a preferred height (such as a whole-row grid) can wrap within the same bounds.
+     */
+    internal fun putTvContent(view: View, top: Float, left: Float = 0f, width: Int = LayoutParams.MATCH_PARENT,
+                              height: Int = LayoutParams.MATCH_PARENT) {
+        addView(view, TvContentParams(width, height).apply {
+            leftMargin = left.toInt()
+            topMargin = top.toInt()
+        })
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val safeInset = ceil((MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom)
+            .coerceAtLeast(0) * TV_BOTTOM_INSET).toInt()
+        for (i in 0 until childCount) {
+            val params = getChildAt(i).layoutParams as? TvContentParams ?: continue
+            params.bottomMargin = safeInset
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    private class TvContentParams(width: Int, height: Int) : LayoutParams(width, height)
+
     /** A focusable item whose shape is at x, y, w × h (its view is larger by the rim's room). */
     fun <V : FocusItem> item(v: V, x: Float, y: Float, w: Float, h: Float): V = put(v, x - v.pad, y - v.pad, w + 2 * v.pad, h + 2 * v.pad)
 
@@ -260,7 +285,20 @@ open class FixedLayer(ctx: Context) : FrameLayout(ctx) {
  * scroll for the focus; the focus search, [Ui.layoutPos] (the fairy) and the pointer include the scroll.
  */
 @SuppressLint("ViewConstructor")
-open class ScrollLayer(ctx: Context, private val clipTop: Float, private val clipBottom: Float) : FixedLayer(ctx) {
+open class ScrollLayer(ctx: Context, private val clipTop: Float, private val clipBottom: Float,
+                       private val fadeTop: Float = 0f, private val fadeBottom: Float = 0f) : FixedLayer(ctx) {
+    private val topMask = edgeMask(fadeTop, false)
+    private val bottomMask = edgeMask(fadeBottom, true)
+
+    private fun edgeMask(size: Float, lower: Boolean): Paint? {
+        if (size <= 0f) return null
+        val near = if (lower) 0 else 0xFF000000.toInt()
+        val far = if (lower) 0xFF000000.toInt() else 0
+        return Paint().apply {
+            blendMode = android.graphics.BlendMode.DST_OUT
+            shader = android.graphics.LinearGradient(0f, 0f, 0f, size, near, far, android.graphics.Shader.TileMode.CLAMP)
+        }
+    }
     private var anim: ValueAnimator? = null
     /** Where it rests (the end of a scroll under way). */
     private var target = 0
@@ -280,9 +318,24 @@ open class ScrollLayer(ctx: Context, private val clipTop: Float, private val cli
     }
 
     override fun dispatchDraw(canvas: Canvas) {
+        val top = if (scrollY == 0) 0f else scrollY + clipTop
+        val bottom = scrollY + clipBottom
+        val fadeAbove = scrollY != 0 && topMask != null
         canvas.save()
-        canvas.clipRect(0f, if (scrollY == 0) 0f else scrollY + clipTop, width.toFloat(), scrollY + clipBottom)
+        canvas.clipRect(0f, top, width.toFloat(), bottom)
+        val fading = fadeAbove || bottomMask != null
+        if (fading) canvas.saveLayer(0f, top, width.toFloat(), bottom, null)
         super.dispatchDraw(canvas)
+        if (fadeAbove) mask(canvas, top, fadeTop, topMask!!)
+        bottomMask?.let { mask(canvas, bottom - fadeBottom, fadeBottom, it) }
+        if (fading) canvas.restore()
+        canvas.restore()
+    }
+
+    private fun mask(canvas: Canvas, y: Float, size: Float, paint: Paint) {
+        canvas.save()
+        canvas.translate(0f, y)
+        canvas.drawRect(0f, 0f, width.toFloat(), size, paint)
         canvas.restore()
     }
 }

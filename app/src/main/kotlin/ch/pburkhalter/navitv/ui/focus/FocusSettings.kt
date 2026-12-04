@@ -71,7 +71,12 @@ abstract class FocusSplitPage(host: StackHost) : StackPage(host) {
     /** A choice's values under the explanation: name, description, the current one's dot. */
     private val optNames = ArrayList<BaselineText>()
     private val optDescs = ArrayList<BaselineText>()
-    private val optDots = ArrayList<View>()
+    private val optDots = ArrayList<Dot>()
+    private val optBacks = ArrayList<View>()
+    protected val detailAction = FButton(context, th, t("focus.system.open_instructions"), centred = true)
+    private val technical = text(textPaint(px(23f), th.ink).apply {
+        typeface = android.graphics.Typeface.MONOSPACE
+    }, textX, px(292f), textW, maxLines = 6)
     /** The row the right side explains. */
     protected var shownRow: View? = null
 
@@ -80,16 +85,28 @@ abstract class FocusSplitPage(host: StackHost) : StackPage(host) {
         list.pad = rimRoom.toInt()
         for (i in 0 until MAX_OPTIONS) {
             val y = px(OPTIONS_TOP + i * OPTION_GAP)
+            optBacks += put(View(context).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(th.calm)
+                    cornerRadius = px(12f)
+                }
+            }, textX, y - px(38f), px(680f), px(56f))
             optNames += text(textPaint(th.px(26f), th.ink, 400), textX + px(20f), y, px(560f))
             optDescs += text(textPaint(th.px(20f), th.muted), textX + px(20f), y, px(520f))
             optDots += put(Dot(context, th), textX + px(640f), y - px(14f), px(16f), px(16f))
         }
+        val h = px(58f)
+        item(detailAction, textX, px(395f), detailAction.wantedWidth(h), h)
+        detailAction.visibility = GONE
+        keys(detailAction) { code -> code == KeyEvent.KEYCODE_DPAD_LEFT && shownRow?.requestFocus() == true }
         showOptions(emptyList(), "")
     }
 
     /** The right side: [label] big, [value] muted, [text] up to five lines. */
     protected fun explainText(label: String, value: String, text: String) {
         hero.text = label
+        technical.text = ""
+        detailAction.visibility = GONE
         meta.text = value
         desc.text = text
         val headingLines = wrap(label, hero.paint, textW, 2).size
@@ -100,17 +117,28 @@ abstract class FocusSplitPage(host: StackHost) : StackPage(host) {
         val shift = headingShift + desc.lineHeight * (lines - 2).coerceAtLeast(0)
         for (v in optNames) v.translationY = shift
         for (v in optDots) v.translationY = shift
+        for (v in optBacks) v.translationY = shift
+        technical.translationY = headingShift
+        detailAction.translationY = headingShift
         for (i in optDescs.indices) optDescs[i].translationY = shift
     }
 
     /** A choice's [options] (value → label) with their descriptions; [current] marked. Empty: none shown. */
-    protected fun showOptions(options: List<Triple<String, String, String>>, current: String) {
+    protected fun explainTechnical(label: String, value: String) {
+        explainText(label, "", "")
+        technical.text = value.replace('​', ' ')
+    }
+
+    protected fun showOptions(options: List<Triple<String, String, String>>, current: String, compact: Boolean = false) {
         for (i in 0 until MAX_OPTIONS) {
             val o = options.getOrNull(i)
             optNames[i].text = o?.second.orEmpty()
             optDescs[i].text = o?.third.orEmpty()
             optDescs[i].translationX = if (o == null) 0f else optNames[i].paint.measureText(o.second) + px(16f)
-            optDots[i].alpha = if (o != null && o.first == current) 1f else 0f
+            val selected = o != null && o.first == current
+            optDots[i].check = compact
+            optDots[i].alpha = if (selected) 1f else 0f
+            optBacks[i].visibility = if (compact && selected) VISIBLE else INVISIBLE
         }
     }
 
@@ -133,7 +161,16 @@ abstract class FocusSplitPage(host: StackHost) : StackPage(host) {
     @SuppressLint("ViewConstructor")
     private class Dot(ctx: Context, th: Theme) : View(ctx) {
         private val p = fillPaint(th.ink)
-        override fun onDraw(canvas: Canvas) = canvas.drawCircle(width / 2f, height / 2f, width / 3f, p)
+        var check = false
+            set(value) { if (field != value) { field = value; invalidate() } }
+        override fun onDraw(canvas: Canvas) {
+            if (!check) canvas.drawCircle(width / 2f, height / 2f, width / 3f, p)
+            else {
+                p.strokeWidth = 2f
+                canvas.drawLine(width * .10f, height * .52f, width * .38f, height * .79f, p)
+                canvas.drawLine(width * .38f, height * .79f, width * .9f, height * .19f, p)
+            }
+        }
     }
 
     companion object {
@@ -247,7 +284,10 @@ class FocusCategoryPage(host: StackHost) : FocusSplitPage(host) {
         r.onFocusChangeListener = View.OnFocusChangeListener { v, has ->
             if (has) explain(v as FRow) else if (armed === v) disarm()
         }
-        keys(r) { code -> slide(r, code) }
+        keys(r) { code ->
+            if (code == KeyEvent.KEYCODE_DPAD_RIGHT && detailAction.isShown) detailAction.requestFocus()
+            else slide(r, code)
+        }
     }
 
     private fun bindRow(r: FRow, item: SettingItem) {
@@ -261,7 +301,7 @@ class FocusCategoryPage(host: StackHost) : FocusSplitPage(host) {
             is SettingItem.Slider -> { r.title = item.label; r.value = t("format.percent", item.get()); r.level = item.get(); r.link = false }
             is SettingItem.Action -> { r.title = item.label; r.value = item.value; r.link = item.run != null && item.chevron }
             is SettingItem.Removable -> { r.title = item.label; r.value = item.sub; r.link = false }
-            is SettingItem.Info -> { r.title = item.label; r.value = if (item.stacked) "" else item.value; r.link = false; r.isFocusable = item.stacked }
+            is SettingItem.Info -> { r.title = item.label; r.value = if (item.stacked) "" else item.value; r.link = item.stacked; r.isFocusable = item.stacked }
             is SettingItem.Apps -> { r.title = t("settings.apps_row"); r.value = ""; r.link = true; countApps(r, item) }
             is SettingItem.Order -> { r.title = item.label; r.value = orderValue(item); r.link = true }
             is SettingItem.Note -> { r.title = item.text; r.value = ""; r.link = false }
@@ -283,24 +323,34 @@ class FocusCategoryPage(host: StackHost) : FocusSplitPage(host) {
         val note = b.note
         var options = emptyList<Triple<String, String, String>>()
         var current = ""
+        var compact = false
         when (val item = b.item) {
             is SettingItem.Choice -> {
-                explainText(item.label, item.current(), item.describe?.invoke(item.get())?.ifEmpty { null } ?: note.ifEmpty { t("settings.choice_text") })
-                options = item.options.map { (v, l) -> Triple(v, l, item.describe?.invoke(v).orEmpty()) }
+                compact = item.label == t("settings.start_style.label")
+                val description = item.describe?.invoke(item.get())?.ifEmpty { null }
+                explainText(item.label, if (compact) "" else item.current(), description ?: note.ifEmpty { t("settings.choice_text") })
+                options = item.options.map { (v, l) -> Triple(v, l, if (compact) "" else item.describe?.invoke(v).orEmpty()) }
                 current = item.get()
             }
             is SettingItem.Toggle -> explainText(item.label, onOff(item.get()), item.subtitle().ifEmpty { note })
             is SettingItem.Slider -> explainText(item.label, t("format.percent", item.get()), t("settings.slider_text"))
-            is SettingItem.Action -> explainText(item.label, item.value, item.sub.ifEmpty { note })
+            is SettingItem.Action -> {
+                val install = item.label == t("share.install_other")
+                explainText(if (install) t("focus.system.install_title") else item.label, item.value, item.sub.ifEmpty { note })
+                if (install && item.run != null) {
+                    detailAction.onClick = item.run
+                    detailAction.visibility = VISIBLE
+                }
+            }
             is SettingItem.Removable -> explainText(item.label, if (armed === r) t("settings.remove_confirm") else item.sub, note)
-            is SettingItem.Info -> explainText(item.label, "", item.value.replace('\u200B', ' '))
+            is SettingItem.Info -> explainTechnical(item.label, item.value)
             is SettingItem.Apps -> explainText(t("settings.apps_row"), r.value, note)
             is SettingItem.Order -> explainText(item.label, orderValue(item), item.text)
             is SettingItem.Note -> explainText(b.section.ifEmpty { category?.label.orEmpty() }, "", item.text)
             else -> {}
         }
         // A long list of values (languages, players) stays on its own page: only a few are listed here.
-        showOptions(if (options.size in 2..6) options else emptyList(), current)
+        showOptions(if (options.size in 2..6) options else emptyList(), current, compact)
     }
 
     private fun activate(r: FRow) {

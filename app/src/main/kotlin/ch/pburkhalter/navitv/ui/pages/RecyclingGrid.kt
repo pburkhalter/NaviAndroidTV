@@ -60,7 +60,7 @@ class RecyclingGrid<C : FocusItem>(
     private var top = 0
     /** After a [reshape]: the row to keep in view once the new size is known; -1 when the person scrolled since. */
     private var pinRow = -1
-    private var pad = 0
+    private var pad = -1
     private var scroll: ValueAnimator? = null
 
     private val rows: Int get() = (count + columns - 1) / columns
@@ -68,7 +68,10 @@ class RecyclingGrid<C : FocusItem>(
      * Rows that fit completely. The view's height is whole pixels while rows may not be (a cover size other than the
      * design's: 253.75 px cards): the height cut to an Int must not lose the last row (one pixel of slack).
      */
-    private val fullRows: Int get() = max(1, ((height - peek - 2 * pad - cellH + 1) / pitchY).toInt() + 1)
+    private val fullRows: Int get() = rowsThatFit(height)
+
+    private fun rowsThatFit(availableHeight: Int): Int =
+        max(1, ((availableHeight - peek - 2 * pad - cellH + 1) / pitchY).toInt() + 1)
     /** Rows on screen: the full ones, the one partly under them, and those in the [peek] band. */
     private val shownRows: Int get() = max(fullRows + 1, ceil((height - pad) / pitchY).toInt())
 
@@ -141,7 +144,14 @@ class RecyclingGrid<C : FocusItem>(
     override fun toStart() = moveTo(0)
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec))
+        val availableHeight = MeasureSpec.getSize(heightMeasureSpec)
+        val measuredHeight = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.AT_MOST) {
+            if (pad < 0) pad = make().pad
+            val lastRow = rowsThatFit(availableHeight) - 1
+            val wholeRowsHeight = (lastRow * pitchY).toInt() + cellH.toInt() + 2 * pad + peek
+            min(availableHeight, wholeRowsHeight)
+        } else availableHeight
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), measuredHeight)
         if (cells.isEmpty()) return
         val ws = MeasureSpec.makeMeasureSpec(cellW.toInt() + 2 * pad, MeasureSpec.EXACTLY)
         val hs = MeasureSpec.makeMeasureSpec(cellH.toInt() + 2 * pad, MeasureSpec.EXACTLY)
@@ -150,6 +160,11 @@ class RecyclingGrid<C : FocusItem>(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         if (h == 0) return
+        if (h != oldh && oldh > 0 && hasFocus()) {
+            scroll?.cancel()
+            scroll = null
+            pinRow = focusIndex / columns
+        }
         fill()
     }
 
@@ -171,6 +186,7 @@ class RecyclingGrid<C : FocusItem>(
         for (c in cells) c.request?.cancel()
         removeAllViews()
         cells.clear()
+        pad = -1
         rowOf.clear()
         // The current item stays in view, scrolled only as far as needed (from the top when it fits there), once the
         // new height is known (the caller resizes the grid after this).
@@ -182,7 +198,7 @@ class RecyclingGrid<C : FocusItem>(
     /** The pool for the height and shape: cells made where missing, then the rows placed and bound (posted). */
     private fun fill() {
         // The pool: the rows on screen (full, partly visible, peeking) and one buffer row for scrolling.
-        if (cells.isEmpty()) pad = make().pad // the rim's room decides how many rows fit
+        if (pad < 0) pad = make().pad // the rim's room decides how many rows fit
         val need = (shownRows + 1) * columns
         while (cells.size < need) {
             val c = make()

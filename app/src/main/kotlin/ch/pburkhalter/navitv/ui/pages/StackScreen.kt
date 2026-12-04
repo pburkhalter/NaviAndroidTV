@@ -7,6 +7,7 @@ import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.GlassCard
 import ch.pburkhalter.navitv.ui.Sounds
+import ch.pburkhalter.navitv.ui.focus.FocusHeader
 import ch.pburkhalter.navitv.host.Crumb
 import ch.pburkhalter.navitv.host.Screen
 
@@ -83,11 +84,14 @@ abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(a
         unwound = true
     }
 
-    /**
-     * The top view closes what it has open first (an overview's „Darstellung“ panel), then the focus goes up to its
-     * chooser ([StackPage.backToTop]), else it is popped.
-     */
-    override fun onBack(): Boolean = top.closeSheet() || top.dismiss() || top.backToTop() || pop(animate = true)
+    /** Close overlays first. From content, back focuses the header's section chooser before leaving the page. */
+    override fun onBack(): Boolean {
+        if (top.closeSheet()) return true
+        if (FocusHeader.sectionHasFocus(act.root)) return pop(animate = true)
+        if (top.dismiss()) return true
+        if (top.hasFocus() && FocusHeader.sectionPart(act.root)?.requestFocus() == true) return true
+        return top.backToTop() || pop(animate = true)
+    }
 
     override fun push(page: StackPage) {
         val old = top

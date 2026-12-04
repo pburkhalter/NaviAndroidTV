@@ -245,6 +245,10 @@ class Theme(json: JSONObject, screenW: Int, val id: String = Designs.CLEAR, val 
             Images.art = it::artPath
         }
 
+        /** Full-bleed artwork always uses the dark, high-contrast header and action colours. */
+        internal fun spotlight(ctx: Context, screenWidth: Int): Theme =
+            Theme(read(ctx, Designs.FOCUS), screenWidth, Designs.FOCUS, Designs.DARK)
+
         /** The design and mode this process runs (Einstellungen offers a restart when the config wants another). */
         fun running(): Theme? = current
 

@@ -10,8 +10,6 @@ import ch.pburkhalter.navitv.theme.Theme
  * FocusMusic*, FocusPlay*, FocusZuhause*, FocusSettings, FocusSearch, FocusProfile).
  */
 internal object FocusPages {
-    fun start(act: PageActivity, th: Theme): Screen? = focusHome(act, th)
-
     fun screen(act: PageActivity, th: Theme, key: String): Screen? = when (key) {
         "watch" -> focusWatch(act, th)
         "music" -> focusMusic(act, th)

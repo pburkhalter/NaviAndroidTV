@@ -12,15 +12,13 @@ import ch.pburkhalter.navitv.player.Player
 import ch.pburkhalter.navitv.summary.HomeSummary
 import ch.pburkhalter.navitv.summary.SummaryPoller
 import ch.pburkhalter.navitv.summary.WatchSummary
+import ch.pburkhalter.navitv.summary.Summaries
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.theme.ThemeArt
 import ch.pburkhalter.navitv.ui.pages.FixedLayer
 import ch.pburkhalter.navitv.ui.pages.textPaint
 import ch.pburkhalter.navitv.util.Greeting
 import java.util.Calendar
-
-/** Fokus's Home (docs/designs.md → Fokus, mockup `home_live_einheitlich`). */
-internal fun focusHome(act: PageActivity, th: Theme): Screen? = FocusHomeScreen(act, th)
 
 /**
  * Fokus's Home: the greeting as the title and its line like Klar's Start, then Start's entries (config `start`,
@@ -43,7 +41,9 @@ internal class FocusHomeScreen(act: PageActivity, private val th: Theme) : Scree
     private val row = Row()
     private var cards: List<FocusLiveCard> = emptyList()
     private var builtKey = ""
-    private val poller = SummaryPoller(act) { k, s -> cards.firstOrNull { it.entry.key == k }?.bind(s) }
+    private val poller = SummaryPoller(act, { key ->
+        if (key == "home") HomeSummary(act, featureScene = true) else Summaries.source(act, key)
+    }) { k, s -> cards.firstOrNull { it.entry.key == k }?.bind(s) }
     private var whenLoaded: (() -> Unit)? = null
     private var checkPosted = false
 
@@ -102,7 +102,7 @@ internal class FocusHomeScreen(act: PageActivity, private val th: Theme) : Scree
         if (k == builtKey) return
         builtKey = k
         val f = act.root.findFocus()
-        val focusAt = cards.indexOfFirst { f != null && (f === it.face || f in it.controls) }
+        val focusAt = cards.indexOfFirst { f != null && (f === it.face || f === it.heading) }
         cards.forEach { row.removeView(it) }
         val n = maxOf(1, list.size)
         val shared = minOf(n, MAX_SHARED)
@@ -112,9 +112,8 @@ internal class FocusHomeScreen(act: PageActivity, private val th: Theme) : Scree
         val h = th.px(CARD_H)
         val y = th.px(CARD_TOP)
         cards = list.mapIndexed { i, e ->
-            val card = FocusLiveCard(act, th, e, i, w, h, { d -> cards.getOrNull(i + d)?.face }, { key, id -> perform(key, id) },
-                ::loadChanged, ::pictureFocused)
-            card.face.onClick = { act.navigate(e.key) }
+            val card = FocusLiveCard(act, th, e, i, w, { d -> cards.getOrNull(i + d) }, ::perform,
+                { act.navigate(e.key) }, ::loadChanged, ::pictureFocused)
             val o = card.room.toFloat()
             row.put(card, row.x0 + i * (w + gap) - o, y - o, w + 2 * o, h + 2 * o)
         }
@@ -140,7 +139,7 @@ internal class FocusHomeScreen(act: PageActivity, private val th: Theme) : Scree
         val a = ThemeArt.artOf(th, url) ?: return
         if (a == art) return
         art = a
-        if (act.current === this) act.refreshBackground()
+        if (root.isShown && act.current?.key == key) act.refreshBackground()
     }
 
     /**
@@ -191,7 +190,7 @@ internal class FocusHomeScreen(act: PageActivity, private val th: Theme) : Scree
     /** Back from a card's control returns to its card first (then the activity deselects). */
     override fun onBack(): Boolean {
         val f = act.root.findFocus() ?: return false
-        val card = cards.firstOrNull { f in it.controls } ?: return false
+        val card = cards.firstOrNull { f === it.heading } ?: return false
         card.face.requestFocus()
         return true
     }
@@ -210,8 +209,8 @@ internal class FocusHomeScreen(act: PageActivity, private val th: Theme) : Scree
         /** Room left of the first card (its rim). */
         const val ROW_ROOM = 24f
         /** The mockup: cards 560 tall from 330, 28 apart. */
-        const val CARD_TOP = 330f
-        const val CARD_H = 560f
+        const val CARD_TOP = 344f
+        const val CARD_H = 590f
         const val GAP = 28f
     }
 }

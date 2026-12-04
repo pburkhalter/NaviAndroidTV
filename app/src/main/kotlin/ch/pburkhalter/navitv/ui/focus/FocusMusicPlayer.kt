@@ -48,21 +48,22 @@ class FocusPlayerPage(host: StackHost) : StackPage(host) {
     private val cover = MediaCard(context, th, MediaCard.PICTURE).apply { isFocusable = false; radius = px(14f) }
     private val textX = px(940f)
     private val textW = right - textX
+    private val nowLabel = text(textPaint(px(22f), th.muted, 500), textX, px(330f), textW)
     private val title = text(textPaint(px(76f), th.ink, 700), textX, px(400f), textW)
     private val artist = text(textPaint(px(32f), th.ink), textX, px(458f), textW)
-    private val album = text(textPaint(px(26f), th.muted), textX, px(500f), textW)
+    private var artistName = ""
     private val output = RoomLine(context, th)
     private val prev = FRound(context, th, R.drawable.ic_skip_previous, t("music.previous"))
     private val toggle = FRound(context, th, R.drawable.ic_pause, t("music.play_pause"))
     private val next = FRound(context, th, R.drawable.ic_skip_next, t("music.next"))
     private val queueButton = FRound(context, th, R.drawable.ic_list, t("music.up_next"))
     private val volume = FRound(context, th, R.drawable.ic_volume_up, t("music.volume"))
-    private val volumeReadout = text(textPaint(px(24f), th.ink, 500), textX + px(452f), px(679f), px(200f))
+    private val volumeReadout = text(textPaint(px(24f), th.ink, 500), textX + px(452f), px(599f), px(200f))
     private var volumeValue = 0
     private val stop = FButton(context, th, t("focus.music.stop_radio"))
     private val seek = PlayerSeek(context, th)
     private val liveText = text(textPaint(px(22f), th.on, 600), px(300f), px(900f), px(400f), text = "●  " + t("music.live"))
-    private val upNext = text(textPaint(px(22f), th.muted), px(300f), px(1000f), px(1400f))
+    private val upNext = text(textPaint(px(22f), th.muted), px(300f), px(963f), px(1400f))
     private val queue = FocusQueuePanel(context, th)
     private var playing = true
 
@@ -93,10 +94,10 @@ class FocusPlayerPage(host: StackHost) : StackPage(host) {
 
     init {
         item(cover, px(300f), px(210f), px(560f), px(560f))
-        item(output, textX, px(536f), px(300f), px(52f))
+        item(output, textX, px(650f), px(300f), px(52f))
         output.onClick = { MusicViews.output(host) }
         val d = px(76f)
-        val y = px(632f)
+        val y = px(553f)
         item(prev, textX, y + px(6f), px(64f), px(64f))
         item(toggle, textX + px(86f), y, d, d)
         item(next, textX + px(184f), y + px(6f), px(64f), px(64f))
@@ -123,7 +124,7 @@ class FocusPlayerPage(host: StackHost) : StackPage(host) {
         stop.onClick = { control(MusicControl.PAUSE); host.main.goBack() }
         queueButton.onClick = { queue.open() }
         // The queue's panel over the player: the player steps back behind it (RenderNode alpha only).
-        queue.onShown = { open -> val al = if (open) 0.3f else 1f; for (v in listOf(cover, title, artist, album, output, seek, upNext, prev, toggle, next, queueButton, volume, volumeReadout)) v.alpha = al }
+        queue.onShown = { open -> val al = if (open) 0.3f else 1f; for (v in listOf(cover, nowLabel, title, artist, output, seek, upNext, prev, toggle, next, queueButton, volume, volumeReadout)) v.alpha = al }
         seek.onSeek = { delta ->
             (out as? ActiveOutput.Service)?.now?.let { n ->
                 val to = (position(n) + delta).coerceIn(0, n.np.durationMs)
@@ -151,7 +152,7 @@ class FocusPlayerPage(host: StackHost) : StackPage(host) {
         waiting = item != null
         if (item != null) {
             title.text = item.title
-            artist.text = item.subtitle
+            artistName = item.subtitle
             setAlbum(if (item.kind == MusicKind.TRACK) "" else item.title)
             image(item.largeImageUrl ?: item.imageUrl)
             field(item.imageUrl ?: item.largeImageUrl)
@@ -216,7 +217,7 @@ class FocusPlayerPage(host: StackHost) : StackPage(host) {
         if (o is ActiveOutput.Home) return bindHome(o)
         val np = n?.np ?: return
         title.text = np.title
-        artist.text = np.artist
+        artistName = np.artist
         setAlbum(np.album.orEmpty())
         room(listOfNotNull(np.device, t("music.shuffle_on").takeIf { np.shuffle == true }).joinToString(" · "))
         playingState(np.playing)
@@ -239,7 +240,7 @@ class FocusPlayerPage(host: StackHost) : StackPage(host) {
     private fun bindHome(o: ActiveOutput.Home) {
         val md = o.state.media ?: return
         title.text = md.title.orEmpty()
-        artist.text = md.artist.orEmpty()
+        artistName = md.artist.orEmpty()
         setAlbum("")
         room(ActiveOutputs.roomLine(o, speakers))
         playingState(md.playing)
@@ -258,11 +259,12 @@ class FocusPlayerPage(host: StackHost) : StackPage(host) {
 
     /** The album names the page in the path; a new one updates the header. */
     private fun setAlbum(name: String) {
-        album.text = name
+        artist.text = listOf(artistName, name).filter { it.isNotBlank() && it != title.text }.distinct().joinToString(" · ")
         if (name != albumName) { albumName = name; host.artChanged(this) }
     }
 
     private fun playingState(p: Boolean) {
+        nowLabel.text = t(if (p) "focus.music.now_playing" else "focus.music.last_played")
         if (p == playing) return
         playing = p
         toggle.icon = if (p) R.drawable.ic_pause else R.drawable.ic_play_fill

@@ -77,14 +77,10 @@ class Config private constructor(private val file: File, src: JSONObject) {
         get() = strings(obj("ui").optJSONArray("navHide"))
         set(v) { obj("ui").put("navHide", JSONArray(v)); changed() }
 
-    /**
-     * How Start shows its entries (`ui.startStyle`, docs/navigation.md → Start): [START_CARDS] (live cards, the default
-     * since 2026-11-27, owner) or [START_DESIGN] (the design's tall art cards; also any other value, such as the old
-     * "pills" and "tiles" of the first design). Applies at once.
-     */
+    /** The selected Start layout. Older, unknown style names still map to picture cards. */
     var startStyle: String
-        get() = if (obj("ui").optString("startStyle").ifEmpty { START_CARDS } == START_CARDS) START_CARDS else START_DESIGN
-        set(v) { obj("ui").put("startStyle", if (v == START_CARDS) START_CARDS else START_DESIGN); changed() }
+        get() = startStyleValue(obj("ui").optString("startStyle"))
+        set(v) { obj("ui").put("startStyle", startStyleValue(v)); changed() }
 
     /**
      * The design (`ui.design`, docs/designs.md): an id of [Designs] ([Designs.CLEAR] by default and for an unknown id).
@@ -312,6 +308,22 @@ class Config private constructor(private val file: File, src: JSONObject) {
     var homeFavorites: List<String>
         get() = strings(obj("home").optJSONArray("favorites")).distinct()
         set(v) { obj("home").put("favorites", JSONArray(v)); changed() }
+
+    /** Overrides for the two Zuhause shelves. New items appear until explicitly hidden. */
+    enum class HomeShelf(val key: String) { SCENES("scenes"), ROOMS("rooms") }
+
+    fun hiddenHomeItems(shelf: HomeShelf): Set<String> = synchronized(lock) {
+        strings(obj("home").optJSONObject("hiddenOverview")?.optJSONArray(shelf.key)).toSet()
+    }
+
+    fun setHomeItemVisible(shelf: HomeShelf, id: String, visible: Boolean) {
+        synchronized(lock) {
+            val hidden = hiddenHomeItems(shelf).toMutableSet()
+            if (if (visible) !hidden.remove(id) else !hidden.add(id)) return
+            child(obj("home"), "hiddenOverview").put(shelf.key, JSONArray(hidden))
+        }
+        changed()
+    }
 
     // ---- settings read in several places: each key's default and validation live here ------------------------------
 
@@ -601,9 +613,15 @@ class Config private constructor(private val file: File, src: JSONObject) {
         const val TAG = "NaviConfig"
         @Volatile private var instance: Config? = null
 
-        /** [startStyle]'s values: live cards, the design's art cards. */
         const val START_CARDS = "cards"
         const val START_DESIGN = "design"
+        const val START_FULLSCREEN = "fullscreen"
+
+        private fun startStyleValue(v: String): String = when (v) {
+            "", START_CARDS -> START_CARDS
+            START_FULLSCREEN -> START_FULLSCREEN
+            else -> START_DESIGN
+        }
 
         /** The player's subtitle defaults ([subtitleMode] … [subtitlePosition]), in the order the settings list them. */
         val SUBTITLE_MODES = listOf("default", "always", "forced", "off")

@@ -298,6 +298,7 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
     var chipKind = Glyphs.PLAY
         set(v) { if (v == field) return; field = v; invalidate() }
     /** A light chip with ink and a › after it: an action („+ Anfragen ›“, s2), not a state. */
+    var chipOnlyOnFocus = false
     var chipAction = false
         set(v) { if (v == field) return; field = v; invalidate() }
 
@@ -418,7 +419,7 @@ class MediaCard(ctx: Context, th: Theme, private val shape: Int = CARD, private 
             canvas.drawRoundRect(x, y - h, x + w * progress.coerceIn(0f, 1f), y, h / 2, h / 2, bar)
         }
         if (watched) marks.check(canvas, r.right - th.px(30), r.top + th.px(30), th.px(15))
-        if (chip.isNotEmpty()) drawChip(canvas, r)
+        if (chip.isNotEmpty() && (!chipOnlyOnFocus || !chipAction || focused)) drawChip(canvas, r)
         if (playMark) {
             val cx = r.left + th.px(34f)
             val cy = r.top + th.px(34f)

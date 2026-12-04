@@ -2,6 +2,7 @@ package ch.pburkhalter.navitv.ui.focus
 
 import android.annotation.SuppressLint
 import android.view.View
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import ch.pburkhalter.navitv.content.MusicEntry
 import ch.pburkhalter.navitv.content.MusicRepo
 import ch.pburkhalter.navitv.core.MusicFeature
@@ -17,13 +18,12 @@ import ch.pburkhalter.navitv.ui.pages.kindOf
 import ch.pburkhalter.navitv.ui.pages.loadPicture
 import ch.pburkhalter.navitv.ui.pages.openMusic
 import ch.pburkhalter.navitv.ui.pages.rimPad
-import ch.pburkhalter.navitv.ui.pages.rowsHeight
 import ch.pburkhalter.navitv.ui.pages.textPaint
 import ch.pburkhalter.navitv.ui.pages.withCount
 
 /**
  * Fokus's library grid (docs/designs.md → Fokus): Alben, Interpreten (round), Playlists, Radio or a list of Für dich as
- * covers with their caption, seven to a row, under one small label with the count; paged like Klar's
+ * covers with their caption, eight to a row, under one small label with the count; paged like Klar's
  * ([ch.pburkhalter.navitv.ui.pages.MusicGridPage]). The path names the grid; the colour field follows the focused cover.
  */
 @SuppressLint("ViewConstructor")
@@ -63,7 +63,7 @@ class FocusMusicGridPage(host: StackHost) : StackPage(host) {
             }
             if (i >= items.size - 10) next()
         }
-        put(grid, m - pad, top - pad, contentW + 2 * pad, rowsHeight(th, top, cellH, cellH + px(GAP_Y)))
+        putTvContent(grid, top - pad, m - pad, (contentW + 2 * pad).toInt(), WRAP_CONTENT)
     }
 
     /** The focused card's cover tints the page (the grids keep their own focus listeners). */
@@ -157,9 +157,9 @@ class FocusMusicGridPage(host: StackHost) : StackPage(host) {
     }
 
     private companion object {
-        const val COLS = 7
+        const val COLS = 8
         const val GAP = 26f
-        const val GAP_Y = 24f
+        const val GAP_Y = 14f
         const val LABEL_Y = 160f
     }
 }

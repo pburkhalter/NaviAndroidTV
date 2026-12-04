@@ -24,6 +24,7 @@ import ch.pburkhalter.navitv.core.HomeFeature
 import ch.pburkhalter.navitv.core.I18n
 import ch.pburkhalter.navitv.core.Room
 import ch.pburkhalter.navitv.core.t
+import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.data.Images
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.pages.BaselineText
@@ -521,6 +522,63 @@ internal class FocusControlPage(host: StackHost) : StackPage(host) {
     companion object {
         const val SEND_MS = 250L
         private const val EDIT_MS = 1200L
+    }
+}
+
+/** Visibility choices affect the Zuhause overview. Every item remains available here even when hidden. */
+@SuppressLint("ViewConstructor")
+internal class FocusHomeVisibilityPage(host: StackHost) : FocusSplitPage(host) {
+    private val config = Config.get(act)
+    private var generation = 0
+
+    override val crumb: String get() = t("focus.home.visibility")
+    override val art: String? get() = fokusRoomArt(th, null)
+    override fun defaultFocus(): View? = list.first()
+
+    fun bind(rooms: List<Room>, scenes: List<HomeRepo.Scene>) {
+        showItems(rooms, scenes)
+        val request = ++generation
+        var allRooms = rooms
+        var allScenes = scenes
+        HomeRepo.rooms(act) { found ->
+            if (request != generation || found == null || found == allRooms) return@rooms
+            allRooms = found
+            showItems(allRooms, allScenes)
+        }
+        HomeRepo.scenes(act, null) { found ->
+            if (request != generation || found == null || found == allScenes) return@scenes
+            allScenes = found
+            showItems(allRooms, allScenes)
+        }
+    }
+
+    private fun showItems(rooms: List<Room>, scenes: List<HomeRepo.Scene>) {
+        val groups = listOf(
+            Config.HomeShelf.SCENES to scenes.map { it.id to it.name },
+            Config.HomeShelf.ROOMS to rooms.map { it.id to it.name },
+        )
+        list.set(buildList {
+            for ((shelf, items) in groups) {
+                if (items.isEmpty()) continue
+                val title = t(if (shelf == Config.HomeShelf.SCENES) "focus.home.scenes" else "focus.home.rooms")
+                add(headingView(title, first = isEmpty()))
+                val hidden = config.hiddenHomeItems(shelf)
+                for ((id, name) in items.distinctBy { it.first }) {
+                    val row = FRow(context, th).apply {
+                        this.title = name
+                        checked = id !in hidden
+                        onClick = {
+                            val visible = !checked
+                            config.setHomeItemVisible(shelf, id, visible)
+                            checked = visible
+                        }
+                    }
+                    add(rowLayout(row))
+                }
+            }
+        })
+        explainText(t("focus.home.visibility"), "", t(if (rooms.isEmpty() && scenes.isEmpty()) "focus.home.visibility_empty" else "focus.home.visibility_text"))
+        if (isShown && unchosen()) defaultFocus()?.requestFocus()
     }
 }
 

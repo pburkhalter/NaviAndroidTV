@@ -22,6 +22,9 @@ abstract class Screen(val act: PageActivity) : Navigator.Page {
 
     abstract fun defaultFocus(): View?
 
+    /** Start opens with its primary action focused when the selected layout has one. */
+    open val startFocused: Boolean get() = false
+
     /**
      * The art behind the page ([ch.pburkhalter.navitv.theme.ThemeArt]: an art name of the design, or `img:<url>`, an
      * item's picture), baked behind it; null = the page's own art ([ch.pburkhalter.navitv.theme.Theme.pages]).

@@ -1,5 +1,6 @@
 package ch.pburkhalter.navitv.ui.pages
 
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import ch.pburkhalter.navitv.theme.Theme
 
 /**
@@ -26,7 +27,7 @@ object CoverSize {
  */
 internal class CoverGrid<C : FocusItem>(
     layer: FixedLayer, th: Theme, top: Float, heightAtFive: Float, rowGap: Float,
-    make: () -> C, bind: (C, Int) -> Unit,
+    make: () -> C, fitViewport: Boolean = false, bind: (C, Int) -> Unit,
 ) {
     val grid: RecyclingGrid<C>
     /** A cell's shape (a picture is decoded at this size). */
@@ -38,7 +39,12 @@ internal class CoverGrid<C : FocusItem>(
         grid = RecyclingGrid(layer.context, COLUMNS, CoverSize.cellWidth(contentW, th.cardGap, COLUMNS), heightAtFive, th.cardGap,
             heightAtFive + rowGap, make, bind)
         val pad = rimPad(th)
-        layer.put(grid, th.margin - pad, top - pad, contentW + 2 * pad, rowsHeight(th, top, heightAtFive, heightAtFive + rowGap))
+        val width = contentW + 2 * pad
+        if (fitViewport) {
+            layer.putTvContent(grid, top - pad, th.margin - pad, width.toInt(), WRAP_CONTENT)
+        } else {
+            layer.put(grid, th.margin - pad, top - pad, width, rowsHeight(th, top, heightAtFive, heightAtFive + rowGap))
+        }
     }
 
     companion object {

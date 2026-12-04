@@ -374,9 +374,11 @@ class GuideView(ctx: Context, private val palette: GuidePalette) : FrameLayout(c
         rowsTop = (rulerH + 6.dp).toFloat()
         rowsBottom = h.toFloat()
         pxPerMs = (cRight - cLeft) / spanMs.toDouble()
-        visibleRows = maxOf(1, floor((rowsBottom - rowsTop - focusRoom) / pitch).toInt())
+        // The final row needs room for its focus rim, but no gap below it.
+        val rowGap = pitch - rowH
+        visibleRows = maxOf(1, floor((rowsBottom - rowsTop - focusRoom + rowGap) / pitch).toInt())
         // Only whole rows: the content (and the now line) ends with the last row that fits (none shows cut at the bottom).
-        rowsBottom = minOf(rowsBottom, rowsTop + visibleRows * pitch - (pitch - rowH))
+        rowsBottom = minOf(rowsBottom, rowsTop + visibleRows * pitch - rowGap)
         ensureVisible()
     }
 

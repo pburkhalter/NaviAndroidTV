@@ -22,6 +22,8 @@ data class DestinationSummary(
     val progress: Float = -1f,
     /** Controls inside the card, in order (reachable with Down from the card): buttons or mini tiles. */
     val actions: List<SummaryAction> = emptyList(),
+    /** Position in the library’s latest unfinished titles, when known. */
+    val resumeRank: Int = Int.MAX_VALUE,
 )
 
 /** WIDE: a banner across the card (backdrop, console art); SQUARE: a cover beside the text (album). */

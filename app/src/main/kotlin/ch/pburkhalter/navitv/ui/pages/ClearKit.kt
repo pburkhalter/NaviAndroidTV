@@ -30,7 +30,7 @@ import kotlin.math.roundToInt
 class ClearKit(override val theme: Theme) : DesignKit {
     private var tools: HeaderTools? = null
 
-    override fun start(act: PageActivity): Screen = StartScreen(act, theme)
+    override fun start(act: PageActivity): Screen = StartStyles(act, theme) { StartScreen(act, theme) }
 
     /** The page for [key], or null: a subpage. */
     override fun screen(act: PageActivity, key: String): Screen? = when (key) {

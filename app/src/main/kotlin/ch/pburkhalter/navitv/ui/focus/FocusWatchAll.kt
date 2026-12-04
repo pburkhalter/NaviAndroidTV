@@ -17,6 +17,7 @@ import ch.pburkhalter.navitv.ui.pages.BaselineText
 import ch.pburkhalter.navitv.ui.pages.FocusItem
 import ch.pburkhalter.navitv.ui.pages.LetterBar
 import ch.pburkhalter.navitv.ui.pages.Letters
+import ch.pburkhalter.navitv.ui.pages.FixedLayer
 import ch.pburkhalter.navitv.ui.pages.LibraryView
 import ch.pburkhalter.navitv.ui.pages.LibraryView.Look
 import ch.pburkhalter.navitv.ui.pages.MediaCard
@@ -82,7 +83,11 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
     private val grid: RecyclingGrid<FocusItem>
     private val letters = LetterBar(context, th)
     private val jump = Runnable { jump() }
-    private val empty = text(textPaint(px(26f), th.muted), m, px(260f), contentW)
+    private val empty = FixedLayer(context)
+    private lateinit var emptyTitle: BaselineText
+    private lateinit var emptyDetail: BaselineText
+    private val resetFilters = FButton(context, th, t("focus.view.reset_filters"), centred = true)
+    private val emptyLooks = FButton(context, th, t("focus.view.appearance") + "  ›", centred = true)
     /** Holds the focus while the first titles load (the header's tools would take it); the first poster takes it over. */
     private val holder = View(context).apply { isFocusable = true; defaultFocusHighlightEnabled = false }
 
@@ -110,6 +115,14 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         letters.onClick = { grid.focusCurrent() }
         grid.visibility = GONE
         letters.visibility = GONE
+        addView(empty, LayoutParams(-1, -1))
+        emptyTitle = empty.text(textPaint(px(65f), th.ink, 650), m, px(395f), contentW)
+        emptyDetail = empty.text(textPaint(px(28f), th.muted), m, px(451f), contentW)
+        val h = px(64f)
+        empty.item(resetFilters, m, px(485f), resetFilters.wantedWidth(h), h)
+        empty.item(emptyLooks, m + resetFilters.wantedWidth(h) + px(12f), px(485f), emptyLooks.wantedWidth(h), h)
+        resetFilters.onClick = { change(view.unfiltered()) }
+        emptyLooks.onClick = { openLooks() }
         empty.visibility = GONE
         put(holder, m, px(TOP + LABEL_H), 1f, 1f)
     }
@@ -120,7 +133,8 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
     override val content: Recycling? get() = if (byGenre) blocks.firstOrNull()?.row else grid
 
     override fun defaultFocus(): View? =
-        (if (byGenre) blocks.firstOrNull()?.row?.let { it.cellFor(it.focusIndex) } else grid.cellFor(grid.focusIndex)) ?: holder
+        if (empty.visibility == VISIBLE) resetFilters.takeIf { it.visibility == VISIBLE } ?: emptyLooks
+        else (if (byGenre) blocks.firstOrNull()?.row?.let { it.cellFor(it.focusIndex) } else grid.cellFor(grid.focusIndex)) ?: holder
 
     /** Shows every title of [k] in the look kept for its library; the same kind again keeps where it was. */
     fun show(k: MediaKind) {
@@ -147,6 +161,8 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
 
     private fun apply() {
         req++
+        if (empty.hasFocus()) holder.requestFocus()
+        empty.visibility = GONE
         art = null
         pending = null
         selected = null
@@ -315,8 +331,16 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
             }
             p.items.forEachIndexed { j, it -> if (start + j < items.size) items[start + j] = it }
             grid.rebind()
-            empty.text = if (total == 0) t("overview.none_meta") else ""
             empty.visibility = if (total == 0) VISIBLE else GONE
+            val filtered = view != view.unfiltered()
+            emptyTitle.text = t(if (k == MediaKind.MOVIE) "focus.view.no_films" else "focus.view.no_titles")
+            emptyDetail.text = if (filtered) t("overview.none_meta") else ""
+            resetFilters.visibility = if (filtered) VISIBLE else GONE
+            empty.move(emptyLooks, if (resetFilters.visibility == VISIBLE) m + resetFilters.wantedWidth(px(64f)) + px(12f) else m, px(485f))
+            letters.visibility = if (total > 0 && view.sort == MediaSort.NAME) VISIBLE else GONE
+            if (total == 0 && isShown && menu == null && (holder.isFocused || grid.hasFocus())) {
+                defaultFocus()?.requestFocus()
+            }
             (grid.findFocus() as? FocusItem)?.let { c ->
                 (c.payload as? MediaItem)?.let { follow(it) }
             }
@@ -417,7 +441,6 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         lp.height = (px(1080f) - top + pad).toInt()
         grid.layoutParams = lp
         moveY(holder, top + px(LABEL_H))
-        moveY(empty, px(260f + offset) - empty.ascent)
         bindSelection(selected)
     }
 

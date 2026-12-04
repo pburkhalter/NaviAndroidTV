@@ -38,7 +38,9 @@ class FocusKit private constructor(override val theme: Theme, private val base: 
 
     override val pageBack: Boolean get() = false
 
-    override fun start(act: PageActivity): Screen = FocusPages.start(act, theme) ?: base.start(act)
+    override fun start(act: PageActivity): Screen = ch.pburkhalter.navitv.ui.pages.StartStyles(act, theme) {
+        FocusHomeScreen(act, theme)
+    }
 
     override fun screen(act: PageActivity, key: String): Screen? = FocusPages.screen(act, theme, key) ?: base.screen(act, key)
 
@@ -50,7 +52,7 @@ class FocusKit private constructor(override val theme: Theme, private val base: 
         // The subpages' glass buttons (wizard, phone page, setup, pairing) in Fokus's flat look.
         ch.pburkhalter.navitv.ui.GlassCard.flat = true
         val h = FocusHeader(act, theme)
-        root.addView(h, root.indexOfChild(act.fairy), FrameLayout.LayoutParams(-1, theme.px(120f).toInt()))
+        root.addView(h, root.indexOfChild(act.fairy), FrameLayout.LayoutParams(-1, theme.px(FocusHeader.HEIGHT).toInt()))
         ticker.listen { h.clock.update() }
         h.clock.update()
         h.search.onClick = { if (act.current?.key != "search") act.open("search") }

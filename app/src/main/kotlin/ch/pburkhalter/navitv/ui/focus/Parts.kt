@@ -63,8 +63,8 @@ open class FButton(ctx: Context, th: Theme, label: String, icon: Int = 0, privat
     }
 
     private fun tint() {
-        sign?.setTint(if (isFocused) FocusHeader.FOCUS_INK else if (on) th.on else th.ink)
-        text.color = if (isFocused) FocusHeader.FOCUS_INK else th.ink
+        sign?.setTint(if (isFocused || emphasized) FocusHeader.FOCUS_INK else if (on) th.on else th.ink)
+        text.color = if (isFocused || emphasized) FocusHeader.FOCUS_INK else th.ink
     }
 
     override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
@@ -72,8 +72,11 @@ open class FButton(ctx: Context, th: Theme, label: String, icon: Int = 0, privat
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
     }
 
+    var emphasized = false
+        set(value) { if (field != value) { field = value; tint(); invalidate() } }
+
     override fun onDraw(canvas: Canvas) {
-        if (isFocused || !flat) canvas.drawRoundRect(box, radius, radius, if (isFocused) lit else idle)
+        if (isFocused || emphasized || !flat) canvas.drawRoundRect(box, radius, radius, if (isFocused || emphasized) lit else idle)
         sign?.draw(canvas)
         val x = if (centred && sign == null) box.centerX() - text.measureText(label) / 2
             else box.left + box.height() * (if (sign != null) 1.0f else 0.5f)

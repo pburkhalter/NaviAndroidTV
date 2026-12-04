@@ -604,8 +604,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
 
     private fun liveSection(): LiveSection = live ?: LiveSection(this).also {
         live = it
-        // From under the switch to the content's bottom line (the guide shows whole rows above it).
-        addView(it, FrameLayout.LayoutParams(-1, (px(CONTENT_BOTTOM) - px(250f)).toInt()).apply { topMargin = px(250f).toInt() })
+        putTvContent(it, px(250f))
         it.visibility = if (section == "live") VISIBLE else GONE
     }
 

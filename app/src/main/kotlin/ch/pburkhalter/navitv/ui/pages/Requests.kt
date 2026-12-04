@@ -285,7 +285,11 @@ class RequestsSection(private val page: StackPage, private val inlineSearch: Boo
     internal var onTitleFocus: ((RequestTitle) -> Unit)? = null
 
     // ---- Entdecken (s2) ----
-    private val discover = object : ScrollLayer(context, px(if (inlineSearch) Shelves.CLIP else FOCUS_CLIP), px(1080f)) {
+    private val discover = object : ScrollLayer(
+        context, px(if (inlineSearch) Shelves.CLIP else FOCUS_CLIP),
+        px(if (inlineSearch) 1080f else CONTENT_BOTTOM),
+        fadeTop = px(if (inlineSearch) 0f else 34f), fadeBottom = px(if (inlineSearch) 0f else 32f),
+    ) {
         override fun requestChildFocus(child: View?, focused: View?) {
             super.requestChildFocus(child, focused)
             follow(focused)
@@ -301,6 +305,7 @@ class RequestsSection(private val page: StackPage, private val inlineSearch: Boo
         val row: RecyclingRow<MediaCard> = RecyclingRow(context, cardW, cardH, th.cardGap, {
             MediaCard(context, th, row = true).also { c ->
                 c.onClick = { (c.payload as? RequestTitle)?.let { openTitle(it, c) } }
+                c.chipOnlyOnFocus = !inlineSearch
                 keys(c) { code -> code == KeyEvent.KEYCODE_DPAD_UP && up(this@Row) || code == KeyEvent.KEYCODE_DPAD_DOWN && down(this@Row) }
             }
         }) { c, i -> bindCard(c, items.getOrNull(i)) }.also { r ->
@@ -495,7 +500,13 @@ class RequestsSection(private val page: StackPage, private val inlineSearch: Boo
         val preferredTop = if (inlineSearch) Shelves.SCROLLED_TITLE else FOCUS_CLIP + 20f
         val previousOffset = px(shownRows[index - 1].top - preferredTop)
         val focusedBottom = px(shownRows[index].top + 30f) + cardH + rimPad(th)
-        val requiredOffset = focusedBottom - px(CONTENT_BOTTOM)
+        val hasNext = index < shownRows.lastIndex
+        val bottomSpace = when {
+            inlineSearch -> 0f
+            hasNext -> 96f // Leave room for the next shelf’s title and its faded top edge.
+            else -> 32f
+        }
+        val requiredOffset = focusedBottom - px(CONTENT_BOTTOM - bottomSpace)
         discover.to(maxOf(0f, previousOffset, requiredOffset).toInt(), discover.isShown)
     }
 

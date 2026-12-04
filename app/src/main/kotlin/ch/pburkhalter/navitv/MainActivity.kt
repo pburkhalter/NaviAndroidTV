@@ -140,7 +140,7 @@ class MainActivity : PageActivity() {
         val cfg = Config.get(this)
         nav = Navigator(PageDisplay(), ::createScreen) { Nav.available(it, Config.get(this)) }
         nav.begin(kit.start(this))
-        parkFocus()
+        if (!start.startFocused) parkFocus()
 
         applyFairyConfig(cfg)
         registerReceiver(packages, android.content.IntentFilter().apply {
@@ -379,7 +379,7 @@ class MainActivity : PageActivity() {
             // Menu key: back to Start with nothing selected, like the mockup (not during setup, its key test uses it;
             // the API's Start leaves the wizard like navigate to start does).
             if (current !== start) goHome()
-            parkFocus()
+            if (start.startFocused) focusIn(start) else parkFocus()
             // The fairy greets (at most every 10 minutes), with her arrival while Start still loads.
             if (fairyHeldAt != 0L) callOnArrival = true else Sounds.call()
         }

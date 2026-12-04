@@ -526,7 +526,7 @@ class MusicGridPage(host: StackHost) : StackPage(host) {
         // render.py "grid": 200 px tall cards from y 350, rows 270 apart.
         covers = CoverGrid(this, th, px(350f), px(200f), px(70f), {
             MediaCard(context, th).also { c -> c.onClick = { (c.payload as? MusicEntry)?.let { openMusic(host, it) } } }
-        }) { c, i ->
+        }, fitViewport = true) { c, i ->
             bindMusicCard(c, items.getOrNull(i), covers.cellW.toInt(), covers.cellH.toInt())
             if (i >= items.size - 10) next()
         }

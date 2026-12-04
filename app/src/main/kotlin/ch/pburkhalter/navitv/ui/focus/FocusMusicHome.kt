@@ -15,6 +15,7 @@ import ch.pburkhalter.navitv.core.MusicFeature
 import ch.pburkhalter.navitv.core.MusicKind
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.theme.ThemeArt
+import ch.pburkhalter.navitv.ui.pages.CONTENT_BOTTOM
 import ch.pburkhalter.navitv.ui.pages.MediaCard
 import ch.pburkhalter.navitv.ui.pages.MusicViews
 import ch.pburkhalter.navitv.ui.pages.MusicStart
@@ -37,7 +38,7 @@ import ch.pburkhalter.navitv.ui.pages.textPaint
  */
 @SuppressLint("ViewConstructor")
 class FocusMusicHomePage(host: StackHost) : StackPage(host), MusicStart {
-    private val layer = object : ScrollLayer(context, px(CLIP), px(1080f)) {
+    private val layer = object : ScrollLayer(context, px(CLIP), px(CONTENT_BOTTOM), fadeTop = px(28f), fadeBottom = px(38f)) {
         override fun requestChildFocus(child: View?, focused: View?) {
             super.requestChildFocus(child, focused)
             follow(focused)
@@ -49,8 +50,9 @@ class FocusMusicHomePage(host: StackHost) : StackPage(host), MusicStart {
         radius = px(9f)
     }
     private val textX = m + coverSize + px(44f)
-    private val title = layer.text(textPaint(px(50f), th.ink, 650), textX, px(236f), right - textX)
-    private val artist = layer.text(textPaint(px(30f), th.muted), textX, px(279f), right - textX)
+    private val title = layer.text(textPaint(px(50f), th.ink, 650), textX, px(306f), right - textX)
+    private val nowLabel = layer.text(textPaint(px(22f), th.muted, 500), textX, px(238f), right - textX)
+    private val artist = layer.text(textPaint(px(30f), th.muted), textX, px(353f), right - textX)
     private val previous = FRound(context, th, R.drawable.ic_skip_previous, t("music.previous"))
     private val toggle = FRound(context, th, R.drawable.ic_play_fill, t("music.play"))
     private val next = FRound(context, th, R.drawable.ic_skip_next, t("music.next"))
@@ -193,7 +195,7 @@ class FocusMusicHomePage(host: StackHost) : StackPage(host), MusicStart {
     override fun onHidden() { MusicRepo.unwatch(this) }
 
     override fun dismiss(): Boolean {
-        if (layer.scrollY == 0) return false
+        if (layer.scrollY == 0 || FocusHeader.sectionPart(act.root) != null) return false
         rows.forEach { it.row.toStart() }
         layer.to(0, animate = true)
         (playbackFocus() ?: defaultFocus())?.requestFocus() ?: focusSelector()
@@ -243,7 +245,9 @@ class FocusMusicHomePage(host: StackHost) : StackPage(host), MusicStart {
         val performer = live?.artist ?: lastTrack?.subtitle.orEmpty()
         val image = if (live != null) live.largeImageUrl ?: live.imageUrl else lastTrack?.let { it.largeImageUrl ?: it.imageUrl }
         title.text = song
-        artist.text = performer
+        val album = live?.album ?: lastTrack?.detail ?: last?.second?.context?.title.orEmpty()
+        artist.text = listOf(performer, album).filter { it.isNotBlank() && it != song }.distinct().joinToString(" · ")
+        nowLabel.text = if (song.isEmpty()) "" else t(if (live?.playing == true) "focus.music.now_playing" else "focus.music.last_played")
         val hasTrack = song.isNotEmpty()
         val canSkip = hasTrack && (live?.durationMs ?: 0L) > 0L
         val hadPlaybackFocus = playbackControls.any { it.isFocused }
@@ -300,10 +304,10 @@ class FocusMusicHomePage(host: StackHost) : StackPage(host), MusicStart {
     private companion object {
         const val CLIP = 120f
         const val PLAY_Y = 166f
-        const val PLAY_COVER = 220f
-        const val ACTION_Y = 302f
+        const val PLAY_COVER = 316f
+        const val ACTION_Y = 384f
         const val ACTION_H = 60f
-        const val ROW0 = 468f
+        const val ROW0 = 548f
         const val ROW0_NO_PLAYBACK = 165f
         /** Each row's title below the first one's: a cover row is taller than the artists' round row. */
         val ROW_AT = floatArrayOf(0f, 372f, 672f)

@@ -14,7 +14,6 @@ import ch.pburkhalter.navitv.nav.Nav
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.theme.ThemeArt
 import ch.pburkhalter.navitv.ui.pages.AppCard
-import ch.pburkhalter.navitv.ui.pages.CONTENT_BOTTOM
 import ch.pburkhalter.navitv.ui.pages.CoverGrid
 import ch.pburkhalter.navitv.ui.pages.FocusItem
 import ch.pburkhalter.navitv.ui.pages.LiveSection
@@ -38,7 +37,7 @@ internal class FocusLivePage(host: StackHost) : StackPage(host) {
     override val crumb: String? get() = Nav.get(FocusWatchScreen.LIVE)?.title?.invoke()
 
     init {
-        addView(live, FrameLayout.LayoutParams(-1, (px(CONTENT_BOTTOM) - px(TOP)).toInt()).apply { topMargin = px(TOP).toInt() })
+        putTvContent(live, px(FocusHeader.HEIGHT + 22f))
     }
 
     override fun defaultFocus(): View = live.guide
@@ -49,8 +48,6 @@ internal class FocusLivePage(host: StackHost) : StackPage(host) {
         live.stop()
         super.onHidden()
     }
-
-    private companion object { const val TOP = 150f }
 }
 
 /** Ansehen's Apps in Fokus (mockup `apps.png`, path „Home · Apps“): the apps as 16:9 tiles, five a row. */

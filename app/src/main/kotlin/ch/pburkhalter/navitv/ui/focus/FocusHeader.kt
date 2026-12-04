@@ -335,6 +335,7 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
     }
 
     companion object {
+        internal const val HEIGHT = 120f
         /** The tools' distance (Klar's header: about 50). */
         private const val TOOL_GAP = 50f
         /** The room on both sides of the divider. */
@@ -351,13 +352,18 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
             return null
         }
 
-        internal fun sectionPart(root: android.view.ViewGroup): View? {
+        private fun from(root: android.view.ViewGroup): FocusHeader? {
             for (i in 0 until root.childCount) {
-                val h = root.getChildAt(i) as? FocusHeader ?: continue
-                return h.sections.getOrNull(h.sectionIndex)?.takeIf { it.isShown }
+                (root.getChildAt(i) as? FocusHeader)?.let { return it }
             }
             return null
         }
+
+        internal fun sectionPart(root: android.view.ViewGroup): View? =
+            from(root)?.let { it.sections.getOrNull(it.sectionIndex) }?.takeIf { it.isShown }
+
+        internal fun sectionHasFocus(root: android.view.ViewGroup): Boolean =
+            from(root)?.sections?.any { it.isFocused } == true
 
         private const val DOT_W = 30f
         /** Text on a focused (white) control. */

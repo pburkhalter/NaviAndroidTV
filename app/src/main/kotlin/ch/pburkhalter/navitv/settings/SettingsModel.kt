@@ -102,14 +102,19 @@ object SettingsModel {
         out += Choice(t("settings.language.label"), options, { cfg.language.takeIf { c -> c.isEmpty() || c in I18n.languages } ?: "" }, { cfg.language = it })
         out += Action(t("settings.restart_now"), t("settings.restart_needed"), visible = { I18n.resolve(cfg.language) != I18n.language }) { host.restart() }
 
-        // How Start shows its entries (docs/navigation.md → Start): the design's art cards or live cards; applies at once.
         out += Heading(t("settings.section.controls"))
-        out += Choice(t("settings.start_style.label"),
-            listOf(Config.START_DESIGN to t("settings.start_style.design"), Config.START_CARDS to t("settings.start_style.cards")),
-            { cfg.startStyle }, { cfg.startStyle = it }) { k ->
-            if (k == Config.START_CARDS) t("settings.start_style.cards_sub") else t("settings.start_style.design_sub")
+        out += Choice(t("settings.start_style.label"), listOf(
+            Config.START_DESIGN to t("settings.start_style.design"),
+            Config.START_CARDS to t("settings.start_style.cards"),
+            Config.START_FULLSCREEN to t("settings.start_style.fullscreen"),
+        ), { cfg.startStyle }, { cfg.startStyle = it }) { k ->
+            when (k) {
+                Config.START_CARDS -> t("settings.start_style.cards_sub")
+                Config.START_FULLSCREEN -> t("settings.start_style.fullscreen_sub")
+                else -> t("settings.start_style.design_sub")
+            }
         }
-        out += startCards(cfg)
+        if (cfg.startStyle != Config.START_FULLSCREEN) out += startCards(cfg)
 
         out += areas({ cfg.navHidden }) { cfg.navHidden = it }
 
@@ -516,15 +521,15 @@ object SettingsModel {
         return listOfNotNull(
             Heading(t("settings.section.navi")),
             Info(t("settings.info.version"), "Navi ${BuildConfig.VERSION_NAME}"),
-            Action(t("share.install_other")) { host.open(Routes.SHARE) },
+            Action(t("share.install_other"), t("focus.system.install_description")) { host.open(Routes.SHARE) },
             // Navi as the home app, where the vendor allows another one (the wizard offers it there): on asks Android
             // which home app to use, off withdraws Navi again.
             if (HomeApp.lockedByVendor(ctx)) null else Toggle(t("settings.home_app"), t("settings.home_app_sub"), { HomeApp.enabled(ctx) }) { on ->
                 if (on) HomeApp.offer(ctx) else HomeApp.withdraw(ctx)
             },
             Heading(t("settings.section.api")),
-            Info(t("settings.info.api"), "${WebSetup.baseUrlNow(ctx)}/api/v1"),
-            Info(t("settings.info.mcp"), "${WebSetup.baseUrlNow(ctx)}/mcp"),
+            Info(t("settings.info.api"), "${WebSetup.baseUrlNow(ctx)}/api/v1", stacked = true),
+            Info(t("settings.info.mcp"), "${WebSetup.baseUrlNow(ctx)}/mcp", stacked = true),
             // The fingerprint may break after any colon (zero-width spaces), not inside a byte.
             Info(t("settings.info.tls"), ServerTls.fingerprint.replace(":", ":​").ifEmpty { t("settings.info.no_tls") }, stacked = true),
             Heading(t("settings.section.android")),

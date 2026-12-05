@@ -617,7 +617,9 @@ the design's empty state (19): „Noch keine Konsole“, a sentence, „Quellen 
   it; a row of console pills (`ConsolePill`): Left/Right show a console at once, OK starts it, Down goes to its games;
   right the console in the scene (`ConsoleStage`: a haze of gradients and `sources/<id>_shot.png`, staged by
   `tools/consoleshot` from the owner's renderings `art/sources/<id>_render.png`; else the card art
-  `sources/<id>_card.jpg` from `tools/consolecards`). Below „Zuletzt gespielt auf …“ with its games (`GameCard`; OK
+  `sources/<id>_card.jpg` from `tools/consolecards`). Where a console fills the screen or a stage wider than the card
+  (the full-screen Start's Spielen slide, Fokus's Spielen hero) it is `sources/<id>_wall.jpg` (the whole key art at
+  1920 × 1080, same tool), decoded at the display size. Below „Zuletzt gespielt auf …“ with its games (`GameCard`; OK
   starts the console), or a panel that says why there are none („Noch kein Konto verbunden“ with „Am Handy
   anmelden“). Built ahead, the page warms every console's picture (`warmPictures`), so the first move onto one is one
   short frame.

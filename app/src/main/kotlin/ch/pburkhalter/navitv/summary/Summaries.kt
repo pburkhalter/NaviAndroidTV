@@ -238,7 +238,8 @@ class PlaySummary(private val ctx: Context, private val fullscreen: Boolean = fa
                 c.sourceRef.isEmpty() -> t("start.card.play.not_detected")
                 else -> c.sourceRef.substringAfter(':')
             },
-            image = GamesRepo.artUrl(ctx, c.id),
+            // Full screen the whole 1920 picture, on a card the small one.
+            image = if (fullscreen) GamesRepo.wallUrl(ctx, c.id) else GamesRepo.artUrl(ctx, c.id),
             // The console stands at the right of its art (art/sources): a narrow card keeps that side.
             imageAlignX = 1f,
             actions = listOf(SummaryAction("start:${c.id}", t("start.card.play.action"), "chevron_right")),

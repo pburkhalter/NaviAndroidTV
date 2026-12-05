@@ -159,9 +159,11 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   buttons when tall; choices wrap into lines.
 - **Art in the repo** (owner 2026-11-21: "die Bilder werden fester Teil des Repos"; `TMP/` is only a git-ignored
   hand-over folder): `art/design/` (the design repo's art; `python3 -I tools/design_sync.py` → `assets/designs/clear/`
-  with `design.json`), `art/sources/<id>_4k.png` (console cards, `tools/consolecards` → `assets/sources/<id>_card.jpg`)
-  and `<id>_render.png` (`tools/consoleshot` → `assets/sources/<id>_shot.png`), `art/weather/` (`tools/weather_art.sh`),
-  `art/music/`.
+  with `design.json`), `art/sources/<id>_4k.png` (console key art, 3840 × 2160 without logos; `tools/consolecards` →
+  `assets/sources/<id>_card.jpg` 640 × 344 for cards, tiles and colour fields (`GamesRepo.artUrl`) and `<id>_wall.jpg`
+  1920 × 1080 for a console that fills the screen or a larger stage: the full-screen Start's Spielen slide, Fokus's
+  Spielen hero (`GamesRepo.wallUrl`, owner 2026-12-05: the stretched card was pixelated)) and `<id>_render.png`
+  (`tools/consoleshot` → `assets/sources/<id>_shot.png`), `art/weather/` (`tools/weather_art.sh`), `art/music/`.
 - **Start (owner, 2026-11-23/27; spec `docs/navigation.md` → Start, `docs/design.md` → Start):** config
   `ui.startStyle` = `cards` (live cards, default since 2026-11-27) | `design` (the design's tall art cards with one live
   line; any other value reads as it), Einstellungen → Allgemein → Bedienung → Startseite. Entries from `Nav.startEntries`.
@@ -406,7 +408,7 @@ scripts/deploy.sh [--start] [--no-build]   # assembleRelease → install → cmd
 scripts/measure.sh [pkg component]         # cold/warm start (median), PSS, gfxinfo during D-pad moves, CPU
 python3 -I tools/fetch_icons.py            # Material Symbols (Apache-2.0) → res/drawable/ic_*.xml
 python3 -I tools/design_sync.py [repo]     # the design's tokens + art from the design repo (sips only)
-java tools/consolecards/ConsoleCards.java  # console cards: art/sources/<id>_4k.png → assets/sources/<id>_card.jpg
+java tools/consolecards/ConsoleCards.java  # consoles: art/sources/<id>_4k.png → assets/sources/<id>_card.jpg + _wall.jpg
 tools/consoleshot/consoleshot.sh           # Spielen: art/sources/<id>_render.png → assets/sources/<id>_shot.png (swiftc)
 tools/weather_art.sh                       # Start's weather pictures: art/weather/<id>.png → assets/weather/<id>.jpg (sips)
 ./gradlew :plugins:jellyfin:testReleaseUnitTest :plugins:spotify:testReleaseUnitTest :plugins:homeassistant:testReleaseUnitTest

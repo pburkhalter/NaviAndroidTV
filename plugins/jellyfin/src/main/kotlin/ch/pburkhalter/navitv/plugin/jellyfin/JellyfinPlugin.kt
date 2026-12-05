@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Process
 import android.util.Log
+import ch.pburkhalter.navitv.core.AccountLogin
 import ch.pburkhalter.navitv.core.CollectionRef
 import ch.pburkhalter.navitv.core.Discoverable
 import ch.pburkhalter.navitv.core.Field
@@ -456,27 +457,44 @@ class JellyfinPlugin : MediaLibrary, LibraryProfilePreferences, Discoverable {
             return@SetupFlow
         }
         ui.show(t("jellyfin.quick_connect.requesting"))
-        val init = Http.requireOk(transport("POST", "$base/QuickConnect/Initiate", auth(false), ByteArray(0), 8000), "Quick Connect").json()
-        val code = init.getString("Code")
-        val secret = init.getString("Secret")
+        val (code, secret) = initiate()
         ui.show(t("jellyfin.quick_connect.waiting"), code, t("jellyfin.quick_connect.hint"))
         val until = System.currentTimeMillis() + 5 * 60_000
         while (!ui.cancelled && System.currentTimeMillis() < until) {
             Thread.sleep(2000)
-            val st = transport("GET", "$base/QuickConnect/Connect?secret=" + URLEncoder.encode(secret, "UTF-8"), auth(false), null, 8000)
-            if (st.ok && st.json().optBoolean("Authenticated")) {
-                val body = JSONObject().put("Secret", secret).toString().toByteArray()
-                val r = Http.requireOk(transport("POST", "$base/Users/AuthenticateWithQuickConnect", auth(false), body, 8000), "Login").json()
-                val tok = r.getString("AccessToken")
-                val user = r.getJSONObject("User")
-                // A login beside the others (profiles, I1), and the active one.
-                keep(user, tok)
-                activate(user.getString("Id"), tok)
-                ui.show(t("jellyfin.quick_connect.done", user.optString("Name")), "✓")
-                return@SetupFlow
-            }
+            val (user, tok) = (try { connected(secret) } catch (e: AccountLogin.Expired) { break }) ?: continue
+            // A login beside the others (profiles, I1), and the active one.
+            activate(user.getString("Id"), tok)
+            ui.show(t("jellyfin.quick_connect.done", user.optString("Name")), "✓")
+            return@SetupFlow
         }
         if (!ui.cancelled) ui.show(t("jellyfin.quick_connect.expired"), null, t("jellyfin.quick_connect.expired_hint"))
+    }
+
+    /** Quick Connect's code and secret (`POST /QuickConnect/Initiate`); a 401 is Quick Connect switched off on the server. */
+    private fun initiate(): Pair<String, String> {
+        if (base.isEmpty()) throw AccountLogin.Unavailable(t("jellyfin.setup.no_address"))
+        val r = transport("POST", "$base/QuickConnect/Initiate", auth(false), ByteArray(0), 8000)
+        if (r.code == 401 || r.code == 403) throw AccountLogin.Unavailable(t("jellyfin.profiles.quick_connect_off"))
+        val init = Http.requireOk(r, "Quick Connect").json()
+        return init.getString("Code") to init.getString("Secret")
+    }
+
+    /**
+     * One look at Quick Connect's [secret]: once approved, the login (`AuthenticateWithQuickConnect`) kept beside the
+     * others ([keep]; the active one unchanged) with its user and token; null while it waits. Jellyfin answers 404 for a
+     * secret it no longer knows: [AccountLogin.Expired].
+     */
+    private fun connected(secret: String): Pair<JSONObject, String>? {
+        val st = transport("GET", "$base/QuickConnect/Connect?secret=" + URLEncoder.encode(secret, "UTF-8"), auth(false), null, 8000)
+        if (st.code == 404) throw AccountLogin.Expired()
+        if (!st.ok || !st.json().optBoolean("Authenticated")) return null
+        val body = JSONObject().put("Secret", secret).toString().toByteArray()
+        val r = Http.requireOk(transport("POST", "$base/Users/AuthenticateWithQuickConnect", auth(false), body, 8000), "Login").json()
+        val tok = r.getString("AccessToken")
+        val user = r.getJSONObject("User")
+        keep(user, tok)
+        return user to tok
     }
 
     /**
@@ -522,13 +540,16 @@ class JellyfinPlugin : MediaLibrary, LibraryProfilePreferences, Discoverable {
         a.put(uid, JSONObject().put("name", name).put("imageTag", tag.orEmpty()))
     }
 
-    /** [user]'s login kept beside the others; the first one is the active one too. */
+    /**
+     * [user]'s login kept beside the others; the first one is the active one too, and the active account signed in
+     * again keeps its new login (a known account is renewed, never added twice).
+     */
     private fun keep(user: JSONObject, tok: String) {
         adopt()
         val uid = user.getString("Id")
         synchronized(accountLock) { saveTokens(tokens().put(uid, tok)) }
         remember(uid, user.optString("Name"), user.optString("PrimaryImageTag"))
-        if (userId.isEmpty() || token.isEmpty()) activate(uid, tok)
+        if (userId.isEmpty() || token.isEmpty() || userId == uid) activate(uid, tok)
     }
 
     /** The user first, then the token: status() is ready only once both belong to this login. */
@@ -569,6 +590,24 @@ class JellyfinPlugin : MediaLibrary, LibraryProfilePreferences, Discoverable {
         val j = r.json()
         keep(j.getJSONObject("User"), j.getString("AccessToken"))
         return null
+    }
+
+    override val addsAccounts: Boolean get() = true
+
+    /**
+     * „Profil hinzufügen“ on the TV (owner 2026-12-05): Quick Connect's code, approved in a Jellyfin app signed in with
+     * the account that is to come; [AccountLogin.poll] keeps that login beside the others and leaves the active one.
+     */
+    override fun beginAccountLogin(): AccountLogin {
+        val (code, secret) = initiate()
+        return object : AccountLogin {
+            override val code = code
+            override val hint: String get() = t("jellyfin.profiles.add_hint")
+            override fun poll(): LibraryAccount? = connected(secret)?.let { (user, _) ->
+                val uid = user.getString("Id")
+                LibraryAccount(uid, user.optString("Name").ifEmpty { "?" }, avatar(uid, user.optString("PrimaryImageTag")))
+            }
+        }
     }
 
     /** Seerr's Quick Connect (H2): the code approved with the active account's login; true when Jellyfin agreed. */

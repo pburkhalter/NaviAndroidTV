@@ -7,8 +7,10 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
+import ch.pburkhalter.navitv.content.MediaRepo
 import ch.pburkhalter.navitv.content.Profiles
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.host.PageActivity
@@ -18,6 +20,7 @@ import ch.pburkhalter.navitv.ui.kit.FocusItem
 import ch.pburkhalter.navitv.ui.kit.RoundImage
 import ch.pburkhalter.navitv.ui.kit.loadPicture
 import ch.pburkhalter.navitv.ui.kit.textPaint
+import ch.pburkhalter.navitv.ui.stack.ProfileAddSheet
 import ch.pburkhalter.navitv.ui.stack.Sheet
 import ch.pburkhalter.navitv.ui.stack.StackHost
 import ch.pburkhalter.navitv.ui.stack.StackPage
@@ -65,6 +68,13 @@ class ProfileAvatar(ctx: Context, th: Theme) : FocusItem(ctx, th) {
     /** The account has a picture: while it loads, the circle stays without a letter. */
     var pictured = false
         set(v) { if (v == field) return; field = v; invalidate() }
+    /** „Profil hinzufügen“ (owner 2026-12-05): a calm circle with a plus instead of a profile's face. */
+    var adding = false
+        set(v) { if (v == field) return; field = v; invalidate() }
+    private val calm = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = th.calm }
+    private val plus = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = th.px(6f); strokeCap = Paint.Cap.ROUND; color = th.ink
+    }
     private val round = RoundImage()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val letter = textPaint(th.px(84f), th.light, 700, Paint.Align.CENTER)
@@ -89,7 +99,12 @@ class ProfileAvatar(ctx: Context, th: Theme) : FocusItem(ctx, th) {
         if (f) rimOuter(canvas, circle, radius)
         val bmp = image
         // The picture or the initial, never both (owner 2026-11-29).
-        if (bmp != null) round.draw(canvas, bmp, circle, radius)
+        if (adding) {
+            canvas.drawOval(circle, calm)
+            val arm = th.px(PLUS_ARM)
+            canvas.drawLine(circle.centerX() - arm, circle.centerY(), circle.centerX() + arm, circle.centerY(), plus)
+            canvas.drawLine(circle.centerX(), circle.centerY() - arm, circle.centerX(), circle.centerY() + arm, plus)
+        } else if (bmp != null) round.draw(canvas, bmp, circle, radius)
         else {
             fill.color = TONES[tone % TONES.size]
             canvas.drawOval(circle, fill)
@@ -120,6 +135,7 @@ class ProfileAvatar(ctx: Context, th: Theme) : FocusItem(ctx, th) {
         const val RADIUS = 100f
         /** The cell: the circle and the name under it. */
         const val HEIGHT = 270f
+        private const val PLUS_ARM = 34f
         /** i1's calm colours for an initial (the last one light, with ink letters). */
         private val TONES = intArrayOf(0xFF7899BD.toInt(), 0xFF34466A.toInt(), 0xFFF4F6FB.toInt())
     }
@@ -131,7 +147,10 @@ class ProfileAvatar(ctx: Context, th: Theme) : FocusItem(ctx, th) {
  * becomes the library's and Start opens. Back keeps the profile as it is.
  */
 @SuppressLint("ViewConstructor")
-class ProfilePickerPage(host: StackHost, private val accountsRow: Boolean = true) : StackPage(host) {
+class ProfilePickerPage(
+    host: StackHost, private val accountsRow: Boolean = true,
+    private val addSheet: (StackPage, View, (String) -> Unit) -> ProfileAddSheet = ::clearProfileAdd,
+) : StackPage(host) {
     private val title = text(textPaint(th.title, th.ink, 700, Paint.Align.CENTER), px(960f), px(TITLE_Y), px(1600f), text = t("profiles.title"))
     private val cells = ArrayList<ProfileAvatar>()
     private var shown: List<Profiles.Profile> = emptyList()
@@ -139,10 +158,19 @@ class ProfilePickerPage(host: StackHost, private val accountsRow: Boolean = true
     /** The accounts and services (Einstellungen → Dienste & Zugänge), under the profiles. */
     private val accounts = item(ListRow(context, th, th.calm).apply { title = t("profiles.accounts"); link = true },
         px(960f - 260f), px(ACCOUNTS_Y), px(520f), px(76f))
+    /** „Profil hinzufügen“ after the profiles (owner 2026-12-05), while the library can add accounts. */
+    private val add = item(ProfileAvatar(context, th).apply { adding = true; name = t("profiles.add.tile") },
+        0f, px(AVATARS_Y), px(260f), px(ProfileAvatar.HEIGHT))
+    /** The sheet [add] opens, built in an idle moment after the picker first showed and kept. */
+    private var adder: ProfileAddSheet? = null
+    /** The account to focus once the list shows it (one just added). */
+    private var focusNext: String? = null
 
     init {
         addView(status, LayoutParams(-1, -1))
         status.visibility = GONE
+        add.visibility = GONE
+        add.onClick = { openAdd() }
         accounts.onClick = { host.main.kit.openServices(host.main) }
         ch.pburkhalter.navitv.data.Config.get(act).onChange(act) {
             if (isShown && shown.isNotEmpty() && status.visibility != VISIBLE) {
@@ -155,6 +183,8 @@ class ProfilePickerPage(host: StackHost, private val accountsRow: Boolean = true
                         cells[i].initial = initialOf(profile)
                     }
                 }
+                // An account added on the phone page (its name lands in the library's settings): the list follows.
+                if (sheet == null) reload(null)
             }
         }
         // A design that shows the profiles alone (Fokus: the accounts live in Einstellungen → Dienste & Zugänge).
@@ -166,7 +196,8 @@ class ProfilePickerPage(host: StackHost, private val accountsRow: Boolean = true
     override fun defaultFocus(): View? {
         val active = Profiles.active(act)
         return cells.getOrNull(shown.indexOfFirst { it.id == active }.coerceAtLeast(0))?.takeIf { it.visibility == VISIBLE }
-            ?: status.primary.takeIf { status.visibility == VISIBLE } ?: accounts.takeIf { accountsRow }
+            ?: status.primary.takeIf { status.visibility == VISIBLE } ?: add.takeIf { it.visibility == VISIBLE }
+            ?: accounts.takeIf { accountsRow }
     }
 
     /**
@@ -175,18 +206,34 @@ class ProfilePickerPage(host: StackHost, private val accountsRow: Boolean = true
      */
     override fun onShown() {
         if (Profiles.known.isNotEmpty()) bind(Profiles.known)
+        reload(null)
+        // „Profil hinzufügen“'s sheet, ahead of its first OK (a dozen views; nothing made in the key's frame).
+        if (adder == null) Looper.myQueue().addIdleHandler {
+            if (adder == null && isAttachedToWindow && MediaRepo.library(act)?.addsAccounts == true) adder = addSheet(this, add) { id -> reload(id) }
+            false
+        }
+    }
+
+    /**
+     * Asks the list anew and binds it; [focus]: the account to focus once it is there (one just added), else the focus
+     * goes to the active profile only when nothing of the picker has it yet.
+     */
+    private fun reload(focus: String?) {
+        if (focus != null) focusNext = focus
         Profiles.list(act) { list ->
             if (!isAttachedToWindow) return@list
             if (list == null) {
-                status.bindUnreachable(ch.pburkhalter.navitv.content.MediaRepo.status(act)?.name.orEmpty(),
-                    ch.pburkhalter.navitv.content.MediaRepo.lastError) { onShown() }
+                status.bindUnreachable(MediaRepo.status(act)?.name.orEmpty(), MediaRepo.lastError) { onShown() }
                 status.visibility = VISIBLE
                 cells.forEach { it.visibility = GONE }
+                add.visibility = GONE
                 if (isShown && unchosen()) status.primary.requestFocus()
                 return@list
             }
             status.visibility = GONE
             bind(list)
+            val next = focusNext?.let { id -> cells.getOrNull(list.indexOfFirst { it.id == id }) }
+            if (next != null) { focusNext = null; if (isShown && sheet == null) next.requestFocus(); return@list }
             // Nothing of the picker focused yet (the start's parking spot, the header's tool): the active profile.
             val f = act.root.findFocus()
             if (isShown && (f == null || !ch.pburkhalter.navitv.ui.Ui.contains(this, f) || f === accounts && list.isNotEmpty()))
@@ -194,10 +241,18 @@ class ProfilePickerPage(host: StackHost, private val accountsRow: Boolean = true
         }
     }
 
+    private fun openAdd() {
+        val s = adder ?: addSheet(this, add) { id -> reload(id) }.also { adder = it }
+        s.start()
+        openSheet(s)
+    }
+
     private fun bind(list: List<Profiles.Profile>) {
         shown = list
         val step = px(280f)
-        val x0 = px(960f) - (list.size - 1) * step / 2
+        // The add tile is the row's last cell (owner 2026-12-05) and centres with the profiles.
+        val n = list.size + if (MediaRepo.library(act)?.addsAccounts == true) 1 else 0
+        val x0 = px(960f) - (n - 1) * step / 2
         list.forEachIndexed { i, p ->
             val c = cells.getOrNull(i) ?: item(ProfileAvatar(context, th), 0f, px(AVATARS_Y), px(260f), px(ProfileAvatar.HEIGHT)).also { a ->
                 cells += a
@@ -214,6 +269,10 @@ class ProfilePickerPage(host: StackHost, private val accountsRow: Boolean = true
             c.loadPicture(p.account.image, px(200f).toInt(), px(200f).toInt()) { b -> c.image = b }
         }
         for (i in list.size until cells.size) cells[i].visibility = GONE
+        val adds = MediaRepo.library(act)?.addsAccounts == true
+        add.visibility = if (adds) VISIBLE else GONE
+        add.isFocusable = adds
+        if (adds) move(add, x0 + list.size * step - px(130f), px(AVATARS_Y))
     }
 
     private fun chosen(p: Profiles.Profile, from: View) {
@@ -316,4 +375,13 @@ class PinSheet(page: StackPage, from: View?, private val p: Profiles.Profile, pr
         line.text = t("profiles.pin_wrong")
         invalidate()
     }
+}
+
+/** Klar's „Profil hinzufügen“ ([ProfileAddSheet]): the design's type and its pill buttons, „Neuer Code“ the primary one. */
+internal fun clearProfileAdd(page: StackPage, from: View, added: (String) -> Unit): ProfileAddSheet {
+    val th = page.host.th
+    return ProfileAddSheet(page, from, ProfileAddSheet.Look(
+        title = th.displaySmall, head = th.bodyLarge, body = th.body, caption = th.caption, code = th.px(84f), titleY = 97f,
+        buttonH = th.buttonHeight,
+    ) { label, primary -> TextButton(page.context, th, label, primary).let { b -> b to b.widthFor() } }, added)
 }

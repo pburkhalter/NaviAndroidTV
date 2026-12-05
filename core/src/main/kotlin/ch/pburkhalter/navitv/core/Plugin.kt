@@ -198,6 +198,19 @@ interface MediaLibrary : Plugin {
     /** Signs [name] in with [password] (the phone page); kept beside the others. Null when done, else why not. */
     fun signIn(name: String, password: String): String? = t("core.profiles.unsupported")
 
+    /**
+     * Accounts can be added beside the others (owner 2026-12-05: the profile picker's „Profil hinzufügen“, the phone
+     * page's [signIn]); false hides the tile. Cheap, no network.
+     */
+    val addsAccounts: Boolean get() = false
+
+    /**
+     * Starts adding an account on the TV ([AccountLogin]: a code approved in another app of the library); null when this
+     * library has no such way (the phone page's [signIn] only). Blocking; throws [AccountLogin.Unavailable] when the
+     * server does not offer it now, anything else when it did not answer.
+     */
+    fun beginAccountLogin(): AccountLogin? = null
+
     /** Makes [id] (one of [accounts]) the active account; false when the box has no login for it. */
     fun switchAccount(id: String): Boolean = false
 

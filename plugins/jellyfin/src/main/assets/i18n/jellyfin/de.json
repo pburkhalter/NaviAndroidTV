@@ -29,5 +29,7 @@
   "jellyfin.profiles.wrong": "Benutzer oder Passwort stimmt nicht.",
   "jellyfin.profiles.failed": "Die Anmeldung ging nicht (Fehler {0}).",
   "jellyfin.profiles.unreachable": "Der Jellyfin-Server antwortet nicht.",
+  "jellyfin.profiles.add_hint": "Jellyfin am Handy oder im Browser mit dem Konto öffnen, das dazukommt → Einstellungen → Quick Connect → Code eingeben.",
+  "jellyfin.profiles.quick_connect_off": "Quick Connect ist auf dem Jellyfin-Server ausgeschaltet. Am Handy geht es mit Konto und Passwort.",
   "jellyfin.discovery.bad_address": "Das ist keine Serveradresse."
 }

@@ -816,8 +816,18 @@ standby (the screen-on receiver) while „Beim Start fragen“ is on and there a
 key; the header's profile tool shows the active profile's initial and opens it (the accounts row at 738) (without a media library: Einstellungen →
 Dienste & Zugänge). The picker replaced the accounts page „Profil“ (owner 2026-11-29): the accounts are in Dienste &
 Zugänge, one row „Konten und Dienste ›“ under the profiles leads there. PINs are Navi's own (four digits, set
-on the phone page, kept as SHA-256 in the secrets); accounts are added and signed out on the phone page (section
-Profile; the password is not stored). Einstellungen → Allgemein → Profile: „Beim Start fragen“, Gast, „Profile auf dem
+on the phone page, kept as SHA-256 in the secrets); accounts are signed out on the phone page (section Profile).
+**„Profil hinzufügen“** (owner 2026-12-05: „bräuchte es bei der Profilseite dafür nicht einen Button“): the row's last
+circle (calm, a plus; the profiles and it centred together, 280 apart) while the library can add accounts
+(`MediaLibrary.addsAccounts`), Klar and Fokus. OK opens a centred sheet over the dimmed picker (1240 wide; Klar's type
+and pills, Fokus's guests-sheet sizes and `FButton`s): the title, one line, then two columns divided by a hairline —
+„Hier am Fernseher“: the library's code large (Jellyfin's Quick Connect, approved in a Jellyfin app signed in with the
+account that is to come; the plugin's words under it), „Am Handy“: the QR code to the phone page's Profile section
+(account and password; the password is not stored). „Warte auf die Bestätigung …“ at the left of the buttons' line,
+„Schliessen“ at the right, „Neuer Code“ beside it once a code expired (5 min) or failed. Quick Connect off on the server:
+the left column says so, the QR way stays. The first account added either way closes the sheet and the picker focuses
+it (a known account is renewed, never twice; the active profile stays until OK); Back closes it, ends the code's polling
+and puts the focus back on the tile. Built in an idle moment after the picker shows (`ProfileAddSheet`, `ProfileAdd`). Einstellungen → Allgemein → Profile: „Beim Start fragen“, Gast, „Profile auf dem
 Telefon“. Left out: the draft's hint line under the circles.
 
 ## The player

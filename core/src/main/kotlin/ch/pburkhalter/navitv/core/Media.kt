@@ -103,6 +103,30 @@ class PersonDetails(
 /** A profile's account on the library (I1): its [id], [name] and picture ([image], null = its initial). */
 class LibraryAccount(val id: String, val name: String, val image: String? = null)
 
+/**
+ * Adding an account on the TV itself (the profile picker's „Profil hinzufügen“, owner 2026-12-05): a [code] the person
+ * approves in another app of the library, signed in there with the account that is to come (Jellyfin: Quick Connect).
+ */
+interface AccountLogin {
+    /** The code to show, large. */
+    val code: String
+    /** Where and how to approve it, in the library's words. */
+    val hint: String
+
+    /**
+     * One look (blocking, a worker): the account once approved — kept beside the others ([MediaLibrary.accounts]; an
+     * account the TV knows keeps its place with its login renewed, never twice), the active one unchanged — or null while
+     * it waits. Throws [Expired] when the code is no longer valid, anything else when the library did not answer.
+     */
+    fun poll(): LibraryAccount?
+
+    /** The code expired (a new one: [MediaLibrary.beginAccountLogin] again). */
+    class Expired : Exception("expired")
+
+    /** The library cannot add an account this way now ([message]: why, in the UI language; Jellyfin: Quick Connect off). */
+    class Unavailable(message: String) : Exception(message)
+}
+
 /** A studio or network (F5): its [count] of titles of the kind asked and up to three stills of them ([images]). */
 class Studio(val id: String, val name: String, val count: Int, val images: List<String> = emptyList())
 

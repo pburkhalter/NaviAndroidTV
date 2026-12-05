@@ -82,6 +82,10 @@ What the emulator cannot show and still needs the real box (the Swisscom IP1800)
 - **Profile:** a second Jellyfin account added on the phone page, the picker after a cold start and after standby
   (screen off and on with the remote), a PIN, switching and Weiterschauen/Liste following the account, Für dich's
   settings per account, signing an account out.
+- **Profil hinzufügen (2026-12-05):** the picker's tile against the real server: Quick Connect's code approved in the
+  Jellyfin app with a second account (the picker focuses the new profile, the active one stays), the same account again
+  (renewed, not twice), Quick Connect switched off in Jellyfin's dashboard (the sheet says so), the QR code's phone page
+  adding an account while the sheet is open (it closes and the new profile has the focus).
 
 ## Ansehen phase 4 (2026-11-29, Seerr)
 

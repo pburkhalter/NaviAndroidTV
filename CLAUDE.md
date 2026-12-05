@@ -66,7 +66,13 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   `ProfilesScreen`): „Wer sieht gerade fern?“ with the library's accounts (`MediaLibrary.accounts/switchAccount`, Jellyfin
   one login per account), Navi's own name per profile (`profiles.names`, else derived from the user name:
   „patrik.burkhalter“ → „Patrik Burkhalter“), Navi-local PINs (secret `profiles.pins`), the guest, asking at a cold start and after standby
-  (`profiles.ask`), `GET/POST /api/v1/profiles…` (switching: admin token).
+  (`profiles.ask`), `GET/POST /api/v1/profiles…` (switching: admin token). **„Profil hinzufügen“** (owner 2026-12-05) is
+  the picker's last tile while `MediaLibrary.addsAccounts`, in both designs: a centred sheet (`ui/stack/ProfileAddSheet`,
+  each design's `Look`; built in an idle moment after the picker shows) with two ways side by side — the library's code
+  on the TV (`MediaLibrary.beginAccountLogin` → `AccountLogin`: Jellyfin's Quick Connect approved with the account that
+  is to come, kept beside the others, a known one renewed, the active one unchanged; Quick Connect off: the sheet says
+  so) and the QR code to the phone page's Profile section; `content/ProfileAdd` runs both on a flow thread, the first
+  account added closes the sheet and the picker focuses it. The demo's code approves itself after 8 s („Besuch“).
 - **Ansehen, phase 4: Seerr (owner 2026-11-29, H2; drafts s1–s4, same in the Tizen app):** the optional plugin
   `plugins/seerr` (`MediaRequests` in core `Requests.kt`; Seerr API v1 built against its v3.5.2 source, the owner's
   server still runs 3.3 — no live call until the owner says), nothing of it shows unless ready. Login per profile without
@@ -500,7 +506,7 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
                            (the Apps page's live TV stage in Fokus: STAGE over the field)
   content/                 MediaRepo, MusicRepo, GamesRepo, HomeRepo (rooms, pushed states, optimistic actions, blocking
                            variants for the API), LiveTvRepo (+ the channel watched last), RequestsRepo (Seerr, H2),
-                           Notifications (+ Model, Sources, Text: the bell), AppsRepo (+ AppsModel: the Apps page's
+                           Notifications (+ Model, Sources, Text: the bell), ProfileAdd (adding a profile), AppsRepo (+ AppsModel: the Apps page's
                            apps, order, hidden ones, Navi's launches), SearchRepo, AsyncCache (the
                            one cache), AreaStatus, HomeText (device wording by DeviceKind); demo stand-ins DemoLibrary,
                            DemoLiveTv, DemoMusic, DemoGames, DemoHome, DemoRequests (handed out by PluginRegistry)
@@ -536,7 +542,8 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
                            MetaLine, ScrollList (+ SlotText), PillButtons (FButton, FRound), DateClock, INK_ON_LIGHT,
                            AppTile (an app's banner, the Fokus lift), StageCopy (the Apps stage's words)
   ui/stack/                the page stack for every design: StackScreen, StackPage + StackHost (views, Back, sheets,
-                           pictures; its back()/tabGroup()/heading() helpers still build Klar's views), Sheet (base)
+                           pictures; its back()/tabGroup()/heading() helpers still build Klar's views), Sheet (base),
+                           ProfileAddSheet („Profil hinzufügen“, a design's Look)
   ui/start/                Start's layouts for every design: StartStyles (ui.startStyle; the kit supplies its live and
                            art cards), SpotlightStart (full-screen Start; its menu, dots, words and wallpaper in
                            SpotlightParts)
@@ -557,7 +564,7 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
                            MusicOutput: Audioausgabe, groups; MusicGuests: Gäste), Play, Home (+ HomePage, HomeShared,
                            HomeRooms, HomeFavorites, HomeScenes) + HomeViews (Übersicht with favourites, Alle Geräte,
                            edit page), AppsShared (AppsBase: the Apps page's behaviour for every design) + AppsPage
-                           (Klar's), Settings, Search, ProfilesPage (the profile picker, PIN sheet)
+                           (Klar's), Settings, Search, ProfilesPage (the profile picker, PIN sheet, Klar's add look)
   ui/subpages/             SubpageScreen (dark gradient, glass, SubHeader), WizardScreen, SetupScreen, PairScreen;
                            wizard/ (WizardSteps: the step model, Step, one file per step group, WizardViews,
                            WizardArt, BoxGrant)

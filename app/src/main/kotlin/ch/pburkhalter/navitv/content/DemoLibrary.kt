@@ -375,12 +375,30 @@ object DemoLibrary : MediaLibrary {
     override fun accounts(): List<ch.pburkhalter.navitv.core.LibraryAccount> = synchronized(demoAccounts) { demoAccounts.toList() }
 
     override fun publicAccounts(): List<ch.pburkhalter.navitv.core.LibraryAccount> =
-        accounts() + ch.pburkhalter.navitv.core.LibraryAccount("demo-guest", t("demo.profile.visit"))
+        accounts() + ch.pburkhalter.navitv.core.LibraryAccount(DEMO_VISIT, t("demo.profile.visit"))
 
     override fun signIn(name: String, password: String): String? {
         val a = publicAccounts().firstOrNull { it.name.equals(name, ignoreCase = true) } ?: return t("demo.profile.unknown")
         synchronized(demoAccounts) { if (demoAccounts.none { it.id == a.id }) demoAccounts += a }
         return null
+    }
+
+    override val addsAccounts: Boolean get() = true
+
+    /** „Profil hinzufügen“ in the demo (owner 2026-12-05): a code that approves itself after a moment (the visit), no network. */
+    override fun beginAccountLogin(): ch.pburkhalter.navitv.core.AccountLogin {
+        val at = System.currentTimeMillis() + DEMO_APPROVE_MS
+        val shown = (100_000 + java.util.Random().nextInt(900_000)).toString()
+        return object : ch.pburkhalter.navitv.core.AccountLogin {
+            override val code = shown
+            override val hint: String get() = t("demo.profile.add_hint")
+            override fun poll(): ch.pburkhalter.navitv.core.LibraryAccount? {
+                if (System.currentTimeMillis() < at) return null
+                val visit = ch.pburkhalter.navitv.core.LibraryAccount(DEMO_VISIT, t("demo.profile.visit"))
+                synchronized(demoAccounts) { if (demoAccounts.none { it.id == visit.id }) demoAccounts += visit }
+                return visit
+            }
+        }
     }
 
     override fun switchAccount(id: String): Boolean {
@@ -441,6 +459,9 @@ object DemoLibrary : MediaLibrary {
         ORION.indexOf(item).takeIf { it >= 0 }?.let { CollectionRef(ORION_ID, t("demo.media.orion_series"), it + 1, ORION.size) }
 
     private const val ORION_ID = "c:orion"
+    /** The visit's account: on the phone page's list, added by the demo's code ([beginAccountLogin]). */
+    private const val DEMO_VISIT = "demo-guest"
+    private const val DEMO_APPROVE_MS = 8_000L
     /** The collection as an item (its overview, „Merken“). */
     private val orionSet: Item by lazy {
         Item(ORION_ID, t("demo.media.orion_series"), MediaKind.COLLECTION, MOVIE_TITLES[1].second, 2021, 0, t("demo.media.orion_overview"))

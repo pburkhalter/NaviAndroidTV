@@ -46,8 +46,9 @@ abstract class FocusSplitPage(host: StackHost) : StackPage(host) {
     protected var shownRow: View? = null
 
     init {
+        // The rows carry their rim and the headings' baselines count it, so the list adds no pad of its own: the first
+        // row's shape (or heading's box) starts at LIST_TOP, as in the mockup (a pad here put everything 5 px lower).
         put(list, m - rimRoom, px(LIST_TOP) - rimRoom, rowW + 2 * rimRoom, px(CONTENT_BOTTOM - LIST_TOP) + 2 * rimRoom)
-        list.pad = rimRoom.toInt()
         for (i in 0 until MAX_OPTIONS) {
             val y = px(OPTIONS_TOP + i * OPTION_GAP)
             optBacks += put(View(context).apply {

@@ -47,6 +47,12 @@ class ScrollList(ctx: Context) : ViewGroup(ctx) {
      * every row down by it and cut the last whole row (Meine Anfragen showed 5 of 6).
      */
     var pad = 0
+    /**
+     * Children that belong to the one after them (a section heading and its first row; null: none). Such a child counts
+     * as whole only together with the next one: a heading whose first row is cut by the bottom edge waits with it (no
+     * heading alone at the list's end), and focusing that row scrolls the heading in with it where both fit.
+     */
+    var keepWithNext: ((View) -> Boolean)? = null
 
     init {
         clipChildren = true
@@ -107,14 +113,18 @@ class ScrollList(ctx: Context) : ViewGroup(ctx) {
         scrollY = scrollY.coerceIn(0, maxOf(0, content() - height))
     }
 
-    /** Only whole children: the drawing ends above one cut by the bottom edge and starts below one cut by the top. */
+    /**
+     * Only whole children: the drawing ends above one cut by the bottom edge (a [keepWithNext] child above its cut next
+     * one) and starts below one cut by the top.
+     */
     override fun dispatchDraw(canvas: Canvas) {
         var top = scrollY
         var bottom = scrollY + height
         for (i in 0 until childCount) {
             val c = getChildAt(i)
             if (c.top < top && c.bottom > top) top = c.bottom
-            if (c.top < bottom && c.bottom > bottom) { bottom = c.top; break }
+            val end = if (i + 1 < childCount && keepWithNext?.invoke(c) == true) getChildAt(i + 1).bottom else c.bottom
+            if (c.top < bottom && end > bottom) { bottom = c.top; break }
         }
         canvas.save()
         canvas.clipRect(0, top, width, bottom)
@@ -127,13 +137,19 @@ class ScrollList(ctx: Context) : ViewGroup(ctx) {
         if (child != null) { if (isLaidOut && child.isLaidOut) reveal(child) else post { reveal(child) } }
     }
 
-    /** Scrolls so [v] lies inside the list (with its rim); the first and last rows scroll all the way. */
+    /**
+     * Scrolls so [v] lies inside the list (with its rim), and the [keepWithNext] child above it where both fit; the first
+     * and last rows scroll all the way.
+     */
     private fun reveal(v: View) {
         val max = maxOf(0, content() - height)
         var target = scrollY
-        if (v.top - pad < target) target = v.top - pad
+        val k = indexOfChild(v)
+        val head = if (k > 0) getChildAt(k - 1).takeIf { keepWithNext?.invoke(it) == true && v.bottom + pad - it.top <= height } else null
+        val top = head?.top ?: v.top
+        if (top - pad < target) target = top - pad
         if (v.bottom + pad > target + height) target = v.bottom + pad - height
-        if (indexOfChild(v) <= 1) target = 0
+        if (k <= 1) target = 0
         target = target.coerceIn(0, max)
         if (target == scrollY) return
         anim?.cancel()

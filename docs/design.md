@@ -401,7 +401,11 @@ fairy announces nothing.
   is asked anew each time it opens.
 - **A title at the service** (`RequestTitlePage`): „Filmdetails“/„Seriendetails“, „Noch nicht in der Bibliothek.“, the
   title, „Film · 2024“ with its chip, the overview, the poster at the right; the bar's primary „+ Anfragen“ (a series
-  with seasons missing: „Fehlende Staffeln anfragen“), else „Meine Anfragen ›“.
+  with seasons missing: „Fehlende Staffeln anfragen“), else „Meine Anfragen ›“; beside it „Trailer“ when the service
+  knows one (owner 2026-12-05: „vorzugsweise den Trailer auf die Anzeigesprache, Fallback die Originalsprache bzw.
+  Englisch“; `MediaRequests.trailer`, asked by this page only, `RequestsRepo.trailer`), handed to YouTube's app
+  (`ACTION_VIEW`, as the details' web trailers). Fokus: „▶ Trailer“ under the action, as wide as the poster. Demo:
+  every second title only the service knows has one (an example.com address: the emulator says no app can open it).
 - **The request sheet** (s1, `RequestSheet`): „Serie anfragen“ / „Film anfragen“, „Aurora · Fehlendes wird über Seerr
   in die Bibliothek geladen.“, a hairline, „Alle Staffeln“ and every season (`CheckRow`: the library's with a muted ✓
   and „vorhanden“, asked ones „angefragt“, the others ticked with „5 Folgen“ or „ab 14. Jan.“; up to seven, more scroll),

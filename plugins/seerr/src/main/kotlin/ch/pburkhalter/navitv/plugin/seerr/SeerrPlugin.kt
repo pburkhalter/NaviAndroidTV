@@ -58,6 +58,8 @@ class SeerrPlugin : MediaRequests {
     private val csrf = ConcurrentHashMap<String, String>()
     /** One renewal per account at a time ([Renewal]). */
     private val renewals = ConcurrentHashMap<String, Renewal>()
+    /** Titles' videos per language ("movie:603:de"), from their details: a trailer asks only what it lacks. */
+    private val videos = ConcurrentHashMap<String, SeerrParse.Videos>()
     /** Accounts whose Quick Connect login Seerr refused (an account it does not know): not ready until the next start. */
     private val refused = ConcurrentHashMap.newKeySet<String>()
     /** Titles already read (a request names only its TMDB number), by [RequestTitle.key]; a few hundred at most. */
@@ -171,8 +173,30 @@ class SeerrPlugin : MediaRequests {
             catch (e: Http.StatusError) { if (e.code == 404) return null else throw e }
         val pub = public()
         val can4k = if (kind == MediaKind.SERIES) pub.optBoolean("series4kEnabled") else pub.optBoolean("movie4kEnabled")
+        videos[videosKey(kind, tmdbId, lang())] = SeerrParse.videos(o)
         return SeerrParse.details(o, kind, images(), can4k, pub.optBoolean("partialRequestsEnabled", true), clock())
             ?.also { remember(it.title) }
+    }
+
+    override fun trailer(kind: MediaKind, tmdbId: Int): String? {
+        if (tmdbId <= 0) return null
+        val display = lang()
+        val first = videosIn(kind, tmdbId, display) ?: return null
+        return SeerrParse.trailer(display, first) { l -> videosIn(kind, tmdbId, l)?.list.orEmpty() }?.url
+    }
+
+    /** The title's videos asked in [language] (Seerr's details; kept, the details' own answer too); null: unknown. */
+    private fun videosIn(kind: MediaKind, tmdbId: Int, language: String): SeerrParse.Videos? {
+        val key = videosKey(kind, tmdbId, language)
+        videos[key]?.let { return it }
+        val o = try { get("/${SeerrParse.typeOf(kind)}/$tmdbId?language=${URLEncoder.encode(language, "UTF-8")}") }
+            catch (e: Http.StatusError) { if (e.code == 404) return null else throw e }
+        return SeerrParse.videos(o).also { videos[key] = it }
+    }
+
+    private fun videosKey(kind: MediaKind, tmdbId: Int, language: String): String {
+        if (videos.size > MAX_VIDEOS) videos.clear()
+        return RequestTitle.keyOf(kind, tmdbId) + ":" + language
     }
 
     override fun request(kind: MediaKind, tmdbId: Int, seasons: List<Int>?, is4k: Boolean): String? {
@@ -430,5 +454,6 @@ class SeerrPlugin : MediaRequests {
         private const val AVAILABLE_PAGE = 50
         private const val PUBLIC_MS = 10 * 60_000L
         private const val MAX_TITLES = 500
+        private const val MAX_VIDEOS = 200
     }
 }

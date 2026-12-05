@@ -83,7 +83,9 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   user + password, sent once. The Seerr URL goes through the tunnel like the library's. Ansehen's section „Anfragen“
   (Entdecken, Meine Anfragen), the details' row 2 („Fehlende Staffeln anfragen“, „Problem melden“) and missing seasons,
   Suche's „Nicht in der Bibliothek“, `GET/POST /api/v1/requests`, MCP `navi_request_media`/`navi_my_requests`
-  (docs/design.md → Anfragen, docs/plugins.md → Seerr). The server approves; the fairy announces nothing.
+  (docs/design.md → Anfragen, docs/plugins.md → Seerr). The server approves; the fairy announces nothing. A title's
+  page at the service has „Trailer“ when Seerr knows one (owner 2026-12-05: the display language's, else the original
+  language's, else English; `MediaRequests.trailer`, YouTube's app).
 - **Spotify plays in Navi itself (owner, 2026-11-25: „Navi direkt der Audioplayer, Spotify eines der Backends“):**
   Spotify's Web Playback SDK in a hidden system WebView in its own process `:spotify` (`WebPlayerService`, bound by
   `WebPlayer`; on Navi's UI thread it made the Musik page lag) is the Connect device „Navi“;

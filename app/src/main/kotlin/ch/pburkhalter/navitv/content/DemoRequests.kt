@@ -144,6 +144,13 @@ object DemoRequests : MediaRequests {
     }
 
     /**
+     * Every second title only the service knows has a trailer on the web (an address of the demo library's kind: the
+     * TV's view intent opens it where an app takes it, else Navi says no app can).
+     */
+    override fun trailer(kind: MediaKind, tmdbId: Int): String? =
+        EXTRAS.firstOrNull { it.tmdb == tmdbId && it.kind == kind && it.tmdb % 2 == 0 }?.let { "https://www.example.com/trailer/${it.tmdb}" }
+
+    /**
      * A series' seasons: the library's (available), Aurora's season 4 from the date of its next episode, Nordlicht's
      * missing season 3 and coming season 4; titles only the service knows have theirs.
      */

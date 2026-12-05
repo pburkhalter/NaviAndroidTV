@@ -126,6 +126,67 @@ internal object SeerrParse {
         return RequestDetails(t, seasons, can4k, partial, info?.optInt("id", 0) ?: 0)
     }
 
+    /** A video Seerr names for a title (TMDB's, YouTube only): its YouTube [key], a [trailer] or else a teaser. */
+    class Video(val key: String, val trailer: Boolean) {
+        val url: String get() = YOUTUBE + key
+    }
+
+    /** A title's videos as one answer lists them, and the title's original language (ISO 639-1, null unknown). */
+    class Videos(val list: List<Video>, val original: String?)
+
+    const val YOUTUBE = "https://www.youtube.com/watch?v="
+
+    /**
+     * `relatedVideos` of `/movie/{id}` or `/tv/{id}` (Seerr's `mapVideos`: site, key, name, size, type, url from TMDB's
+     * `videos`, without TMDB's language or `official`): the YouTube trailers and teasers in the answer's order, and
+     * `originalLanguage`.
+     */
+    fun videos(o: JSONObject): Videos {
+        val list = (o.optJSONArray("relatedVideos") ?: JSONArray()).objects().mapNotNull { v ->
+            val key = v.str("key")?.takeIf { it.matches(VIDEO_KEY) } ?: return@mapNotNull null
+            if (v.str("site") != "YouTube") return@mapNotNull null
+            when (v.str("type")) {
+                "Trailer" -> Video(key, true)
+                "Teaser" -> Video(key, false)
+                else -> null
+            }
+        }
+        return Videos(list, o.str("originalLanguage")?.lowercase())
+    }
+
+    /**
+     * The trailer to show (owner 2026-12-05: „vorzugsweise den Trailer auf die Anzeigesprache, Fallback die
+     * Originalsprache bzw. Englisch“): [first] is the answer asked in the [display] language; [fetch] asks the title's
+     * videos in another language (only when needed). Seerr asks TMDB for the answer's language only and, since v3.3,
+     * adds English trailers to an answer that has no trailer of its own — so an answer's teasers are its language's,
+     * its trailers are either all its language's or all English: they are the language's own unless English lists them
+     * too, which is asked only when it matters (a teaser of the language or another language before English waits).
+     * In each language a trailer comes before a teaser; null: none at all.
+     */
+    fun trailer(display: String, first: Videos, fetch: (String) -> List<Video>): Video? {
+        var english: List<Video>? = if (display == "en") first.list else null
+        fun english(): List<Video> = english ?: fetch("en").also { english = it }
+        val original = first.original?.takeIf { it.isNotEmpty() && it != display && it != "en" }
+        fun own(lang: String, list: List<Video>, englishNext: Boolean): Video? {
+            val trailers = list.filter { it.trailer }
+            val teasers = list.filter { !it.trailer }
+            if (lang == "en") return trailers.firstOrNull() ?: teasers.firstOrNull()
+            if (trailers.isNotEmpty()) {
+                if (englishNext && teasers.isEmpty()) return trailers.first()
+                val en = english().mapTo(HashSet()) { it.key }
+                if (trailers.none { it.key in en }) return trailers.first()
+            }
+            return teasers.firstOrNull()
+        }
+        own(display, first.list, englishNext = original == null)?.let { return it }
+        if (original != null) own(original, fetch(original), englishNext = true)?.let { return it }
+        val en = english()
+        return en.firstOrNull { it.trailer } ?: en.firstOrNull()
+    }
+
+    /** A YouTube video's id (11 characters today; anything that is safe in the address). */
+    private val VIDEO_KEY = Regex("[A-Za-z0-9_-]{1,64}")
+
     /**
      * One request of `/request` ([titleOf]: the title of its media, which a request does not carry; [now] for the
      * download's minutes; [me] the person's Seerr user number, 0 unknown: who asked and whether it is theirs;

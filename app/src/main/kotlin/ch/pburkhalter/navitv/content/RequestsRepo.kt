@@ -81,6 +81,12 @@ object RequestsRepo {
         fetch(ctx, "rq.details:" + RequestTitle.keyOf(kind, tmdbId), cb) { it.details(kind, tmdbId) }
     }
 
+    /** A title's trailer on the web (its own page asks: it may take the service further calls); [cb] null: none. */
+    fun trailer(ctx: Context, kind: MediaKind, tmdbId: Int, cb: (String?) -> Unit) {
+        if (tmdbId <= 0) return cb(null)
+        fetch(ctx, "rq.trailer:" + RequestTitle.keyOf(kind, tmdbId), cb) { it.trailer(kind, tmdbId) }
+    }
+
     /** The person's requests and problems; [force] asks again (the list opened, a pull). */
     fun mine(ctx: Context, cb: (Mine?) -> Unit, force: Boolean = false) =
         fetch(ctx, "rq.mine", cb, force) { Mine(it.myRequests(), it.myIssues()) }

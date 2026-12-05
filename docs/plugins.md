@@ -710,10 +710,22 @@ tailnet: the Seerr URL is routed through the tunnel like the media library's (`P
   end; parsed defensively (missing sizes: none).
 - **Pictures:** `<seerr>/imageproxy/tmdb/t/p/w342<posterPath>` when the server caches images (no login needed), else
   `https://image.tmdb.org/t/p/w342…`; a path that leaves TMDB's tree is refused.
+- **Trailer** (owner 2026-12-05; `trailer(kind, tmdb)`, read in the v3.5.2 and develop source): `/movie|tv/{tmdb}`'s
+  `relatedVideos` (`mapVideos` in `server/models/common.ts`: `site`, `key`, `name`, `size`, `type` Trailer · Teaser ·
+  Clip · Featurette · Opening Credits · Behind the Scenes · Bloopers, `url` = `https://www.youtube.com/watch?v=<key>`
+  for YouTube; TMDB's `iso_639_1`, `official` and `published_at` are dropped) and `originalLanguage`. The route takes
+  `language` (`req.query.language ?? req.locale`) and asks TMDB with `language` and `include_video_language` = that
+  language only; since v3.3 a non-English answer without a trailer of its own gets TMDB's English trailers appended
+  (not teasers). So an answer's teasers are its language's and its trailers are all its language's or all English:
+  `SeerrParse.trailer` takes the display language's (the details' own answer, kept per language), proving trailers
+  German by asking English only when it matters (a German teaser competes, or another language comes before English),
+  then the original language (`?language=<originalLanguage>`), then English; a trailer before a teaser in each, YouTube
+  only, „official“ unknowable. Usually no further call (an English-language title, or the display language's trailer
+  without a teaser); at most two (English and the original). Kept per title and language (≤ 200).
 - **A request names only its media's TMDB number:** the titles are read once (`/movie|tv/{id}`) and kept in memory
   (≤ 500).
 - Tests: `SeerrPluginTest` (a fake Seerr: Quick Connect per account, renewal, the phone login, requests with seasons,
-  details, progress, issues, CSRF). Demo: `content/DemoRequests`.
+  details, progress, issues, CSRF, the trailer's languages). Demo: `content/DemoRequests`.
 
 ## Tailscale (remote access)
 

@@ -34,7 +34,8 @@ internal fun focusOpenRequestTitle(host: StackHost, r: RequestTitle): Boolean {
  * A title at the request service in Fokus (mockup `anfragen_titel.png`), the details' layout: the poster at the left
  * with the one action under it, as wide as the poster („+ Anfragen“, a series with seasons missing „Fehlende Staffeln
  * anfragen“, else „Meine Anfragen ›“); at the right the title, „Serie · 2023“ with its state's chip, „Noch nicht in der
- * Bibliothek.“ and the overview. Klar's logic ([ch.pburkhalter.navitv.ui.pages.RequestTitlePage]): the service's
+ * Bibliothek.“ and the overview; „▶ Trailer“ under the action when the service knows one (owner 2026-12-05: the
+ * display language's, else the original's or English; YouTube's app). Klar's logic ([ch.pburkhalter.navitv.ui.pages.RequestTitlePage]): the service's
  * details, the request sheet; asked anew when a request changed meanwhile.
  */
 @SuppressLint("ViewConstructor")
@@ -42,6 +43,9 @@ internal class FocusRequestTitlePage(host: StackHost) : StackPage(host) {
     private val poster = item(MediaCard(context, th, MediaCard.PICTURE).apply { isFocusable = false; radius = px(10f) },
         px(176f), px(170f), px(POSTER_W), px(630f))
     private val action = item(FButton(context, th, "", R.drawable.ic_add, centred = true), px(176f), px(840f), px(POSTER_W), px(60f))
+    private val trailerButton = item(FButton(context, th, t("action.trailer"), R.drawable.ic_play_arrow, centred = true),
+        px(176f), px(916f), px(POSTER_W), px(60f))
+    private var trailer: String? = null
     private val title = text(textPaint(px(76f), th.ink, 700), px(COL), px(228f), right - px(COL))
     private val meta = metaLine(th, px(COL), px(285f), right - px(COL), px(22f), th.muted)
     private val note = text(textPaint(px(24f), th.ink, 500), px(COL), px(372f), right - px(COL))
@@ -55,7 +59,25 @@ internal class FocusRequestTitlePage(host: StackHost) : StackPage(host) {
     override val art: String? get() = r?.let { ThemeArt.artOf(th, it.backdrop ?: it.poster) }
 
     init {
-        keys(action) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT }
+        keys(action) { code ->
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_DOWN -> { if (trailerButton.visibility == VISIBLE) trailerButton.requestFocus(); true }
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> true
+                else -> false
+            }
+        }
+        keys(trailerButton) { code ->
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_UP -> action.requestFocus()
+                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> true
+                else -> false
+            }
+        }
+        trailerButton.onClick = { trailer?.let { url ->
+            act.startIntent(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK), trailerButton)
+        } }
+        trailerButton.visibility = GONE
     }
 
     override fun defaultFocus(): View = action
@@ -65,6 +87,9 @@ internal class FocusRequestTitlePage(host: StackHost) : StackPage(host) {
     fun bind(t0: RequestTitle) {
         r = t0
         details = null
+        trailer = null
+        if (trailerButton.isFocused) action.requestFocus()
+        trailerButton.visibility = GONE
         title.text = t0.title
         overview.text = t0.overview.orEmpty()
         facts(t0)
@@ -72,6 +97,11 @@ internal class FocusRequestTitlePage(host: StackHost) : StackPage(host) {
         poster.loadPicture(t0.poster, px(POSTER_W).toInt(), px(630f).toInt()) { poster.image = it }
         host.artChanged(this)
         load(t0)
+        RequestsRepo.trailer(act, t0.kind, t0.tmdbId) { url ->
+            if (r?.key != t0.key || url == null) return@trailer
+            trailer = url
+            trailerButton.visibility = VISIBLE
+        }
     }
 
     private fun load(t0: RequestTitle) {

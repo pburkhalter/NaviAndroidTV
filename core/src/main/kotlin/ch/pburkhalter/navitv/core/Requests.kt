@@ -115,6 +115,13 @@ interface MediaRequests : Plugin {
     /** [kind] MOVIE or SERIES; null when the service does not know the title. */
     fun details(kind: MediaKind, tmdbId: Int): RequestDetails?
 
+    /**
+     * The title's trailer on the web (a YouTube address a view intent opens; owner 2026-12-05), null: none known. In the
+     * display language first, else the title's original language, else English; in each a trailer before a teaser.
+     * Asked only by a title's own page (it may take further calls); blocking.
+     */
+    fun trailer(kind: MediaKind, tmdbId: Int): String? = null
+
     /** Asks for a film, or for a series' [seasons] (null: every season); [is4k] the 4K version. */
     fun request(kind: MediaKind, tmdbId: Int, seasons: List<Int>?, is4k: Boolean): String?
 

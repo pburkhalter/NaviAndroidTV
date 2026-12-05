@@ -440,7 +440,8 @@ class AboutRow(ctx: Context, th: Theme, private val label: String) : FocusItem(c
 /**
  * A title the library does not have, as the request service shows it (owner 2026-11-29, H2: a search hit's OK): the
  * poster at the right, the title, „Film · 2024“ with its state, the overview, and the bar: „+ Anfragen“ (series with
- * seasons missing: „Fehlende Staffeln anfragen“), else „Meine Anfragen ›“ for what is on its way.
+ * seasons missing: „Fehlende Staffeln anfragen“), else „Meine Anfragen ›“ for what is on its way; „Trailer“ beside it
+ * when the service knows one (owner 2026-12-05: in the display language, else the original's or English; YouTube's app).
  */
 @SuppressLint("ViewConstructor")
 class RequestTitlePage(host: StackHost) : StackPage(host) {
@@ -455,6 +456,7 @@ class RequestTitlePage(host: StackHost) : StackPage(host) {
     private val poster = MediaCard(context, th, MediaCard.PICTURE)
     private var title: RequestTitle? = null
     private var details: RequestDetails? = null
+    private var trailer: String? = null
     private var req = 0
     private var askedChanges = -1
 
@@ -472,6 +474,7 @@ class RequestTitlePage(host: StackHost) : StackPage(host) {
     fun bind(r: RequestTitle) {
         title = r
         details = null
+        trailer = null
         head.first.text = t(if (r.kind == MediaKind.SERIES) "series_details.title" else "details.title")
         heroTitle.text = r.title
         overview.text = r.overview.orEmpty()
@@ -481,6 +484,11 @@ class RequestTitlePage(host: StackHost) : StackPage(host) {
         poster.loadPicture(r.poster, px(POSTER_W).toInt(), px(POSTER_W * 1.5f).toInt()) { poster.image = it }
         host.artChanged(this)
         load(r)
+        RequestsRepo.trailer(act, r.kind, r.tmdbId) { url ->
+            if (title?.key != r.key || url == null) return@trailer
+            trailer = url
+            actions()
+        }
     }
 
     private fun load(r: RequestTitle) {
@@ -513,7 +521,7 @@ class RequestTitlePage(host: StackHost) : StackPage(host) {
             r.status == Availability.UNKNOWN -> ActionBar.Action(Glyphs.PLUS, t("requests.action.request"), primary = true) { ask() }
             else -> ActionBar.Action(Glyphs.CHEVRON, t("requests.action.mine"), primary = true) { openMine(act) }
         }
-        bar.set(listOf(primary), emptyList())
+        bar.set(listOfNotNull(primary, trailerAction(act, bar.first(), emptyList(), listOfNotNull(trailer))), emptyList())
     }
 
     private fun ask() {

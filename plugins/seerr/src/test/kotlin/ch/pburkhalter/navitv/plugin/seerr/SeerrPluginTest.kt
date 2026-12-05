@@ -118,7 +118,7 @@ class FakeSeerr {
         }
         val user = sessions[cookie] ?: return Http.Response(403, """{"status":403,"error":"You do not have permission to access this endpoint"}""".toByteArray())
         if (r.path == "/auth/me") return Http.Response(200, """{"id":$user}""".toByteArray())
-        val (code, text) = routes["$method ${r.path}"] ?: (404 to "{}")
+        val (code, text) = routes["$method ${r.path}?${r.query}"] ?: routes["$method ${r.path}"] ?: (404 to "{}")
         return Http.Response(code, text.toByteArray())
     }
 }
@@ -222,6 +222,82 @@ class SeerrPluginTest {
         assertEquals(2011, d.title.year)
         // Not at Seerr.
         assertNull(p.details(MediaKind.MOVIE, 5))
+    }
+
+    /** Seerr's `relatedVideos` as its `mapVideos` writes them (site, key, name, size, type, url). */
+    private fun video(key: String, type: String, site: String = "YouTube") = JSONObject().put("site", site).put("key", key)
+        .put("name", "$type $key").put("size", 1080).put("type", type).put("url", "https://www.youtube.com/watch?v=$key")
+
+    private fun withVideos(o: JSONObject, original: String, vararg v: JSONObject) =
+        JSONObject(o.toString()).put("originalLanguage", original).put("relatedVideos", JSONArray().apply { v.forEach { put(it) } })
+
+    @Test fun aTrailerInTheDisplayLanguageNeedsNoFurtherCall() {
+        language("de")
+        try {
+            // A German trailer and teaser of an English film: the trailer, and the teaser proves the answer is German.
+            seerr.on("GET", "/movie/603", withVideos(movie(603, "Matrix"), "en", video("deTeaser01", "Teaser"),
+                video("clip", "Clip"), video("deTrailer1", "Trailer"), video("vimeo", "Trailer", site = "Vimeo")))
+            seerr.on("GET", "/movie/603?language=en", withVideos(movie(603, "Matrix"), "en", video("enTrailer1", "Trailer")))
+            p.details(MediaKind.MOVIE, 603)
+            val before = seerr.requests.size
+            assertEquals("https://www.youtube.com/watch?v=deTrailer1", p.trailer(MediaKind.MOVIE, 603))
+            // The details' own answer is kept; English is asked once to tell German trailers from Seerr's English ones.
+            assertEquals(listOf("language=en"), seerr.requests.drop(before).map { it.query })
+        } finally { language("en") }
+    }
+
+    @Test fun seerrsEnglishTrailersComeAfterTheOriginalLanguage() {
+        language("de")
+        try {
+            // A French film without a German trailer: Seerr adds the English one; French has its own.
+            seerr.on("GET", "/movie/77?language=de", withVideos(movie(77, "Amélie"), "fr", video("enTrailer1", "Trailer")))
+            seerr.on("GET", "/movie/77?language=en", withVideos(movie(77, "Amélie"), "fr", video("enTrailer1", "Trailer")))
+            seerr.on("GET", "/movie/77?language=fr", withVideos(movie(77, "Amélie"), "fr", video("frTrailer1", "Trailer")))
+            assertEquals("https://www.youtube.com/watch?v=frTrailer1", p.trailer(MediaKind.MOVIE, 77))
+            // No French video either: English.
+            seerr.on("GET", "/movie/78?language=de", withVideos(movie(78, "Delicatessen"), "fr", video("enTrailer2", "Trailer")))
+            seerr.on("GET", "/movie/78?language=en", withVideos(movie(78, "Delicatessen"), "fr", video("enTrailer2", "Trailer")))
+            seerr.on("GET", "/movie/78?language=fr", withVideos(movie(78, "Delicatessen"), "fr", video("enTrailer2", "Trailer")))
+            assertEquals("https://www.youtube.com/watch?v=enTrailer2", p.trailer(MediaKind.MOVIE, 78))
+            // Nothing at all: no trailer, no button.
+            seerr.on("GET", "/tv/5?language=de", withVideos(JSONObject().put("id", 5).put("name", "Stille"), "de"))
+            seerr.on("GET", "/tv/5?language=en", withVideos(JSONObject().put("id", 5).put("name", "Stille"), "de"))
+            assertNull(p.trailer(MediaKind.SERIES, 5))
+        } finally { language("en") }
+    }
+
+    @Test fun choosingTheTrailer() {
+        fun v(key: String, trailer: Boolean) = SeerrParse.Video(key, trailer)
+        fun pick(display: String, original: String?, first: List<SeerrParse.Video>, other: Map<String, List<SeerrParse.Video>>): Pair<String?, List<String>> {
+            val asked = ArrayList<String>()
+            val got = SeerrParse.trailer(display, SeerrParse.Videos(first, original)) { l -> asked += l; other[l].orEmpty() }
+            return got?.key to asked
+        }
+        val en = listOf(v("e1", true), v("e2", false))
+        // English display: the answer as it is, a trailer before a teaser, nothing asked.
+        assertEquals("e1" to emptyList<String>(), pick("en", "fr", listOf(v("e2", false), v("e1", true)), emptyMap()))
+        // Only trailers, the original is the display language or English: whichever they are, they are next. No call.
+        assertEquals("x" to emptyList<String>(), pick("de", "en", listOf(v("x", true)), mapOf("en" to en)))
+        // A German teaser beats Seerr's English trailers (English lists them too).
+        assertEquals("t" to listOf("en"), pick("de", "en", listOf(v("t", false), v("e1", true)), mapOf("en" to en)))
+        // German teaser and German trailer: the trailer.
+        assertEquals("g" to listOf("en"), pick("de", "en", listOf(v("t", false), v("g", true)), mapOf("en" to en)))
+        // Nothing German, a Japanese film: Japanese before English, its teaser too.
+        assertEquals("j" to listOf("ja"), pick("de", "ja", emptyList(), mapOf("ja" to listOf(v("j", false)), "en" to en)))
+        // Nothing anywhere but an English teaser.
+        assertEquals("e2" to listOf("ja", "en"), pick("de", "ja", emptyList(), mapOf("en" to listOf(v("e2", false)))))
+        assertEquals(null to listOf("en"), pick("de", null, emptyList(), emptyMap()))
+    }
+
+    @Test fun videosAreYouTubesTrailersAndTeasers() {
+        val v = SeerrParse.videos(withVideos(JSONObject(), "FR", video("a", "Featurette"), video("b", "Teaser"),
+            video("c", "Trailer", site = "Vimeo"), video("d e", "Trailer"), video("dQw4w9WgXcQ", "Trailer")))
+        assertEquals(listOf("b", "dQw4w9WgXcQ"), v.list.map { it.key })
+        assertEquals(listOf(false, true), v.list.map { it.trailer })
+        assertEquals("fr", v.original)
+        assertEquals("https://www.youtube.com/watch?v=dQw4w9WgXcQ", v.list.last().url)
+        // An older Seerr without videos.
+        assertTrue(SeerrParse.videos(JSONObject().put("id", 1)).list.isEmpty())
     }
 
     @Test fun myRequestsReadTheProgressAndNameTheirTitles() {
@@ -347,6 +423,9 @@ class SeerrPluginTest {
     }
 
     private fun season(n: Int, episodes: Int) = JSONObject().put("seasonNumber", n).put("episodeCount", episodes).put("airDate", "2012-04-01")
+
+    /** The display language the plugin asks Seerr in (I18n's is set once per process in the app). */
+    private fun language(l: String) = I18n::class.java.getDeclaredField("language").apply { isAccessible = true }.set(null, l)
 
     private fun english() {
         val o = JSONObject(java.io.File("src/main/assets/i18n/seerr/en.json").readText())

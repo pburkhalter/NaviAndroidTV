@@ -214,7 +214,6 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         layoutSelection()
         if (view.genreRow) genreRow.choose(rowIndex())
         if (byGenre) {
-            alignTitles(m)
             grid.visibility = GONE; letters.visibility = GONE; empty.visibility = GONE
             list.visibility = VISIBLE
             if (blocks.isEmpty()) loadGenres() else blocks.forEach { it.asked = false }.also { for (i in 0 until minOf(3, blocks.size)) ask(i) }
@@ -324,17 +323,26 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         lp.leftMargin = (fit.x - pad).toInt()
         lp.width = (fit.width + 2 * pad).toInt()
         grid.layoutParams = lp
-        move(letters, fit.barX, (letters.layoutParams as LayoutParams).topMargin + letters.pad.toFloat())
+        barX = fit.barX
         letters.visibility = if (side.shown) VISIBLE else GONE
-        alignTitles(fit.x)
+        placeBar()
     }
 
-    /** The title details and the stand-in start where the grid does (a bar at the left moves them). */
-    private fun alignTitles(x: Float) {
-        for (v in listOf(selectionTitle, selectionMeta, holder)) {
-            val lp = v.layoutParams as LayoutParams
-            if (lp.leftMargin != x.toInt()) { lp.leftMargin = x.toInt(); v.layoutParams = lp }
-        }
+    /** Where [fit][LibraryView.fit] put the A–Z bar (its left edge). */
+    private var barX = right - px(LibraryView.BAR_W)
+
+    /**
+     * The A–Z bar's place: at the right from the title details' top (today's), at the left beside the grid only, from
+     * the grid's top, so the title details and the genre row keep the margin; both down to the content's bottom line.
+     */
+    private fun placeBar() {
+        val row = if (view.genreRow) ROW_H else 0f
+        val top = px(TOP + row) + if (barSide.atLeft && view.selectionInfo) px(SELECTION_H) else 0f
+        val lp = letters.layoutParams as LayoutParams
+        lp.leftMargin = (barX - letters.pad).toInt()
+        lp.topMargin = (top - letters.pad).toInt()
+        lp.height = (px(CONTENT_BOTTOM) - top + 2 * letters.pad).toInt()
+        letters.layoutParams = lp
     }
 
     private fun cell(): FocusItem {
@@ -509,7 +517,7 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
 
     private fun layoutSelection() {
         val row = if (view.genreRow) ROW_H else 0f
-        val offset = row + if (view.selectionInfo) 98f else 0f
+        val offset = row + if (view.selectionInfo) SELECTION_H else 0f
         selectionTitle.visibility = if (view.selectionInfo) VISIBLE else GONE
         selectionMeta.visibility = selectionTitle.visibility
         moveY(selectionTitle, titleTop + px(row))
@@ -521,10 +529,7 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         lp.topMargin = (top - pad).toInt()
         lp.height = (px(1080f) - top + pad).toInt()
         grid.layoutParams = lp
-        val bar = letters.layoutParams as LayoutParams
-        bar.topMargin = (px(TOP + row) - letters.pad).toInt()
-        bar.height = (px(CONTENT_BOTTOM - TOP - row) + 2 * letters.pad).toInt()
-        letters.layoutParams = bar
+        placeBar()
         moveY(holder, top + px(LABEL_H))
         showGenreRow()
         bindSelection(selected)
@@ -601,5 +606,7 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         /** The genre row's tabs (Anfragen's place) and what it moves the content down by. */
         private const val ROW_Y = 136f
         private const val ROW_H = 84f
+        /** The title details' room above the content („Titeldetails oben“). */
+        private const val SELECTION_H = 98f
     }
 }

@@ -252,8 +252,8 @@ data class LibraryView(
          * size they have beside the bar ([columns] of them in [contentW] less the bar's room, [gap] apart; a list row the
          * width), whichever side the bar is on or whether it shows, and the room the grid has is shared out between the
          * columns, so the last one ends on the content's edge — beside the bar on its gap, without it on the right edge
-         * (owner 2026-12-05: „das Spacing muss dynamisch wechseln“). [side] LEFT puts the bar at [contentX] and the grid
-         * after it. Pure (JVM-tested).
+         * (owner 2026-12-05: „das Spacing muss dynamisch wechseln“). A side [BarSide.atLeft] puts the bar at [contentX]
+         * and the grid after it, ending on the right edge. Pure (JVM-tested).
          */
         fun fit(side: BarSide, columns: Int, contentX: Float, contentW: Float, gap: Float, scale: Float, list: Boolean): GridFit {
             val room = (BAR_W + BAR_GAP) * scale

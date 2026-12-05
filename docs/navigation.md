@@ -216,7 +216,13 @@ it with „‹ Zurück“, Start can show its card (config `start`), `ui.navHide
 - **Full-screen Start:** its Apps slide shows the app used last with its action and „Alle Apps ›“, and up to three more
   apps used last as small banners („Ebenfalls zuletzt“) at the right: their bottom on the action's bottom, 22 px apart,
   the last one's right edge on the page margin. Live-TV's slide has „Programm“ beside its play action. Left/Right walk
-  the buttons and banners, past the ends the slides.
+  the buttons and banners, past the ends the slides. The slides, in order (`SpotlightStart.KEYS`, each while its area
+  is available and its summary has something): the one to resume first, then Filme, Serien, Live-TV, Musik, Spielen,
+  Apps and **Zuhause last** (owner 2026-12-05: Right on the Apps slide goes on to it; `HomeSummary(fullscreen = true)`):
+  „Zuhause“ over the temperature, the place and the condition, the weather picture of `home.weather` as the backdrop
+  (`WeatherArt`, day or night, own pictures; none: Zuhause's living-room art), the first two favourites as buttons
+  (their kind's sign, „Licht Wohnzimmer · 75 %“, the sign in the accent while on; OK opens the control page as the live
+  card's tiles do), without favourites „Favoriten wählen ›“.
 
 ## Config and API
 

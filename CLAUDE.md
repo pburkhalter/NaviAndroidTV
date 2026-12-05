@@ -349,8 +349,11 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   lists by `ui/pages/Settings.kt`): Allgemein (language, Bedienung → Startseite, Bereiche: one switch per area but
   Start and Einstellungen → `ui.navHide`, Ansehen goes with its last section; Menu key, power-on, wizard, phone page),
   Fee (id `look`: the fairy), Klänge, Ansehen (player, track defaults), Musik (apps), Apps (hidden ones), Quellen, Zuhause, Dienste &
-  Zugänge (plugins with status and login expiry, paired clients, „Steuerung von aussen“), System (version, API
-  addresses, „Navi als Startbildschirm“ where the vendor allows, Android settings, „Entwicklung“).
+  Zugänge (plugins with status and login expiry, paired clients, „Steuerung von aussen“), System (Navi's version with
+  its build date, „Navi als Startbildschirm“ where the vendor allows; Android's version, security patch and the
+  kernel's version, each with its build date — owner 2026-12-05, `SettingsHost.platform()`, `system/SystemInfo`, the
+  kernel by uname(2) since SELinux keeps `/proc/version` from apps —, Android settings; API addresses; „Entwicklung“).
+  The lists scroll so rows that only read show again when the focus comes back near them (`ScrollList.reveal`).
 - **Fairy messages** (`/fairy/say`, MCP `navi_fairy_say`): bubble in Navi, overlay window over other apps.
 - **Notifications, the bell (owner 2026-12-04; drafts `docs/design/benachrichtigungen/`):** the first header tool in
   both designs, always shown, a dot while unread; OK opens a compact list (problems on top under „Dienste“, then „Jetzt
@@ -550,7 +553,7 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
   keys/                    KeyService (Menu key; `capture` for the wizard), KeyRules (parsed keys.map, withRule),
                            PressClassifier (short/long/double), KeyGuardian (keeps it enabled)
   system/                  BoxShell + LocalAdb (own adb key, 127.0.0.1:5555), TvRouting (box/console → source plugin),
-                           HomeApp, SystemSettings
+                           HomeApp, SystemSettings, SystemInfo (Build + uname for Einstellungen → System)
   data/                    Config (v6, typed accessors, debounced durable writes, flush; ConfigTypes: AppRef,
                            ExternalSource, HomeScene), Secrets, ConfigPatch,
                            JsonFiles (AtomicFile, *.bad-<ts>; moveInto for uploads), Images (own 2 threads, newest

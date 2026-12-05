@@ -85,7 +85,7 @@ object SettingsModel {
                 t("settings.outside.heading"), t("settings.cat.clients"))
         }) { services(host) },
         SettingsCategory("system", t("settings.cat.system"), R.drawable.ic_info, {
-            listOfNotNull(t("settings.section.navi"), t("settings.section.api"), t("settings.section.android"),
+            listOfNotNull(t("settings.section.navi"), t("settings.section.android"), t("settings.section.api"),
                 t("settings.section.development"), t("settings.info.licenses"))
         }) { system(host) },
     )
@@ -552,9 +552,10 @@ object SettingsModel {
 
     private fun system(host: SettingsHost): List<SettingItem> {
         val ctx = host.context
+        val p = host.platform()
         return listOfNotNull(
             Heading(t("settings.section.navi")),
-            Info(t("settings.info.version"), "Navi ${BuildConfig.VERSION_NAME}"),
+            Info(t("settings.info.version"), built("Navi ${BuildConfig.VERSION_NAME}", BuildConfig.BUILD_TIME.takeIf { it > 0 })),
             // Play wants the privacy policy reachable in the app (the Play build's `navi.privacyUrl`).
             BuildConfig.PRIVACY_URL.takeIf { it.isNotEmpty() }?.let { Info(t("settings.info.privacy"), it, stacked = true) },
             // Navi as the home app, where the vendor allows another one (the wizard offers it there): on asks Android
@@ -562,17 +563,25 @@ object SettingsModel {
             if (BuildConfig.PLAY || HomeApp.lockedByVendor(ctx)) null else Toggle(t("settings.home_app"), t("settings.home_app_sub"), { HomeApp.enabled(ctx) }) { on ->
                 if (on) HomeApp.offer(ctx) else HomeApp.withdraw(ctx)
             },
+            // The system under Navi (owner 2026-12-05: Android's version and the kernel's, each with its build date), then
+            // Android's own settings (the vendor menu may be out of reach) and the developer options.
+            Heading(t("settings.section.android")),
+            Info(t("settings.info.version"), built(p.os, p.osBuilt)),
+            p.patch?.let { Info(t("settings.info.patch"), I18n.date(it)) },
+            Info(t("settings.info.kernel"), p.kernel?.let { built(it, p.kernelBuilt) } ?: t("settings.info.unknown")),
+            Action(t("settings.setup.android_settings")) { SystemSettings.openAndroidSettings(ctx) },
+            if (BuildConfig.PLAY) null else Action(t("settings.setup.developer_options")) { SystemSettings.openDeveloperOptions(ctx) },
             Heading(t("settings.section.api")),
             Info(t("settings.info.api"), "${WebSetup.baseUrlNow(ctx)}/api/v1", stacked = true),
             Info(t("settings.info.mcp"), "${WebSetup.baseUrlNow(ctx)}/mcp", stacked = true),
             // The fingerprint may break after any colon (zero-width spaces), not inside a byte.
             Info(t("settings.info.tls"), ServerTls.fingerprint.replace(":", ":​").ifEmpty { t("settings.info.no_tls") }, stacked = true),
-            Heading(t("settings.section.android")),
-            // Android's own settings (the vendor menu may be out of reach) and the developer options.
-            Action(t("settings.setup.android_settings")) { SystemSettings.openAndroidSettings(ctx) },
-            if (BuildConfig.PLAY) null else Action(t("settings.setup.developer_options")) { SystemSettings.openDeveloperOptions(ctx) },
         ) + development(host) + licenses()
     }
+
+    /** „Navi 1.52 · Build vom 5.12.2026“: a version with its build date ([at] epoch ms; null: not known). */
+    private fun built(version: String, at: Long?): String =
+        if (at == null) t("settings.info.built_unknown", version) else t("settings.info.built", version, I18n.date(at))
 
     /**
      * What Navi ships of others' open source, one line each (owner 2026-11-28: complete): Navi's own licence, the icons,

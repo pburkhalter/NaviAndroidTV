@@ -58,6 +58,8 @@ abstract class NotifyPanel(ctx: Context, protected val th: Theme) : FixedLayer(c
     private val box = RectF()
     private var dividerY = -1f
     private var list: ScrollLayer? = null
+    /** A section's first row → its heading's top: the heading scrolls in with it („Dienste“ above the first). */
+    private val headTops = HashMap<View, Float>()
     private var listH = 0f
 
     init {
@@ -165,14 +167,19 @@ abstract class NotifyPanel(ctx: Context, protected val th: Theme) : FixedLayer(c
         val items = ArrayList<Pair<Float, (ScrollLayer) -> View>>()
         var y = px(4f)
         val rowW = w - px(44f)
+        var headAt = -1f
+        headTops.clear()
         fun heading(text: String) {
             val at = y
+            headAt = at
             items += at to { l -> l.text(label, px(36f), at + px(26f), w - px(72f), text = text) }
             y += px(HEADING_H)
         }
         fun row(bind: (NotifyRow) -> Unit) {
             val at = y
-            items += at to { l -> NotifyRow(context, th).also { r -> l.item(r, px(22f), at, rowW, px(ROW_H)); bind(r) } }
+            val head = headAt
+            headAt = -1f
+            items += at to { l -> NotifyRow(context, th).also { r -> l.item(r, px(22f), at, rowW, px(ROW_H)); bind(r); if (head >= 0f) headTops[r] = head } }
             y += px(ROW_PITCH)
         }
         if (s.problems.isNotEmpty()) {
@@ -226,12 +233,12 @@ abstract class NotifyPanel(ctx: Context, protected val th: Theme) : FixedLayer(c
         text(textPaint(px(21f), th.muted, align = Paint.Align.CENTER), cx, top + px(190f), w - px(72f), maxLines = 2, text = t("notify.empty_text"))
     }
 
-    /** The focused row in view: the list scrolls so it shows whole (with its rim's room). */
+    /** The focused row in view: the list scrolls so it shows whole (with its rim's room), a section's first with its heading. */
     private fun reveal(v: View) {
         val l = list ?: return
         val pad = (v as? FocusItem)?.pad ?: 0
-        val top = v.top
         val bottom = v.bottom
+        val top = headTops[v]?.takeIf { bottom - it <= listH }?.toInt() ?: v.top
         val y = l.scrollY
         val to = when {
             top < y -> top - pad

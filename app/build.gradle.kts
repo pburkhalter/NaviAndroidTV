@@ -13,6 +13,11 @@ val HISTORY = 1000
 val commitCount: Int = try {
     providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }.standardOutput.asText.get().trim().toInt()
 } catch (e: Exception) { 1 }
+// Navi's build date (Einstellungen → System): the time of the commit it is built from, so a commit always builds the
+// same APK (a clock here would change BuildConfig, and with it every build); 0 = not known (no git).
+val commitTime: Long = try {
+    providers.exec { commandLine("git", "log", "-1", "--format=%ct") }.standardOutput.asText.get().trim().toLong() * 1000
+} catch (e: Exception) { 0L }
 
 // The Google Play build (docs/release/play-store.md): `-Pnavi.play` builds the same app without what Play's policies
 // forbid or question — the box shell (own adb key), the Menu-key accessibility service and the secure settings it
@@ -42,6 +47,7 @@ android {
         versionCode = System.getenv("NAVI_VERSION_CODE")?.toInt() ?: (HISTORY + commitCount)
         versionName = System.getenv("NAVI_VERSION")?.removePrefix("v") ?: "1.$commitCount"
         buildConfigField("boolean", "PLAY", play.toString())
+        buildConfigField("long", "BUILD_TIME", "${commitTime}L")
         // Play wants the privacy policy linked in the app too: Einstellungen → System shows it (navi.privacyUrl).
         buildConfigField("String", "PRIVACY_URL", "\"" + providers.gradleProperty("navi.privacyUrl").getOrElse("") + "\"")
     }

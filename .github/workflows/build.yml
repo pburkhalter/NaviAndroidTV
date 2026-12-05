@@ -1,7 +1,8 @@
 name: Build
 
-# Every push builds the one APK (artifact navi.apk, 14 days; Tailscale's Go library built in, docs/install.md). A tag v*
-# publishes a GitHub release with the signed APK.
+# Every push builds the one APK (artifact navi.apk, 14 days; Tailscale's Go library built in, docs/install.md) after the
+# unit tests. A tag v* publishes a GitHub release with the signed APK (docs/install.md → Releases); run by hand on a
+# tag (Actions → Build → Run workflow → the tag), it publishes that tag's release again.
 on:
   push:
     branches: [main]
@@ -56,6 +57,10 @@ jobs:
           . scripts/env.sh
           go test -C plugins/tailscale/go ./...
 
+      # The JVM tests of the app, the core and every plugin, on the release variant the APK is built from.
+      - name: Unit tests
+        run: ./gradlew --no-daemon testReleaseUnitTest
+
       - name: Build the release APK
         env:
           NAVI_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
@@ -63,12 +68,13 @@ jobs:
           [ -n "$NAVI_VERSION" ] || unset NAVI_VERSION
           ./gradlew --no-daemon assembleRelease
 
-      # The release key only for pushes to main and tags (never for a pull request's own scripts/sign.sh); a tag without
-      # the key fails instead of publishing a debug-signed APK.
+      # The release key only for pushes to main, tags and runs by hand (never for a pull request's own scripts/sign.sh);
+      # a tag without the key fails instead of publishing a debug-signed APK. NAVI_KEY_ALIAS is optional (default navi).
       - name: Sign with the release key
         env:
-          NAVI_KEYSTORE_B64: ${{ github.event_name == 'push' && secrets.NAVI_KEYSTORE_B64 || '' }}
-          NAVI_KEYSTORE_PASS: ${{ github.event_name == 'push' && secrets.NAVI_KEYSTORE_PASS || '' }}
+          NAVI_KEYSTORE_B64: ${{ github.event_name != 'pull_request' && secrets.NAVI_KEYSTORE_B64 || '' }}
+          NAVI_KEYSTORE_PASS: ${{ github.event_name != 'pull_request' && secrets.NAVI_KEYSTORE_PASS || '' }}
+          NAVI_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.NAVI_KEY_ALIAS || '' }}
           NAVI_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && 'yes' || '' }}
         run: |
           if [ -n "$NAVI_TAG" ] && [ -z "$NAVI_KEYSTORE_B64" ]; then
@@ -76,7 +82,7 @@ jobs:
           fi
           if [ -n "$NAVI_KEYSTORE_B64" ]; then
             echo "$NAVI_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/navi.p12"
-            export NAVI_KEYSTORE="$RUNNER_TEMP/navi.p12" NAVI_KEY_ALIAS=navi
+            export NAVI_KEYSTORE="$RUNNER_TEMP/navi.p12" NAVI_KEY_ALIAS="${NAVI_KEY_ALIAS:-navi}"
           fi
           scripts/sign.sh app/build/outputs/apk/release/app-release.apk navi.apk
           rm -f "$RUNNER_TEMP/navi.p12"
@@ -87,7 +93,9 @@ jobs:
           path: navi.apk
           retention-days: 14
 
-  # A tag v*: the signed APK of the build above as a GitHub release (the only job that may write to the repository).
+  # A tag v*: the signed APK of the build above as a GitHub release (the only job that may write to the repository):
+  # navi-<tag>.apk (scripts/install.sh), navi.apk (the stable link releases/latest/download/navi.apk for Downloader),
+  # SHA256SUMS, and the commits since the previous tag as notes.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: apk
@@ -95,14 +103,43 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the previous tag for the notes
+
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
+          path: out
+
+      - name: Release notes
+        run: |
+          prev="$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)"
+          {
+            echo "Install or update on an Android TV: [docs/install.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/install.md)."
+            echo
+            if [ -n "$prev" ]; then
+              echo "Changes since $prev:"
+              echo
+              git log --no-merges --format='- %s' "$prev..$GITHUB_REF_NAME"
+            else
+              echo "The first release ($(git rev-list --count "$GITHUB_REF_NAME") commits)."
+            fi
+          } > "$RUNNER_TEMP/notes.md"
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          cd out
           cp navi.apk "navi-${GITHUB_REF_NAME}.apk"
-          gh release create "$GITHUB_REF_NAME" "navi-${GITHUB_REF_NAME}.apk" --title "Navi ${GITHUB_REF_NAME}" --generate-notes
+          sha256sum "navi-${GITHUB_REF_NAME}.apk" navi.apk > SHA256SUMS
+          files=("navi-${GITHUB_REF_NAME}.apk" navi.apk SHA256SUMS)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+            gh release edit "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" --title "Navi ${GITHUB_REF_NAME}" \
+              --notes-file "$RUNNER_TEMP/notes.md"
+          fi

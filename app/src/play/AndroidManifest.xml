@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Play build (-Pnavi.play, docs/release/play-store.md → Policy), laid over src/main's manifest: Android TV only,
+     and without what only the sideload build may do on the owner's box. -->
+<!-- tools:ignore: lint reads this overlay alone; the merged manifest has main's launcher filter and touchscreen line. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="MissingLeanbackLauncher,ImpliedTouchscreenHardware,ProtectedPermissions">
+
+    <!-- TV only: Play offers the app to TVs and nothing else (no phone listing, no phone review). -->
+    <uses-feature android:name="android.software.leanback" android:required="true" tools:replace="android:required" />
+    <!-- Play filters by the features permissions imply: RECORD_AUDIO would hide Navi from TVs without a microphone
+         (Suche's „Sprechen“ then uses the phone page), CHANGE_WIFI_MULTICAST_STATE from TVs on Ethernet only. -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+
+    <!-- Granted only through the box shell (pm grant / appops), which the Play build does not have. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:node="remove" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove" />
+
+    <application>
+        <!-- The Menu key's accessibility service (an accessibility API used for something that is not accessibility,
+             kept enabled through WRITE_SECURE_SETTINGS) and Navi as the HOME app. -->
+        <service android:name="ch.pburkhalter.navitv.keys.KeyService" tools:node="remove" />
+        <activity-alias android:name="ch.pburkhalter.navitv.HomeAlias" tools:node="remove" />
+    </application>
+</manifest>

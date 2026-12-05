@@ -33,10 +33,13 @@ class ApiService : Service() {
             .setContentText(t("api.notification"))
             .setOngoing(true)
             .build()
-        startForeground(1, n)
-        // Keeps the Menu-key service enabled even if the Swisscom app clears all accessibility services.
-        ch.pburkhalter.navitv.keys.KeyGuardian.start(this)
-        ch.pburkhalter.navitv.system.SystemSettings.watchDebugging(this)
+        startForeground(1, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        // Keeps the Menu-key service enabled even if the Swisscom app clears all accessibility services (not in the
+        // Play build, which has neither: docs/release/play-store.md).
+        if (!ch.pburkhalter.navitv.BuildConfig.PLAY) {
+            ch.pburkhalter.navitv.keys.KeyGuardian.start(this)
+            ch.pburkhalter.navitv.system.SystemSettings.watchDebugging(this)
+        }
         // The box wakes up (TV and box switched on): Navi to the front.
         registerReceiver(wake, android.content.IntentFilter(Intent.ACTION_SCREEN_ON))
         val cfg = Config.get(this)
@@ -94,7 +97,7 @@ class ApiService : Service() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         ApiService.start(context)
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED && !ch.pburkhalter.navitv.BuildConfig.PLAY) {
             ch.pburkhalter.navitv.system.SystemSettings.keepDebugging(context)
             PowerOn.bringNavi(context, "boot")
         }
@@ -109,7 +112,8 @@ class BootReceiver : BroadcastReceiver() {
 object PowerOn {
     fun bringNavi(ctx: Context, why: String) {
         val app = ctx.applicationContext
-        if (!Config.get(app).showOnPower) return
+        // The Play build has no overlay permission, so no start from the background (and no such setting).
+        if (ch.pburkhalter.navitv.BuildConfig.PLAY || !Config.get(app).showOnPower) return
         if (!android.provider.Settings.canDrawOverlays(app)) { Log.i(HttpServer.TAG, "power on ($why): no overlay permission, Navi stays in the background"); return }
         val first = if (why == "boot") 6000L else 1200L
         for (delay in listOf(first, first + 5000L)) Bg.main.postDelayed({

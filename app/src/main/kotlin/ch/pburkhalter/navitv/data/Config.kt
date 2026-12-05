@@ -99,10 +99,13 @@ class Config private constructor(private val file: File, src: JSONObject) {
         set(v) { obj("ui").put("designMode", v); changed() }
 
     /**
-     * Demo content for Start's live cards (`ui.demo`, adb/API only, never on by default): realistic made-up data
-     * without any login, for reviewing the cards on the emulator.
+     * Demo content for Start's live cards (`ui.demo`, adb/API, never on by default): realistic made-up data without any
+     * login, for reviewing the cards on the emulator. The Play build also sets it from the wizard's first step („Beispiele
+     * ansehen“: a reviewer without a media server) and Einstellungen → Allgemein → Einrichtung.
      */
-    val demo: Boolean get() = obj("ui").optBoolean("demo", false)
+    var demo: Boolean
+        get() = obj("ui").optBoolean("demo", false)
+        set(v) { obj("ui").put("demo", v); changed() }
 
     val fairy: JSONObject get() = obj("fairy")
     var fairyEnabled: Boolean

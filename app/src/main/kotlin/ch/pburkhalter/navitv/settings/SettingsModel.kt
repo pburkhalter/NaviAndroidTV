@@ -121,20 +121,25 @@ object SettingsModel {
 
         out += areas({ cfg.navHidden }) { cfg.navHidden = it }
 
-        out += Heading(t("settings.section.box"))
-        // Off: Navi stops putting its key service back (KeyGuardian) and removes it.
-        out += Toggle(t("settings.menu_key"), t("settings.menu_key.sub"), { KeyGuardian.wanted(host.context) }) { on ->
-            cfg.menuKey = on
-            // Binder calls to the settings provider: on a worker.
-            val app = host.context.applicationContext
-            Bg.cpu.execute { if (on) KeyGuardian.ensure(app) else KeyGuardian.removePackage(app, app.packageName) }
+        // The box's own rows: the Play build has neither the Menu key's service nor a start from the background.
+        if (!BuildConfig.PLAY) {
+            out += Heading(t("settings.section.box"))
+            // Off: Navi stops putting its key service back (KeyGuardian) and removes it.
+            out += Toggle(t("settings.menu_key"), t("settings.menu_key.sub"), { KeyGuardian.wanted(host.context) }) { on ->
+                cfg.menuKey = on
+                // Binder calls to the settings provider: on a worker.
+                val app = host.context.applicationContext
+                Bg.cpu.execute { if (on) KeyGuardian.ensure(app) else KeyGuardian.removePackage(app, app.packageName) }
+            }
+            out += Toggle(t("settings.power_on"), "", { cfg.showOnPower }) { on -> cfg.obj("power").put("showNavi", on); cfg.changed() }
         }
-        out += Toggle(t("settings.power_on"), "", { cfg.showOnPower }) { on -> cfg.obj("power").put("showNavi", on); cfg.changed() }
 
         out += profiles(host)
 
         out += Heading(t("settings.cat.setup"))
         out += Action(t("settings.setup.wizard")) { host.open(Routes.WIZARD) }
+        // The demo's made-up content where no service is ready: the Play build's wizard offers it, so it can go again here.
+        if (BuildConfig.PLAY || cfg.demo) out += Toggle(t("settings.demo"), t("settings.demo_sub"), { cfg.demo }) { cfg.demo = it }
         // Addresses and tokens are typed on a phone: QR code to the phone setup page.
         out += Action(t("phone.title")) { host.open(Routes.PHONE) }
         return out
@@ -552,7 +557,7 @@ object SettingsModel {
             Info(t("settings.info.version"), "Navi ${BuildConfig.VERSION_NAME}"),
             // Navi as the home app, where the vendor allows another one (the wizard offers it there): on asks Android
             // which home app to use, off withdraws Navi again.
-            if (HomeApp.lockedByVendor(ctx)) null else Toggle(t("settings.home_app"), t("settings.home_app_sub"), { HomeApp.enabled(ctx) }) { on ->
+            if (BuildConfig.PLAY || HomeApp.lockedByVendor(ctx)) null else Toggle(t("settings.home_app"), t("settings.home_app_sub"), { HomeApp.enabled(ctx) }) { on ->
                 if (on) HomeApp.offer(ctx) else HomeApp.withdraw(ctx)
             },
             Heading(t("settings.section.api")),
@@ -563,7 +568,7 @@ object SettingsModel {
             Heading(t("settings.section.android")),
             // Android's own settings (the vendor menu may be out of reach) and the developer options.
             Action(t("settings.setup.android_settings")) { SystemSettings.openAndroidSettings(ctx) },
-            Action(t("settings.setup.developer_options")) { SystemSettings.openDeveloperOptions(ctx) },
+            if (BuildConfig.PLAY) null else Action(t("settings.setup.developer_options")) { SystemSettings.openDeveloperOptions(ctx) },
         ) + development(host) + licenses()
     }
 
@@ -585,11 +590,12 @@ object SettingsModel {
      */
     private fun development(host: SettingsHost): List<SettingItem> {
         val cfg = Config.get(host.context)
-        return listOf(
+        return listOfNotNull(
             Heading(t("settings.section.development")),
             Toggle(t("settings.debug.perf"), t("settings.debug.perf_sub"), { cfg.debugPerfOverlay }) { cfg.debugPerfOverlay = it },
             Toggle(t("settings.debug.dirty"), t("settings.debug.dirty_sub"), { cfg.debugDirtyRegions }) { cfg.debugDirtyRegions = it },
             if (HwuiDebug.available) Toggle(t("settings.debug.overdraw"), t("settings.debug.overdraw_sub"), { cfg.debugOverdraw }) { cfg.debugOverdraw = it }
+            else if (BuildConfig.PLAY) null // no box shell to ask for
             else Action(t("settings.debug.overdraw"), t("settings.debug.needs_shell"), t("common.off"), chevron = false, run = null),
         )
     }

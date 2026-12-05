@@ -241,6 +241,17 @@ class ProfilePickerPage(
         }
     }
 
+    /**
+     * Right on the row's last tile („Profil hinzufügen“, else the last profile) stays there like a row's last card; the
+     * geometric search took it up into Fokus's header tools.
+     */
+    override fun focusSearch(focused: View?, direction: Int): View? {
+        if (direction == FOCUS_RIGHT && focused != null && focused === lastTile()) return focused
+        return super.focusSearch(focused, direction)
+    }
+
+    private fun lastTile(): View? = add.takeIf { it.visibility == VISIBLE } ?: cells.lastOrNull { it.visibility == VISIBLE }
+
     private fun openAdd() {
         val s = adder ?: addSheet(this, add) { id -> reload(id) }.also { adder = it }
         s.start()

@@ -52,6 +52,8 @@ internal class FocusEpisodesPage(host: StackHost) : StackPage(host) {
     private var req = 0
     /** [MediaRepo.changes] when the episodes were asked (back from playback: ✓, the bars and the seasons' ✓ again). */
     private var askedChanges = -1
+    /** The seasons' own ask: a season's episodes asked meanwhile (a mark's reload) must not drop their ✓. */
+    private var seasonsReq = 0
     private val tabs = ArrayList<SeasonTab>()
     private val cellW = px(STILL_W)
     private val row: RecyclingRow<EpisodeCell>
@@ -178,10 +180,11 @@ internal class FocusEpisodesPage(host: StackHost) : StackPage(host) {
 
     /** The seasons and the shown season's episodes again, in place: the focus stays where it is. */
     private fun refresh() {
-        val r = ++req
+        val r = ++seasonsReq
+        val id = seriesId
         askedChanges = MediaRepo.changes
-        MediaRepo.seasons(act, seriesId) { ss ->
-            if (r != req || ss == null) return@seasons
+        MediaRepo.seasons(act, id) { ss ->
+            if (r != seasonsReq || id != seriesId || ss == null) return@seasons
             val tabbed = tabs.indexOfFirst { it.isFocused }
             if (ss.map { it.id to it.played } != seasons.map { it.id to it.played }) {
                 seasons = ss
@@ -195,6 +198,7 @@ internal class FocusEpisodesPage(host: StackHost) : StackPage(host) {
     /** The episodes of series [id] ([name] for the options); [focus] the episode to start on (null: the one to continue). */
     fun bind(id: String, name: String, focus: MediaItem?) {
         val r = ++req
+        seasonsReq++
         seriesId = id
         askedChanges = MediaRepo.changes
         wanted = focus

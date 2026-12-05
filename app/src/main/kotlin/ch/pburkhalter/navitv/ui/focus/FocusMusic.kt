@@ -64,10 +64,11 @@ internal class FocusMusicScreen(act: PageActivity, th: Theme) : MusicScreen(act,
             top.focusDefault()
         }) + labels.map { (key, label) ->
             Section(t(label)) {
+                val grid = top as? FocusMusicGridPage
                 if (top === forYou) MusicViews.grid(this, key)
-                else if ((top as? FocusMusicGridPage)?.libraryFeature != key) {
-                    replace(page(FocusMusicGridPage::class.java) { FocusMusicGridPage(this) }.also { it.show(key) })
-                } else top.focusDefault()
+                // The grid on top shows the other section itself (replace takes the same view), as Ansehen's Filme ↔ Serien.
+                else if (grid != null && grid.libraryFeature != key) replace(grid.also { it.show(key) })
+                else top.focusDefault()
             }
         } + Section(t("music.guests")) { trigger ->
             top.openSheet(FocusGuestSheet(top, FocusHeader.sectionPart(act.root) ?: trigger))

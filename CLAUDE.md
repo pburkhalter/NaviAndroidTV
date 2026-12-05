@@ -590,7 +590,7 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
                            RecyclingGrid, RecyclingRow, CoverGrid, RoundImage, MediaCard (+ Marks), HeaderTool, Glyphs,
                            MetaLine, ScrollList (+ SlotText), PillButtons (FButton, FRound), DateClock, INK_ON_LIGHT,
                            AppTile (an app's banner, the Fokus lift), StageCopy (the Apps stage's words)
-  ui/stack/                the page stack for every design: StackScreen, StackPage + StackHost (views, Back, sheets,
+  ui/stack/                the page stack for every design: StackScreen + SparePool, StackPage + StackHost (views, Back, sheets,
                            pictures; its back()/tabGroup()/heading() helpers still build Klar's views), Sheet (base),
                            ProfileAddSheet („Profil hinzufügen“, a design's Look)
   ui/start/                Start's layouts for every design: StartStyles (ui.startStyle; the kit supplies its live and

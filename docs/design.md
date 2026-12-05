@@ -193,7 +193,13 @@ bounds.
   view. `replace` (a scene's confirmation) and `popTo`.
 - **Pool:** at most one spare view per type, never one on the stack; a popped view becomes the spare without its
   pictures, or leaves the page. Hidden views block focus; late answers act only while their view still shows what they
-  were asked for.
+  were asked for. `push`/`replace` take only the view itself out of the pool (`SparePool.take`), and `replace` does so
+  before the replaced view retires, so two views of one type alternate (2026-12-05, Tizen 70416f4: `replace` retired
+  the old view as the spare and then removed it with the new one by type: hidden in the layer for good). A section
+  switch between views of one type shows the other section in the view on top (Fokus's Filme ↔ Serien, Musik's
+  sections): no view is made in the key's frame. Emulator, demo, Fokus, 30 rounds of Filme ↔ Serien through the
+  header: before 517 → 7,537 window views (+117 a switch), PSS 129 MB; after 517 flat, PSS 60 MB; Musik's Alben ↔
+  Interpreten, 15 rounds: 445 → 1,765 views before, 445 flat after (`SparePoolTest`).
 - **Views of a moment** (`transient`: the HDMI view, a scene's confirmation) leave the stack when their page is left.
   A page keeps its stack between visits; `popToFirst` (a section, view or item opened from outside: Ansehen's
   sections, the API, Start's favourites) passes the views between silently.

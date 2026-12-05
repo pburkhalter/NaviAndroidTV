@@ -24,7 +24,7 @@ import ch.pburkhalter.navitv.ui.kit.Recycling
 abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(act), StackHost {
     override val main: PageActivity get() = act
     protected val stack = ArrayList<StackPage>()
-    private val spare = HashMap<Class<*>, StackPage>()
+    private val spare = SparePool<StackPage>()
     private val layer = FixedLayer(act)
     override val root: View = layer
     override val art: String? get() = stack.lastOrNull()?.art
@@ -99,7 +99,7 @@ abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(a
         old.closeSheet(focusBack = false)
         old.lastFocus = act.root.findFocus()
         old.onHidden()
-        spare.remove(page.javaClass)
+        spare.take(page)
         if (page.parent == null) layer.addView(page, FrameLayout.LayoutParams(-1, -1))
         stack += page
         page.lastFocus = null
@@ -114,14 +114,19 @@ abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(a
 
     /**
      * Replaces the top view by [page]: a scene's confirmation replaces the scene's page, so Back from it goes to the
-     * scenes. The view below keeps the focus it had.
+     * scenes. The view below keeps the focus it had. [page] may be the top view itself, bound anew (a section switch that
+     * shows another section in its view), or the spare; the replaced view becomes the spare of its type unless that is
+     * taken.
      */
     fun replace(page: StackPage) {
         if (stack.size <= 1) return push(page)
         val old = stack.removeAt(stack.size - 1)
         old.onHidden()
+        // [page] leaves the pool first, so the replaced view of the same type can take its place there (two views of one
+        // type alternate). Before, the replaced view became the spare and was then removed with it by type: hidden in the
+        // layer for good, a whole overview per switch of Fokus's Filme ↔ Serien (2026-12-05).
+        spare.take(page)
         if (old !== page) retire(old)
-        spare.remove(page.javaClass)
         if (page.parent == null) layer.addView(page, FrameLayout.LayoutParams(-1, -1))
         stack += page
         page.lastFocus = null
@@ -185,9 +190,7 @@ abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(a
         conceal(p)
         p.lastFocus = null
         p.dropPictures()
-        val cur = spare[p.javaClass]
-        if (cur == null || cur === p) { spare[p.javaClass] = p; return }
-        layer.removeView(p)
+        if (!spare.keep(p)) layer.removeView(p)
     }
 
     /**
@@ -236,7 +239,7 @@ abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(a
         val p = make()
         layer.addView(p, FrameLayout.LayoutParams(-1, -1))
         conceal(p)
-        spare[cls] = p
+        spare.add(p)
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -254,6 +257,6 @@ abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(a
     override fun dropPictures() {
         if (act.current === this && act.isVisible) return
         for (p in stack) p.dropPictures()
-        for (p in spare.values) p.dropPictures()
+        for (p in spare.views) p.dropPictures()
     }
 }

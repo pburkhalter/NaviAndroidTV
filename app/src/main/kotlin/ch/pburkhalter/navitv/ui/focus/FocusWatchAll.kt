@@ -174,6 +174,9 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
     /** Shows every title of [k] in the look kept for its library; the same kind again keeps where it was. */
     fun show(k: MediaKind) {
         if (k == kind && (blocks.isNotEmpty() || grid.count > 0)) return
+        // Another library has its own genres; its rows would also keep the other library's titles until they answer, and
+        // the focused one would name them as the selection (the view shown again for the other library).
+        if (k != kind) clearGenres()
         kind = k
         view = LibraryView.from(cfg.libraryView(key()))
         apply()

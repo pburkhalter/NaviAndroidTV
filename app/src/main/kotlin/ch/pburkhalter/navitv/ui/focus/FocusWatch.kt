@@ -85,6 +85,14 @@ internal class FocusWatchScreen(act: PageActivity, th: Theme) : StackScreen(act,
     override fun headerDown() = top.headerDown() ?: top.defaultFocus()
 
     private fun switchSection(section: String) {
+        // Filme ↔ Serien: the overview on top shows the other library itself (replace takes the same view), so no second
+        // overview is made in the key's frame nor left behind (2026-12-05).
+        val all = top as? FocusAllPage
+        if (all != null && (section == MOVIES || section == SERIES)) {
+            all.show(if (section == SERIES) MediaKind.SERIES else MediaKind.MOVIE)
+            replace(all)
+            return
+        }
         val page = sectionPage(section) ?: return
         if (top === rows) push(page) else replace(page)
     }

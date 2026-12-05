@@ -41,7 +41,11 @@ class SlotText(ctx: Context, paint: android.text.TextPaint, baseline: Float, pri
 class ScrollList(ctx: Context) : ViewGroup(ctx) {
     private val slots = ArrayList<Int>()
     private var anim: ValueAnimator? = null
-    /** Room above the first slot for the focused row's rim. */
+    /**
+     * Room above the first slot, for children that do not carry their focus rim themselves. A row whose view holds its
+     * rim (a [FocusItem] sized with its pad, the list put a pad above the shapes' line) needs none: a pad here would push
+     * every row down by it and cut the last whole row (Meine Anfragen showed 5 of 6).
+     */
     var pad = 0
 
     init {

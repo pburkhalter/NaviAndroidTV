@@ -44,6 +44,7 @@ import ch.pburkhalter.navitv.ui.kit.fit
 import ch.pburkhalter.navitv.ui.kit.keys
 import ch.pburkhalter.navitv.ui.kit.loadPicture
 import ch.pburkhalter.navitv.ui.kit.rimPad
+import ch.pburkhalter.navitv.ui.kit.rowsHeight
 import ch.pburkhalter.navitv.ui.kit.textPaint
 
 /**
@@ -413,7 +414,8 @@ class RequestsSection(private val page: StackPage, private val inlineSearch: Boo
             code == KeyEvent.KEYCODE_DPAD_UP && onUp() ||
                 code == KeyEvent.KEYCODE_DPAD_DOWN && (shownRows.firstOrNull()?.focusHeadingOrCards() ?: genres.focusCurrent())
         }
-        // s3: four pills from the margin, 52 high; the list from 330, rows 105 high, 118 apart.
+        // s3: four pills from the margin, 52 high; the list from 330, rows 105 high, 118 apart, as many whole rows as end
+        // above the overscan band (6 at 1080p).
         val labels = listOf(t("requests.filter.all"), t("requests.filter.running"), t("requests.filter.available"), t("requests.filter.problems"))
         var x = m
         labels.forEachIndexed { i, l ->
@@ -426,9 +428,10 @@ class RequestsSection(private val page: StackPage, private val inlineSearch: Boo
             filters += p
             x += w + px(16f)
         }
+        // The rows carry their rim (their views are 2 × pad larger than the shape), so the list adds no pad of its own:
+        // its view starts a pad above 330 and ends a pad below the last whole row (like the grids' [rowsHeight]).
         val pad = rimPad(th)
-        list.pad = pad
-        mine.put(list, m - pad, px(LIST_Y) - pad, contentW + 2 * pad, px(CONTENT_BOTTOM - LIST_Y) + 2 * pad)
+        mine.put(list, m - pad, px(LIST_Y) - pad, contentW + 2 * pad, rowsHeight(th, px(LIST_Y), px(ROW_H), px(ROW_PITCH)))
         show(DISCOVER)
     }
 

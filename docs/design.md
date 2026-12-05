@@ -392,8 +392,9 @@ fairy announces nothing.
   chip: ✓ Verfügbar, ◐ Teilweise verfügbar, 🕓 Angefragt, ⤓ Wird geladen · 45 % (and the card's bar), the light
   „+ Anfragen ›“. OK: a title the library has opens its details, any other its page at the service. **Meine Anfragen**
   (s3): the pills Alle · Laufend · Verfügbar · Probleme with their counts (Laufend: not declined, failed or available;
-  Probleme: open problems and declined or failed requests), then the list (`RequestRow`, 105 high, 118 apart): the
-  poster, the title, „Serie · Staffel 2 · angefragt am 24. Nov.“ / „Problem · Staffel 2, Folge 4 · gemeldet vor 2 Min.“,
+  Probleme: open problems and declined or failed requests), then the list (`RequestRow`, 105 high, 118 apart, from 330:
+  as many whole rows as end above the overscan band, 6 at 1080p; the rest scrolls in with the focus): the poster, the
+  title, „Serie · Staffel 2 · angefragt am 24. Nov.“ / „Problem · Staffel 2, Folge 4 · gemeldet vor 2 Min.“,
   at the right the state with its icon and under it the hint or the download's bar („⤓ Wird heruntergeladen · 62 % ·
   noch 14 Min.“, „🕓 Wartet auf Freigabe“, „✓ Verfügbar seit gestern ›“ + „In der Bibliothek“, „⚠ Problem gemeldet“ +
   „Ton · offen“, „🔍 Freigegeben · wird gesucht“ + „Noch keine Quelle gefunden“); downloads first, then the newest. It

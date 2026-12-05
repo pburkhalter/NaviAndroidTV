@@ -356,7 +356,8 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   The lists scroll so rows that only read show again when the focus comes back near them (`ScrollList.reveal`).
 - **Fairy messages** (`/fairy/say`, MCP `navi_fairy_say`): bubble in Navi, overlay window over other apps.
 - **Notifications, the bell (owner 2026-12-04; drafts `docs/design/benachrichtigungen/`):** the first header tool in
-  both designs, always shown, a dot while unread; OK opens a compact list (problems on top under „Dienste“, then „Jetzt
+  both designs, always shown, a dot while unread; OK opens a compact list (a newer Navi first under „Navi“ with „Jetzt
+  aktualisieren“ — the sideload build's self-update —, problems under „Dienste“, then „Jetzt
   verfügbar“: a requested title became available — no „neue Anfrage“, requests are auto-approved; filter „Meine · Alle“
   only when the Seerr account sees everyone's; „Alle löschen“ without asking, problems stay until the service is back).
   Opening marks read; Back returns to the bell; nothing ever pops up. Problems only from configured services (login
@@ -416,6 +417,16 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   `releases/latest/download/navi.apk` for Downloader on the box) and `SHA256SUMS`, notes = the commits since the last
   tag. The secrets `NAVI_KEYSTORE_B64`, `NAVI_KEYSTORE_PASS` (+ optional `NAVI_KEY_ALIAS`) are the owner's to set
   (`docs/install.md` → Releases); an agent never reads the key or runs `gh secret`.
+  **Navi updates itself** (owner 2026-12-05: „Können sich Sideload-Apps automatisch updaten?“ → „ja go“; the sideload
+  build only, `app/src/full/kotlin/…/update/` + `app/src/full/AndroidManifest.xml`, the Play build a stub; docs/install.md
+  → Updates): a release also carries `version.json`; a daily check (`update.lastCheck`), download into the cache,
+  SHA-256 + package + versionCode + signer lineage checked, then the box shell (`pm install -i` Navi in a `setsid`
+  session, `am start` when Navi was in front), else PackageInstaller (silent when Navi is the installer of record),
+  else Android's „Unbekannte Apps installieren“ once, else the Downloader address. By itself (`update.auto`, default
+  on) only the quiet ways, only when nothing plays and nobody pressed a key in Navi for 10 minutes (in front on a page,
+  not a subpage, or behind another app); otherwise the bell („Navi 1.53 ist verfügbar · Jetzt aktualisieren“) and
+  Einstellungen → System. „Aktualisiert auf Navi x“ once after any update (`update.seenCode`, `update/Updated`).
+  `update.source` (a local test server) works in debug builds only.
 - **Google Play (owner 2026-12-05: „abklären, was noch nötig ist … möglichst schnell releasen“; `docs/release/`):**
   `./gradlew -Pnavi.play bundleRelease` builds the Play build: the same app without the box shell (`BoxShell` never
   ready), the Menu key's accessibility service, WRITE_SECURE_SETTINGS, the overlay, the HOME alias, power-on and the
@@ -566,6 +577,9 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
                            first), DiskCache (40 MB of image bytes), Apps (labels, TV flag, category; art per tile, icons,
                            `app:<pkg>` pictures), Backgrounds (the baked backgrounds' cache: pages and items), Sun,
                            WeatherArt (Start's weather pictures)
+  update/                  Updated („Aktualisiert auf Navi x“ once); the self-update itself is the sideload build's:
+                           app/src/full/kotlin/…/update/ (Updater, UpdateRules, UpdateReceiver; tests in
+                           app/src/testFull), app/src/play/kotlin/…/update/Updater (the Play build's stub)
   util/                    Idle (the one 10-min rule), TimeText, Greeting
   ui/                      shared pieces: Ui (metrics, Fonts, Colors, label), Glow (baked focus glows), GuideView +
                            GuideController (the programme guide), BackgroundView, Sounds/Music, Qr; the subpages'
@@ -638,7 +652,9 @@ Wi-Fi; its password is the secret `guests.wifi`), `plugins.<id>` (e.g.
 `watch.player` (`navi`/`external`), `watch.library`/`watch.liveTv` (plugin
 ids), the player's defaults `watch.audioLanguage`/`subtitleLanguage` (ISO 639-1, "" = original / Navi's),
 `watch.subtitleMode` (`default`/`always`/`forced`/`off`), `watch.rememberPerSeries`, `watch.subtitleSize`/
-`subtitleBackground`/`subtitlePosition`, `debug.perfOverlay/dirtyRegions/overdraw/strictMode/slowMessageMs`. Typed accessors in `Config` own each default and validation.
+`subtitleBackground`/`subtitlePosition`, `debug.perfOverlay/dirtyRegions/overdraw/strictMode/slowMessageMs`, `update.auto`
+(default true)/`lastCheck` and the self-update's bookkeeping (`found`/`foundAt`, `installing`/`installingAt`, `relaunch`,
+`failed`, `seenCode`; `source` in debug builds only). Typed accessors in `Config` own each default and validation.
 Saving: `save()`/`changed()` only request a write (one writer thread, 350 ms debounce); `flush()` before killing the
 process. Config and secrets go through AtomicFile; a file that does not parse is kept as `*.bad-<ts>`, never
 overwritten; there are no migrations any more (a file below v6 is put aside).

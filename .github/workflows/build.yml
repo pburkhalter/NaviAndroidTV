@@ -87,15 +87,31 @@ jobs:
           scripts/sign.sh app/build/outputs/apk/release/app-release.apk navi.apk
           rm -f "$RUNNER_TEMP/navi.p12"
 
+      # What Navi's self-update reads before it downloads anything (app/src/full/…/update/Updater, docs/install.md →
+      # Updates): the APK's versionCode and versionName (Gradle's output metadata), the tag's file name and its SHA-256.
+      - name: Version file
+        env:
+          NAVI_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+        run: |
+          meta=app/build/outputs/apk/release/output-metadata.json
+          tag="${NAVI_TAG:-v$(jq -r '.elements[0].versionName' "$meta")}"
+          jq -n --argjson code "$(jq '.elements[0].versionCode' "$meta")" --arg name "$(jq -r '.elements[0].versionName' "$meta")" \
+            --arg tag "$tag" --arg apk "navi-$tag.apk" --arg sha "$(sha256sum navi.apk | cut -d' ' -f1)" \
+            '{versionCode: $code, versionName: $name, tag: $tag, apk: $apk, sha256: $sha}' > version.json
+          cat version.json
+
       - uses: actions/upload-artifact@v4
         with:
           name: navi-apk
-          path: navi.apk
+          path: |
+            navi.apk
+            version.json
           retention-days: 14
 
   # A tag v*: the signed APK of the build above as a GitHub release (the only job that may write to the repository):
   # navi-<tag>.apk (scripts/install.sh), navi.apk (the stable link releases/latest/download/navi.apk for Downloader),
-  # SHA256SUMS, and the commits since the previous tag as notes.
+  # version.json (the self-update's look at releases/latest/download/version.json), SHA256SUMS, and the commits since
+  # the previous tag as notes.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: apk
@@ -134,8 +150,8 @@ jobs:
         run: |
           cd out
           cp navi.apk "navi-${GITHUB_REF_NAME}.apk"
-          sha256sum "navi-${GITHUB_REF_NAME}.apk" navi.apk > SHA256SUMS
-          files=("navi-${GITHUB_REF_NAME}.apk" navi.apk SHA256SUMS)
+          sha256sum "navi-${GITHUB_REF_NAME}.apk" navi.apk version.json > SHA256SUMS
+          files=("navi-${GITHUB_REF_NAME}.apk" navi.apk version.json SHA256SUMS)
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
             gh release edit "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

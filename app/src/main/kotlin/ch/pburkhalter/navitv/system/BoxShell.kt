@@ -57,10 +57,19 @@ object BoxShell {
     private fun setReady(v: Boolean) { Config.get(app).shellAuthorized = v }
 
     /** Blocking. */
-    fun run(command: String, authWaitMs: Int = 4000): String {
+    fun run(command: String, authWaitMs: Int = 4000): String = shell { adb.shell(command, authWaitMs) }
+
+    /**
+     * Blocking: [command] with [length] bytes of [stdin] as its input ([LocalAdb.exec]; the self-update hands its APK to
+     * the shell this way).
+     */
+    fun exec(command: String, stdin: java.io.InputStream, length: Long, authWaitMs: Int = 4000): String =
+        shell { adb.exec(command, stdin, length, authWaitMs) }
+
+    private fun shell(call: () -> String): String {
         if (play) throw IOException(t("box.shell_unavailable", t("box.debugging_off")))
         return try {
-            adb.shell(command, authWaitMs).also { setReady(true) }
+            call().also { setReady(true) }
         } catch (e: IOException) {
             Log.w(TAG, "shell failed: ${e.message}")
             if (e is java.net.ConnectException) listening = false // debugging off (e.g. after a reboot), not a lost authorization

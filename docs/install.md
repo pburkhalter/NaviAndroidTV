@@ -16,14 +16,57 @@ Google TV, an Nvidia Shield).
    The setup wizard starts (box permission, Menu key, TV, sources, media library, then the phone page for the services).
    Downloader may delete the APK file afterwards, and „Unbekannte Quellen“ may be switched off again.
 
-**Updating:** the same address in Downloader (it always gives the newest release) and „Installieren“ over the installed
-Navi; the settings stay. A release's `SHA256SUMS` holds the files' SHA-256 for checking a download on a computer
-(`shasum -a 256 -c SHA256SUMS`).
+**Updating:** Navi updates itself (below, „Updates“). By hand: the same address in Downloader (it always gives the
+newest release) and „Installieren“ over the installed Navi; the settings stay. A release's `SHA256SUMS` holds the files'
+SHA-256 for checking a download on a computer (`shasum -a 256 -c SHA256SUMS`).
 
 **Android developer verification (from 2027):** Google requires every app on a certified Android device to come from a
 registered developer, sideloaded ones too (enforced in a few countries since 2026-09-30, worldwide from 2027; whether
 Android TV is covered is not stated). Until Navi's release key is registered (`docs/release/play-store.md` → R14), a
 box may refuse the install or ask for Android's „advanced flow“ (a one-time confirmation in the box's settings).
+
+## Updates (Navi updates itself)
+
+Owner 2026-12-05 („Können sich Sideload-Apps automatisch updaten?“ → „ja go“). The sideload build only: the Play build
+has none of it (Play forbids an app updating itself; `app/src/play/kotlin/…/update/Updater.kt` is an empty stand-in,
+the permission and the receiver are in `app/src/full/AndroidManifest.xml` only). Code: `app/src/full/kotlin/…/update/`
+(`Updater`, `UpdateRules` — JVM-tested in `app/src/testFull` —, `UpdateReceiver`).
+
+- **Check:** a minute after a start and then every hour Navi looks whether a check is due (the last one a day ago;
+  `update.lastCheck`; a failed one waits 3 hours): one anonymous request for
+  `releases/latest/download/version.json` (`{"versionCode","versionName","tag","apk","sha256"}`, every release since
+  the updater carries it). A release without it: GitHub's API for the latest tag, `SHA256SUMS` for the hash, the tag
+  compared with the versionName. Only a higher versionCode is an update. Offline or GitHub's rate limit: quietly again
+  later (said only after „Nach Updates suchen“).
+- **Download and checks:** with `update.auto` (default on) at once, else when „Jetzt aktualisieren“ is pressed:
+  `navi-<tag>.apk` into Navi's cache, its SHA-256 against `version.json` (or `SHA256SUMS`), then Android's own reading
+  of the APK: Navi's package, the announced (and a higher) versionCode, and signed by the installed Navi's key or one it
+  rotated to (APK Signature Scheme v3's lineage, `signing/lineage.bin`). Anything else is refused with its reason.
+- **Install, the quietest way first:**
+  1. **The box shell** (Navi's own adb key, where the box allowed it in the wizard): the APK streamed into
+     `/data/local/tmp`, its copy's SHA-256 checked, then `pm install -r -i ch.pburkhalter.navitv` in a shell session of
+     its own (`setsid`), so it outlives Navi's process; when Navi was in front, `am start` brings it back on Start after
+     a successful install. No question at all; Navi becomes the installer of record.
+  2. **Android's PackageInstaller**: silent on Android 12+ when Navi is the installer of record (after one install
+     through the box shell or a confirmed one) and „Unbekannte Apps installieren“ is on for Navi
+     (`setRequireUserAction(USER_ACTION_NOT_REQUIRED)` with the install-time permission
+     `UPDATE_PACKAGES_WITHOUT_USER_ACTION`); otherwise Android asks „Installieren?“. Without that permission „Jetzt aktualisieren“ opens Android's page for it once (where the box
+     has it); back in Navi the install goes on.
+  3. **Downloader**: the address above, said by the fairy and shown under Einstellungen → System → Update.
+- **When by itself** (`update.auto` on and a quiet way, 1 or the silent 2): when nothing plays — Navi's player is closed
+  and the box plays no sound (a film or music in any app, Navi's Spotify player too) — and nobody pressed a key in Navi
+  for 10 minutes (the idle rule): either Navi is in front on one of its pages (never the wizard, a setup, pairing or the
+  profile picker; it comes back on Start) or it is behind another app or the TV's own screens since then (it starts
+  fresh when it is next opened). Never right after a start. Asked every minute while an update waits. An automatic
+  install never shows Android's question: if Android wants to ask, the update waits in the bell. A failed install is
+  not tried again by itself for that release (`update.failed`; „Jetzt aktualisieren“ still can).
+- **Otherwise** the bell shows „Navi 1.53 ist verfügbar“ with „Jetzt aktualisieren“ (its dot until the list was opened),
+  and Einstellungen → System → Navi has „Update · Navi 1.53 verfügbar“ (OK installs) or „Aktuell“, „Nach Updates
+  suchen“ (when it last looked) and „Automatisch aktualisieren“. After any update (also by Downloader or adb) Navi says
+  once „Aktualisiert auf Navi 1.53“ (`update.seenCode`).
+- **Testing (debug builds only):** `update.source` names another release server (`http://10.0.2.2:<port>` from the
+  emulator) with the same paths (`/releases/latest/download/version.json`, `/releases/download/<tag>/<apk>`); a release
+  build always asks GitHub. A fork's releases: `-Pnavi.updateRepo=<owner>/<repo>`.
 
 ## From a computer (adb)
 
@@ -65,7 +108,8 @@ module and build caches between runs). Pushes to main are signed with the releas
 the runner's throwaway debug signature (no secrets for a pull request's code). A tag `v*` publishes a GitHub release:
 
 - `navi-v1.0.apk` (`scripts/install.sh` downloads this one), `navi.apk` (the same file under a stable name, for the
-  link `releases/latest/download/navi.apk` above) and `SHA256SUMS`;
+  link `releases/latest/download/navi.apk` above), `version.json` (versionCode, versionName, tag, APK name and SHA-256
+  for Navi's self-update: Updates above) and `SHA256SUMS`;
 - notes: the commits since the previous tag;
 - versionName = the tag without `v` (`1.0`), versionCode = 1000 + the commit count (full history).
 

@@ -50,11 +50,20 @@ android {
         buildConfigField("long", "BUILD_TIME", "${commitTime}L")
         // Play wants the privacy policy linked in the app too: Einstellungen → System shows it (navi.privacyUrl).
         buildConfigField("String", "PRIVACY_URL", "\"" + providers.gradleProperty("navi.privacyUrl").getOrElse("") + "\"")
+        // The sideload build updates itself from this repository's GitHub releases (update/Updater; a fork names its own).
+        if (!play) buildConfigField("String", "UPDATE_REPO", "\"" + providers.gradleProperty("navi.updateRepo").getOrElse("pburkhalter/NaviAndroidTV") + "\"")
     }
 
-    // The Play build's own pieces: its plugin catalog (src/play/kotlin, the sideload's in src/full/kotlin), its banner
+    // The Play build's own pieces: its plugin catalog (src/play/kotlin, the sideload's in src/full/kotlin with the
+    // self-update, which Play forbids: src/play/kotlin has its stub), its banner
     // (src/play/res) and a manifest laid over main's that removes the components and permissions Play does not get (src/play/AndroidManifest.xml).
     sourceSets["main"].kotlin.srcDir(if (play) "src/play/kotlin" else "src/full/kotlin")
+    // The sideload build's own: the self-update's permission and receiver (src/full/AndroidManifest.xml) and its tests.
+    if (!play) {
+        sourceSets["release"].manifest.srcFile("src/full/AndroidManifest.xml")
+        sourceSets["debug"].manifest.srcFile("src/full/AndroidManifest.xml")
+        sourceSets["test"].kotlin.srcDir("src/testFull/kotlin")
+    }
     if (play) {
         // Its leanback banner with the app's name (Play's TV-BN; tools/storeshots/graphics.py makes it).
         sourceSets["main"].res.srcDir("src/play/res")

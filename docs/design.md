@@ -758,7 +758,7 @@ every setting is also in `/api/v1/config`).
 | | Fernzugang | Tailscale with its status (OK opens its page; docs/plugins.md → Tailscale) · „Über Tailscale“ while on and in use |
 | | Steuerung von aussen | REST-API (`api.rest`) · MCP für KI-Agenten (`api.mcp`), at once, the second line per state (docs/api.md) |
 | | Zugänge | the paired clients („seit …“, removable), „Noch keine gekoppelten Geräte.“ |
-| **System** | Navi | Version („Navi 1.83 · Build vom 5.12.2026“: the build's commit date, `BuildConfig.BUILD_TIME`) · Datenschutz (the Play build's `navi.privacyUrl`, else none) · Navi als Startbildschirm (where the vendor allows another home app; not in the Play build) |
+| **System** | Navi | Version („Navi 1.83 · Build vom 5.12.2026“: the build's commit date, `BuildConfig.BUILD_TIME`) · Update („Navi 1.84 verfügbar“, OK installs; „Aktuell“, „Wird geladen …“; the second line how it will install or what failed) · Nach Updates suchen („Zuletzt gesucht: vor 2 Std.“) · Automatisch aktualisieren (`update.auto`; the three only in the sideload build, docs/install.md → Updates) · Datenschutz (the Play build's `navi.privacyUrl`, else none) · Navi als Startbildschirm (where the vendor allows another home app; not in the Play build) |
 | | Android | Version („Android 12 (API 31) · Build vom 30.11.2022“: `Build.TIME`) · Sicherheitspatch · Kernel („Linux 5.10.136 · Build vom 14.10.2022“, else „· Build-Datum unbekannt“) · Android-Einstellungen · Entwickleroptionen (not in the Play build) |
 | | Steuerung | Steuerung (API) · MCP (Sprachmodell) · TLS-Fingerabdruck (SHA-256) |
 | | Entwicklung | Leistungsanzeige · Neu gezeichnete Bereiche · Überzeichnung (without the box shell „Braucht die Box-Freigabe (Assistent)“); `debug.*` |

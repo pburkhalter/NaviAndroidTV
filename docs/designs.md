@@ -57,7 +57,7 @@ assets/designs/<id>/   design.json and the design's own pictures
   `files/notifications.json`), polled at the start, after a profile switch, when the list opens and every 5 min while
   Navi is in front and not idle. Behaviour in `ui/kit/NotifyBell` (dot, open/close, Back to the bell, another page
   closes it, a title opens its details, a problem its one action), the list's layout and keys in `ui/kit/NotifyPanel`
-  (problems on top, then „Jetzt verfügbar“, „Alle löschen“ with the hint that problems stay; `NotifyRow`,
+  (a newer Navi on top with „Jetzt aktualisieren“, problems, then „Jetzt verfügbar“, „Alle löschen“ with the hint that problems stay; `NotifyRow`,
   `NotifyButton`: solid where `focus_solid` is set, else rim and seam); a design gives the bell a place in its header
   and subclasses the panel (`FocusNotifyPanel`, `ClearNotifyPanel`: top, width, veil). Nothing pops up by itself.
 - **Shared code names no design:** outside `ui/<id>/` only `theme/Designs` names a kit; shared pages reach a design

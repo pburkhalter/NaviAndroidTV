@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sideload build (without -Pnavi.play), laid over src/main's manifest: what only it has. The Play build never
+     gets these (Play forbids an app updating itself; docs/release/play-store.md → Policy). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The self-update (update/Updater, docs/install.md → Updates): PackageInstaller where the box shell is not
+         allowed. Android's „Unbekannte Apps installieren“ for Navi grants it; the box shell's way needs none. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Android 12+: an update by the installer of record may go without Android's question only with this (granted at
+         install). -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <application>
+        <!-- The update session's outcome (not exported: only its PendingIntent reaches it). -->
+        <receiver
+            android:name="ch.pburkhalter.navitv.update.UpdateReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

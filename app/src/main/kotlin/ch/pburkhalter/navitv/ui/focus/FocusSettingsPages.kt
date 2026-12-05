@@ -6,6 +6,7 @@ import android.view.View
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.settings.SettingItem
 import ch.pburkhalter.navitv.settings.SettingsCategory
+import ch.pburkhalter.navitv.settings.SettingsLive
 import ch.pburkhalter.navitv.settings.SettingsModel
 import ch.pburkhalter.navitv.data.AppEntry
 import ch.pburkhalter.navitv.ui.kit.FButton
@@ -40,9 +41,18 @@ class FocusCategoryPage(host: StackHost) : FocusSplitPage(host) {
         rebuild()
     }
 
-    override fun onShown() { if (category != null && bound.isNotEmpty()) rebuild(keep = true) }
+    override fun onShown() {
+        if (category != null && bound.isNotEmpty()) rebuild(keep = true)
+        follow()
+    }
 
-    override fun onHidden() { disarm() }
+    override fun onHidden() {
+        disarm()
+        SettingsLive.unlisten(this)
+    }
+
+    /** Rows that change by themselves (an update found, [SettingsLive]) are built again while the category shows. */
+    private fun follow() = SettingsLive.listen(this) { id -> if (id == category?.id && isShown) rebuild(keep = true) }
 
     private fun rebuild(keep: Boolean = false) {
         val c = category ?: return

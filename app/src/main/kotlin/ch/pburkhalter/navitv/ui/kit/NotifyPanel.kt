@@ -21,7 +21,7 @@ import ch.pburkhalter.navitv.theme.Theme
 /**
  * The bell's list (owner 2026-12-04, drafts b3–b6, b9): a sheet under the bell at the content's right edge over the
  * dimmed page. „Benachrichtigungen · 2 neu“ and the filter Meine · Alle (only where everyone's requests may be seen),
- * then „Dienste“ (the problems, on top: they are current) and „Jetzt verfügbar“ (the titles, newest first), at the end
+ * then „Navi“ (a new version, the sideload build's self-update), „Dienste“ (the problems, on top: they are current) and „Jetzt verfügbar“ (the titles, newest first), at the end
  * „Alle löschen“ with the hint that problems stay. Empty: one line of what shows here. Rows scroll with the focus
  * (about five show). The focus stays inside; Back closes it ([onClose]). Built when it opens and on each change while it
  * shows (a handful of views); a design draws it by subclassing ([sheetTop], [veil], …) — the layout and the keys are
@@ -42,6 +42,8 @@ abstract class NotifyPanel(ctx: Context, protected val th: Theme) : FixedLayer(c
     interface Actions {
         fun openTitle(e: NotifyEntry)
         fun problem(p: ServiceProblem)
+        /** „Jetzt aktualisieren“ on a new Navi. */
+        fun update()
         fun filter(f: NotifyFilter)
         fun clear()
         fun close()
@@ -118,7 +120,7 @@ abstract class NotifyPanel(ctx: Context, protected val th: Theme) : FixedLayer(c
             }
         }
         val listTop = top + px(88f)
-        val empty = s.problems.isEmpty() && s.available.isEmpty()
+        val empty = s.problems.isEmpty() && s.available.isEmpty() && s.update == null
         val footer = s.total > 0 || s.problems.isNotEmpty()
         focusables += filters
         if (empty) {
@@ -181,6 +183,16 @@ abstract class NotifyPanel(ctx: Context, protected val th: Theme) : FixedLayer(c
             headAt = -1f
             items += at to { l -> NotifyRow(context, th).also { r -> l.item(r, px(22f), at, rowW, px(ROW_H)); bind(r); if (head >= 0f) headTops[r] = head } }
             y += px(ROW_PITCH)
+        }
+        s.update?.let { u ->
+            heading(t("notify.section.navi"))
+            row { r ->
+                r.title = t("notify.update", u.version)
+                r.line = u.line
+                r.action = t("notify.action.update")
+                r.icon(R.drawable.ic_auto_awesome)
+                r.onClick = { actions?.update() }
+            }
         }
         if (s.problems.isNotEmpty()) {
             heading(t("notify.section.services"))

@@ -15,6 +15,7 @@ import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.host.Screen
 import ch.pburkhalter.navitv.host.Ticker
 import ch.pburkhalter.navitv.nav.Nav
+import ch.pburkhalter.navitv.update.Updater
 
 /**
  * The bell's behaviour, the same in every design (owner 2026-12-04): a design's header makes the [BellTool] and its
@@ -131,6 +132,12 @@ class NotifyBell private constructor(
             return
         }
         Notifications.refresh(act, "retry")
+    }
+
+    /** OK on a new Navi: the list closes and the update installs the best way it can (update/Updater). */
+    override fun update() {
+        close(focusBell = false)
+        Updater.installNow(act)
     }
 
     override fun filter(f: NotifyFilter) = Notifications.setFilter(act, f)

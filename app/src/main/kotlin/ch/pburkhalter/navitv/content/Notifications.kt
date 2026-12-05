@@ -3,8 +3,11 @@ package ch.pburkhalter.navitv.content
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import ch.pburkhalter.navitv.BuildConfig
 import ch.pburkhalter.navitv.core.Bg
+import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.JsonFiles
+import ch.pburkhalter.navitv.update.Updater
 import ch.pburkhalter.navitv.util.Idle
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -26,9 +29,19 @@ object Notifications {
     /** The key of the bell without any profile (no media library). */
     const val NO_PROFILE = "_"
 
-    /** What a list shows: [problems] first, [available] (filtered), the profile's [filter] and whether [seesAll]. */
+    /**
+     * What a list shows: [update] on top (a new Navi), [problems], [available] (filtered), the profile's [filter] and
+     * whether [seesAll].
+     */
     class Snapshot(val profile: String, val problems: List<ServiceProblem>, val available: List<NotifyEntry>, val total: Int,
-                   val filter: NotifyFilter, val seesAll: Boolean, val unread: Int, val all: List<NotifyEntry> = available)
+                   val filter: NotifyFilter, val seesAll: Boolean, val unread: Int, val all: List<NotifyEntry> = available,
+                   val update: UpdateNote? = null)
+
+    /**
+     * A newer Navi (the sideload build's self-update, update/Updater): its [version], the row's second [line] (what
+     * happens now, else the installed version), [unread] until the list was opened after it was found.
+     */
+    class UpdateNote(val version: String, val line: String, val unread: Boolean)
 
     private var loaded = false
     private val waiting = ArrayList<() -> Unit>()
@@ -43,8 +56,12 @@ object Notifications {
     private var lastProfile: String? = null
     private val listeners = ArrayList<Pair<Any, () -> Unit>>(2)
 
-    /** [cb] runs after every change (a poll's answer, read, cleared, the filter) until [unlisten]. */
-    fun listen(owner: Any, cb: () -> Unit) { unlisten(owner); listeners += owner to cb }
+    /** [cb] runs after every change (a poll's answer, read, cleared, the filter, a new Navi) until [unlisten]. */
+    fun listen(owner: Any, cb: () -> Unit) {
+        unlisten(owner)
+        listeners += owner to cb
+        Updater.listen(this) { changed() }
+    }
 
     fun unlisten(owner: Any) { listeners.removeAll { it.first === owner } }
 
@@ -148,21 +165,31 @@ object Notifications {
     // ---- what the bell and the API show ---------------------------------------------------------------------------
 
     /** The bell's dot: anything unread for the active profile (0 until the file was read). */
-    fun unread(ctx: Context): Int = if (!loaded) 0 else NotifyModel.unread(notes(profileId(ctx)), problems)
+    fun unread(ctx: Context): Int = if (!loaded) 0 else notes(profileId(ctx)).let { p ->
+        NotifyModel.unread(p, problems) + (if (update(p)?.unread == true) 1 else 0)
+    }
+
+    /** A newer Navi for [p]'s list (its dot until the list was opened since it was found). */
+    private fun update(p: ProfileNotes): UpdateNote? = Updater.available?.let { v ->
+        UpdateNote(v, Updater.progress() ?: t("notify.update_line", BuildConfig.VERSION_NAME), Updater.foundAt > p.readAt)
+    }
 
     /** The list for [profile] (null: the active one). Main thread; empty until the file was read. */
     fun snapshot(ctx: Context, profile: String? = null): Snapshot {
         val id = profile ?: profileId(ctx)
         val p = profiles[id] ?: ProfileNotes()
         val all = seesAll[id] == true
-        return Snapshot(id, problems, NotifyModel.shown(p, p.filter, all), p.entries.size, p.filter, all, NotifyModel.unread(p, problems),
-            p.entries.sortedByDescending { it.at })
+        val update = update(p)
+        return Snapshot(id, problems, NotifyModel.shown(p, p.filter, all), p.entries.size, p.filter, all,
+            NotifyModel.unread(p, problems) + (if (update?.unread == true) 1 else 0), p.entries.sortedByDescending { it.at }, update)
     }
 
     /** The list was opened: everything in it is read (its rows keep their dots while it shows). */
     fun markRead(ctx: Context) {
         if (!loaded) return
-        if (NotifyModel.markRead(notes(profileId(ctx)), System.currentTimeMillis())) { save(ctx); changed() }
+        val p = notes(profileId(ctx))
+        val news = update(p)?.unread == true
+        if (NotifyModel.markRead(p, System.currentTimeMillis()) || news) { save(ctx); changed() }
     }
 
     /** „Meine · Alle“ for the active profile. */

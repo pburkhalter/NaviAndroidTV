@@ -438,6 +438,10 @@ never polls by itself.
    "at": "2026-12-04T20:02:00+01:00", "read": false}]}
 ```
 
+A newer Navi (the sideload build's self-update, docs/install.md → Updates) adds `"update": {"version": "1.53", "text":
+"Navi 1.53 ist verfügbar"}` (counted in `unread` until the list was opened after it was found); the TV's list shows it
+first with „Jetzt aktualisieren“.
+
 `unread` is the bell's dot (the profile's own unread titles and problems since the list was last opened; other
 people's titles never count). `seesAll`: the request login may see everyone's requests (Seerr: admin, „Manage
 requests“ or „View requests“), so the TV offers „Meine · Alle“ (`filter`); `available` always lists every kept title

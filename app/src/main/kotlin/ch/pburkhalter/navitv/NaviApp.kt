@@ -18,6 +18,7 @@ import ch.pburkhalter.navitv.system.SystemInfo
 import ch.pburkhalter.navitv.system.TvRouting
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.Ui
+import ch.pburkhalter.navitv.update.Updater
 
 /**
  * The process's own start, whatever starts it (the launcher, the API service after boot, the Menu-key service, the
@@ -56,5 +57,7 @@ class NaviApp : Application() {
             shellReadyOf = { BoxShell.ready },
             runShell = { command, wait -> BoxShell.run(command, wait) },
         ))
+        // The sideload build's self-update: a daily look at the GitHub releases, the first a minute after the start.
+        Updater.init(this)
     }
 }

@@ -61,6 +61,8 @@ import ch.pburkhalter.navitv.ui.Sounds
 import ch.pburkhalter.navitv.ui.Ui
 import ch.pburkhalter.navitv.theme.DesignKit
 import ch.pburkhalter.navitv.ui.dp
+import ch.pburkhalter.navitv.update.Updated
+import ch.pburkhalter.navitv.update.Updater
 import ch.pburkhalter.navitv.util.Idle
 
 /**
@@ -170,6 +172,9 @@ class MainActivity : PageActivity() {
         // re-creation) comes with her.
         warmUpStart()
         if (savedInstanceState == null) { if (fairy.held) greetOnArrival = true else Sounds.greet() }
+        // „Aktualisiert auf Navi 1.53“ once after an update: with the fairy's arrival, or soon when she does not wait.
+        updatedNote = Updated.note(this)
+        if (updatedNote != null) sayUpdatedSoon()
         root.postDelayed({ Sounds.init(this) }, 900)
         // Build the subpages in idle time, so their first opening does not stall (views, data, images).
         // Watch first (most used, heaviest): right after the first frames; the rest later. While Start loads they wait for
@@ -424,6 +429,8 @@ class MainActivity : PageActivity() {
      */
     override fun onResume() {
         super.onResume()
+        // Back from Android's „Unbekannte Apps installieren“ (a panel over Navi on Android TV): a waiting update goes on.
+        Updater.onFront(this)
         if (nav.visible) return // back from a dialog over Navi: nothing was hidden
         warmUpStart()
         // Behind another app a calm moment says nothing: measured again now.
@@ -562,6 +569,26 @@ class MainActivity : PageActivity() {
         if (greetOnArrival) Sounds.greet() else if (callOnArrival) Sounds.call()
         greetOnArrival = false
         callOnArrival = false
+        sayUpdated()
+    }
+
+    /** What a new version says once ([Updated]), null when said or nothing to say. */
+    private var updatedNote: String? = null
+
+    /**
+     * Every 2 s while the fairy still waits for the start (another page may release her without her arrival) or Navi is
+     * not in front yet, at most 30 s.
+     */
+    private fun sayUpdatedSoon(tries: Int = 15) {
+        root.postDelayed({ if ((fairy.held || !isVisible) && tries > 0) sayUpdatedSoon(tries - 1) else sayUpdated() }, 2000)
+    }
+
+    private fun sayUpdated() {
+        val note = updatedNote ?: return
+        if (!isVisible) return
+        updatedNote = null
+        Log.i(TAG, "updated: $note")
+        say(note, 6)
     }
 
     // ---- background ----------------------------------------------------------------------------------------

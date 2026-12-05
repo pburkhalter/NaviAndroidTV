@@ -64,6 +64,7 @@ Legend: ✅ done · 🤖 agent can do (next session) · 👤 owner
 | P13 | Tailscale's tsnet node: a userspace proxy in its own process, **no `VpnService`** — the VpnService policy, written around that API, does not apply; Device and Network Abuse allows proxy *services* only as an app's core purpose, but this proxy serves Navi's own connections only | low | kept; the listing names it as remote access to the person's own library |
 | P14 | `RECORD_AUDIO` for Suche's „Sprechen“: runtime prompt on first use, system recognizer, no audio kept | low | kept (+ `microphone` not required) |
 | P15 | Fonts: the system's Roboto; icons Material Symbols (Apache-2.0); licences listed in Einstellungen → System; own song, own voice-free sounds, AI-generated weather pictures (provenance in README) | none | — |
+| P16 | **Self-update from GitHub releases** (`update/Updater`, REQUEST_INSTALL_PACKAGES): an app from Play may not update itself any other way (Device and Network Abuse) | **blocking** | not in the build: the updater, its permission and receiver live in `app/src/full` (the Play build's `src/play/kotlin/…/update/Updater` does nothing; no rows in Einstellungen → System, nothing in the bell) |
 
 ## Recommended release path
 

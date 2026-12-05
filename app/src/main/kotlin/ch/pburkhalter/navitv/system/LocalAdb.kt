@@ -7,6 +7,7 @@ import java.io.DataInputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.math.BigInteger
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -41,7 +42,17 @@ class LocalAdb(private val keyDir: File, private val host: String = "127.0.0.1",
     private val keys: KeyPair by lazy { loadOrCreateKeys() }
 
     /** Runs a shell command and returns its output. [authWaitMs] is how long to wait for the user to allow us. */
-    fun shell(command: String, authWaitMs: Int = 4000): String {
+    fun shell(command: String, authWaitMs: Int = 4000): String = session("shell:$command", authWaitMs, null, 0L)
+
+    /**
+     * Runs [command] through adbd's `exec:` (raw, no terminal) with the first [length] bytes of [stdin] as its standard
+     * input, and returns its output: a file onto the box where only the shell may read it (the self-update's APK). The
+     * command reads exactly [length] bytes (`head -c`): adbd gives no end-of-file while the connection stays open.
+     */
+    fun exec(command: String, stdin: InputStream, length: Long, authWaitMs: Int = 4000): String =
+        session("exec:$command", authWaitMs, stdin, length)
+
+    private fun session(service: String, authWaitMs: Int, stdin: InputStream?, length: Long): String {
         Socket().use { sock ->
             sock.connect(InetSocketAddress(host, port), 2000)
             sock.soTimeout = 10_000
@@ -50,6 +61,7 @@ class LocalAdb(private val keyDir: File, private val host: String = "127.0.0.1",
             fun send(cmd: Int, a0: Int, a1: Int, data: ByteArray = ByteArray(0)) = out.write(packet(cmd, a0, a1, data))
 
             send(CNXN, VERSION, MAX_DATA, "host::features=shell_v2\u0000".toByteArray())
+            var remoteMax = 0
             var sentSignature = false
             var sentKey = false
             while (true) {
@@ -59,7 +71,7 @@ class LocalAdb(private val keyDir: File, private val host: String = "127.0.0.1",
                     if (sentKey) throw AdbAuthException("adb: not allowed on the TV") else throw e
                 }
                 when (m.cmd) {
-                    CNXN -> break
+                    CNXN -> { remoteMax = m.a1; break }
                     AUTH -> if (m.a0 == AUTH_TOKEN) {
                         if (!sentSignature) {
                             send(AUTH, AUTH_SIGNATURE, 0, sign(m.data))
@@ -74,13 +86,24 @@ class LocalAdb(private val keyDir: File, private val host: String = "127.0.0.1",
             }
             sock.soTimeout = 10_000
             val localId = 1
-            send(OPEN, localId, 0, "shell:$command\u0000".toByteArray())
+            send(OPEN, localId, 0, "$service\u0000".toByteArray())
             val result = ByteArrayOutputStream()
             var remoteId = 0
+            // Standard input in packets of at most the box's size, each after the box took the one before (its OKAY).
+            var left = if (stdin == null) 0L else length
+            val chunk = ByteArray((if (remoteMax > 0) remoteMax else 4096).coerceIn(4096, 64 * 1024))
             while (true) {
                 val m = read(input)
                 when (m.cmd) {
-                    OKAY -> remoteId = m.a0
+                    OKAY -> {
+                        remoteId = m.a0
+                        if (left > 0 && stdin != null) {
+                            val n = stdin.read(chunk, 0, minOf(left, chunk.size.toLong()).toInt())
+                            if (n < 0) throw IOException("adb: input ended $left bytes early")
+                            send(WRTE, localId, remoteId, if (n == chunk.size) chunk else chunk.copyOf(n))
+                            left -= n
+                        }
+                    }
                     WRTE -> { result.write(m.data); send(OKAY, localId, m.a0) }
                     CLSE -> { if (remoteId != 0) send(CLSE, localId, remoteId); break }
                     else -> {}

@@ -20,6 +20,7 @@ import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.data.ExternalSource
 import ch.pburkhalter.navitv.data.WeatherArt
 import ch.pburkhalter.navitv.debug.HwuiDebug
+import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.keys.KeyGuardian
 import ch.pburkhalter.navitv.nav.Nav
 import ch.pburkhalter.navitv.nav.Routes
@@ -40,6 +41,7 @@ import ch.pburkhalter.navitv.theme.Designs
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.Music
 import ch.pburkhalter.navitv.ui.Sounds
+import ch.pburkhalter.navitv.update.Updater
 
 /**
  * Every setting of Navi (docs/design.md → Einstellungen), in one place. A category's rows are built when it is shown;
@@ -556,6 +558,7 @@ object SettingsModel {
         return listOfNotNull(
             Heading(t("settings.section.navi")),
             Info(t("settings.info.version"), built("Navi ${BuildConfig.VERSION_NAME}", BuildConfig.BUILD_TIME.takeIf { it > 0 })),
+        ) + updates(host) + listOfNotNull(
             // Play wants the privacy policy reachable in the app (the Play build's `navi.privacyUrl`).
             BuildConfig.PRIVACY_URL.takeIf { it.isNotEmpty() }?.let { Info(t("settings.info.privacy"), it, stacked = true) },
             // Navi as the home app, where the vendor allows another one (the wizard offers it there): on asks Android
@@ -577,6 +580,26 @@ object SettingsModel {
             // The fingerprint may break after any colon (zero-width spaces), not inside a byte.
             Info(t("settings.info.tls"), ServerTls.fingerprint.replace(":", ":​").ifEmpty { t("settings.info.no_tls") }, stacked = true),
         ) + development(host) + licenses()
+    }
+
+    /**
+     * The self-update (the sideload build only, update/Updater; docs/install.md → Updates): „Update · Navi 1.53
+     * verfügbar“ (OK installs) or „Aktuell“, „Nach Updates suchen“ and „Automatisch aktualisieren“. The rows follow a
+     * check or a download by themselves ([SettingsLive]).
+     */
+    private fun updates(host: SettingsHost): List<SettingItem> {
+        if (!Updater.supported) return emptyList()
+        val cfg = Config.get(host.context)
+        val act = host.context as? PageActivity
+        return listOf(
+            Action(t("settings.update"), Updater.detail(), Updater.status(), chevron = Updater.available != null,
+                run = if (Updater.available != null && act != null) ({ Updater.installNow(act) }) else null),
+            Action(t("settings.update.check"), Updater.checked()) { Updater.checkNow(host.context) },
+            Toggle(t("settings.update.auto"), t("settings.update.auto_sub"), { cfg.updateAuto }) { on ->
+                cfg.updateAuto = on
+                Updater.autoChanged()
+            },
+        )
     }
 
     /** „Navi 1.52 · Build vom 5.12.2026“: a version with its build date ([at] epoch ms; null: not known). */

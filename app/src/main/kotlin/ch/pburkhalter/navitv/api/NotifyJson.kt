@@ -6,6 +6,7 @@ import ch.pburkhalter.navitv.content.NotifyText
 import ch.pburkhalter.navitv.content.ProblemKind
 import ch.pburkhalter.navitv.content.ServiceProblem
 import ch.pburkhalter.navitv.core.MediaKind
+import ch.pburkhalter.navitv.core.t
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.ZoneId
@@ -23,6 +24,7 @@ internal object NotifyJson {
         .put("seesAll", s.seesAll)
         .put("problems", JSONArray().apply { for (p in s.problems) put(problem(p, zone)) })
         .put("available", JSONArray().apply { for (e in s.all) put(entry(e, names, zone)) })
+        .apply { s.update?.let { u -> put("update", JSONObject().put("version", u.version).put("text", t("notify.update", u.version))) } }
 
     fun problem(p: ServiceProblem, zone: ZoneId): JSONObject = JSONObject()
         .put("id", p.id)

@@ -524,6 +524,16 @@ class Config private constructor(private val file: File, src: JSONObject) {
      */
     val debugStrictMode: Boolean get() = obj("debug").optBoolean("strictMode", false)
 
+    /**
+     * Navi's self-update (`update`, the sideload build's update/Updater; docs/install.md → Updates): `auto` (default on)
+     * installs a new release by itself at a quiet moment, `lastCheck` when GitHub was last asked (ms); the rest is the
+     * updater's own bookkeeping.
+     */
+    val update: JSONObject get() = obj("update")
+    var updateAuto: Boolean
+        get() = update.optBoolean("auto", true)
+        set(v) { update.put("auto", v); changed() }
+
     fun obj(key: String): JSONObject = child(json, key)
 
     /** The object at [key] of [parent], created when missing; one put there by hand becomes a guarded one. */

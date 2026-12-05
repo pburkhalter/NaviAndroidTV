@@ -182,9 +182,9 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   (config `start`, `Nav.START_SECTIONS`). Start's title greets the active profile („Guten Abend, Patrik.“).
 - **Full-screen Start's slides (`ui/start/SpotlightStart`, every design):** Left/Right from its buttons walk Filme,
   Serien, Live-TV, Musik, Spielen, Apps and Zuhause (owner 2026-12-05: „wenn wir auf Apps sind und nach rechts drücken,
-  kommen wir nach Zuhause“): Zuhause's slide is the live card's content full-screen (the weather picture, the
-  temperature, the first two favourites as buttons that open their control page, else „Favoriten wählen ›“;
-  docs/navigation.md → Apps → Full-screen Start).
+  kommen wir nach Zuhause“): Zuhause's slide shows the weather picture, the temperature, place and condition, and one
+  button „Zuhause öffnen“ (owner: „nicht Favoriten, sondern einfach öffnen“; docs/navigation.md → Apps → Full-screen
+  Start).
 - **Live cards, one layout (owner, 2026-11-28: „sauberes Layout“; renders/wetter-serie, card_varianten.py):** 550 px
   from y 318, every card header · picture stage · two lines · action row („Weiter ansehen ›“ resumes without asking,
   ⏮ ⏯ ⏭, „Konsole öffnen ›“, two mini tiles: the first two Zuhause favourites, else „Favoriten wählen ›“ to Zuhause's

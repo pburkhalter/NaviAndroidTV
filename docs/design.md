@@ -605,9 +605,8 @@ caps), the tiles `ui/kit/AppTile` (the banner, else the icon and name on the sur
   banner, „→ Öffnen“) and „Alle Apps ›“; up to three more apps used last as banners 224 × 126 at the right, 22 apart,
   their bottom on the buttons' bottom (y 916), the last one's right edge on the margin, „Ebenfalls zuletzt“ right-aligned
   18 px above them. Live-TV's slide has „Programm“ beside its play action (Ansehen's guide). Zuhause is the last slide
-  (2026-12-05): the weather picture full-screen, „Zuhause“ · „12°“ · „Bern · Leicht bewölkt“ in the slides' words, the
-  first favourite as the action and the second beside it (the extra button's place), each with its device kind's sign
-  (`homeIcon`), on in the accent; without favourites „→ Favoriten wählen“.
+  (2026-12-05): the weather picture full-screen, „Zuhause“ · „12°“ · „Bern · Leicht bewölkt“ in the slides' words and
+  one action „→ Zuhause öffnen“ (no favourites, no extra button).
 
 ## Spielen
 

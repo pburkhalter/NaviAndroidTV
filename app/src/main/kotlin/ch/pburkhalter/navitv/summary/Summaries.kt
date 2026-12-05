@@ -263,8 +263,8 @@ class PlaySummary(private val ctx: Context, private val fullscreen: Boolean = fa
  * action row). States from [HomeRepo], pushed while the card shows.
  *
  * [fullscreen] (the full-screen Start's last slide, owner 2026-12-05): „Zuhause“ over the temperature, the place and the
- * condition below, the weather picture or else Zuhause's own art as the backdrop; the favourites as buttons with their
- * device kind's sign ([KIND] + [DeviceKind] name in [SummaryAction.icon]) and the value in their label's [SummaryAction.state].
+ * condition below, the weather picture or else Zuhause's own art as the backdrop, and one button „Zuhause öffnen“
+ * (owner: „nicht Favoriten, sondern einfach öffnen“).
  */
 class HomeSummary(
     private val ctx: Context,
@@ -359,8 +359,7 @@ class HomeSummary(
 
     /**
      * The full-screen slide: the temperature as its title (without a weather „Zuhause in Balance“, or „Zuhause“ when
-     * something is unreachable or nothing is chosen), the favourites' buttons (a scene by its name, a device by its name
-     * and live value) or „Favoriten wählen ›“; the same ids as the live card's.
+     * something is unreachable or nothing is chosen) and „Zuhause öffnen“ (id `home`: the slide navigates to the area).
      */
     private fun slide(w: EntityState?, favs: List<String>, unavailable: Int, place: String, condition: String, image: String?): DestinationSummary {
         val temperature = w?.value?.takeIf { it.isNotEmpty() }
@@ -377,15 +376,7 @@ class HomeSummary(
                 else -> ""
             },
             image = image ?: "asset:designs/clear/living-room.jpg",
-            actions = if (favs.isEmpty()) listOf(SummaryAction(PICK, t("start.card.home.pick_favorites"), "open"))
-            else favs.map { id ->
-                val s = HomeRepo.state(id)
-                val scene = HomeRepo.chosenScene(ctx, id)
-                if (scene != null || s == null || s.kind == DeviceKind.SCENE || s.kind == DeviceKind.SCRIPT)
-                    SummaryAction(OPEN + id, scene?.name ?: HomeRepo.name(id), KIND + DeviceKind.SCENE.name, opens = true)
-                else SummaryAction(OPEN + id, HomeRepo.name(id), KIND + s.kind.name,
-                    if (!s.available) t("home.offline") else HomeText.value(s), HomeBoard.isOn(s), opens = true)
-            },
+            actions = listOf(SummaryAction("home", t("settings.open_area", t("nav.home")), "open")),
         )
     }
 
@@ -401,11 +392,5 @@ class HomeSummary(
         const val OPEN = "open:"
         /** „Favoriten wählen ›“ (no favourites yet): Zuhause's favourites page. */
         const val PICK = "pick-favorites"
-        /** The full-screen slide's favourite buttons: [SummaryAction.icon] = this + the [DeviceKind]'s name. */
-        const val KIND = "kind:"
-
-        /** The device kind of a [KIND] icon (an unknown one: [DeviceKind.OTHER]). */
-        fun kindOf(icon: String): DeviceKind =
-            DeviceKind.entries.firstOrNull { KIND + it.name == icon } ?: DeviceKind.OTHER
     }
 }

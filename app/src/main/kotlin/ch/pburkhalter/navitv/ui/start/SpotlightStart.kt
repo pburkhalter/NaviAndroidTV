@@ -21,7 +21,6 @@ import ch.pburkhalter.navitv.player.Player
 import ch.pburkhalter.navitv.summary.AppsSummary
 import ch.pburkhalter.navitv.summary.ArtShape
 import ch.pburkhalter.navitv.summary.DestinationSummary
-import ch.pburkhalter.navitv.summary.HomeSummary
 import ch.pburkhalter.navitv.summary.SpotlightSummaries
 import ch.pburkhalter.navitv.summary.SummaryAction
 import ch.pburkhalter.navitv.summary.SummaryPoller
@@ -36,8 +35,6 @@ import ch.pburkhalter.navitv.ui.kit.FixedLayer
 import ch.pburkhalter.navitv.ui.kit.HeaderTool
 import ch.pburkhalter.navitv.ui.kit.keys
 import ch.pburkhalter.navitv.ui.kit.textPaint
-import ch.pburkhalter.navitv.ui.pages.HomeEntry
-import ch.pburkhalter.navitv.ui.pages.homeIcon
 import kotlin.math.roundToInt
 
 /**
@@ -55,13 +52,8 @@ internal class SpotlightStart(act: PageActivity, skin: Theme) : Screen(act) {
     private val images = List(2) { Wallpaper(act, theme) }
     private val captions = List(2) { Caption(act, theme) }
     private val action = FButton(act, theme, "", R.drawable.ic_play_fill)
-    /**
-     * Beside the action: „Programm“ on Live-TV's slide (Ansehen's guide), „Alle Apps ›“ on the Apps slide (b5), Zuhause's
-     * second favourite ([extraAction]).
-     */
+    /** Beside the action: „Programm“ on Live-TV's slide (Ansehen's guide), „Alle Apps ›“ on the Apps slide (b5). */
     private val extra = FButton(act, theme, "", 0)
-    /** The summary's control [extra] runs (Zuhause's second favourite); null: its fixed way ([bindExtra]). */
-    private var extraAction: SummaryAction? = null
     /** The Apps slide's small banners (b5: „Ebenfalls zuletzt“), their bottom on the action's, the last on the margin. */
     private val minis = List(AppsSummary.MINIS) { AppTile(act, theme) }
     private val minisLabel = BaselineText(act, textPaint(px(20f), theme.muted, 400, android.graphics.Paint.Align.RIGHT))
@@ -158,11 +150,7 @@ internal class SpotlightStart(act: PageActivity, skin: Theme) : Screen(act) {
         val extraParams = FrameLayout.LayoutParams(0, (px(66f) + 2 * extra.pad).roundToInt(), Gravity.BOTTOM or Gravity.LEFT)
         extraParams.bottomMargin = actionParams.bottomMargin
         root.addView(extra, extraParams)
-        extra.onClick = {
-            val a = extraAction
-            if (a != null) { if (animator?.isRunning != true) runAction(a.id, extra) }
-            else act.navigate(if (displayedKey == Nav.APPS) Nav.APPS else "live")
-        }
+        extra.onClick = { act.navigate(if (displayedKey == Nav.APPS) Nav.APPS else "live") }
         // b5, aligned (owner 2026-12-04: „achte auf Symmetrien“): the banners' bottom on the action's bottom, equal gaps,
         // the last one's right edge on the page margin; their label right-aligned above them.
         val miniW = px(MINI_W)
@@ -413,24 +401,18 @@ internal class SpotlightStart(act: PageActivity, skin: Theme) : Screen(act) {
         action.icon = when {
             primary?.icon == "pause" -> R.drawable.ic_pause
             primary?.icon == "open" -> R.drawable.ic_arrow_forward
-            primary?.icon?.startsWith(HomeSummary.KIND) == true -> homeIcon(HomeSummary.kindOf(primary.icon))
             displayedKey == "play" -> R.drawable.ic_input
             else -> R.drawable.ic_play_fill
         }
-        // A favourite that is on: its sign in the accent.
-        action.on = primary?.active == true
         val aw = action.wantedWidth(px(66f))
         action.layoutParams = action.layoutParams.apply { width = aw.roundToInt() }
         bindExtra(summary, aw)
     }
 
-    /** „Programm“ (Live-TV), „Alle Apps ›“ (Apps) or the second favourite (Zuhause) beside the action, the Apps slide's small banners. */
+    /** „Programm“ (Live-TV) or „Alle Apps ›“ (Apps) beside the action, the Apps slide's small banners. */
     private fun bindExtra(summary: DestinationSummary, actionWidth: Float) {
         val key = displayedKey
-        val second = if (key == "home") summary.actions.getOrNull(1) else null
-        extraAction = second
         val label = when {
-            second != null -> favoriteLabel(second)
             key == "live" && summary.actions.firstOrNull()?.id?.startsWith(SpotlightSummaries.CHANNEL) == true -> t("apps.guide")
             key == Nav.APPS && summaries[key] != null -> t("apps.all")
             else -> ""
@@ -440,12 +422,7 @@ internal class SpotlightStart(act: PageActivity, skin: Theme) : Screen(act) {
             extra.visibility = View.GONE
         } else {
             extra.label = label
-            extra.icon = when {
-                second != null -> homeIcon(HomeSummary.kindOf(second.icon))
-                key == "live" -> R.drawable.ic_list
-                else -> 0
-            }
-            extra.on = second?.active == true
+            extra.icon = if (key == "live") R.drawable.ic_list else 0
             extra.visibility = View.VISIBLE
             (extra.layoutParams as FrameLayout.LayoutParams).let { lp ->
                 lp.leftMargin = (margin - action.pad + actionWidth - 2 * action.pad + px(16f)).roundToInt()
@@ -472,40 +449,26 @@ internal class SpotlightStart(act: PageActivity, skin: Theme) : Screen(act) {
     private fun primary(summary: DestinationSummary): SummaryAction? {
         if (summary.imageShape != ArtShape.ALBUM) {
             val first = summary.actions.firstOrNull() ?: return null
-            return when (displayedKey) {
-                "play" -> first.copy(label = t("start.fullscreen.console_open"))
-                "home" -> first.copy(label = favoriteLabel(first))
-                else -> first
-            }
+            return if (displayedKey == "play") first.copy(label = t("start.fullscreen.console_open")) else first
         }
         val toggle = summary.actions.firstOrNull { it.id == MusicControl.TOGGLE.id } ?: return null
         return toggle.copy(label = t(if (toggle.icon == "pause") "start.fullscreen.pause" else "start.fullscreen.music"))
     }
 
-    /** Zuhause's favourite as a button: its name and live value („Licht Wohnzimmer · 75 %“), a scene by its name. */
-    private fun favoriteLabel(a: SummaryAction): String = if (a.state.isEmpty()) a.label else "${a.label} · ${a.state}"
-
     private fun perform() {
         if (animator?.isRunning == true) return
-        val summary = displayed ?: return
-        runAction(primary(summary)?.id ?: return, action)
-    }
-
-    /** A control of the shown slide ([from]: the button, where a launch's animation starts). */
-    private fun runAction(id: String, from: View) {
         val key = displayedKey
+        val summary = displayed ?: return
+        val id = primary(summary)?.id ?: return
         when {
-            id.startsWith(WatchSummary.RESUME) -> act.playMedia(id.removePrefix(WatchSummary.RESUME), from, Player.RESUME)
+            id.startsWith(WatchSummary.RESUME) -> act.playMedia(id.removePrefix(WatchSummary.RESUME), action, Player.RESUME)
             id.startsWith(WatchSummary.DETAILS) -> { act.navigate(key ?: Nav.WATCH); act.current?.showItem(id.removePrefix(WatchSummary.DETAILS)) }
-            SpotlightSummaries.startsAtBeginning(id) -> act.playMedia(SpotlightSummaries.startingItem(id), from, 0L)
-            id.startsWith(AppsSummary.OPEN) -> act.launch(AppRef(id.removePrefix(AppsSummary.OPEN)), from)
+            SpotlightSummaries.startsAtBeginning(id) -> act.playMedia(SpotlightSummaries.startingItem(id), action, 0L)
+            id.startsWith(AppsSummary.OPEN) -> act.launch(AppRef(id.removePrefix(AppsSummary.OPEN)), action)
             id.startsWith(SpotlightSummaries.CHANNEL) -> {
                 val channel = LiveTvRepo.channels().firstOrNull { it.id == id.removePrefix(SpotlightSummaries.CHANNEL) }
-                if (channel == null) act.navigate("live") else act.playChannel(channel, from)
+                if (channel == null) act.navigate("live") else act.playChannel(channel, action)
             }
-            // Zuhause's favourite: its control page over Zuhause's first view (Back: Zuhause), as from the live card.
-            id.startsWith(HomeSummary.OPEN) -> { act.navigate("home"); (act.current as? HomeEntry)?.openFavorite(id.removePrefix(HomeSummary.OPEN)) }
-            id == HomeSummary.PICK -> { act.navigate("home"); (act.current as? HomeEntry)?.openFavorites() }
             id in AREAS -> act.navigate(id)
             key != null -> poller.perform(key, id) { message -> act.say(message, 5) }
         }

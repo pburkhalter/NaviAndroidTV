@@ -14,6 +14,7 @@ import ch.pburkhalter.navitv.plugins.AppPluginHost
 import ch.pburkhalter.navitv.plugins.PluginRegistry
 import ch.pburkhalter.navitv.system.BoxShell
 import ch.pburkhalter.navitv.system.HomeApp
+import ch.pburkhalter.navitv.system.SystemInfo
 import ch.pburkhalter.navitv.system.TvRouting
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.Ui
@@ -42,6 +43,7 @@ class NaviApp : Application() {
         WeatherArt.warm(this)
         GamesRepo.warm(this)
         HomeApp.warm(this)
+        SystemInfo.warm()
         WebSetup.warm()
         Images.init(this)
         BoxShell.init(this)

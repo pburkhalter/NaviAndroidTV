@@ -11,6 +11,11 @@ val HISTORY = 1000
 val commitCount: Int = try {
     providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }.standardOutput.asText.get().trim().toInt()
 } catch (e: Exception) { 1 }
+// Navi's build date (Einstellungen → System): the time of the commit it is built from, so a commit always builds the
+// same APK (a clock here would change BuildConfig, and with it every build); 0 = not known (no git).
+val commitTime: Long = try {
+    providers.exec { commandLine("git", "log", "-1", "--format=%ct") }.standardOutput.asText.get().trim().toLong() * 1000
+} catch (e: Exception) { 0L }
 
 android {
     namespace = "ch.pburkhalter.navitv"
@@ -22,6 +27,7 @@ android {
         targetSdk = 34
         versionCode = HISTORY + commitCount
         versionName = System.getenv("NAVI_VERSION")?.removePrefix("v") ?: "1.$commitCount"
+        buildConfigField("long", "BUILD_TIME", "${commitTime}L")
     }
 
     buildTypes {

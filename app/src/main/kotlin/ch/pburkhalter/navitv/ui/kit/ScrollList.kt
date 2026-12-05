@@ -132,18 +132,22 @@ class ScrollList(ctx: Context) : ViewGroup(ctx) {
     }
 
     /**
-     * Scrolls so [v] lies inside the list (with its rim), and the [keepWithNext] child above it where both fit; the first
-     * and last rows scroll all the way.
+     * Scrolls so [v] lies inside the list (with its rim), with what only reads right above it (its section's heading,
+     * System's versions, a note) as far as all fit; the first rows scroll to the top, the last focusable one as far down as
+     * it stays whole. Children the focus never reaches would otherwise stay hidden once scrolled away (owner 2026-12-05:
+     * System's versions were gone after scrolling down and back up).
      */
     private fun reveal(v: View) {
         val max = maxOf(0, content() - height)
         var target = scrollY
         val k = indexOfChild(v)
-        val head = if (k > 0) getChildAt(k - 1).takeIf { keepWithNext?.invoke(it) == true && v.bottom + pad - it.top <= height } else null
-        val top = head?.top ?: v.top
+        var i = k
+        while (i > 0 && !focusable(getChildAt(i - 1)) && v.bottom + pad - getChildAt(i - 1).top <= height) i--
+        val top = getChildAt(i).top
         if (top - pad < target) target = top - pad
         if (v.bottom + pad > target + height) target = v.bottom + pad - height
         if (k <= 1) target = 0
+        else if ((k + 1 until childCount).none { focusable(getChildAt(it)) }) target = minOf(max, top - pad)
         target = target.coerceIn(0, max)
         if (target == scrollY) return
         anim?.cancel()
@@ -159,11 +163,13 @@ class ScrollList(ctx: Context) : ViewGroup(ctx) {
         if (focused == null || focused.parent !== this || (direction != FOCUS_UP && direction != FOCUS_DOWN)) return super.focusSearch(focused, direction)
         val k = indexOfChild(focused)
         val range = if (direction == FOCUS_DOWN) (k + 1 until childCount) else (k - 1 downTo 0)
-        for (i in range) { val c = getChildAt(i); if (c.isFocusable && c.visibility == VISIBLE) return c }
+        for (i in range) { val c = getChildAt(i); if (focusable(c)) return c }
         // Up from the first row leaves the list (the header); Down from the last stays.
         return if (direction == FOCUS_UP) super.focusSearch(focused, direction) else focused
     }
 
     /** The first focusable row. */
-    fun first(): View? = (0 until childCount).map { getChildAt(it) }.firstOrNull { it.isFocusable && it.visibility == VISIBLE }
+    fun first(): View? = (0 until childCount).map { getChildAt(it) }.firstOrNull(::focusable)
+
+    private fun focusable(c: View) = c.isFocusable && c.visibility == VISIBLE
 }

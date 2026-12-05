@@ -84,4 +84,14 @@ interface SettingsHost {
     fun open(key: String)
     /** Relaunches Navi (a new language). */
     fun restart()
+    /** The system Navi runs on (System's info); read ahead on a worker, never I/O here. */
+    fun platform(): Platform
 }
+
+/**
+ * The system under Navi as Einstellungen → System shows it (owner 2026-12-05): [os] its name and version („Android 12
+ * (API 31)“; the Tizen app: „Tizen 5.0“), [osBuilt] the system's build date and [patch] its security patch (epoch ms;
+ * null: none or not known), [kernel] the kernel's release („Linux 5.10.66“; null: not known) and [kernelBuilt] its
+ * build date (null: not known). Facts only; the model words them.
+ */
+class Platform(val os: String, val osBuilt: Long?, val patch: Long?, val kernel: String?, val kernelBuilt: Long?)

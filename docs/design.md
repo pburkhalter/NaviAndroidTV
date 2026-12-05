@@ -725,8 +725,11 @@ every setting is also in `/api/v1/config`).
   `Removable` (OK twice), `Info` (`stacked` for long values) and `Apps`. Getters are read where a value is shown; texts
   are made when a category is built.
 - `SettingsModel.categories(host)` and `IDS` (the API's `navigate` categories). `SettingsHost` (made by
-  `settingsHost(act)`) gives the model a context, `open` and the restart (config flushed, CLEAR_TASK, process killed),
-  so it knows no view. A plugin is set up where `Routes.setupOrNull` says (Profil too); `SettingsModel.loginLine` says
+  `settingsHost(act)`) gives the model a context, `open`, the restart (config flushed, CLEAR_TASK, process killed) and
+  `platform()`, the system's facts for System (`Platform`: the OS's name and version, its build date and security
+  patch, the kernel's version and build date; `system/SystemInfo`: `Build` and uname(2) — SELinux keeps `/proc/version`
+  from apps — asked once at the start on `Bg.cpu`, the line parsed by core `KernelVersion`), so it knows no view and the
+  Tizen app words its own platform the same way. A plugin is set up where `Routes.setupOrNull` says (Profil too); `SettingsModel.loginLine` says
   when a login runs out.
 - **Principles:** one row kind per kind of setting; section headings that never repeat the row under them; notes only
   where a rule is not obvious; every list fits or scrolls with the focus; removing takes OK twice; grouping by what
@@ -755,9 +758,9 @@ every setting is also in `/api/v1/config`).
 | | Fernzugang | Tailscale with its status (OK opens its page; docs/plugins.md → Tailscale) · „Über Tailscale“ while on and in use |
 | | Steuerung von aussen | REST-API (`api.rest`) · MCP für KI-Agenten (`api.mcp`), at once, the second line per state (docs/api.md) |
 | | Zugänge | the paired clients („seit …“, removable), „Noch keine gekoppelten Geräte.“ |
-| **System** | Navi | Version · Auf anderem Fernseher installieren · Navi als Startbildschirm (where the vendor allows another home app) |
+| **System** | Navi | Version („Navi 1.83 · Build vom 5.12.2026“: the build's commit date, `BuildConfig.BUILD_TIME`) · Navi als Startbildschirm (where the vendor allows another home app) |
+| | Android | Version („Android 12 (API 31) · Build vom 30.11.2022“: `Build.TIME`) · Sicherheitspatch · Kernel („Linux 5.10.136 · Build vom 14.10.2022“, else „· Build-Datum unbekannt“) · Android-Einstellungen · Entwickleroptionen |
 | | Steuerung | Steuerung (API) · MCP (Sprachmodell) · TLS-Fingerabdruck (SHA-256) |
-| | Android | Android-Einstellungen · Entwickleroptionen |
 | | Entwicklung | Leistungsanzeige · Neu gezeichnete Bereiche · Überzeichnung (without the box shell „Braucht die Box-Freigabe (Assistent)“); `debug.*` |
 | | Open Source | Navi's licence, the icons, each plugin's parts (Tailscale's Go modules): one note each, last |
 
@@ -775,7 +778,10 @@ the page's own „Ausblenden“ does the same).
   action (Ändern, Einschalten / Ausschalten, Öffnen, Entfernen). Toggles switch in place, volumes move with Left/Right
   in 5 % steps, removable entries take OK twice („Nochmals OK zum Entfernen“; leaving the row cancels), info rows only
   read (the TLS fingerprint can be focused to show it whole). A section of notes alone lists each note as a row that
-  only reads, so the focus reaches it (`categoryEntries`, JVM-tested). Long lists scroll with the focus (`ScrollList`).
+  only reads, so the focus reaches it (`categoryEntries`, JVM-tested). Long lists scroll with the focus (`ScrollList`):
+  a focused row brings what only reads right above it (its heading, System's versions) where all fit, the first rows
+  scroll to the top and the last focusable one as far down as it stays whole, so rows the focus never reaches show
+  again after scrolling back (owner 2026-12-05).
 - **A choice** (`ChoicePage`): „<Einstellung> wählen“, what the value means, one row per value with ✓ on the chosen
   one; OK chooses and stays. The apps of a page use the same view.
 - Back from a category returns to the areas; Back from a subpage (wizard, phone page, a setup) returns to the category

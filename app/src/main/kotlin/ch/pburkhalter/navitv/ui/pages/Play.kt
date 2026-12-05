@@ -660,7 +660,7 @@ class SourcesPage(host: StackHost) : StackPage(host) {
         grid = RecyclingGrid(context, 3, cellW, px(240f), th.cardGap, px(264f), {
             DeviceCard(context, th, tall = true).also { c -> c.onClick = { c.console?.let { openDetails(host, it, all) } } }
         }) { c, i -> c.console = all.getOrNull(i) }
-        put(grid, m - pad, px(350f) - pad, contentW + 2 * pad, rowsHeight(th, px(350f), px(240f), px(264f)))
+        put(grid, m - pad, px(350f) - pad, contentW + 2 * pad, rowsHeight(th, px(350f)))
     }
 
     override val art: String? get() = th.pages["play"]

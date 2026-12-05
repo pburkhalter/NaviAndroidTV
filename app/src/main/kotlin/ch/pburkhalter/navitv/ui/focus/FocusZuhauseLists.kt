@@ -109,7 +109,7 @@ internal class FocusScenesPage(host: StackHost) : StackPage(host) {
             c.payload = s
             c.bind(R.drawable.ic_home_scene, s.name, t("home.scene"), false)
         }
-        put(grid, m - pad, px(200f) - pad, contentW + 2 * pad, rowsHeight(th, px(200f), px(150f), px(174f)))
+        put(grid, m - pad, px(200f) - pad, contentW + 2 * pad, rowsHeight(th, px(200f)))
     }
 
     override val crumb: String get() = t("focus.home.scenes")

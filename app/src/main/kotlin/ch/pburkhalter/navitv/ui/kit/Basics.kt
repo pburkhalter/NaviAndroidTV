@@ -5,13 +5,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.LinearGradient
-import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
@@ -110,14 +105,12 @@ private const val TV_BOTTOM_INSET = 0.05f
 const val CONTENT_BOTTOM = 1080f * (1f - TV_BOTTOM_INSET)
 
 /**
- * The view height (screen px, the rim's room above and below included) of a list or grid whose first row's shape starts
- * at [top] (screen px), rows [cellH] high and [pitch] apart: only whole rows that end above [CONTENT_BOTTOM] (the design
- * shows no cut rows; the rest scrolls in with the focus).
+ * The view height (screen px, the rim's room above included) of a list or grid whose first row's shape starts at [top]
+ * (screen px): down to [CONTENT_BOTTOM], where a row that does not fit any more is cut and fades ([EdgeFade]; owner
+ * 2026-12-05: the one fade wherever content overflows). The focus moves through whole rows only; the rest scrolls in
+ * with it.
  */
-fun rowsHeight(th: Theme, top: Float, cellH: Float, pitch: Float): Float {
-    val n = maxOf(1, ((th.px(CONTENT_BOTTOM) - top - cellH) / pitch).toInt() + 1)
-    return (n - 1) * pitch + cellH + 2 * rimPad(th)
-}
+fun rowsHeight(th: Theme, top: Float): Float = th.px(CONTENT_BOTTOM) - top + rimPad(th)
 
 /** A recycling row or grid ([RecyclingRow], [RecyclingGrid]): fixed cells rebound by index, the focus moves by index. */
 interface Recycling {
@@ -290,19 +283,18 @@ open class FixedLayer(ctx: Context) : FrameLayout(ctx) {
  * A [FixedLayer] taller than the screen that scrolls up and down as a whole ([to]): Zuhause's Übersicht, whose
  * favourites, scenes and rooms do not fit one screen. Nothing of it draws below [clipBottom] (screen px: the next row
  * peeks in as a sliver, its texts stay below the line), and scrolled nothing above [clipTop], so the page's title line
- * stays clear; at the top it clips nothing there (a control's glow reaches above that line). The page says where to
- * scroll for the focus; the focus search, [Ui.layoutPos] (the fairy) and the pointer include the scroll.
+ * stays clear; at the top it clips nothing there (a control's glow reaches above that line). Content cut by either line
+ * fades out there ([EdgeFade], every design's one fade; [fade] false: a hard edge). The page says where to scroll for
+ * the focus; the focus search, [Ui.layoutPos] (the fairy) and the pointer include the scroll.
  */
 @SuppressLint("ViewConstructor")
 open class ScrollLayer(
-    ctx: Context, private val clipTop: Float, private val clipBottom: Float, edgeFade: Float = 0f, private val fadeTop: Float = edgeFade, private val fadeBottom: Float = edgeFade,
+    ctx: Context, private val clipTop: Float, clipBottom: Float, fade: Boolean = true,
 ) : FixedLayer(ctx) {
-    private val edgeShader = LinearGradient(0f, 0f, 0f, 1f, 0, -1, Shader.TileMode.CLAMP)
-    private val edgeMatrix = Matrix()
-    private val edgePaint = Paint().apply {
-        shader = edgeShader
-        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-    }
+    /** The bottom line in the layer's own px (a page that moves the layer down moves the line up by as much). */
+    var clipBottom = clipBottom
+        set(v) { if (v != field) { field = v; invalidate() } }
+    private val edges = if (fade) EdgeFade(Theme.get(ctx), this) { super.dispatchDraw(it) } else null
     private var anim: ValueAnimator? = null
     /** Where it rests (the end of a scroll under way). */
     private var target = 0
@@ -324,38 +316,10 @@ open class ScrollLayer(
     override fun dispatchDraw(canvas: Canvas) {
         val top = if (scrollY == 0) 0f else scrollY + clipTop
         val bottom = scrollY + minOf(clipBottom, height.toFloat())
-        val cutTop = fadeTop > 0f && scrollY != 0 && cutAt(top)
-        val cutBottom = fadeBottom > 0f && cutAt(bottom)
-        val first = if (cutTop) top + fadeTop else top
-        val last = if (cutBottom) bottom - fadeBottom else bottom
-        canvas.save()
-        canvas.clipRect(0f, first, width.toFloat(), last)
-        super.dispatchDraw(canvas)
-        canvas.restore()
-        if (cutTop) drawEdge(canvas, top, first, true)
-        if (cutBottom) drawEdge(canvas, last, bottom, false)
-    }
-
-    /** Edges only fade when content passes through them. Fully visible rows and buttons stay opaque. */
-    private fun cutAt(y: Float): Boolean {
-        for (i in 0 until childCount) {
-            val child = getChildAt(i)
-            if (child.visibility == VISIBLE && child.top < y && child.bottom > y) return true
-        }
-        return false
-    }
-
-    /** Composite only the narrow clipped strip offscreen, leaving the full body and header on their normal layers. */
-    private fun drawEdge(canvas: Canvas, top: Float, bottom: Float, atTop: Boolean) {
+        if (edges != null) { edges.draw(canvas, top, bottom, scrollY != 0); return }
         canvas.save()
         canvas.clipRect(0f, top, width.toFloat(), bottom)
-        canvas.saveLayer(0f, top, width.toFloat(), bottom, null)
         super.dispatchDraw(canvas)
-        edgeMatrix.setScale(1f, if (atTop) bottom - top else top - bottom)
-        edgeMatrix.postTranslate(0f, if (atTop) top else bottom)
-        edgeShader.setLocalMatrix(edgeMatrix)
-        canvas.drawRect(0f, top, width.toFloat(), bottom, edgePaint)
-        canvas.restore()
         canvas.restore()
     }
 }

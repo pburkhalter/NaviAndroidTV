@@ -55,7 +55,7 @@ abstract class SplitPage(host: StackHost, playIcon: Boolean) : StackPage(host) {
                 keys(r) { code -> code == KeyEvent.KEYCODE_DPAD_LEFT && action.visibility == VISIBLE && action.requestFocus() }
             }
         }) { c, i -> bindRow(c, i) }
-        put(list, listX - pad, px(332f) - pad, right - listX + 2 * pad, rowsHeight(th, px(332f), px(82f), px(100f)))
+        put(list, listX - pad, px(332f) - pad, right - listX + 2 * pad, rowsHeight(th, px(332f)))
         // Right, and Down from the lowest action, go to the list's row (the first on a new page), never to whichever
         // row the geometry finds beside the button.
         keys(action) { code ->

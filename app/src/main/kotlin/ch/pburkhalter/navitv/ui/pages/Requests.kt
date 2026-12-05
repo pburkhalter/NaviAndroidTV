@@ -313,7 +313,6 @@ class RequestsSection(private val page: StackPage, private val inlineSearch: Boo
     private val discover = object : ScrollLayer(
         context, px(if (inlineSearch) Shelves.CLIP else FOCUS_CLIP),
         px(if (inlineSearch) 1080f else CONTENT_BOTTOM),
-        fadeTop = px(if (inlineSearch) 0f else 34f), fadeBottom = px(if (inlineSearch) 0f else 32f),
     ) {
         override fun requestChildFocus(child: View?, focused: View?) {
             super.requestChildFocus(child, focused)
@@ -431,7 +430,7 @@ class RequestsSection(private val page: StackPage, private val inlineSearch: Boo
         // The rows carry their rim (their views are 2 × pad larger than the shape), so the list adds no pad of its own:
         // its view starts a pad above 330 and ends a pad below the last whole row (like the grids' [rowsHeight]).
         val pad = rimPad(th)
-        mine.put(list, m - pad, px(LIST_Y) - pad, contentW + 2 * pad, rowsHeight(th, px(LIST_Y), px(ROW_H), px(ROW_PITCH)))
+        mine.put(list, m - pad, px(LIST_Y) - pad, contentW + 2 * pad, rowsHeight(th, px(LIST_Y)))
         show(DISCOVER)
     }
 

@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
 import ch.pburkhalter.navitv.core.t
+import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.GlassCard
 
 /** One line of text in a list slot, on its baseline [baseline] px below the slot's top (a section heading, a note). */
@@ -34,8 +35,8 @@ class SlotText(ctx: Context, paint: android.text.TextPaint, baseline: Float, pri
  * A short list of rows and headings that scrolls with the focus (settings categories, search results, accounts): each
  * child has its slot (the row's height plus the gap); the list scrolls only as far as the focused row needs (animated,
  * its own scroll offset). Up/Down go to the previous/next focusable child in order, never geometrically; Left/Right
- * leave the list by the normal search. Children are given with [set] (views are kept by the page and reused); only
- * whole rows show (one cut by an edge waits until it scrolls in: the design shows no cut rows).
+ * leave the list by the normal search. Children are given with [set] (views are kept by the page and reused); a row
+ * cut by an edge fades out there ([EdgeFade], owner 2026-12-05: the one fade of every overflowing surface).
  */
 @SuppressLint("ViewConstructor")
 class ScrollList(ctx: Context) : ViewGroup(ctx) {
@@ -48,9 +49,9 @@ class ScrollList(ctx: Context) : ViewGroup(ctx) {
      */
     var pad = 0
     /**
-     * Children that belong to the one after them (a section heading and its first row; null: none). Such a child counts
-     * as whole only together with the next one: a heading whose first row is cut by the bottom edge waits with it (no
-     * heading alone at the list's end), and focusing that row scrolls the heading in with it where both fit.
+     * Children that belong to the one after them (a section heading and its first row; null: none): a heading whose
+     * first row lies wholly below the bottom edge waits with it (no heading alone at the list's end), and focusing that
+     * row scrolls the heading in with it where both fit.
      */
     var keepWithNext: ((View) -> Boolean)? = null
 
@@ -113,23 +114,16 @@ class ScrollList(ctx: Context) : ViewGroup(ctx) {
         scrollY = scrollY.coerceIn(0, maxOf(0, content() - height))
     }
 
-    /**
-     * Only whole children: the drawing ends above one cut by the bottom edge (a [keepWithNext] child above its cut next
-     * one) and starts below one cut by the top.
-     */
+    private val edges = EdgeFade(Theme.get(ctx), this) { super.dispatchDraw(it) }
+
+    /** Rows cut by an edge fade there; the drawing ends above a [keepWithNext] child whose next one is not in yet. */
     override fun dispatchDraw(canvas: Canvas) {
-        var top = scrollY
         var bottom = scrollY + height
-        for (i in 0 until childCount) {
+        for (i in 0 until childCount - 1) {
             val c = getChildAt(i)
-            if (c.top < top && c.bottom > top) top = c.bottom
-            val end = if (i + 1 < childCount && keepWithNext?.invoke(c) == true) getChildAt(i + 1).bottom else c.bottom
-            if (c.top < bottom && end > bottom) { bottom = c.top; break }
+            if (c.top < bottom && keepWithNext?.invoke(c) == true && getChildAt(i + 1).top >= bottom) { bottom = c.top; break }
         }
-        canvas.save()
-        canvas.clipRect(0, top, width, bottom)
-        super.dispatchDraw(canvas)
-        canvas.restore()
+        edges.draw(canvas, scrollY.toFloat(), bottom.toFloat(), scrollY > 0)
     }
 
     override fun requestChildFocus(child: View?, focused: View?) {

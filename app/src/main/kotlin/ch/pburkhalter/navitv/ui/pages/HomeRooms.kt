@@ -42,7 +42,7 @@ class RoomPage(host: StackHost) : StackPage(host) {
         val w = (contentW - 3 * th.cardGap) / 4
         val pad = rimPad(th)
         grid = RecyclingGrid(context, 4, w, px(320f), th.cardGap, px(344f), { HomeDeviceCard(context, th).also { c -> c.onClick = { open(c) } } }) { c, i -> bindCard(c, i) }
-        put(grid, m - pad, px(360f) - pad, contentW + 2 * pad, rowsHeight(th, px(360f), px(320f), px(344f)))
+        put(grid, m - pad, px(360f) - pad, contentW + 2 * pad, rowsHeight(th, px(360f)))
     }
 
     override val art: String? get() = roomArt(th, room?.name)

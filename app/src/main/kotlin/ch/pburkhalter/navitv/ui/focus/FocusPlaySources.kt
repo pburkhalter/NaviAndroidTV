@@ -38,7 +38,7 @@ class FocusSourcesPage(host: StackHost) : StackPage(host) {
         grid = RecyclingGrid(context, 1, contentW, px(ROW_H), px(ROW_GAP), px(ROW_H + ROW_GAP), {
             Row(context, th).also { r -> r.onClick = { r.console?.let { startConsole(host, it) } } }
         }) { r, i -> r.console = all.getOrNull(i) }
-        put(grid, m - pad, px(TOP) - pad, contentW + 2 * pad, rowsHeight(th, px(TOP), px(ROW_H), px(ROW_H + ROW_GAP)))
+        put(grid, m - pad, px(TOP) - pad, contentW + 2 * pad, rowsHeight(th, px(TOP)))
     }
 
     override val crumb: String get() = t("play.sources")

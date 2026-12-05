@@ -40,7 +40,7 @@ import ch.pburkhalter.navitv.ui.kit.textPaint
  */
 @SuppressLint("ViewConstructor")
 class FocusMusicHomePage(host: StackHost) : StackPage(host), MusicStart {
-    private val layer = object : ScrollLayer(context, px(CLIP), px(CONTENT_BOTTOM), fadeTop = px(28f), fadeBottom = px(38f)) {
+    private val layer = object : ScrollLayer(context, px(CLIP), px(CONTENT_BOTTOM)) {
         override fun requestChildFocus(child: View?, focused: View?) {
             super.requestChildFocus(child, focused)
             follow(focused)

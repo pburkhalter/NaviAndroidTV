@@ -293,7 +293,7 @@ class CastPage(host: StackHost) : StackPage(host) {
         grid = RecyclingGrid(context, 7, w, px(PersonCell.HEIGHT), th.cardGap, px(PersonCell.HEIGHT + 40f), {
             PersonCell(context, th).also { c -> c.onClick = { (c.payload as? Person)?.let { openPerson(host, it, from) } } }
         }) { c, i -> bindPerson(c, people, i, px(PersonCell.RADIUS * 2).toInt(), cut = false) }
-        put(grid, m - pad, px(270f) - pad, contentW + 2 * pad, rowsHeight(th, px(270f), px(PersonCell.HEIGHT), px(PersonCell.HEIGHT + 40f)))
+        put(grid, m - pad, px(270f) - pad, contentW + 2 * pad, rowsHeight(th, px(270f)))
     }
 
     override val content: Recycling? get() = grid

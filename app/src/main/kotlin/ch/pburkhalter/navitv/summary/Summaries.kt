@@ -11,6 +11,7 @@ import ch.pburkhalter.navitv.content.MusicEntry
 import ch.pburkhalter.navitv.content.MusicRepo
 import ch.pburkhalter.navitv.content.MusicSource
 import ch.pburkhalter.navitv.core.DeviceKind
+import ch.pburkhalter.navitv.core.EntityState
 import ch.pburkhalter.navitv.core.I18n
 import ch.pburkhalter.navitv.core.ImageKind
 import ch.pburkhalter.navitv.core.MediaKind
@@ -259,8 +260,16 @@ class PlaySummary(private val ctx: Context, private val fullscreen: Boolean = fa
  * Start page opens it, nothing is switched here). Without favourites one wide button „Favoriten wählen ›“ ([PICK]: the
  * Start page opens Zuhause's favourites page), with or without a weather (owner 2026-11-28: every live card has its
  * action row). States from [HomeRepo], pushed while the card shows.
+ *
+ * [fullscreen] (the full-screen Start's last slide, owner 2026-12-05): „Zuhause“ over the temperature, the place and the
+ * condition below, the weather picture or else Zuhause's own art as the backdrop; the favourites as buttons with their
+ * device kind's sign ([KIND] + [DeviceKind] name in [SummaryAction.icon]) and the value in their label's [SummaryAction.state].
  */
-class HomeSummary(private val ctx: Context, private val featureScene: Boolean = false) : SummarySource {
+class HomeSummary(
+    private val ctx: Context,
+    private val featureScene: Boolean = false,
+    private val fullscreen: Boolean = false,
+) : SummarySource {
     private var featured: HomeRepo.Scene? = null
     // Changes are pushed ([watch]); the rhythm is only a fallback for a home without push.
     override val refreshMs = 10 * 60_000L
@@ -316,6 +325,11 @@ class HomeSummary(private val ctx: Context, private val featureScene: Boolean = 
         val place = cfg.locationName
         // The temperature is the main line; the condition comes in the home plugin's own words (not cut out of its display).
         val condition = w?.weatherText.orEmpty().replaceFirstChar { it.titlecase(I18n.locale) }
+        val image = w?.let { s ->
+            val night = s.weatherNight || Sun.isNight(Calendar.getInstance(), cfg.locationLat, cfg.locationLon)
+            WeatherArt.url(WeatherArt.id(s.weather ?: WeatherCondition.CLOUDY, night))
+        }
+        if (fullscreen) return slide(w, favs, unavailable, place, condition, image)
         return DestinationSummary(
             // The place goes with the weather; without one the card says how the home is (with nothing to show: the
             // Start subtitle).
@@ -327,10 +341,7 @@ class HomeSummary(private val ctx: Context, private val featureScene: Boolean = 
             },
             title = w?.value.orEmpty(),
             detail = listOf(place.takeIf { w != null }.orEmpty(), condition).filter { it.isNotEmpty() }.joinToString(" · "),
-            image = w?.let { s ->
-                val night = s.weatherNight || Sun.isNight(Calendar.getInstance(), cfg.locationLat, cfg.locationLon)
-                WeatherArt.url(WeatherArt.id(s.weather ?: WeatherCondition.CLOUDY, night))
-            },
+            image = image,
             actions = if (favs.isEmpty()) listOf(SummaryAction(PICK, t("start.card.home.pick_favorites"), "chevron_right"))
             else favs.map { id ->
                 val s = HomeRepo.state(id)
@@ -341,6 +352,38 @@ class HomeSummary(private val ctx: Context, private val featureScene: Boolean = 
                     SummaryAction(OPEN + id, scene?.name ?: HomeRepo.name(id), "", t("home.scene"), false, tile = true, opens = true)
                 else SummaryAction(OPEN + id, HomeRepo.name(id), "", if (!s.available) t("home.offline") else HomeText.value(s),
                     HomeBoard.isOn(s), tile = true, opens = true)
+            },
+        )
+    }
+
+    /**
+     * The full-screen slide: the temperature as its title (without a weather „Zuhause in Balance“, or „Zuhause“ when
+     * something is unreachable or nothing is chosen), the favourites' buttons (a scene by its name, a device by its name
+     * and live value) or „Favoriten wählen ›“; the same ids as the live card's.
+     */
+    private fun slide(w: EntityState?, favs: List<String>, unavailable: Int, place: String, condition: String, image: String?): DestinationSummary {
+        val temperature = w?.value?.takeIf { it.isNotEmpty() }
+        return DestinationSummary(
+            status = when {
+                unavailable > 0 -> t("start.card.home.attention")
+                temperature == null && favs.isEmpty() -> ""
+                else -> t("nav.home")
+            },
+            title = temperature ?: if (favs.isEmpty() || unavailable > 0) t("nav.home") else t("start.card.home.balance"),
+            detail = when {
+                w != null -> listOf(place, condition).filter { it.isNotEmpty() }.joinToString(" · ")
+                favs.isEmpty() -> t("nav.home.start")
+                else -> ""
+            },
+            image = image ?: "asset:designs/clear/living-room.jpg",
+            actions = if (favs.isEmpty()) listOf(SummaryAction(PICK, t("start.card.home.pick_favorites"), "open"))
+            else favs.map { id ->
+                val s = HomeRepo.state(id)
+                val scene = HomeRepo.chosenScene(ctx, id)
+                if (scene != null || s == null || s.kind == DeviceKind.SCENE || s.kind == DeviceKind.SCRIPT)
+                    SummaryAction(OPEN + id, scene?.name ?: HomeRepo.name(id), KIND + DeviceKind.SCENE.name, opens = true)
+                else SummaryAction(OPEN + id, HomeRepo.name(id), KIND + s.kind.name,
+                    if (!s.available) t("home.offline") else HomeText.value(s), HomeBoard.isOn(s), opens = true)
             },
         )
     }
@@ -357,5 +400,11 @@ class HomeSummary(private val ctx: Context, private val featureScene: Boolean = 
         const val OPEN = "open:"
         /** „Favoriten wählen ›“ (no favourites yet): Zuhause's favourites page. */
         const val PICK = "pick-favorites"
+        /** The full-screen slide's favourite buttons: [SummaryAction.icon] = this + the [DeviceKind]'s name. */
+        const val KIND = "kind:"
+
+        /** The device kind of a [KIND] icon (an unknown one: [DeviceKind.OTHER]). */
+        fun kindOf(icon: String): DeviceKind =
+            DeviceKind.entries.firstOrNull { KIND + it.name == icon } ?: DeviceKind.OTHER
     }
 }

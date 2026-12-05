@@ -25,6 +25,7 @@ internal object SpotlightSummaries {
         "music" -> MusicSummary(ctx, highResolution = true)
         "play" -> PlaySummary(ctx, fullscreen = true)
         "apps" -> AppsSummary(ctx, fullscreen = true)
+        "home" -> HomeSummary(ctx, fullscreen = true)
         else -> null
     }
 

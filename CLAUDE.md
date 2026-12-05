@@ -172,6 +172,11 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
 - **Filme and Serien on Start (owner 2026-11-29):** live cards of their own beside Ansehen's (`SectionSummary`), off by
   default; Einstellungen → Allgemein → Bedienung → „Karten auf der Startseite“ chooses and orders Start's entries
   (config `start`, `Nav.START_SECTIONS`). Start's title greets the active profile („Guten Abend, Patrik.“).
+- **Full-screen Start's slides (`ui/start/SpotlightStart`, every design):** Left/Right from its buttons walk Filme,
+  Serien, Live-TV, Musik, Spielen, Apps and Zuhause (owner 2026-12-05: „wenn wir auf Apps sind und nach rechts drücken,
+  kommen wir nach Zuhause“): Zuhause's slide is the live card's content full-screen (the weather picture, the
+  temperature, the first two favourites as buttons that open their control page, else „Favoriten wählen ›“;
+  docs/navigation.md → Apps → Full-screen Start).
 - **Live cards, one layout (owner, 2026-11-28: „sauberes Layout“; renders/wetter-serie, card_varianten.py):** 550 px
   from y 318, every card header · picture stage · two lines · action row („Weiter ansehen ›“ resumes without asking,
   ⏮ ⏯ ⏭, „Konsole öffnen ›“, two mini tiles: the first two Zuhause favourites, else „Favoriten wählen ›“ to Zuhause's
@@ -505,8 +510,8 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
                            one cache), AreaStatus, HomeText (device wording by DeviceKind); demo stand-ins DemoLibrary,
                            DemoLiveTv, DemoMusic, DemoGames, DemoHome, DemoRequests (handed out by PluginRegistry)
   summary/                 Summary.kt (DestinationSummary, SummaryAction), Summaries (one SummarySource per destination
-                           on the repositories), SpotlightSummaries (full-screen Start), AppsSummary (the app used
-                           last), SummaryPoller (Start)
+                           on the repositories; HomeSummary's fullscreen slide), SpotlightSummaries (full-screen
+                           Start), AppsSummary (the app used last), SummaryPoller (Start)
   settings/                the settings model (SettingItem kinds, SettingsCategory, SettingsModel: every row)
   plugins/                 PluginRegistry (the only place naming plugins; per-capability pick incl. demo stand-ins),
                            AppPluginHost (config + secrets + host functions for plugins)

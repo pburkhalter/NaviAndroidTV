@@ -93,7 +93,8 @@ class TvStep(h: WizardHost) : Step(h) {
         f?.forEach { (tv, d) ->
             add(d.name, listOf(tv.name, d.address, t("wizard.found")).joinToString(" · "), R.drawable.ic_tv, t("wizard.tv.pair")) { pair(tv, d) }
         }
-        add(t("wizard.tv.other"), t("wizard.tv.other_hint"), R.drawable.ic_input, "") { cecOnly() }
+        // HDMI-CEC runs through the box shell, which the Play build does not have.
+        if (!ch.pburkhalter.navitv.BuildConfig.PLAY) add(t("wizard.tv.other"), t("wizard.tv.other_hint"), R.drawable.ic_input, "") { cecOnly() }
         add(t("wizard.tv.missing"), if (f?.isEmpty() == true) t("wizard.tv.none_found") else t("wizard.tv.missing_hint"), R.drawable.ic_link, "") { phone() }
     }
 

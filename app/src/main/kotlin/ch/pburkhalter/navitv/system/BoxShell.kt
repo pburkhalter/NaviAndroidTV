@@ -25,11 +25,15 @@ object BoxShell {
         probeSoon()
     }
 
+    /** The Play build has no box shell (docs/release/play-store.md → Policy): never probed, never ready. */
+    private val play get() = ch.pburkhalter.navitv.BuildConfig.PLAY
+
     /**
      * Authorized once and the box's adbd is listening. Network debugging is off again after a reboot of some boxes
      * (the Swisscom box): then CEC and the other shell features are unavailable until it is switched on again.
      */
     val ready: Boolean get() {
+        if (play) return false
         probeSoon()
         return listening && Config.get(app).shellAuthorized
     }
@@ -38,6 +42,7 @@ object BoxShell {
     @Volatile private var probedAt = 0L
 
     private fun probeSoon() {
+        if (play) return
         val now = System.currentTimeMillis()
         if (now - probedAt < 30_000) return
         probedAt = now
@@ -53,6 +58,7 @@ object BoxShell {
 
     /** Blocking. */
     fun run(command: String, authWaitMs: Int = 4000): String {
+        if (play) throw IOException(t("box.shell_unavailable", t("box.debugging_off")))
         return try {
             adb.shell(command, authWaitMs).also { setReady(true) }
         } catch (e: IOException) {

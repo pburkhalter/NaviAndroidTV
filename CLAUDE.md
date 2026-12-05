@@ -407,6 +407,15 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   tags `v*`. Own release key with v3 key rotation from the old debug key (`signing/lineage.bin`); a TV with a
   release-signed Navi accepts only release-signed updates. Other TVs: `scripts/install.sh` or the release's APK (the
   in-app „Auf anderem Fernseher installieren“ is gone, owner 2026-12-04: „unnötig“). See `docs/install.md`.
+- **Google Play (owner 2026-12-05: „abklären, was noch nötig ist … möglichst schnell releasen“; `docs/release/`):**
+  `./gradlew -Pnavi.play bundleRelease` builds the Play build: the same app without the box shell (`BoxShell` never
+  ready), the Menu key's accessibility service, WRITE_SECURE_SETTINGS, the overlay, the HOME alias, power-on and the
+  plugins `cec`, `swisscomtv`, `psn`, `nintendo` (`app/src/play`: its manifest overlay and plugin `Catalog`; the
+  sideload's catalog is `app/src/full`), leanback required, and the wizard's „Beispiele ansehen“ (sets `ui.demo`;
+  Einstellungen → Allgemein → Einrichtung → „Beispielinhalte“ turns it off). `BuildConfig.PLAY` gates the rest. It
+  signs with the upload key of the git-ignored `keystore.properties` (`keystore.properties.example`). Without the
+  flag nothing changes: the one sideload APK. Store texts, privacy policy, declarations, graphics
+  (`tools/storeshots/`) and the checklist: `docs/release/play-store.md`.
 
 ## Build, install, measure
 

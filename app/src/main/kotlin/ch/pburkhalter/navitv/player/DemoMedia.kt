@@ -100,6 +100,10 @@ internal object DemoMedia {
     fun playback(
         itemId: String, device: PlaybackDevice, startMs: Long, audioIndex: Int?, subtitleIndex: Int?, fallback: PlaybackFallback,
     ): PlaybackSource {
+        // The Play build's samples (docs/release/play-store.md → Reviewer path) have no streams of their own: say so
+        // instead of a server that does not answer, unless `ui.demoMedia` names one.
+        if (ch.pburkhalter.navitv.BuildConfig.PLAY && app?.let { Config.get(it).obj("ui").optString("demoMedia") }.isNullOrEmpty())
+            throw java.io.IOException(t("player.error.demo"))
         val base = app?.let { Config.get(it).demoMedia } ?: "http://10.0.2.2:8642/"
         val all = items()
         val item = all[itemId] ?: all.getValue("demo:movie")

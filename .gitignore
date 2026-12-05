@@ -23,6 +23,8 @@ TMP/
 *.p12
 *.keystore
 release-signing.properties
+# Play's upload key settings (keystore.properties.example is the template)
+keystore.properties
 
 # Agent worktrees (Claude Code)
 .claude/worktrees/

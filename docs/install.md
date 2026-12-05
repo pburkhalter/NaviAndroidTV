@@ -1,7 +1,7 @@
 # Installing Navi
 
-Navi is sideloaded (not in the Play Store). Every APK is signed with Navi's own release key, so a newer APK always
-installs over an older one and keeps the settings.
+Navi is sideloaded (not in the Play Store yet; the Play build and its checklist: `docs/release/play-store.md`). Every
+APK is signed with Navi's own release key, so a newer APK always installs over an older one and keeps the settings.
 
 ## From a computer (adb)
 

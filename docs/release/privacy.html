@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navi – Datenschutz / Privacy</title>
+<!-- Navi's privacy policy for Google Play (docs/release/play-store.md → Privacy policy). Before hosting: fill in the
+     three placeholders marked [OWNER: …] (who is responsible and how to reach them) and keep it in step with
+     docs/release/data-safety.md. One self-contained page, German and English. -->
+<style>
+  :root { color-scheme: light dark; --fg: #1b1f2e; --muted: #5a6178; --bg: #fbfbfd; --rule: #d9dbe5; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #e8eaf3; --muted: #a3a9c0; --bg: #12152a; --rule: #2c3150; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 46rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  h1 { font-size: 1.8rem; margin: 0 0 .25rem; } h2 { font-size: 1.2rem; margin: 2rem 0 .5rem; }
+  .date, .note { color: var(--muted); } hr { border: 0; border-top: 1px solid var(--rule); margin: 3rem 0; }
+  nav a { margin-right: 1rem; } ul { padding-left: 1.2rem; }
+</style>
+</head>
+<body>
+<main>
+<nav><a href="#de">Deutsch</a><a href="#en">English</a></nav>
+
+<section id="de" lang="de">
+<h1>Datenschutzerklärung für Navi</h1>
+<p class="date">Stand: 5. Dezember 2026</p>
+
+<h2>Wer ist verantwortlich?</h2>
+<p>Navi ist eine Android-TV-App von [OWNER: Name], [OWNER: Postadresse]. Fragen zum Datenschutz: [OWNER: E-Mail].</p>
+
+<h2>Kurz gesagt</h2>
+<ul>
+  <li>Navi hat kein eigenes Konto, keinen eigenen Server, keine Werbung, keine Analyse und keine Absturzberichte.</li>
+  <li>Wir, die Entwickler, erhalten keine Daten von dir oder deinem Fernseher.</li>
+  <li>Navi verbindet sich nur mit den Diensten, die du selbst einrichtest, und speichert deine Anmeldungen nur auf dem
+      Fernseher.</li>
+</ul>
+
+<h2>Was Navi auf dem Fernseher speichert</h2>
+<p>Im privaten Speicher der App, nicht in Android-Sicherungen: die Adressen deiner Dienste, deine Anmeldungen (Tokens,
+   nie Passwörter, ausser du gibst für Seerr eines ein: es wird einmal gesendet und nicht gespeichert), Profilnamen und
+   PINs, deine Einstellungen, eigene Wetterbilder, die Liste der Benachrichtigungen (30 Tage), welche Apps du aus Navi
+   geöffnet hast und einen Bild-Zwischenspeicher. Alles bleibt, bis du es in Navi löschst, die App-Daten löschst oder
+   Navi deinstallierst.</p>
+
+<h2>Wohin Navi Daten sendet – nur zu Diensten, die du einrichtest</h2>
+<ul>
+  <li><b>Deine Mediathek (Jellyfin):</b> Anmeldung, Abfragen deiner Bibliothek, Wiedergabe-Fortschritt und
+      Gesehen-Markierungen an deinen eigenen Server.</li>
+  <li><b>Home Assistant:</b> Zustände und Befehle deiner Geräte, mit dem Token, das du erstellst.</li>
+  <li><b>Seerr:</b> deine Anfragen und Problemmeldungen an deinen Seerr-Server. Filmplakate lädt Navi von dort oder von
+      The Movie Database (image.tmdb.org); dabei sieht TMDB die IP-Adresse deines Anschlusses.</li>
+  <li><b>Spotify:</b> Anmeldung über Spotify, Abfragen und Steuerung über die Schnittstelle von Spotify, die Wiedergabe
+      über Spotifys Web Playback SDK. Es gilt die Datenschutzerklärung von Spotify.</li>
+  <li><b>Samsung-Fernseher:</b> Befehle (Eingang, Lautstärke) im Heimnetz direkt an den Fernseher.</li>
+  <li><b>Tailscale (Fernzugang, nur wenn du ihn einrichtest):</b> der Fernseher meldet sich mit einem Gerätenamen und
+      seinen Netzwerkschlüsseln bei Tailscale bzw. dem von dir gewählten Koordinationsserver an. Es gilt die
+      Datenschutzerklärung von Tailscale.</li>
+  <li><b>Trailer:</b> öffnet Navi in der YouTube-App; ab da gilt die Datenschutzerklärung von YouTube.</li>
+</ul>
+
+<h2>Mikrofon</h2>
+<p>Wenn du in der Suche „Sprechen“ wählst, fragt Navi nach dem Mikrofon. Die Spracherkennung macht Androids
+   Spracherkennungsdienst deines Fernsehers; Navi erhält nur den erkannten Text, nimmt nichts auf und speichert keine
+   Audiodaten.</p>
+
+<h2>Heimnetz und Handy-Seite</h2>
+<p>Im Assistenten sucht Navi im Heimnetz nach Jellyfin, Home Assistant und deinem Fernseher (Multicast/Broadcast,
+   nichts verlässt dein Netz). Navi bietet im Heimnetz eine Einrichtungsseite für dein Handy (mit PIN) und eine
+   Schnittstelle für Geräte, die du am Fernseher ausdrücklich zulässt (Home Assistant, KI-Assistenten). Diese Geräte
+   sehen, was Navi zeigt, und können Navi steuern; du kannst sie unter Einstellungen → Dienste &amp; Zugänge entfernen
+   und die Schnittstelle ausschalten.</p>
+
+<h2>Installierte Apps</h2>
+<p>Navi liest die Liste der Fernseher-Apps, um sie auf der Seite „Apps“ zu zeigen und zu starten. Diese Liste verlässt
+   den Fernseher nicht (ausser zu Geräten, die du wie oben zugelassen hast).</p>
+
+<h2>Kinder</h2>
+<p>Navi richtet sich nicht an Kinder unter 13 Jahren und sammelt wissentlich keine Daten von Kindern.</p>
+
+<h2>Deine Rechte</h2>
+<p>Da wir keine Daten von dir erhalten, gibt es bei uns nichts auszukunften oder zu löschen. Deine Daten löschst du am
+   Fernseher (App-Daten löschen oder Navi deinstallieren) und bei den Diensten, die du verwendest. Bei Fragen erreichst
+   du uns unter der Adresse oben.</p>
+
+<h2>Änderungen</h2>
+<p>Ändert sich, was Navi mit Daten macht, passen wir diese Seite an und ändern das Datum oben.</p>
+</section>
+
+<hr>
+
+<section id="en" lang="en">
+<h1>Privacy policy for Navi</h1>
+<p class="date">Last updated: 5 December 2026</p>
+
+<h2>Who is responsible?</h2>
+<p>Navi is an Android TV app by [OWNER: name], [OWNER: postal address]. Privacy questions: [OWNER: e-mail].</p>
+
+<h2>In short</h2>
+<ul>
+  <li>Navi has no account of its own, no server of its own, no ads, no analytics and no crash reporting.</li>
+  <li>We, the developers, receive no data from you or your TV.</li>
+  <li>Navi connects only to the services you set up yourself and keeps your logins on the TV.</li>
+</ul>
+
+<h2>What Navi stores on the TV</h2>
+<p>In the app's private storage, excluded from Android backups: your services' addresses, your logins (tokens, never
+   passwords, unless you enter one for Seerr: it is sent once and not stored), profile names and PINs, your settings,
+   your own weather pictures, the list of notifications (30 days), which apps you opened from Navi and a picture cache.
+   Everything stays until you delete it in Navi, clear the app's data or uninstall Navi.</p>
+
+<h2>Where Navi sends data – only to services you set up</h2>
+<ul>
+  <li><b>Your media library (Jellyfin):</b> login, queries of your library, playback progress and watched marks, to
+      your own server.</li>
+  <li><b>Home Assistant:</b> your devices' states and commands, with the token you create.</li>
+  <li><b>Seerr:</b> your requests and problem reports to your Seerr server. Posters come from there or from The Movie
+      Database (image.tmdb.org), which sees your connection's IP address.</li>
+  <li><b>Spotify:</b> login through Spotify, queries and control through Spotify's API, playback through Spotify's Web
+      Playback SDK. Spotify's privacy policy applies.</li>
+  <li><b>Samsung TV:</b> commands (input, volume) sent directly to the TV on your home network.</li>
+  <li><b>Tailscale (remote access, only if you set it up):</b> the TV signs in to Tailscale, or the coordination server
+      you choose, with a device name and its network keys. Tailscale's privacy policy applies.</li>
+  <li><b>Trailers:</b> open in the YouTube app; from there YouTube's privacy policy applies.</li>
+</ul>
+
+<h2>Microphone</h2>
+<p>When you choose "Speak" in search, Navi asks for the microphone. Your TV's Android speech recognition service does
+   the recognition; Navi receives only the recognised text, records nothing and stores no audio.</p>
+
+<h2>Home network and the phone page</h2>
+<p>In the setup assistant Navi looks for Jellyfin, Home Assistant and your TV on your home network (multicast and
+   broadcast; nothing leaves your network). Navi offers a setup page for your phone on your home network (with a PIN)
+   and an interface for devices you explicitly allow on the TV (Home Assistant, AI assistants). Those devices see what
+   Navi shows and can control it; you can remove them under Settings → Services &amp; access and switch the interface
+   off.</p>
+
+<h2>Installed apps</h2>
+<p>Navi reads the list of the TV's apps to show and open them on its Apps page. The list does not leave the TV (except
+   to devices you allowed as above).</p>
+
+<h2>Children</h2>
+<p>Navi is not directed at children under 13 and does not knowingly collect data from children.</p>
+
+<h2>Your rights</h2>
+<p>As we receive no data from you, there is nothing for us to disclose or delete. You delete your data on the TV (clear
+   the app's data or uninstall Navi) and at the services you use. For questions, reach us at the address above.</p>
+
+<h2>Changes</h2>
+<p>If what Navi does with data changes, we update this page and the date above.</p>
+</section>
+</main>
+</body>
+</html>

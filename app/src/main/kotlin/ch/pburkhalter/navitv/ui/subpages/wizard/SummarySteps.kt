@@ -20,7 +20,8 @@ import ch.pburkhalter.navitv.ui.label
 /** The steps this box has, in the owner's order ([WizardSteps.order]); the media library is required but in the demo. */
 fun buildSteps(h: WizardHost): Pair<List<Step>, WizardSteps> {
     val avail = HashSet<String>()
-    avail += WizardSteps.REMOTE
+    // The Menu key's accessibility service is not in the Play build.
+    if (!ch.pburkhalter.navitv.BuildConfig.PLAY) avail += WizardSteps.REMOTE
     if (PluginRegistry.tvs().isNotEmpty()) { avail += WizardSteps.TV; avail += WizardSteps.SOURCES }
     if (PluginRegistry.tunnel() != null) avail += WizardSteps.TUNNEL
     val lib = PluginRegistry.realMedia()
@@ -60,12 +61,21 @@ class WelcomeStep(h: WizardHost) : Step(h) {
     override fun nextEnabled() = true
 
     private val go = WizButton(act, t("wizard.welcome.action"), R.drawable.ic_arrow_forward, trailing = true)
+    /** The Play build's way past the required media library: the demo's made-up content (docs/release/play-store.md). */
+    private val demo = if (ch.pburkhalter.navitv.BuildConfig.PLAY) WizButton(act, t("wizard.welcome.demo")) else null
     private val langs = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false }
 
     override fun build() {
         left.addView(label(act, t("wizard.welcome.language"), 11f, Fonts.medium), LinearLayout.LayoutParams(-2, -2).apply { topMargin = 8.dp })
         left.addView(langs, LinearLayout.LayoutParams(-2, -2).apply { topMargin = 6.dp; leftMargin = -go.glowPad })
-        left.addView(go, LinearLayout.LayoutParams(-2, -2).apply { topMargin = 14.dp; leftMargin = -go.glowPad })
+        if (demo == null) left.addView(go, LinearLayout.LayoutParams(-2, -2).apply { topMargin = 14.dp; leftMargin = -go.glowPad })
+        else {
+            val line = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false }
+            line.addView(go)
+            line.addView(demo, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = (-8).dp })
+            left.addView(line, LinearLayout.LayoutParams(-2, -2).apply { topMargin = 14.dp; leftMargin = -go.glowPad })
+            demo.onClick = { cfg.demo = true; h.finish() }
+        }
         go.onClick = { h.next() }
         val codes = I18n.languages + ""
         val chosen = cfg.language.takeIf { it in I18n.languages } ?: ""

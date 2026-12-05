@@ -25,7 +25,7 @@ object KeyGuardian {
 
     private fun component(ctx: Context) = ComponentName(ctx, KeyService::class.java).flattenToString()
 
-    fun canWrite(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+    fun canWrite(ctx: Context) = !ch.pburkhalter.navitv.BuildConfig.PLAY && ctx.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
     fun wanted(ctx: Context) = Config.get(ctx).menuKey
 

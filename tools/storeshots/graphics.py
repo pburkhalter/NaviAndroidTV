@@ -3,7 +3,8 @@
 
     python3 -I tools/storeshots/graphics.py
 
-writes into docs/release/graphics/: icon-512.png (the app icon: the launcher icon's dusk gradient and fairy, full bleed —
+writes the Play build's launcher banner (app/src/play/res/drawable-xhdpi/banner.png) and into docs/release/graphics/:
+icon-512.png (the app icon: the launcher icon's dusk gradient and fairy, full bleed —
 Play rounds it itself), feature-1024x500-<lang>.png and tv-banner-1280x720.png (art/design/landscape.jpg under the dusk
 gradient, the fairy and the name). Headless Chrome draws each page; Python's standard library only.
 """
@@ -63,7 +64,15 @@ def scene(w: int, h: int, title_px: int, sub_px: int, fairy_px: int, subtitle: s
       </div></body></html>"""
 
 
-def render(html: str, w: int, h: int, name: str, alpha: bool = False):
+def launcher_banner() -> str:
+    """The Play build's leanback banner (320×180 at xhdpi): Play's TV checklist (TV-BN) wants the app's name on it."""
+    return f"""<html><body style="margin:0;width:320px;height:180px;overflow:hidden;font-family:{FONT};
+        background:linear-gradient(180deg,#0E1330 0%,#2E2C60 55%,#6A4A70 100%);display:flex;align-items:center;justify-content:center;gap:6px">
+        <div style="margin-left:-18px">{fairy_svg(120)}</div>
+        <div style="color:#fff;font-size:64px;font-weight:700;letter-spacing:-0.01em">Navi</div></body></html>"""
+
+
+def render(html: str, w: int, h: int, name, alpha: bool = False):
     with tempfile.TemporaryDirectory() as d:
         page = pathlib.Path(d, "page.html")
         page.write_text(html, encoding="utf-8")
@@ -113,6 +122,7 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     render(icon(), 512, 512, "icon-512.png", alpha=True)
     # One per listing language (Play takes a feature graphic per language); the TV banner only names the app.
-    for lang, line in (("de", "Filme, Musik und dein Zuhause auf einen Blick"), ("en", "Films, music and your home at a glance")):
+    for lang, line in (("de", "Filme, Serien und dein Zuhause auf einen Blick"), ("en", "Films, series and your home at a glance")):
         render(scene(1024, 500, 120, 30, 220, line), 1024, 500, f"feature-1024x500-{lang}.png")
     render(scene(1280, 720, 170, 0, 300, ""), 1280, 720, "tv-banner-1280x720.png")
+    render(launcher_banner(), 320, 180, ROOT / "app/src/play/res/drawable-xhdpi/banner.png")

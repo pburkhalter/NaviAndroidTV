@@ -145,6 +145,7 @@
   "settings.clients.none": "Noch keine gekoppelten Geräte.",
   "settings.clients.since": "seit {0}",
   "settings.info.version": "Version",
+  "settings.info.privacy": "Datenschutz",
   "settings.info.api": "REST-API",
   "settings.info.mcp": "MCP für KI-Agenten",
   "settings.info.tls": "TLS-Fingerabdruck (SHA-256)",

@@ -145,6 +145,7 @@
   "settings.clients.none": "No paired devices yet.",
   "settings.clients.since": "since {0}",
   "settings.info.version": "Version",
+  "settings.info.privacy": "Privacy policy",
   "settings.info.api": "REST API",
   "settings.info.mcp": "MCP for AI agents",
   "settings.info.tls": "TLS fingerprint (SHA-256)",

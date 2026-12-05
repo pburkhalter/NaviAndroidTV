@@ -36,19 +36,22 @@ android {
     defaultConfig {
         applicationId = "ch.pburkhalter.navitv"
         minSdk = 31
-        // Play's floor for Android TV apps (docs/release/play-store.md → Requirements): 35 for the Play build; the
-        // sideload build stays on 34 until the box has been checked with 35's behaviour.
-        targetSdk = if (play) 35 else 34
+        // 34 is also Play's floor for Android TV apps (docs/release/play-store.md → R2; phones need 36).
+        targetSdk = 34
         // NAVI_VERSION_CODE: a second upload of the same commit to Play (every upload needs a new code).
         versionCode = System.getenv("NAVI_VERSION_CODE")?.toInt() ?: (HISTORY + commitCount)
         versionName = System.getenv("NAVI_VERSION")?.removePrefix("v") ?: "1.$commitCount"
         buildConfigField("boolean", "PLAY", play.toString())
+        // Play wants the privacy policy linked in the app too: Einstellungen → System shows it (navi.privacyUrl).
+        buildConfigField("String", "PRIVACY_URL", "\"" + providers.gradleProperty("navi.privacyUrl").getOrElse("") + "\"")
     }
 
-    // The Play build's own pieces: its plugin catalog (src/play/kotlin, the sideload's in src/full/kotlin) and a
-    // manifest laid over main's that removes the components and permissions Play does not get (src/play/AndroidManifest.xml).
+    // The Play build's own pieces: its plugin catalog (src/play/kotlin, the sideload's in src/full/kotlin), its banner
+    // (src/play/res) and a manifest laid over main's that removes the components and permissions Play does not get (src/play/AndroidManifest.xml).
     sourceSets["main"].kotlin.srcDir(if (play) "src/play/kotlin" else "src/full/kotlin")
     if (play) {
+        // Its leanback banner with the app's name (Play's TV-BN; tools/storeshots/graphics.py makes it).
+        sourceSets["main"].res.srcDir("src/play/res")
         sourceSets["release"].manifest.srcFile("src/play/AndroidManifest.xml")
         sourceSets["debug"].manifest.srcFile("src/play/AndroidManifest.xml")
     }
@@ -119,12 +122,13 @@ dependencies {
     implementation(project(":plugins:jellyfin"))
     implementation(project(":plugins:homeassistant"))
     implementation(project(":plugins:samsungtv"))
-    implementation(project(":plugins:spotify"))
     implementation(project(":plugins:seerr"))
     implementation(project(":plugins:tailscale"))
     // Not in the Play build (docs/release/play-store.md → Policy): the box shell's CEC, the Swisscom box's live TV
-    // (its log through the shell, an operator's private app), PlayStation's and Nintendo's unofficial logins.
+    // (its log through the shell, an operator's private app), PlayStation's and Nintendo's unofficial logins, Spotify
+    // (its terms: TVs only with written approval).
     if (!play) {
+        implementation(project(":plugins:spotify"))
         implementation(project(":plugins:cec"))
         implementation(project(":plugins:psn"))
         implementation(project(":plugins:nintendo"))

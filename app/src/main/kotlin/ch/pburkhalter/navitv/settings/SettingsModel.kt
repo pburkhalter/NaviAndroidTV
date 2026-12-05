@@ -555,6 +555,8 @@ object SettingsModel {
         return listOfNotNull(
             Heading(t("settings.section.navi")),
             Info(t("settings.info.version"), "Navi ${BuildConfig.VERSION_NAME}"),
+            // Play wants the privacy policy reachable in the app (the Play build's `navi.privacyUrl`).
+            BuildConfig.PRIVACY_URL.takeIf { it.isNotEmpty() }?.let { Info(t("settings.info.privacy"), it, stacked = true) },
             // Navi as the home app, where the vendor allows another one (the wizard offers it there): on asks Android
             // which home app to use, off withdraws Navi again.
             if (BuildConfig.PLAY || HomeApp.lockedByVendor(ctx)) null else Toggle(t("settings.home_app"), t("settings.home_app_sub"), { HomeApp.enabled(ctx) }) { on ->

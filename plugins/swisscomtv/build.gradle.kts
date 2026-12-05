@@ -25,4 +25,6 @@ kotlin {
 dependencies {
     implementation(project(":core"))
     testImplementation("junit:junit:4.13.2")
+    // Android's own org.json (the AOSP copy; android.jar only has stubs), as in the Jellyfin plugin's tests.
+    testImplementation("com.vaadin.external.google:android-json:0.0.20131108.vaadin1")
 }

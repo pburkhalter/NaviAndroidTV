@@ -108,6 +108,7 @@ class CollectionPage(host: StackHost) : StackPage(host) {
     override fun defaultFocus(): View? = bar.first() ?: backItem
 
     override fun onShown() { if (id.isNotEmpty() && askedChanges != MediaRepo.changes) load() }
+    override fun libraryChanged() = onShown()
 
     fun bind(collectionId: String, name: String) {
         id = collectionId

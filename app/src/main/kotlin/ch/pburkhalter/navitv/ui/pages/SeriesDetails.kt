@@ -112,6 +112,7 @@ class SeriesPage(host: StackHost) : StackPage(host) {
 
     /** Back from playback or a mark elsewhere: the details again (progress, ✓, the next episode). */
     override fun onShown() { if (series != null && askedChanges != MediaRepo.changes) reload() }
+    override fun libraryChanged() = onShown()
 
     /** Shows the series of [item] (a series, or an episode of it: its series' details). */
     fun bind(item: MediaItem) {

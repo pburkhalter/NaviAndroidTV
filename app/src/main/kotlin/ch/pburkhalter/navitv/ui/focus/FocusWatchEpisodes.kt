@@ -50,6 +50,8 @@ internal class FocusEpisodesPage(host: StackHost) : StackPage(host) {
     private var items: List<MediaItem> = emptyList()
     private var wanted: MediaItem? = null
     private var req = 0
+    /** [MediaRepo.changes] when the episodes were asked (back from playback: ✓, the bars and the seasons' ✓ again). */
+    private var askedChanges = -1
     private val tabs = ArrayList<SeasonTab>()
     private val cellW = px(STILL_W)
     private val row: RecyclingRow<EpisodeCell>
@@ -171,10 +173,30 @@ internal class FocusEpisodesPage(host: StackHost) : StackPage(host) {
 
     override fun defaultFocus(): View? = content.let { it.cellFor(it.focusIndex) }
 
+    override fun onShown() { if (seriesId.isNotEmpty() && askedChanges != MediaRepo.changes) refresh() }
+    override fun libraryChanged() = onShown()
+
+    /** The seasons and the shown season's episodes again, in place: the focus stays where it is. */
+    private fun refresh() {
+        val r = ++req
+        askedChanges = MediaRepo.changes
+        MediaRepo.seasons(act, seriesId) { ss ->
+            if (r != req || ss == null) return@seasons
+            val tabbed = tabs.indexOfFirst { it.isFocused }
+            if (ss.map { it.id to it.played } != seasons.map { it.id to it.played }) {
+                seasons = ss
+                buildTabs()
+                tabs.getOrNull(tabbed)?.requestFocus()
+            }
+            loadSeason(ss.firstOrNull { it.id == season?.id } ?: season, keep = true)
+        }
+    }
+
     /** The episodes of series [id] ([name] for the options); [focus] the episode to start on (null: the one to continue). */
     fun bind(id: String, name: String, focus: MediaItem?) {
         val r = ++req
         seriesId = id
+        askedChanges = MediaRepo.changes
         wanted = focus
         items = emptyList()
         shown = emptyList()
@@ -196,7 +218,7 @@ internal class FocusEpisodesPage(host: StackHost) : StackPage(host) {
         tabs.clear()
         var x = m - px(16f)
         for (s in seasons) {
-            val tab = SeasonTab(context, th, s.title.ifEmpty { t("media.season", s.number) })
+            val tab = SeasonTab(context, th, s.title.ifEmpty { t("media.season", s.number) }, s.played)
             val w = tab.wantedWidth
             item(tab, x, px(136f), w, px(56f))
             tab.onFocus = { if (season?.id != s.id) loadSeason(s, keep = false) }
@@ -228,7 +250,7 @@ internal class FocusEpisodesPage(host: StackHost) : StackPage(host) {
             // From a season's tab the row shows that season from its first episode (the focus stays on the tab);
             // otherwise the episode to continue takes the focus.
             if (!keep) { if (tabsFocused() || menu != null) c.toStart() else c.focusCurrent(at).also { c.cellFor(at)?.requestFocus() } }
-            shown.getOrNull(at)?.let { setArt(it) }
+            if (!keep) shown.getOrNull(at)?.let { setArt(it) }
         }
     }
 
@@ -258,19 +280,23 @@ internal class FocusEpisodesPage(host: StackHost) : StackPage(host) {
         super.onHidden()
     }
 
-    /** A season's tab: muted; chosen in ink with a line under it; focused filled white. */
+    /** A season's tab: muted; chosen in ink with a line under it; focused filled white; ✓ after its name when watched. */
     @SuppressLint("ViewConstructor")
-    private class SeasonTab(ctx: Context, th: Theme, val label: String) : FocusItem(ctx, th) {
+    private class SeasonTab(ctx: Context, th: Theme, val label: String, private val seen: Boolean) : FocusItem(ctx, th) {
         private val idle = textPaint(th.px(26f), th.muted, 500)
         private val on = textPaint(th.px(26f), th.ink, 500)
         private val lit = textPaint(th.px(26f), FocusHeader.FOCUS_INK, 500)
         private val fill = fillPaint(th.focusSolid ?: th.ink)
-        val wantedWidth = idle.measureText(label) + th.px(32f)
+        private val textW = idle.measureText(label)
+        val wantedWidth = textW + th.px(32f) + if (seen) th.px(TICK_W) else 0f
         var chosen = false
             set(v) { if (v == field) return; field = v; invalidate() }
         var onFocus: () -> Unit = {}
 
-        init { contentDescription = label }
+        init {
+            contentDescription = if (seen) "$label ✓" else label
+            for (p in listOf(idle, on, lit)) { p.strokeWidth = th.px(2.5f); p.strokeCap = Paint.Cap.ROUND }
+        }
 
         override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
             super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
@@ -287,13 +313,19 @@ internal class FocusEpisodesPage(host: StackHost) : StackPage(host) {
             val p = if (f) lit else if (chosen) on else idle
             val base = box.centerY() - (p.ascent() + p.descent()) / 2
             canvas.drawText(label, box.left + th.px(16f), base, p)
+            if (seen) {
+                // A tick of strokes in the label's colour, sitting on the text's middle.
+                val x = box.left + th.px(16f) + textW + th.px(10f); val cy = box.centerY()
+                canvas.drawLine(x, cy, x + th.px(5f), cy + th.px(5f), p)
+                canvas.drawLine(x + th.px(5f), cy + th.px(5f), x + th.px(14f), cy - th.px(5f), p)
+            }
             if (chosen && !f) canvas.drawRoundRect(box.left + th.px(16f), box.bottom - th.px(4f), box.right - th.px(16f), box.bottom - th.px(1f),
                 th.px(2f), th.px(2f), on)
         }
 
         override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {}
 
-        private companion object { const val SETTLE_MS = 120L }
+        private companion object { const val SETTLE_MS = 120L; const val TICK_W = 24f }
     }
 
     /**

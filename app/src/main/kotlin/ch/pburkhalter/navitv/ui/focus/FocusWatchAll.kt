@@ -208,6 +208,7 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
 
     private fun apply() {
         req++
+        askedChanges = MediaRepo.changes
         if (empty.hasFocus()) holder.requestFocus()
         empty.visibility = GONE
         art = null
@@ -227,6 +228,29 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
             items = emptyArray(); total = 0; asked.clear()
             grid.setCount(0, keepFocus = false)
             need(0)
+        }
+    }
+
+    /** [MediaRepo.changes] when the titles were asked (back from playback or a mark: ✓ and the bars again). */
+    private var askedChanges = -1
+
+    override fun onShown() { if (kind != null && askedChanges != MediaRepo.changes) refreshTitles() }
+    override fun libraryChanged() = onShown()
+
+    /**
+     * The titles around the focus again, in place (the rows and the grid keep their cells and the focus): what played
+     * meanwhile is near it. Farther ones are asked again when they come back into view only if they were never asked.
+     */
+    private fun refreshTitles() {
+        askedChanges = MediaRepo.changes
+        if (byGenre) {
+            val at = blocks.indexOfFirst { it.row.hasFocus() }.coerceAtLeast(0)
+            blocks.forEach { it.asked = false }
+            for (i in at - 1..at + 2) ask(i)
+        } else {
+            val at = grid.focusIndex.coerceAtLeast(0)
+            asked.remove(at / PAGE * PAGE)
+            need(at)
         }
     }
 

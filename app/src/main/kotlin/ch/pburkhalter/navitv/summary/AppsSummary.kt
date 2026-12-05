@@ -54,7 +54,7 @@ class AppsSummary(private val ctx: Context, private val fullscreen: Boolean = fa
             status = status(item, used),
             title = p?.title ?: c.name,
             detail = if (fullscreen) detail.joinToString(" · ") else listOfNotNull(c.name, p?.let { "${TimeText.clock(it.start)} – ${TimeText.clock(it.end)}" }).joinToString(" · "),
-            image = LIVE_PICTURE,
+            image = p?.image ?: LIVE_PICTURE,
             progress = p?.let { (now - it.start).toFloat() / (it.end - it.start) } ?: -1f,
             actions = listOf(SummaryAction(OPEN + item.pkg, t("apps.live_resume", c.name), if (fullscreen) "play_fill" else "chevron_right")) + minis,
         )
@@ -66,7 +66,7 @@ class AppsSummary(private val ctx: Context, private val fullscreen: Boolean = fa
     companion object {
         /** OK starts the app: [SummaryAction.id] = this + its package. */
         const val OPEN = "app:"
-        /** The live TV app's picture (the stage's and Start's): the design's own landscape, no channel's. */
+        /** The live TV app's picture (the stage's and Start's) when the guide has no still of the broadcast: the design's own landscape. */
         const val LIVE_PICTURE = Images.ASSET + "designs/clear/landscape.jpg"
         /** The full-screen Start's small banners beside the action (b5). */
         const val MINIS = 3

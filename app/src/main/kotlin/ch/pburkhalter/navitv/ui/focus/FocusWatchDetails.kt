@@ -62,6 +62,8 @@ internal class FocusDetailsPage(host: StackHost) : StackPage(host) {
     private var details: MediaDetails? = null
     private var next: MediaItem? = null
     private var req = 0
+    /** [MediaRepo.changes] when the details were asked (back from playback: the resume point, the next episode, ✓). */
+    private var askedChanges = -1
 
     private val poster = item(MediaCard(context, th, MediaCard.PICTURE).apply { isFocusable = false; radius = px(10f) },
         px(176f), px(170f), px(POSTER_W), px(630f))
@@ -143,6 +145,9 @@ internal class FocusDetailsPage(host: StackHost) : StackPage(host) {
 
     override fun defaultFocus(): View = play
 
+    override fun onShown() { item?.let { if (askedChanges != MediaRepo.changes) refresh(it) } }
+    override fun libraryChanged() = onShown()
+
     /** Shows [it]; its details, the next episode (a series) and the poster follow from the library. */
     fun bind(it: MediaItem) {
         val r = ++req
@@ -162,6 +167,7 @@ internal class FocusDetailsPage(host: StackHost) : StackPage(host) {
         art = ThemeArt.artOf(th, it.image(ImageKind.BACKDROP, 1280))
         buildChapters(it.kind == MediaKind.SERIES)
         fill(it)
+        askedChanges = MediaRepo.changes
         MediaRepo.details(act, it.id) { d ->
             if (r != req || d == null) return@details
             details = d
@@ -189,6 +195,27 @@ internal class FocusDetailsPage(host: StackHost) : StackPage(host) {
             fill(item ?: return@nextUp)
         }
         host.artChanged(this)
+    }
+
+    /**
+     * The details of [it] again in place (the rows, the chapter and the focus stay): what played meanwhile shows on the
+     * play button, the next episode and ✓. Before the first answer came, [bind] once more.
+     */
+    private fun refresh(it: MediaItem) {
+        if (details == null) return bind(it)
+        val r = ++req
+        askedChanges = MediaRepo.changes
+        MediaRepo.details(act, it.id) { d ->
+            if (r != req || d == null) return@details
+            details = d
+            item = d.item
+            fill(d.item)
+        }
+        if (it.kind == MediaKind.SERIES) MediaRepo.nextUp(act, it.id) { ep ->
+            if (r != req) return@nextUp
+            next = ep
+            fill(item ?: return@nextUp)
+        }
     }
 
     /** The texts of [it] (and its details and next episode, when they came). */
@@ -315,7 +342,8 @@ internal class FocusDetailsPage(host: StackHost) : StackPage(host) {
         entries += Menu.Entry(t("focus.tracks"), trackHint()) { post { openTracks() } }
         entries += Menu.Entry(null) {}
         entries += Menu.Entry(t(if (it.played) "action.mark_unplayed" else if (series) "focus.mark_series_played" else "action.mark_played")) {
-            MediaRepo.setPlayed(act, it.id, !it.played) { ok -> if (ok) bind(it) else act.say(t("action.failed"), 4) }
+            // The library's change brings the details again ([libraryChanged]).
+            MediaRepo.setPlayed(act, it.id, !it.played) { ok -> if (!ok) act.say(t("action.failed"), 4) }
         }
         showMenu(Menu(context, th, entries, { closeMenu() }))
     }

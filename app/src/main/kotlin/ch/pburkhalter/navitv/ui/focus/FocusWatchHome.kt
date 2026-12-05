@@ -122,8 +122,12 @@ internal class FocusAnsehenPage(host: StackHost) : StackPage(host) {
         c.loadPicture(item?.image(kind, w.toInt()), w.toInt(), h.toInt()) { c.image = it }
     }
 
+    /** [MediaRepo.changes] when the rows were asked (back from playback: „Weiterschauen“ and the bars again). */
+    private var askedChanges = -1
+
     /** Asks every row's titles (the library's cache answers at once when it has them). */
     fun load() {
+        askedChanges = MediaRepo.changes
         for (b in blocks) {
             val row = b.row ?: continue
             val set: (List<MediaItem>?) -> Unit = { l ->
@@ -144,6 +148,9 @@ internal class FocusAnsehenPage(host: StackHost) : StackPage(host) {
 
     /** Back on the page (after playing): the rows follow. */
     fun refresh() = load()
+
+    override fun onShown() { if (askedChanges != MediaRepo.changes) load() }
+    override fun libraryChanged() = onShown()
 
     private fun focusAbove(block: Block): Boolean {
         val previous = blocks.lastOrNull { it.top < block.top && it.items.isNotEmpty() }?.row

@@ -105,6 +105,7 @@ class DetailsPage(host: StackHost) : StackPage(host) {
 
     /** Back from playback or a mark elsewhere: the details again (the resume point, "Weiterschauen", ✓). */
     override fun onShown() { item?.let { if (askedChanges != MediaRepo.changes) details(it) } }
+    override fun libraryChanged() = onShown()
 
     /** Back from a lower row goes up to the bar first. */
     override fun dismiss(): Boolean {

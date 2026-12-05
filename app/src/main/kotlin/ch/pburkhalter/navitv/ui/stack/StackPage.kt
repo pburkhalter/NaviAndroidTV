@@ -136,6 +136,12 @@ abstract class StackPage(val host: StackHost) : FixedLayer(host.main) {
     open fun onShown() {}
     open fun onHidden() {}
 
+    /**
+     * The library changed while this view is on top (the player's stop reached it after Navi came back, a mark from
+     * elsewhere): what it shows of the library is asked again, in place. A view below sees it in [onShown].
+     */
+    open fun libraryChanged() {}
+
     /** Back on this view: true when it closed something of its own (a panel), so the view stays. */
     open fun dismiss(): Boolean = false
 

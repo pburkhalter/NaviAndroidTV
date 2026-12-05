@@ -143,6 +143,7 @@ class EpisodesPage(host: StackHost) : StackPage(host) {
 
     /** Back from playback or a mark elsewhere: the seasons and episodes again (progress, ✓), the focus where it was. */
     override fun onShown() { if (series != null && askedChanges != MediaRepo.changes) refresh() }
+    override fun libraryChanged() = onShown()
 
     private fun seriesName(): String = series?.let { it.seriesName ?: it.title }.orEmpty()
 

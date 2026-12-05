@@ -570,8 +570,11 @@ interface LiveTv : Plugin {
 /** [id] the operator's channel id, [number] the position in its lineup. */
 class TvChannel(val id: String, val number: Int, val name: String)
 
-/** A broadcast; [start] and [end] in epoch ms; [subtitle] e.g. an episode title. */
-class TvProgram(val title: String, val start: Long, val end: Long, val subtitle: String? = null)
+/**
+ * A broadcast; [start] and [end] in epoch ms; [subtitle] e.g. an episode title; [image] a still of it (an http(s) URL,
+ * about full-HD wide), or null: Live TV's stages show it instead of a fixed picture.
+ */
+class TvProgram(val title: String, val start: Long, val end: Long, val subtitle: String? = null, val image: String? = null)
 
 class NowNext(val now: TvProgram?, val next: TvProgram?) {
     /** The broadcast running at [time] (the next one once the current one is over), or null. */

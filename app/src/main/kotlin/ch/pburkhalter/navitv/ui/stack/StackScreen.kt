@@ -3,6 +3,7 @@ package ch.pburkhalter.navitv.ui.stack
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import ch.pburkhalter.navitv.content.MediaRepo
 import ch.pburkhalter.navitv.host.Crumb
 import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.host.Screen
@@ -32,6 +33,8 @@ abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(a
     protected val top: StackPage get() = stack.last()
     /** Views of a moment left the stack while the page was hidden: its header and focus follow when it shows. */
     private var unwound = false
+    /** While the page shows: a change in the library reaches the view on top ([StackPage.libraryChanged]). */
+    private var library: AutoCloseable? = null
 
     /** Puts the first view in place (from the subclass's init, once its view exists). */
     protected fun begin(first: StackPage) {
@@ -62,6 +65,8 @@ abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(a
     override fun headerDown(): View? = top.headerDown()
 
     override fun onShow() {
+        library?.close()
+        library = MediaRepo.listen { top.libraryChanged() }
         shown(top)
         if (unwound) { unwound = false; changed(); restoreFocus(top) }
         // The activity puts the focus on [defaultFocus] (or where it was) right after this, and the page's data may bind
@@ -71,6 +76,8 @@ abstract class StackScreen(act: PageActivity, override val th: Theme) : Screen(a
     }
 
     override fun onHide() {
+        library?.close()
+        library = null
         if (top.sheet?.keepOnHide != true) top.closeSheet(focusBack = false)
         top.onHidden()
         // A view of a moment does not wait for the next visit (the HDMI view after the console started, a scene's

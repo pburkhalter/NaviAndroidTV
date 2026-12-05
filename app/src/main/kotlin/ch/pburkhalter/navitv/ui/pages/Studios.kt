@@ -236,6 +236,7 @@ class StudioPage(host: StackHost) : StackPage(host) {
 
     /** Back from playback or a mark: the cards' ✓ and progress again. */
     override fun onShown() { if (studio != null && askedChanges != MediaRepo.changes) load() }
+    override fun libraryChanged() = onShown()
 
     fun show(k: MediaKind, s: Studio) {
         kind = k

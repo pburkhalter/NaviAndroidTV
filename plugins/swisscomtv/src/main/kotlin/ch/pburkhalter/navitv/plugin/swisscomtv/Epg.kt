@@ -29,7 +29,9 @@ import java.util.TreeMap
  *
  * - **Broadcasts:** `GET <base>/catalog/tv/channels/list/(ids=<id,…>;start=<yyyyMMddHHmm UTC>;end=…;level=minimal)`,
  *   one request per [BATCH] channels (the broadcast running at `start` is included), ≈ 14 KB gzip for 20 channels
- *   and 3 h. Navi keeps whole hours per channel ("slots"); a window asks only for the missing or stale hours (current
+ *   and 3 h. Each broadcast names its pictures (`Content.Nodes.Items`, `Kind` Image): the "Stage" one (else
+ *   "Landscape") is a still at `<base>/content/images/<ContentPath>_W1920.jpg` (1920 × 1080, only that width; [still]).
+ *   Navi keeps whole hours per channel ("slots"); a window asks only for the missing or stale hours (current
  *   and future hours older than 5 min; the server caches 5 min too, `max-age=300`), fetched outside the lock and
  *   once per hour slot (a second caller waits for the first), and keeps [KEEP_MS] around the last window (and around
  *   every window still being answered) plus the hours around now.
@@ -195,7 +197,7 @@ internal class Epg(private val ctx: Context, private val settings: () -> JSONObj
                 val av = b.optJSONArray("Availabilities")?.optJSONObject(0)
                 val s = isoMillis(av.str("AvailabilityStart"))
                 val e = isoMillis(av.str("AvailabilityEnd"))
-                if (title != null && s != null && e != null && e > s) list += TvProgram(title, s, e, d.str("Subtitle"))
+                if (title != null && s != null && e != null && e > s) list += TvProgram(title, s, e, d.str("Subtitle"), still(base, b))
             }
         }
         Log.i(TAG, "guide: ${ids.size} channels, ${(to - from) / HOUR_MS} h, ${r.body.size} bytes, ${got.size} with data in ${SystemClock.elapsedRealtime() - t0} ms")
@@ -291,6 +293,20 @@ internal class Epg(private val ctx: Context, private val settings: () -> JSONObj
 
     companion object {
         private const val TAG = "NaviSwisscomTv"
+
+        /** The still of broadcast [b] (its "Stage" picture, else its "Landscape" one) under [base], or null. */
+        internal fun still(base: String, b: JSONObject): String? {
+            val items = b.optJSONObject("Content")?.optJSONObject("Nodes")?.optJSONArray("Items") ?: return null
+            var path: String? = null
+            for (role in listOf("Stage", "Landscape")) {
+                for (i in 0 until items.length()) {
+                    val n = items.optJSONObject(i) ?: continue
+                    if (n.optString("Kind") == "Image" && n.optString("Role") == role) { path = n.optString("ContentPath").takeIf { it.isNotEmpty() }; if (path != null) break }
+                }
+                if (path != null) break
+            }
+            return path?.let { "$base/content/images/${it}_W1920.jpg" }
+        }
         const val BASE = "https://services.sg101.prd.sctv.ch"
         /** Public channel logos (same artwork as on the box): `{id}`, `{type}` (image_7), `{size}` (W176). */
         const val LOGO = "$BASE/content/images/tv/channel/{id}_{type}_{size}.png"

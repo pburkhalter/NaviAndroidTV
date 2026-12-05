@@ -116,7 +116,7 @@ class AppsPage(host: StackHost) : AppsBase(host) {
         resize(primary, primary.widthFor())
         move(guide, m + px(56f) + primary.widthFor() + px(16f), top)
         resize(guide, guide.widthFor())
-        card.show(item)
+        card.show(item, p?.image)
         chip(item)
         name.text = item.label
         placeName()
@@ -131,7 +131,7 @@ class AppsPage(host: StackHost) : AppsBase(host) {
         guide.visibility = INVISIBLE
         name.text = ""
         chip(item)
-        card.show(item)
+        card.show(item, live.takeIf { item.live }?.now?.image)
     }
 
     private fun chip(item: AppItem) {
@@ -169,6 +169,8 @@ class AppsPage(host: StackHost) : AppsBase(host) {
         private var field: Bitmap? = null
         private var mark: Bitmap? = null
         private var url: String? = null
+        /** [url] is an app's banner (softened, its mark over it), not a picture of its own. */
+        private var app = false
         private var requests = ArrayList<Images.Request>(2)
         private val radius = th.px(30f)
 
@@ -179,17 +181,19 @@ class AppsPage(host: StackHost) : AppsBase(host) {
             shade.shader = LinearGradient(0f, 0f, w * .62f, 0f, 0xD91B1446.toInt(), 0x001B1446, Shader.TileMode.CLAMP)
             val mh = h * .56f
             markBox.set(w * .58f, (h - mh) / 2, w * .58f + mh * 16 / 9, (h + mh) / 2)
-            url?.let { u -> url = null; load(u, u != AppsSummary.LIVE_PICTURE) }
+            url?.let { u -> url = null; load(u, app) }
         }
 
-        fun show(item: AppItem) {
-            val u = if (item.live) AppsSummary.LIVE_PICTURE else Images.APP + item.pkg
+        /** [item]'s picture: the live TV app's [still] of what runs (else the landscape), any other app's banner. */
+        fun show(item: AppItem, still: String?) {
+            val u = if (item.live) still ?: AppsSummary.LIVE_PICTURE else Images.APP + item.pkg
             if (u == url) return
             load(u, !item.live)
         }
 
         private fun load(u: String, app: Boolean) {
             url = u
+            this.app = app
             requests.forEach { it.cancel() }
             requests.clear()
             if (width == 0) return

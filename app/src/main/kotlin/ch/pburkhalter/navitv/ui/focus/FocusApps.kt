@@ -214,9 +214,9 @@ internal class FocusAppsPage(host: StackHost) : AppsBase(host) {
         }
     }
 
-    /** The live TV app's stage picture, else the app's banner as the page's colour field (soft by nature). */
+    /** The live TV app's stage picture (the broadcast's still, once known), else the app's banner as the page's colour field (soft by nature). */
     private fun artOf(item: AppItem): String =
-        if (item.live) ThemeArt.STAGE + AppsSummary.LIVE_PICTURE else ThemeArt.IMG + Images.APP + item.pkg
+        if (item.live) ThemeArt.STAGE + (live?.now?.image ?: AppsSummary.LIVE_PICTURE) else ThemeArt.IMG + Images.APP + item.pkg
 
     /** b7: [item]'s banner as the card (none for the live TV app, whose stage is its programme); fades in once decoded. */
     private fun bindCard(item: AppItem?) {

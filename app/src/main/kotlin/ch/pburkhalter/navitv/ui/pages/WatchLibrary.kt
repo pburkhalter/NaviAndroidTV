@@ -275,6 +275,8 @@ class LibraryPage(host: StackHost) : StackPage(host) {
         if (SystemClock.uptimeMillis() - loadedAt > 60_000 || media && hero == null || loadedChanges != MediaRepo.changes) load()
     }
 
+    override fun libraryChanged() = refresh()
+
     override fun onHidden() {
         showing = false
         live?.stop()

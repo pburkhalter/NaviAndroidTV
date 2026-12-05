@@ -9,7 +9,6 @@ import ch.pburkhalter.navitv.core.MediaKind
 import ch.pburkhalter.navitv.core.MediaQuery
 import ch.pburkhalter.navitv.core.MediaSort
 import ch.pburkhalter.navitv.core.t
-import ch.pburkhalter.navitv.data.Images
 import ch.pburkhalter.navitv.ui.pages.MediaText
 import ch.pburkhalter.navitv.util.TimeText
 
@@ -106,7 +105,7 @@ internal object SpotlightSummaries {
     private class Live : SummarySource {
         override val refreshMs = 60_000L
 
-        /** The channel watched last ([LiveTvRepo.last]), what runs there now; OK starts it. */
+        /** The channel watched last ([LiveTvRepo.last]), what runs there now over its still (the guide's); OK starts it. */
         override fun load(cb: (DestinationSummary?, Boolean) -> Unit) = LiveTvRepo.last { channel ->
             if (channel == null) return@last cb(null, false)
             val now = System.currentTimeMillis()
@@ -118,7 +117,7 @@ internal object SpotlightSummaries {
                     status = t("watch.tab.live"),
                     title = program?.title ?: channel.name,
                     detail = detail,
-                    image = Images.ASSET + "weather/day-partly-cloudy.jpg",
+                    image = program?.image ?: AppsSummary.LIVE_PICTURE,
                     progress = program?.let { (now - it.start).toFloat() / (it.end - it.start) } ?: -1f,
                     actions = listOf(SummaryAction(CHANNEL + channel.id, t("start.fullscreen.live"), "play_fill")),
                 ), false)

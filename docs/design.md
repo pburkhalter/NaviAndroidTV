@@ -374,7 +374,10 @@ overviews, the episodes and seasons and the genres show the page's `LoadingBlock
   and „noch 12 Min.“ in ink); the focus starts on the episode to continue. A mark keeps the focus where it is and the
   list on the same episode.
 - **Back from playback** (`MediaRepo.afterPlayback`): the answers about progress are dropped and the library, details
-  and episodes ask again (`MediaRepo.changes`), so „Weiterschauen“ and the next episode follow.
+  and episodes ask again (`MediaRepo.changes`), so „Weiterschauen“ and the next episode follow. The player's stop
+  reaches Jellyfin a moment after Navi is back: once it is there (`MediaRepo.stopReported`) the view on top asks once
+  more, in place (`StackPage.libraryChanged`, while its page shows); a view below asks when it shows again. Klar and
+  Fokus alike (Fokus: Für dich's rows, Filme/Serien around the focus, details, episodes and the seasons' ✓).
 - **Deviations:** card pictures are centre-cropped; details focus ▷ first; the switch and tabs stay while loading;
   hero titles keep the library's case (as 9 of the design's 12 hero views do). Phase 1 against its drafts:
   a1's hero shows the film to continue like a2's (the hero's rule stays: the item to continue, else the newest); „Alle

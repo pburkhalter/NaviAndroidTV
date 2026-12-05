@@ -106,9 +106,10 @@ reduced to one header line (the path back to Home, search, the time), plain dark
     (owner 2026-12-05, mockups of real screenshots with the row composed in): the Darstellung panel's „Genres ‹ Im Menü
     | Als Leiste ›“ (per library, `watch.views.<key>.genres` = `row`; default Im Menü, today's „Genre“ row in the
     panel). Als Leiste: „Alle“ and the library's genres as Anfragen's text tabs (`TextTab`) in one row under the
-    header (`TabStrip`, y 136, 56 high: the tabs a pool of 24 made with the page, clipped at the content's width with
-    soft 56 px edges and „‹“/„›“ in the margins while more lies that way, scrolling with the focus, never a sliver of
-    the first or last tab); OK chooses (like Anfragen's tabs) — the same genre filter the panel sets, so the panel then
+    header (`TabStrip`, y 136, 56 high: the tabs a pool of 24 made with the page, flush with the content (owner
+    2026-12-05: „soll bündig sein“): at the start the first tab's text on the margin like Anfragen's, at the end the
+    last tab (its focused pill too) ending on the content's right edge; while more lies one way „‹“/„›“ stand at that edge, the tabs clipped
+    32 px inside it with a 40 px soft fade; scrolling with the focus, never a sliver of the first or last tab); OK chooses (like Anfragen's tabs) — the same genre filter the panel sets, so the panel then
     has no „Genre“ row; „Alle“ is the overview by genre. The chosen tab keeps its line while the focus is below; Up
     from the content lands on it, Up from the row goes to the header's path, Down from the header to it. Everything
     below moves down 84 px. Klar keeps its own way (the „Genres“ tab with its genre tiles and the panel's filter).

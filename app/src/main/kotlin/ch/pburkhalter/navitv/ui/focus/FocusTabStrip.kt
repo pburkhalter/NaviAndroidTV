@@ -21,14 +21,15 @@ import ch.pburkhalter.navitv.ui.kit.textPaint
 
 /**
  * A row of [TextTab]s that is wider than the page (Fokus's genre row on Filme and Serien, owner 2026-12-05: Anfragen's
- * tabs for every genre): clipped between [clipLeft] and [clipRight] (its own px), it scrolls with the focus so the
- * focused tab is whole and clear of the soft edges; an edge fades only while tabs pass under it, and „‹“ / „›“ in the
- * margins say there is more that way. Its tabs are a pool made with the page ([POOL]): [bind] gives them their labels
+ * tabs for every genre), flush with the content between [edgeLeft] and [edgeRight] (its own px; owner 2026-12-05:
+ * „soll bündig sein“): at the start the first tab's text stands on [edgeLeft] like Anfragen's tabs, at the end the last
+ * tab (its focused pill too) ends on [edgeRight], so nothing passes the clock's edge. While more lies one way, „‹“ / „›“ stand at that edge and the tabs are clipped just
+ * inside it with a soft fade. It scrolls with the focus so the focused tab is whole and clear of the fade. Its tabs are a pool made with the page ([POOL]): [bind] gives them their labels
  * (more tabs only for a longer list), so a key never makes a view. OK on a tab chooses it ([onChoose]); the chosen one
  * keeps its line while the focus is below. Up and Down leave through [onUp] / [onDown]; the ends hold the focus.
  */
 @SuppressLint("ViewConstructor")
-internal class TabStrip(ctx: Context, private val th: Theme, private val clipLeft: Float, private val clipRight: Float) : FixedLayer(ctx) {
+internal class TabStrip(ctx: Context, private val th: Theme, private val edgeLeft: Float, private val edgeRight: Float) : FixedLayer(ctx) {
     /** The tabs' room for the focus above and below them (the strip is the tabs' height and twice this). */
     val pad: Float = rimPad(th).toFloat()
     private val tabs = ArrayList<TextTab>()
@@ -39,7 +40,12 @@ internal class TabStrip(ctx: Context, private val th: Theme, private val clipLef
     private val fade = th.px(FADE)
     private val tabH = th.px(TAB_H)
     private val gap = th.px(GAP)
-    private val arrow = textPaint(th.px(32f), th.muted, 500, Paint.Align.CENTER)
+    /** A tab's text starts this far into its box (TextTab's padding; a focused tab's pill fills it). */
+    private val inset = th.px(TEXT_INSET)
+    /** The room an arrow takes at its edge: the clip starts after it. */
+    private val arrowRoom = th.px(ARROW_ROOM)
+    private val arrowLeft = textPaint(th.px(32f), th.muted, 500, Paint.Align.LEFT)
+    private val arrowRight = textPaint(th.px(32f), th.muted, 500, Paint.Align.RIGHT)
     private val edgeShader = LinearGradient(0f, 0f, 1f, 0f, 0, -1, Shader.TileMode.CLAMP)
     private val edgeMatrix = Matrix()
     private val edgePaint = Paint().apply {
@@ -82,7 +88,7 @@ internal class TabStrip(ctx: Context, private val th: Theme, private val clipLef
     /** The row's labels; [choose] the chosen one. Labels that did not change keep their tabs as they are. */
     fun bind(labels: List<String>, choose: Int) {
         while (tabs.size < labels.size) make()
-        var x = clipLeft
+        var x = edgeLeft - inset
         tabs.forEachIndexed { i, tab ->
             if (i < labels.size) {
                 tab.label = labels[i]
@@ -116,19 +122,22 @@ internal class TabStrip(ctx: Context, private val th: Theme, private val clipLef
         if (i >= 0) reveal(i, animate = true)
     }
 
-    private val maxScroll: Int get() = (end - clipRight).coerceAtLeast(0f).toInt()
+    /** Scrolled all the way, the last tab ends on [edgeRight]. */
+    private val maxScroll: Int get() = (end - edgeRight).coerceAtLeast(0f).toInt()
 
     /**
-     * Scrolls so the tab [i] is whole and clear of the faded edges; near an end the row goes all the way, so no sliver of
-     * the first or last tab is left under the edge.
+     * Scrolls so the tab [i] is whole and clear of an arrow and its fade; near an end the row goes all the way, so no
+     * sliver of the first or last tab is left under the edge.
      */
     private fun reveal(i: Int, animate: Boolean) {
         val tab = tabs.getOrNull(i) ?: return
         val l = left(i)
         val r = l + tab.wantedWidth
+        val lo = edgeLeft + arrowRoom + fade
+        val hi = edgeRight - arrowRoom - fade
         var to = target
-        if (l - fade < to + clipLeft) to = (l - fade - clipLeft).toInt()
-        else if (r + fade > to + clipRight) to = (r + fade - clipRight).toInt()
+        if (l < to + lo) to = (l - lo).toInt()
+        else if (r > to + hi) to = (r - hi).toInt()
         val max = maxScroll
         if (to < endRoom(0)) to = 0
         else if (max - to < endRoom(count - 1)) to = max
@@ -137,8 +146,8 @@ internal class TabStrip(ctx: Context, private val th: Theme, private val clipLef
 
     private fun left(i: Int): Float = tabs[i].let { (it.layoutParams as LayoutParams).leftMargin + it.pad.toFloat() }
 
-    /** A scroll this close to an end would leave the tab [i] there cut under the edge. */
-    private fun endRoom(i: Int): Float = (tabs.getOrNull(i)?.wantedWidth ?: 0f) + gap + fade
+    /** A scroll this close to an end would leave the tab [i] there cut under the arrow. */
+    private fun endRoom(i: Int): Float = (tabs.getOrNull(i)?.wantedWidth ?: 0f) + gap + arrowRoom + fade
 
     private fun slide(x: Int, animate: Boolean) {
         if (x == target && (anim != null || scrollX == x)) return
@@ -153,25 +162,30 @@ internal class TabStrip(ctx: Context, private val th: Theme, private val clipLef
         }
     }
 
+    /**
+     * Within [edgeLeft]…[edgeRight] (only the first tab's pill reaches its text inset left of it, as Anfragen's do):
+     * a cut side gets its arrow at the edge, the clip after the arrow's room and the fade inside the clip.
+     */
     override fun dispatchDraw(canvas: Canvas) {
-        val l = scrollX + clipLeft
-        val r = scrollX + clipRight
-        val cutLeft = scrollX > 0
-        val cutRight = scrollX < maxScroll
+        val s = scrollX
+        val cutLeft = s > 0
+        val cutRight = s < maxScroll
+        val l = s + if (cutLeft) edgeLeft + arrowRoom else edgeLeft - inset
+        val r = s + if (cutRight) edgeRight - arrowRoom else edgeRight
         val first = if (cutLeft) l + fade else l
         val last = if (cutRight) r - fade else r
         canvas.save()
         canvas.clipRect(first, 0f, last, height.toFloat())
         super.dispatchDraw(canvas)
         canvas.restore()
-        val mid = height / 2f - (arrow.ascent() + arrow.descent()) / 2
+        val mid = height / 2f - (arrowLeft.ascent() + arrowLeft.descent()) / 2
         if (cutLeft) {
             drawEdge(canvas, l, first, true)
-            canvas.drawText("‹", l - th.px(ARROW_X), mid, arrow)
+            canvas.drawText("‹", s + edgeLeft, mid, arrowLeft)
         }
         if (cutRight) {
             drawEdge(canvas, last, r, false)
-            canvas.drawText("›", r + th.px(ARROW_X), mid, arrow)
+            canvas.drawText("›", s + edgeRight, mid, arrowRight)
         }
     }
 
@@ -200,8 +214,9 @@ internal class TabStrip(ctx: Context, private val th: Theme, private val clipLef
         const val POOL = 24
         const val TAB_H = 56f
         const val GAP = 12f
-        const val FADE = 56f
-        const val ARROW_X = 30f
+        const val FADE = 40f
+        const val TEXT_INSET = 16f
+        const val ARROW_ROOM = 32f
         const val SCROLL_MS = 180L
     }
 }

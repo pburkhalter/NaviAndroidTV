@@ -98,7 +98,7 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
     /** Holds the focus while the first titles load (the header's tools would take it); the first poster takes it over. */
     private val holder = View(context).apply { isFocusable = true; defaultFocusHighlightEnabled = false }
     /** The genre row (its tabs made with the page) and the genres it shows after „Alle“. */
-    private val genreRow = TabStrip(context, th, m - px(16f), right + px(16f))
+    private val genreRow = TabStrip(context, th, m, right)
     private var rowGenres: List<Genre> = emptyList()
     private val titleTop: Float
     private val metaTop: Float

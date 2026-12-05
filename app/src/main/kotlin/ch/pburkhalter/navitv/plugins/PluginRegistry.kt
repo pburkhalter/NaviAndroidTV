@@ -119,7 +119,9 @@ object PluginRegistry {
     fun liveTv(): LiveTv? {
         val want = config?.watchLiveTv.orEmpty()
         val all = plugins.filterIsInstance<LiveTv>()
-        return orDemo(all.firstOrNull { it.id == want } ?: all.firstOrNull(), DemoLiveTv)
+        val real = all.firstOrNull { it.id == want } ?: all.firstOrNull()
+        // The demo stands in only for what the build can do (the Play build has no live TV plugin).
+        return if (catalog.none { it is LiveTv }) real else orDemo(real, DemoLiveTv)
     }
 
     /** The live TV plugin when it can be used right now (its app is installed). */
@@ -142,7 +144,8 @@ object PluginRegistry {
      */
     fun musicServices(): List<MusicService> {
         val all = plugins.filterIsInstance<MusicService>()
-        return if (demo && all.none { it.status().ready }) listOf(DemoMusic) else all
+        // The demo stands in only for what the build can do (the Play build may carry no music service).
+        return if (demo && all.none { it.status().ready } && catalog.any { it is MusicService }) listOf(DemoMusic) else all
     }
 
     /** All TV plugins (one per TV make); the user picks the one at home in the wizard. */

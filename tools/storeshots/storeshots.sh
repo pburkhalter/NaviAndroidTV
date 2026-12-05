@@ -6,8 +6,8 @@
 #   PORT=5660 scripts/emulator.sh headless
 #   adb -s emulator-5660 uninstall ch.pburkhalter.navitv; adb -s emulator-5660 install app/build/outputs/apk/release/app-release.apk
 #   DEVICE=emulator-5660 tools/storeshots/storeshots.sh [de en]
-# Spielen and Live-TV stay out of the pictures: the demo consoles carry other companies' names and devices, and the
-# Play build has no live TV plugin (its guide is the demo's only).
+# Spielen and Musik stay out of the pictures: the demo consoles carry other companies' names and devices, and the
+# Play build has no music service (nor a live TV plugin, so the demo shows no guide).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . scripts/env.sh
@@ -40,7 +40,7 @@ restart() {
 for lang in "${langs[@]}"; do
   out=docs/release/graphics/screenshots/$lang
   mkdir -p "$out"
-  cfg='{"ui":{"startStyle":"cards","demo":true,"language":"'$lang'","navHide":["play"]},"setup":{"done":true},
+  cfg='{"ui":{"startStyle":"cards","demo":true,"language":"'$lang'","navHide":["play","music"]},"setup":{"done":true},
 "home":{"favorites":["light.living_room","cover.jalousie_wohnzimmer","climate.heizung_schlafzimmer",
 "switch.kaffeemaschine","scene.filmabend","light.esstisch"]}}'
   admin "--es config '${cfg//$'\n'/}'"
@@ -49,8 +49,7 @@ for lang in "${langs[@]}"; do
   nav '{"screen":"for_you"}';                                         shot 02-ansehen
   nav '{"itemId":"s0"}';                                              shot 03-serie
   nav '{"screen":"movies","view":"poster"}';                          shot 04-filme
-  nav '{"screen":"music"}'; keys '"up"' 0.6; keys '"ok"' 3;          shot 05-musik
-  nav '{"screen":"home","view":"overview"}';                          shot 06-zuhause
-  nav '{"screen":"settings","category":"watch"}';                     shot 07-einstellungen
+  nav '{"screen":"home","view":"overview"}';                          shot 05-zuhause
+  nav '{"screen":"settings","category":"watch"}';                     shot 06-einstellungen
 done
 ls -l docs/release/graphics/screenshots/*

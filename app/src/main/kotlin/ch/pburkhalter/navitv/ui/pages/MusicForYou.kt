@@ -74,7 +74,7 @@ class MusicForYouPage(host: StackHost) : StackPage(host), MusicStart {
     private val guests = ToolPill(context, th, Glyphs.PEOPLE, segment = false).apply { label = t("music.guests") }
     private val place = text(textPaint(th.body, th.muted), m + backItem.widthFor() - 2 * px(BackButton.INSET) + px(24f), px(80f), contentW * 0.4f)
 
-    private val layer = object : ScrollLayer(context, px(SCROLL_CLIP), px(1080f), px(34f)) {
+    private val layer = object : ScrollLayer(context, px(SCROLL_CLIP), px(1080f)) {
         override fun requestChildFocus(child: View?, focused: View?) {
             super.requestChildFocus(child, focused)
             follow(focused)

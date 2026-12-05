@@ -16,6 +16,7 @@ import ch.pburkhalter.navitv.nav.Nav
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.theme.ThemeArt
 import ch.pburkhalter.navitv.ui.kit.BaselineText
+import ch.pburkhalter.navitv.ui.kit.CONTENT_BOTTOM
 import ch.pburkhalter.navitv.ui.kit.FocusItem
 import ch.pburkhalter.navitv.ui.kit.MediaCard
 import ch.pburkhalter.navitv.ui.kit.Recycling
@@ -40,7 +41,7 @@ import ch.pburkhalter.navitv.ui.stack.StackPage
 @SuppressLint("ViewConstructor")
 internal class FocusAnsehenPage(host: StackHost) : StackPage(host) {
     private val cfg = Config.get(act)
-    private val list = object : ScrollLayer(context, px(CLIP), px(1080f)) {
+    private val list = object : ScrollLayer(context, px(CLIP), px(CONTENT_BOTTOM)) {
         override fun requestChildFocus(child: View?, focused: View?) {
             super.requestChildFocus(child, focused)
             blocks.indexOfFirst { it.views.any { v -> v === child } }.takeIf { it >= 0 }?.let { rowFocused(it) }

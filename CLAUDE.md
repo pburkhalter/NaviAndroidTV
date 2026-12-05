@@ -394,11 +394,12 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   2026-11-25, variant B: light fill, 2 px line, soft baked glow, faint shadow; `FocusItem(seam = true)`); no scale.
   Back goes up first: from below a view's chooser (section switch, view segment, season, tab) Back sends its list to
   the start and the focus to the chooser, the next Back leaves (`StackPage.backToTop`); `defaultFocus()` is a pure
-  query and `focusDefault()` the action (a stand-in holds the focus until a recycling row is laid out); lists, grids and
-  the guide end at `CONTENT_BOTTOM` with whole rows; long lists in `RecyclingGrid`, rows beyond five cards in
-  `RecyclingRow`. Data only through `content/` repositories (MediaRepo, MusicRepo, GamesRepo, HomeRepo, LiveTvRepo,
-  SearchRepo; one `AsyncCache`; pages get an `AreaStatus`, never a plugin; the API uses the same repositories; Home
-  Assistant states are pushed (`HomeRepo.watch` while a view shows them), never polled); playback through
+  query and `focusDefault()` the action (a stand-in holds the focus until a recycling row is laid out); lists and grids
+  reach `CONTENT_BOTTOM`, where a row that does not fit fades out (`ui/kit/EdgeFade`, owner 2026-12-05: one scroll fade
+  on every overflowing surface, Musik's; docs/designs.md), the guide shows whole rows; long lists in `RecyclingGrid`,
+  rows beyond five cards in `RecyclingRow`. Data only through `content/` repositories (MediaRepo, MusicRepo, GamesRepo,
+  HomeRepo, LiveTvRepo, SearchRepo; one `AsyncCache`; pages get an `AreaStatus`, never a plugin; the API uses the same
+  repositories; Home Assistant states are pushed (`HomeRepo.watch` while a view shows them), never polled); playback through
   `player/Player.play`. Measured on the emulator (2026-11-24): every page 0 janky frames, p99 ≤ 12 ms; PSS on Start
   ≈ 58.5 MB; the box is still the reference (not measured yet).
 
@@ -552,6 +553,7 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
                            glass: Glass, GlassCard, Buttons (PillButton, ChipButton), Grid, SetupPanel
   ui/kit/                  pieces any design may use, drawn only from Theme tokens: Basics (FocusItem rim/seam,
                            FixedLayer, ScrollLayer, BaselineText, Fitted, paints, Recycling, HoldsPictures, keys),
+                           EdgeFade (the one scroll fade of ScrollLayer, ScrollList and RecyclingGrid),
                            RecyclingGrid, RecyclingRow, CoverGrid, RoundImage, MediaCard (+ Marks), HeaderTool, Glyphs,
                            MetaLine, ScrollList (+ SlotText), PillButtons (FButton, FRound), DateClock, INK_ON_LIGHT,
                            AppTile (an app's banner, the Fokus lift), StageCopy (the Apps stage's words)
@@ -684,6 +686,8 @@ Performance rules (keep them when adding features):
 - **Glow inside the bounds:** cards include `glowPad`; a view that draws outside its bounds (clipChildren=false)
   forces full-screen damage. Use `BlurMaskFilter.NORMAL` (analytic GPU path), not OUTER (CPU mask).
 - **Page roots** override `hasOverlappingRendering() = false`, so fades need no offscreen layer.
+- **The scroll fade** (`ui/kit/EdgeFade`) is an alpha mask over the cut strip only (its height × the surface's width in
+  one `saveLayer`), drawn only while content crosses the edge; it allocates nothing while drawing.
 - **Images** decode once at display size on their own 2 threads (newest request first, 40 MB disk cache of the
   bytes); the backgrounds are `HARDWARE` bitmaps (GPU memory only).
 - EGL on the box supports `EGL_KHR_partial_update`, so HWUI repaints only the damaged rectangle.

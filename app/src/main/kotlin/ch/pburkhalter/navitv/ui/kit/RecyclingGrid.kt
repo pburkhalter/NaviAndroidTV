@@ -3,9 +3,11 @@ package ch.pburkhalter.navitv.ui.kit
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
+import ch.pburkhalter.navitv.theme.Theme
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -80,22 +82,13 @@ class RecyclingGrid<C : FocusItem>(
         clipChildren = true
         isFocusable = false
         descendantFocusability = FOCUS_AFTER_DESCENDANTS
-        isVerticalFadingEdgeEnabled = true
-        setFadingEdgeLength((cellH / 12).toInt())
     }
 
-    override fun getTopFadingEdgeStrength(): Float =
-        if (scrollY > 0 && rowCutAt(scrollY.toFloat())) 1f else 0f
+    /** A row cut by the grid's edge fades out there ([EdgeFade]; the top only once scrolled). */
+    private val edges = EdgeFade(Theme.get(ctx), this) { super.dispatchDraw(it) }
 
-    override fun getBottomFadingEdgeStrength(): Float =
-        if (rowCutAt(scrollY + height.toFloat())) 1f else 0f
-
-    private fun rowCutAt(y: Float): Boolean {
-        val relative = y - pad
-        if (relative <= 0f || pitchY <= 0f) return false
-        val row = (relative / pitchY).toInt()
-        return row < rows && relative - row * pitchY in 1f..<cellH
-    }
+    override fun dispatchDraw(canvas: Canvas) =
+        edges.draw(canvas, scrollY.toFloat(), (scrollY + height).toFloat(), scrollY > 0)
 
     override fun hasOverlappingRendering() = false
 
@@ -158,15 +151,10 @@ class RecyclingGrid<C : FocusItem>(
 
     override fun toStart() = moveTo(0)
 
+    // The whole height it is given (a wrapping parent's bound too: the TV's content bottom), so a row that does not fit
+    // any more is cut there and fades ([EdgeFade]).
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val availableHeight = MeasureSpec.getSize(heightMeasureSpec)
-        val measuredHeight = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.AT_MOST) {
-            if (pad < 0) pad = make().pad
-            val lastRow = rowsThatFit(availableHeight) - 1
-            val wholeRowsHeight = (lastRow * pitchY).toInt() + cellH.toInt() + 2 * pad + peek
-            min(availableHeight, wholeRowsHeight)
-        } else availableHeight
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), measuredHeight)
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec))
         if (cells.isEmpty()) return
         val ws = MeasureSpec.makeMeasureSpec(cellW.toInt() + 2 * pad, MeasureSpec.EXACTLY)
         val hs = MeasureSpec.makeMeasureSpec(cellH.toInt() + 2 * pad, MeasureSpec.EXACTLY)
@@ -198,7 +186,6 @@ class RecyclingGrid<C : FocusItem>(
         this.columns = columns
         this.cellW = cellW
         this.cellH = cellH
-        setFadingEdgeLength((cellH / 12).toInt())
         this.gapX = gapX
         this.pitchY = pitchY
         scroll?.cancel()

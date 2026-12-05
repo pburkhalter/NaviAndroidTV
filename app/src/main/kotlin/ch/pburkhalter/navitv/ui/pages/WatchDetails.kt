@@ -33,7 +33,7 @@ import ch.pburkhalter.navitv.ui.kit.textPaint
 class DetailsPage(host: StackHost) : StackPage(host) {
     private val backItem = back()
     private val head = heading(t("details.title"), t("details.subtitle"), subBase = 215f)
-    private val body: ScrollLayer = object : ScrollLayer(context, px(Shelves.CLIP), px(1080f), px(34f)) {
+    private val body: ScrollLayer = object : ScrollLayer(context, px(Shelves.CLIP), px(1080f)) {
         override fun requestChildFocus(child: View?, focused: View?) {
             super.requestChildFocus(child, focused)
             shelves.follow(focused)

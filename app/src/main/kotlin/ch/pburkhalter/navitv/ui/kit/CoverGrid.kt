@@ -43,7 +43,7 @@ internal class CoverGrid<C : FocusItem>(
         if (fitViewport) {
             layer.putTvContent(grid, top - pad, th.margin - pad, width.toInt(), WRAP_CONTENT)
         } else {
-            layer.put(grid, th.margin - pad, top - pad, width, rowsHeight(th, top, heightAtFive, heightAtFive + rowGap))
+            layer.put(grid, th.margin - pad, top - pad, width, rowsHeight(th, top))
         }
     }
 

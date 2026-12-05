@@ -61,13 +61,12 @@ class ThemeTest {
         assertNull(Theme(JSONObject(), 1920).tileArtUrl(0))
     }
 
-    @Test fun rowsHeightShowsOnlyWholeRows() {
+    @Test fun rowsHeightReachesTheContentBottom() {
         val th = Theme(tokens, 1920)
         val pad = rimPad(th)
-        // Grid cards (200 high, 270 apart) from y 350: two rows end above the content's bottom line, a third would not.
-        assertEquals(270f + 200f + 2 * pad, rowsHeight(th, 350f, 200f, 270f), 0.001f)
-        val n = 1 + ((CONTENT_BOTTOM - 332f - 82f) / 100f).toInt()
-        assertEquals((n - 1) * 100f + 82f + 2 * pad, rowsHeight(th, 332f, 82f, 100f), 0.001f)
+        // From a rim above the first row's shape down to the content's bottom line, where a cut row fades.
+        assertEquals(th.px(CONTENT_BOTTOM) - 350f + pad, rowsHeight(th, 350f), 0.001f)
+        assertEquals(th.px(CONTENT_BOTTOM) - 332f + pad, rowsHeight(th, 332f), 0.001f)
     }
 
     @Test fun roomArtMatchesWholeWords() {

@@ -19,6 +19,7 @@ import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.theme.ThemeArt
+import ch.pburkhalter.navitv.ui.kit.CONTENT_BOTTOM
 import ch.pburkhalter.navitv.ui.kit.FocusItem
 import ch.pburkhalter.navitv.ui.kit.Recycling
 import ch.pburkhalter.navitv.ui.kit.RecyclingGrid
@@ -87,11 +88,11 @@ internal class FocusEpisodesPage(host: StackHost) : StackPage(host) {
         grid = RecyclingGrid(context, 4, px(GRID_W), px(GRID_CELL_H), px(40f), px(GRID_CELL_H + 34f), {
             EpisodeCell(context, th, px(GRID_H), px(GRID_W), compact = true).also { c -> wire(c) }
         }) { c, i -> c.bind(shown.getOrNull(i), false) }
-        put(grid, m - pad, px(232f) - pad, contentW + 2 * pad, px(1080f) - px(232f) + pad)
+        put(grid, m - pad, px(232f) - pad, contentW + 2 * pad, px(CONTENT_BOTTOM) - px(232f) + pad)
         rows = RecyclingGrid(context, 1, contentW, px(LIST_H), 0f, px(LIST_H + 8f), {
             EpisodeRow(context, th).also { c -> wire(c) }
         }) { c, i -> c.bind(shown.getOrNull(i), withText) }
-        put(rows, m - pad, px(232f) - pad, contentW + 2 * pad, px(1080f) - px(232f) + pad)
+        put(rows, m - pad, px(232f) - pad, contentW + 2 * pad, px(CONTENT_BOTTOM) - px(232f) + pad)
         for (r in listOf<Recycling>(grid, rows)) (r as View).visibility = GONE
         readLooks()
     }

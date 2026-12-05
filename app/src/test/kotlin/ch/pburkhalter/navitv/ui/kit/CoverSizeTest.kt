@@ -26,16 +26,8 @@ class CoverSizeTest {
         assertEquals(406f, CoverSize.cellWidth(contentW, th.cardGap, 4), 0f)
     }
 
-    @Test fun rowsEndWithWholeRowsAboveTheContentBottom() {
-        val pad = rimPad(th)
-        for ((cols, rows) in listOf(4 to 2, 5 to 2, 6 to 3)) {
-            val h = CoverSize.cellHeight(contentW, th.cardGap, cols, 200f)
-            val pitch = h + 70f
-            val view = rowsHeight(th, 350f, h, pitch)
-            assertEquals("rows at $cols a row", (rows - 1) * pitch + h + 2 * pad, view, 0.001f)
-            // The last whole row ends above the line, the next one would not.
-            assertEquals(true, 350f + (rows - 1) * pitch + h <= CONTENT_BOTTOM)
-            assertEquals(true, 350f + rows * pitch + h > CONTENT_BOTTOM)
-        }
+    @Test fun gridsReachTheContentBottomWhereTheNextRowFades() {
+        // The view starts a rim above the first row and ends on the line, whatever its rows (a row cut there fades).
+        assertEquals(CONTENT_BOTTOM - 350f + rimPad(th), rowsHeight(th, 350f), 0.001f)
     }
 }

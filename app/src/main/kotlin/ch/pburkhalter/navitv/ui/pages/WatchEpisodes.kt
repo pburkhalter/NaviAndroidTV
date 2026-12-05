@@ -79,7 +79,7 @@ class EpisodesPage(host: StackHost) : StackPage(host) {
         list = RecyclingGrid(context, 1, w, px(94f), 0f, px(112f), {
             ListRow(context, th, th.calm, th.body, px(150f), valueRight = true).also { row(it) }
         }) { c, i -> bindRow(c, i) }
-        put(list, listX - pad, px(335f) - pad, w + 2 * pad, rowsHeight(th, px(335f), px(94f), px(112f)))
+        put(list, listX - pad, px(335f) - pad, w + 2 * pad, rowsHeight(th, px(335f)))
         list.onFocusIndex = { i -> show(i) }
         play.onClick = { episodes.getOrNull(list.focusIndex)?.let { act.playMedia(it.id, play) } }
         seen.onClick = { episodes.getOrNull(list.focusIndex)?.let { toggleSeen(it) } }

@@ -50,7 +50,7 @@ class LibraryPage(host: StackHost) : StackPage(host) {
     // („Weiterschauen“, „Als Nächstes“), „Neu hinzugefügt“ with „Alle ansehen“, „Weil du … geschaut hast“, „Nochmals
     // ansehen“, 300 px apart from 642/670. The second row peeks in; with the focus in a lower row the layer scrolls so
     // that row and the two above it show from y 190, the title, switch and tabs go and the header names the place.
-    private val forYou = object : ScrollLayer(context, px(SCROLL_CLIP), px(1080f), px(34f)) {
+    private val forYou = object : ScrollLayer(context, px(SCROLL_CLIP), px(1080f)) {
         override fun requestChildFocus(child: View?, focused: View?) {
             super.requestChildFocus(child, focused)
             follow(focused)

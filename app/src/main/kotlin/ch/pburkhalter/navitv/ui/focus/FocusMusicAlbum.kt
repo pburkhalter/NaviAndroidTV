@@ -79,7 +79,7 @@ class FocusAlbumPage(host: StackHost) : StackPage(host) {
                 keys(r) { code -> code == KeyEvent.KEYCODE_DPAD_LEFT && play.requestFocus() }
             }
         }) { c, i -> bindRow(c, i) }
-        put(list, colX - pad, listY - pad, right - colX + 2 * pad, rowsHeight(th, listY, px(64f), px(72f)))
+        put(list, colX - pad, listY - pad, right - colX + 2 * pad, rowsHeight(th, listY))
         for (b in listOf(play, shuffle)) keys(b) { code ->
             code == KeyEvent.KEYCODE_DPAD_RIGHT && (b === shuffle || shuffle.visibility != VISIBLE) && list.count > 0 && list.focusCurrent()
         }

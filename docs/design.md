@@ -163,8 +163,9 @@ bounds.
   when the items arrive (`whenFilled`).
 - `StatusBlock` (19 empty, 20 no connection: the state, what the service says, what to do, „<Dienst> einrichten“ or
   „Erneut versuchen“) and `LoadingBlock` (43, only when an answer takes more than 150 ms).
-- **Whole rows:** lists, grids and the guide end at `CONTENT_BOTTOM` (1026, above the overscan band) and show only rows
-  that fit whole (`rowsHeight`); the rest scrolls in with the focus. The overview grids peek (Overview views).
+- **Rows at the bottom line:** lists and grids reach `CONTENT_BOTTOM` (1026, above the overscan band; `rowsHeight`), the
+  focus moves through whole rows, and a row that does not fit any more peeks in there and fades out (`EdgeFade`, the one
+  scroll fade of every design: docs/designs.md). The guide shows whole rows only. The overview grids peek (Overview views).
 
 ### Focus
 
@@ -393,7 +394,7 @@ fairy announces nothing.
   „+ Anfragen ›“. OK: a title the library has opens its details, any other its page at the service. **Meine Anfragen**
   (s3): the pills Alle · Laufend · Verfügbar · Probleme with their counts (Laufend: not declined, failed or available;
   Probleme: open problems and declined or failed requests), then the list (`RequestRow`, 105 high, 118 apart, from 330:
-  as many whole rows as end above the overscan band, 6 at 1080p; the rest scrolls in with the focus): the poster, the
+  down to the overscan band, 6 whole at 1080p and the next one fading in; the rest scrolls in with the focus): the poster, the
   title, „Serie · Staffel 2 · angefragt am 24. Nov.“ / „Problem · Staffel 2, Folge 4 · gemeldet vor 2 Min.“,
   at the right the state with its icon and under it the hint or the download's bar („⤓ Wird heruntergeladen · 62 % ·
   noch 14 Min.“, „🕓 Wartet auf Freigabe“, „✓ Verfügbar seit gestern ›“ + „In der Bibliothek“, „⚠ Problem gemeldet“ +

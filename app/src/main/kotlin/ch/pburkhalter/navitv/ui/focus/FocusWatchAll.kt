@@ -72,7 +72,7 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
     private var menu: Menu? = null
 
     // ---- by genre ----
-    private val list = object : ScrollLayer(context, px(CLIP), px(1080f)) {
+    private val list = object : ScrollLayer(context, px(CLIP), px(CONTENT_BOTTOM)) {
         override fun requestChildFocus(child: View?, focused: View?) {
             super.requestChildFocus(child, focused)
             val i = blocks.indexOfFirst { it.row === child }
@@ -125,7 +125,7 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
             if (letters.visibility == VISIBLE) items.getOrNull(i)?.let { letters.current = Letters.position(Letters.of(it.seriesName ?: it.title)) }
         }
         val pad = rimPad(th)
-        put(grid, m - pad, px(TOP) - pad, contentW + 2 * pad, px(1080f) - px(TOP) + pad)
+        put(grid, m - pad, px(TOP) - pad, contentW + 2 * pad, px(CONTENT_BOTTOM) - px(TOP) + pad)
         item(letters, right - px(LibraryView.BAR_W), px(TOP), px(LibraryView.BAR_W), px(CONTENT_BOTTOM - TOP))
         letters.onMove = { removeCallbacks(jump); postDelayed(jump, 400L) }
         letters.onClick = { grid.focusCurrent() }
@@ -523,11 +523,12 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         moveY(selectionTitle, titleTop + px(row))
         moveY(selectionMeta, metaTop + px(row))
         moveY(list, px(offset))
+        list.clipBottom = px(CONTENT_BOTTOM - offset)
         val top = px(TOP + offset)
         val pad = rimPad(th)
         val lp = grid.layoutParams as LayoutParams
         lp.topMargin = (top - pad).toInt()
-        lp.height = (px(1080f) - top + pad).toInt()
+        lp.height = (px(CONTENT_BOTTOM) - top + pad).toInt()
         grid.layoutParams = lp
         placeBar()
         moveY(holder, top + px(LABEL_H))

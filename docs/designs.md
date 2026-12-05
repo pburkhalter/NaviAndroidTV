@@ -22,8 +22,9 @@ theme/ThemeArt     the baked page backgrounds (gradient top → bottom + the pag
 host/Screen        design-neutral: crumbs() (the path), views() (the looks), sections() (Section/Sections: a page's
                    section switch, Ansehen's and Musik's), which a design's header draws its own way
 ui/kit             pieces any design may use, drawn only from Theme tokens: FocusItem, FixedLayer, ScrollLayer,
-                   BaselineText, Fitted, paints (Basics), RecyclingGrid/RecyclingRow, CoverGrid, RoundImage, MediaCard,
-                   HeaderTool, Glyphs, MetaLine, ScrollList/SlotText, FButton/FRound (PillButtons), DateClock, INK_ON_LIGHT
+                   BaselineText, Fitted, paints (Basics), EdgeFade (the scroll fade), RecyclingGrid/RecyclingRow,
+                   CoverGrid, RoundImage, MediaCard, HeaderTool, Glyphs, MetaLine, ScrollList/SlotText, FButton/FRound
+                   (PillButtons), DateClock, INK_ON_LIGHT
 ui/stack           the page stack: StackScreen, StackPage + StackHost, Sheet (the base of a sheet over a view)
 ui/pages           Klar's look (ClearKit and its pages, which other kits may still show)
 ui/start           Start's layouts for every design: StartStyles (ui.startStyle; the kit supplies its live and art
@@ -69,6 +70,19 @@ assets/designs/<id>/   design.json and the design's own pictures
   stack: `StackPage`'s `back()`/`tabGroup()`/`heading()` helpers build Klar's views (`ui/pages`), and the status and
   loading views (`ClearParts`) are Klar's. A kit may delegate pages it does not have yet to another
   design's kit (`FocusKit` does to `ClearKit`): those pages then draw with the new design's tokens.
+- **One scroll fade (owner 2026-12-05: „wenn Content overflowt, weil wir scrollen müssen, den gleichen Fade-Effekt
+  überall“; Fokus's Musik was the reference):** every surface whose content scrolls up and down — `ScrollLayer`,
+  `ScrollList`, `RecyclingGrid` — draws through `ui/kit/EdgeFade`: content cut by its bottom edge fades out over the last
+  38 px (`EDGE_FADE_BOTTOM`), by its top edge once scrolled over 28 px (`EDGE_FADE_TOP`). It is an alpha mask, so it
+  matches any background (a colour field, Klar's art, dark or light); it shows only while something crosses the edge,
+  never reaches above the top of the content it cuts (the focused row next to it stays opaque), and its opacity
+  depends only on the distance from the edge. Only the strip goes through an offscreen layer. Lists and grids reach the
+  content's bottom line (`rowsHeight`: `CONTENT_BOTTOM`, a `RecyclingGrid` takes the whole height it is given), so a
+  row that does not fit any more peeks in there, faded; the focus moves through whole rows. Fokus's scrolling pages
+  end at `CONTENT_BOTTOM` like Musik (Ansehen's Für dich, Filme/Serien, Folgen); Klar's keep the design's lines (most
+  at the screen's edge). A design's own scrolling view uses `EdgeFade` too; a `ScrollLayer(fade = false)` is a hard
+  edge. Sideways rows (`RecyclingRow`) do not fade (Musik's don't); Fokus's genre row (`FocusTabStrip`) has its own
+  40 px side fade with arrows.
 - **Performance rules hold for every design** (CLAUDE.md → Performance rules): one baked background texture per page,
   nothing loading or allocating on the main thread or in draw code, glows inside the bounds, recycling for long lists.
 

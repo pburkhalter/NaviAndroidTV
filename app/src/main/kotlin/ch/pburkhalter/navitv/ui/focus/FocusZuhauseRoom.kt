@@ -56,7 +56,7 @@ internal class FocusRoomPage(host: StackHost) : StackPage(host) {
         val pad = rimPad(th)
         sceneRow.addTo(this, x0, px(150f))
         grid = RecyclingGrid(context, 3, tileW, px(DEVICE_H), gap, px(DEVICE_H + 24f), { FavTile(context, th).also { c -> c.onClick = { open(c) } } }) { c, i -> bindTile(c, i) }
-        put(grid, x0 - pad, px(190f) - pad, right - x0 + 2 * pad, rowsHeight(th, px(190f), px(DEVICE_H), px(DEVICE_H + 24f)) + 2 * pad)
+        put(grid, x0 - pad, px(190f) - pad, right - x0 + 2 * pad, rowsHeight(th, px(190f)))
     }
 
     override val crumb: String? get() = room?.name
@@ -99,7 +99,7 @@ internal class FocusRoomPage(host: StackHost) : StackPage(host) {
         moveY(devLabel, px(168f + offset) - devLabel.ascent)
         val lp = grid.layoutParams as LayoutParams
         lp.topMargin = (top - rimPad(th)).toInt()
-        lp.height = (rowsHeight(th, top, px(DEVICE_H), px(DEVICE_H + 24f)) + 2 * rimPad(th)).toInt()
+        lp.height = rowsHeight(th, top).toInt()
         grid.layoutParams = lp
     }
 

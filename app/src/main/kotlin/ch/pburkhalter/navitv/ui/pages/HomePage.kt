@@ -77,7 +77,7 @@ class HomePage(host: StackHost) : StackPage(host) {
     private val sortPill = item(toolbarPill(sortLabel(), R.drawable.ic_home_sort).apply { onClick = { nextSort() } }, 0f, px(130f), px(160f), px(48f))
     private val filterPill = item(toolbarPill(t("home.only_on"), R.drawable.ic_home_filter).apply { onClick = { toggleFilter() } }, 0f, px(130f), px(160f), px(48f))
 
-    private val overview = ScrollLayer(context, px(CLIP_TOP), px(ROW_TOP + SHIFT + PEEK), edgeFade = px(20f))
+    private val overview = ScrollLayer(context, px(CLIP_TOP), px(ROW_TOP + SHIFT + PEEK))
     private val favTitle = overview.text(textPaint(th.section, th.ink, 700), m, px(310f), contentW * 0.6f, text = t("home.favorites"))
     private val editLink = ChoicePill(context, th, "", 0, th.calm)
     private val favoriteDivider = overview.put(PanelSurface(context, inkAlpha(th, 0x20), 0f), m, px(346f), contentW, px(1f))
@@ -110,7 +110,7 @@ class HomePage(host: StackHost) : StackPage(host) {
         val pad = rimPad(th)
         overview.put(sceneRow, m - pad, px(ROW_TOP) - pad, contentW + 2 * pad, px(SCENE_H) + 2 * pad)
         grid = RecyclingGrid(context, 5, cw, px(250f), th.cardGap, px(274f), { RoomCard(context, th).also { c -> c.onClick = { open(c) } } }) { c, i -> bindCard(c, i) }
-        overview.put(grid, m - pad, px(ROW_TOP) - pad, contentW + 2 * pad, rowsHeight(th, px(ROW_TOP), px(250f), px(274f)))
+        overview.put(grid, m - pad, px(ROW_TOP) - pad, contentW + 2 * pad, rowsHeight(th, px(ROW_TOP)))
         placeRows()
         board.text(textPaint(th.caption, th.muted), m, px(1000f), contentW, text = t("home.all_hint"))
         addView(overview, LayoutParams(-1, -1))

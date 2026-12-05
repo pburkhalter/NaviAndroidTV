@@ -145,7 +145,7 @@ internal class FocusHomeOverview(host: StackHost) : StackPage(host) {
                 if (room !== focusedRoom) { focusedRoom = room; host.artChanged(this) }
             }
         }
-        put(grid, m - pad, px(419f) - pad, contentW + 2 * pad, rowsHeight(th, px(419f), px(ROOM_H), px(ROOM_H + 24f)))
+        put(grid, m - pad, px(419f) - pad, contentW + 2 * pad, rowsHeight(th, px(419f)))
         addView(loading, LayoutParams(-1, -1))
         addView(status, LayoutParams(-1, -1))
         loading.visibility = GONE
@@ -247,7 +247,7 @@ internal class FocusHomeOverview(host: StackHost) : StackPage(host) {
         val top = px(base + offset + 66f)
         val lp = grid.layoutParams as LayoutParams
         lp.topMargin = (top - rimPad(th)).toInt()
-        lp.height = rowsHeight(th, top, px(ROOM_H), px(ROOM_H + 24f)).toInt()
+        lp.height = rowsHeight(th, top).toInt()
         grid.layoutParams = lp
     }
 

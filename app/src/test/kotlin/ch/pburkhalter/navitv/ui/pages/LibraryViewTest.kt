@@ -51,6 +51,47 @@ class LibraryViewTest {
         assertEquals(LibraryView(genreRow = true), v.unfiltered())
     }
 
+    @Test fun theLettersBarIsKeptPerLibrary() {
+        assertEquals(LibraryView.BarSide.RIGHT, LibraryView.from(null).letters)
+        val off = LibraryView(letters = LibraryView.BarSide.OFF)
+        assertEquals("off", off.toJson().getString("letters"))
+        assertEquals(off, LibraryView.from(JSONObject(off.toJson().toString())))
+        assertFalse(LibraryView().toJson().has("letters"))
+        assertEquals(LibraryView.BarSide.RIGHT, LibraryView.from(JSONObject("""{"letters":"diagonal"}""")).letters)
+        // Not a filter: „Zurücksetzen“ keeps it.
+        assertEquals(off, off.unfiltered())
+    }
+
+    /** Fokus at 1080p: the content from 96 to 1824, cards 20 apart (Kompakt's own 20 too), the bar 56 + 24. */
+    @Test fun withoutTheBarTheGapsWidenToTheRightEdge() {
+        val m = 96f
+        val w = 1728f
+        fun end(f: LibraryView.GridFit, cols: Int) = f.x + cols * f.cellW + (cols - 1) * f.gapX
+        for (look in Look.entries) for (size in Size.entries) {
+            val list = look == Look.LIST
+            val cols = if (list) 1 else LibraryView.columns(look, size)
+            val gap = LibraryView.shape(look, size, w, 20f, 1f).gapX
+            val on = LibraryView.fit(LibraryView.BarSide.RIGHT, cols, m, w, gap, 1f, list)
+            val off = LibraryView.fit(LibraryView.BarSide.OFF, cols, m, w, gap, 1f, list)
+            // Beside the bar: up to its gap (the bar at 1768); without it: the content's right edge.
+            assertEquals("$look $size on", 1744f, end(on, cols), 0.01f)
+            assertEquals("$look $size off", 1824f, end(off, cols), 0.01f)
+            assertEquals(1768f, on.barX, 0.01f)
+            assertEquals(m, on.x, 0.01f)
+            assertEquals(m, off.x, 0.01f)
+            // The cells keep their size; a list row gets wider.
+            if (list) assertEquals(1728f, off.cellW, 0.01f) else {
+                assertEquals(on.cellW, off.cellW, 0.01f)
+                assertEquals(gap, on.gapX, 0.01f)
+                assertTrue(off.gapX > on.gapX)
+            }
+        }
+        // Medium sizes: Poster 7 × 218.29, 20 → 33.33 apart; Breitbild 5 × 313.6, 20 → 40; Kompakt 10 × 146.8, 20 → 28.89.
+        assertEquals(33.33f, LibraryView.fit(LibraryView.BarSide.OFF, 7, m, w, 20f, 1f, false).gapX, 0.01f)
+        assertEquals(40f, LibraryView.fit(LibraryView.BarSide.OFF, 5, m, w, 20f, 1f, false).gapX, 0.01f)
+        assertEquals(28.89f, LibraryView.fit(LibraryView.BarSide.OFF, 10, m, w, 20f, 1f, false).gapX, 0.01f)
+    }
+
     @Test fun unknownValuesKeepTheDefaults() {
         val v = LibraryView.from(JSONObject("""{"view":"huge","size":"giant","sort":"loudness","year":-3,"filters":["nope"],"genre":{"id":""},"genres":"wall"}"""))
         assertEquals(LibraryView(), v)

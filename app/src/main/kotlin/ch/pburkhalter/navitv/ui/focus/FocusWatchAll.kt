@@ -53,6 +53,10 @@ import ch.pburkhalter.navitv.ui.kit.textPaint
  * tabs): OK on a tab shows that genre's titles (the same filter, one source of truth: the view's genre), „Alle“ the
  * overview as without it; the chosen tab keeps its line while the focus is below. Up from the content's first row goes
  * to the chosen tab, Up from the row to the header; everything under the row moves down by its height.
+ *
+ * The A–Z bar (sorted by name) can be switched off in the panel („A–Z-Leiste“, owner 2026-12-05; per library,
+ * `watch.views.<key>.letters`): the cells keep their size and the grid's gaps widen until its last column ends on the
+ * content's right edge ([LibraryView.fit], which also places a bar at the left once there is one).
  */
 @SuppressLint("ViewConstructor")
 internal class FocusAllPage(host: StackHost) : StackPage(host) {
@@ -185,9 +189,15 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
     private fun change(v: LibraryView) {
         if (v == view) return
         val onlyLayout = v == view.copy(selectionInfo = v.selectionInfo, genreRow = v.genreRow)
+        val onlyBar = v == view.copy(letters = v.letters)
         view = v
         cfg.setLibraryView(key(), v.toJson())
-        if (onlyLayout) layoutSelection() else apply()
+        when {
+            onlyLayout -> layoutSelection()
+            // The A–Z bar on or off: the same cells, other gaps (the titles stay).
+            onlyBar -> if (!byGenre) reshape()
+            else -> apply()
+        }
     }
 
     /** A tab of the genre row: its titles ([g] null: „Alle“, the overview by genre). */
@@ -204,6 +214,7 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         layoutSelection()
         if (view.genreRow) genreRow.choose(rowIndex())
         if (byGenre) {
+            alignTitles(m)
             grid.visibility = GONE; letters.visibility = GONE; empty.visibility = GONE
             list.visibility = VISIBLE
             if (blocks.isEmpty()) loadGenres() else blocks.forEach { it.asked = false }.also { for (i in 0 until minOf(3, blocks.size)) ask(i) }
@@ -289,24 +300,41 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
 
     // ---- one grid in the chosen look -------------------------------------------------------------------------------
 
+    /** Where the A–Z bar stands now: only while sorted by name, and as the panel says. */
+    private val barSide: LibraryView.BarSide get() = if (view.sort == MediaSort.NAME) view.letters else LibraryView.BarSide.OFF
+
+    /**
+     * The grid in the view's look beside the A–Z bar or without it ([LibraryView.fit]): the cells keep their size, the
+     * gaps take the rest of the width; a change of the gaps alone moves the cells (none made anew).
+     */
     private fun reshape() {
-        val bar = view.sort == MediaSort.NAME
-        val s = LibraryView.shape(view.look, view.size, contentW, th.cardGap, th.scale, bar = bar && view.look == Look.COMPACT)
+        val s = LibraryView.shape(view.look, view.size, contentW, th.cardGap, th.scale)
         shape = s
         val remake = cellsLook != view.look
         cellsLook = view.look
-        // Beside the A–Z bar the grid is narrower (every look, not only Kompakt like Klar's).
-        val width = if (bar) contentW - px(LibraryView.BAR_W + 24f) else contentW
-        val cols = if (view.look == Look.LIST) 1 else s.columns
-        val cw = if (view.look == Look.LIST) width else (width - (cols - 1) * s.gapX) / cols
-        val ch = if (view.look == Look.LIST) s.cellH else cw * s.cellH / s.cellW
+        val list = view.look == Look.LIST
+        val cols = if (list) 1 else s.columns
+        val side = barSide
+        val fit = LibraryView.fit(side, cols, m, contentW, s.gapX, th.scale, list)
+        val ch = if (list) s.cellH else fit.cellW * s.cellH / s.cellW
         val pitch = ch + (s.pitch - s.cellH)
-        grid.reshape(cols, cw, ch, pitch, s.gapX, remake)
+        grid.reshape(cols, fit.cellW, ch, pitch, fit.gapX, remake)
         val pad = rimPad(th)
         val lp = grid.layoutParams as LayoutParams
-        lp.width = (width + 2 * pad).toInt()
+        lp.leftMargin = (fit.x - pad).toInt()
+        lp.width = (fit.width + 2 * pad).toInt()
         grid.layoutParams = lp
-        letters.visibility = if (bar) VISIBLE else GONE
+        move(letters, fit.barX, (letters.layoutParams as LayoutParams).topMargin + letters.pad.toFloat())
+        letters.visibility = if (side.shown) VISIBLE else GONE
+        alignTitles(fit.x)
+    }
+
+    /** The title details and the stand-in start where the grid does (a bar at the left moves them). */
+    private fun alignTitles(x: Float) {
+        for (v in listOf(selectionTitle, selectionMeta, holder)) {
+            val lp = v.layoutParams as LayoutParams
+            if (lp.leftMargin != x.toInt()) { lp.leftMargin = x.toInt(); v.layoutParams = lp }
+        }
     }
 
     private fun cell(): FocusItem {
@@ -372,7 +400,7 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
             emptyDetail.text = if (filtered) t("overview.none_meta") else ""
             resetFilters.visibility = if (filtered) VISIBLE else GONE
             empty.move(emptyLooks, if (resetFilters.visibility == VISIBLE) m + resetFilters.wantedWidth(px(64f)) + px(12f) else m, px(485f))
-            letters.visibility = if (total > 0 && view.sort == MediaSort.NAME) VISIBLE else GONE
+            letters.visibility = if (total > 0 && barSide.shown) VISIBLE else GONE
             if (total == 0 && isShown && menu == null && (holder.isFocused || grid.hasFocus())) {
                 defaultFocus()?.requestFocus()
             }
@@ -413,6 +441,8 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
             Look.POSTER -> t("view.poster"); Look.WIDE -> t("view.wide"); Look.LIST -> t("view.list"); Look.COMPACT -> t("view.compact")
         }
         fun onOff(b: Boolean) = if (b) t("focus.on") else t("focus.off")
+        // A bar at the left too: the sides get their names here.
+        fun barName(side: LibraryView.BarSide) = onOff(side.shown)
         fun <T> next(all: List<T>, cur: T, d: Int): T = all[(all.indexOf(cur).coerceAtLeast(0) + d + all.size) % all.size]
         val genreNames = listOf<Genre?>(null) + genres
         val yearList = listOf(0) + years.sortedDescending()
@@ -431,6 +461,10 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
             }),
             Menu.Entry(t("view.sort"), OverviewPage.sortName(view.sort), step = { d -> change(view.copy(sort = next(sorts, view.sort, d))); OverviewPage.sortName(view.sort) }),
             Menu.Entry(t("focus.view.way"), OverviewPage.sortWay(view.sort, view.reversed), step = { _ -> change(view.copy(reversed = !view.reversed)); OverviewPage.sortWay(view.sort, view.reversed) }),
+            Menu.Entry(t("focus.view.letters"), barName(view.letters), step = { d ->
+                change(view.copy(letters = next(LibraryView.BarSide.entries, view.letters, d)))
+                barName(view.letters)
+            }),
             Menu.Entry(null),
             Menu.Entry(t("filter.unplayed"), onOff(view.unplayed), step = { _ -> change(view.copy(unplayed = !view.unplayed)); onOff(view.unplayed) }),
             Menu.Entry(t("filter.resumable"), onOff(view.resumable), step = { _ -> change(view.copy(resumable = !view.resumable)); onOff(view.resumable) }),

@@ -599,7 +599,8 @@ scripts/                   env.sh (shared), setup, emulator, deploy, measure, in
 
 Config v6 (`files/config.json`, `GET/PATCH /api/v1/config`): `ui.language`, `ui.navHide` (destination keys),
 `ui.startStyle` (`cards`/`design`), `watch.views.movies`/`watch.views.series` (the overviews per library: view, size,
-sort, filters, `genres` = `row` for Fokus's genre row; set in the Darstellung panel), `ui.demo` (demo stand-ins for every area whose plugin is not ready),
+sort, filters, `genres` = `row` for Fokus's genre row, `letters` = `off` without Fokus's A–Z bar; set in the Darstellung
+panel), `ui.demo` (demo stand-ins for every area whose plugin is not ready),
 `ui.demoMedia` (the demo streams' base URL), `fairy`, `start` (Start's entries: top-level pages and Filme/Serien, `Nav.startKeys`; a patch with another section or an unknown key is
 `400`), `location.lat/lon/name` (sun; `name` = the place on the Zuhause card),
 `apps.order`/`apps.hidden` (the Apps page: packages; seeded once from the old `watch.apps`), `watch.library`,

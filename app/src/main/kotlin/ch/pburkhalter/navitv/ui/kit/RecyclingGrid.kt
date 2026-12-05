@@ -190,7 +190,11 @@ class RecyclingGrid<C : FocusItem>(
      * rows. Nothing happens when the shape is the same and nothing asks for new cells.
      */
     fun reshape(columns: Int, cellW: Float, cellH: Float, pitchY: Float, gapX: Float = this.gapX, remake: Boolean = false) {
-        if (!remake && columns == this.columns && cellW == this.cellW && cellH == this.cellH && pitchY == this.pitchY && gapX == this.gapX) return
+        if (!remake && columns == this.columns && cellW == this.cellW && cellH == this.cellH && pitchY == this.pitchY) {
+            // Only the gaps (an overview's A–Z bar switched): the cells stay and move at the next layout.
+            if (gapX != this.gapX) { this.gapX = gapX; requestLayout() }
+            return
+        }
         this.columns = columns
         this.cellW = cellW
         this.cellH = cellH

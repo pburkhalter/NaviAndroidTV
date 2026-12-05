@@ -46,11 +46,22 @@ data class LibraryView(
      * there; false: the panel's „Genre“ row chooses it (the default).
      */
     val genreRow: Boolean = false,
+    /**
+     * Where Fokus's A–Z bar stands while sorted by name (owner 2026-12-05: „über das Einstellungsmenü ein- und
+     * ausschaltbar“), [BarSide.RIGHT] the default; [BarSide.OFF] the grid takes the whole width.
+     */
+    val letters: BarSide = BarSide.RIGHT,
 ) {
     /** Breitbild (16:10 cards), Poster (2:3 with two lines under them), Liste (one row each), Kompakt (posters only). */
     enum class Look(val id: String) { WIDE("wide"), POSTER("poster"), LIST("list"), COMPACT("compact") }
 
     enum class Size(val id: String) { LARGE("large"), MEDIUM("medium"), SMALL("small") }
+
+    /**
+     * The A–Z bar's place beside the grid. A bar at the left is one more entry, `LEFT("left", atLeft = true)`: [fit]
+     * places it already (the panel then names the sides).
+     */
+    enum class BarSide(val id: String, val shown: Boolean = true, val atLeft: Boolean = false) { RIGHT("right"), OFF("off", shown = false) }
 
     /**
      * The filters that are on, as the toolbar counts them: on a genre's page ([genrePage]) its genre is no filter, on
@@ -87,6 +98,7 @@ data class LibraryView(
             genreId?.let { put("genre", JSONObject().put("id", it).put("name", genreName)) }
             if (!selectionInfo) put("selectionInfo", false)
             if (genreRow) put("genres", "row")
+            if (letters != BarSide.RIGHT) put("letters", letters.id)
             if (year > 0) put("year", year)
             audio?.let { put("audio", it) }
             if (ageMax >= 0) put("age", ageMax)
@@ -113,6 +125,9 @@ data class LibraryView(
         /** Rows that fit whole above the content's bottom line (the panel's „9 Zeilen sichtbar“). */
         val wholeRows: Int get() = max(1, ((bottom - top - cellH) / pitch).toInt() + 1)
     }
+
+    /** Where an overview's grid and its A–Z bar go ([fit]): the grid's left edge and width, a cell's width, the gap. */
+    data class GridFit(val x: Float, val width: Float, val cellW: Float, val gapX: Float, val barX: Float)
 
     companion object {
         const val UNPLAYED = "unplayed"
@@ -152,6 +167,7 @@ data class LibraryView(
                 studioName = st?.optString("name").orEmpty(),
                 selectionInfo = o.optBoolean("selectionInfo", true),
                 genreRow = o.optString("genres") == "row",
+                letters = BarSide.entries.firstOrNull { it.id == o.optString("letters") } ?: BarSide.RIGHT,
             )
         }
 
@@ -231,12 +247,32 @@ data class LibraryView(
             }
         }
 
+        /**
+         * The grid of a Fokus overview and its A–Z bar across the content ([contentX], [contentW]): the cells keep the
+         * size they have beside the bar ([columns] of them in [contentW] less the bar's room, [gap] apart; a list row the
+         * width), whichever side the bar is on or whether it shows, and the room the grid has is shared out between the
+         * columns, so the last one ends on the content's edge — beside the bar on its gap, without it on the right edge
+         * (owner 2026-12-05: „das Spacing muss dynamisch wechseln“). [side] LEFT puts the bar at [contentX] and the grid
+         * after it. Pure (JVM-tested).
+         */
+        fun fit(side: BarSide, columns: Int, contentX: Float, contentW: Float, gap: Float, scale: Float, list: Boolean): GridFit {
+            val room = (BAR_W + BAR_GAP) * scale
+            val beside = contentW - room
+            val width = if (side.shown) beside else contentW
+            val cellW = if (list) width else CoverSize.cellWidth(beside, gap, columns)
+            val gapX = if (list || columns < 2) 0f else (width - columns * cellW) / (columns - 1)
+            val x = contentX + if (side.shown && side.atLeft) room else 0f
+            val barX = if (side.atLeft) contentX else contentX + contentW - BAR_W * scale
+            return GridFit(x, width, cellW, gapX, barX)
+        }
+
         /** A list row's height per size. */
         private val LIST_ROWS = floatArrayOf(84f, 68f, 56f)
         /** Under a poster: its title (baseline 36 below) and its line (66), with the descent. */
         const val CAPTION = 76f
-        /** The A–Z bar's width (design 04). */
+        /** The A–Z bar's width (design 04) and the gap between it and the grid. */
         const val BAR_W = 56f
+        const val BAR_GAP = 24f
 
         /** A title added within [NEW_MS] of [now] and not started. */
         fun isNew(item: MediaItem, now: Long): Boolean =

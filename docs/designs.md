@@ -165,7 +165,8 @@ reduced to one header line (the path back to Home, search, the time), plain dark
   design's bottom colour; pages without a picture get the design's gradient. Until Fokus has its own buttons, Klar's
   focused controls get a translucent fill (`focus_lift`), so their light text stays readable.
 - **Fokus's own pages (2026-12-01, `ui/focus`, registry `FocusPages`):** Home (`FocusHome`, `FocusHomeCard`: Klar's
-  live cards minimal, every action an `FButton`/`FRound`, Musik's cover on a stretched copy of itself), Ansehen
+  live cards minimal, every action an `FButton`/`FRound` — a `centred` FButton centres its sign and label as one group,
+  owner 2026-12-05 —, Musik's cover on a stretched copy of itself), Ansehen
   (`FocusWatch*`: a `WatchScreen` whose details, Alle and episodes are Fokus's — genre rows of posters, the details with
   poster, ▶ ☆ … as wide as the poster and the „…“ list (Von vorne, Trailer when there is one, gesehen/ungesehen), the
   chapters; Folgen as its own view, Bilder), Musik (`FocusMusic*`: Klar's MusicScreen with Fokus's player and album

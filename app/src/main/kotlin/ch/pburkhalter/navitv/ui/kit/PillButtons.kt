@@ -12,7 +12,9 @@ import ch.pburkhalter.navitv.theme.Theme
  * Focus): one shape for every action. Idle a calm fill with the label in
  * ink; focused a white fill with dark text, no glow, no scale. [FButton] a pill with an optional leading sign,
  * [FRound] a round button with a sign alone. Pictures keep the rim ([ch.pburkhalter.navitv.ui.kit.MediaCard]).
- * Tints change only when the focus or the state changes, never while drawing.
+ * Tints change only when the focus or the state changes, never while drawing. [FButton]'s `centred` centres its label,
+ * with its sign the two as one group (owner 2026-12-05: „Text und Icon mittig, wie bei Meine Anfragen“); without it
+ * they start at the left.
  */
 @SuppressLint("ViewConstructor")
 open class FButton(ctx: Context, th: Theme, label: String, icon: Int = 0, private val centred: Boolean = false, private val flat: Boolean = false) : FocusItem(ctx, th) {
@@ -28,7 +30,7 @@ open class FButton(ctx: Context, th: Theme, label: String, icon: Int = 0, privat
     var on = false
         set(v) { if (v == field) return; field = v; tint(); invalidate() }
     var label: String = label
-        set(v) { if (v == field) return; field = v; labelW = -1f; contentDescription = v; invalidate() }
+        set(v) { if (v == field) return; field = v; labelW = -1f; contentDescription = v; placeSign(); invalidate() }
     /** The label's width (measured once per label, not per frame; −1: not yet). */
     private var labelW = -1f
     private val labelWidth: Float get() = labelW.takeIf { it >= 0f } ?: text.measureText(label).also { labelW = it }
@@ -57,9 +59,20 @@ open class FButton(ctx: Context, th: Theme, label: String, icon: Int = 0, privat
     protected open fun placeSign() {
         val s = sign ?: return
         val size = (box.height() * 0.42f).toInt()
-        val left = (box.left + box.height() * 0.42f).toInt()
+        val left = signLeft().toInt()
         val top = (box.centerY() - size / 2f).toInt()
         s.setBounds(left, top, left + size, top + size)
+    }
+
+    /**
+     * Where the sign starts: 0.42 × the height in from the left, its label 0.58 × the height after it; centred, the sign
+     * and its label as one group in the middle (never further left than that).
+     */
+    private fun signLeft(): Float {
+        val h = box.height()
+        val start = box.left + h * 0.42f
+        if (!centred) return start
+        return maxOf(start, box.centerX() - (h * 0.58f + labelWidth) / 2)
     }
 
     private fun tint() {
@@ -78,8 +91,11 @@ open class FButton(ctx: Context, th: Theme, label: String, icon: Int = 0, privat
     override fun onDraw(canvas: Canvas) {
         if (isFocused || emphasized || !flat) canvas.drawRoundRect(box, radius, radius, if (isFocused || emphasized) lit else idle)
         sign?.draw(canvas)
-        val x = if (centred && sign == null) box.centerX() - labelWidth / 2
-            else box.left + box.height() * (if (sign != null) 1.0f else 0.5f)
+        val x = when {
+            sign != null -> signLeft() + box.height() * 0.58f
+            centred -> box.centerX() - labelWidth / 2
+            else -> box.left + box.height() * 0.5f
+        }
         val shown = fit.of(label, box.right - box.height() * 0.4f - x)
         canvas.drawText(shown, x, box.centerY() - (text.ascent() + text.descent()) / 2, text)
     }

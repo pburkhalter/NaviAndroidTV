@@ -1,6 +1,7 @@
 package ch.pburkhalter.navitv.ui.focus
 
 import android.annotation.SuppressLint
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import ch.pburkhalter.navitv.content.MusicEntry
@@ -12,6 +13,7 @@ import ch.pburkhalter.navitv.theme.ThemeArt
 import ch.pburkhalter.navitv.ui.kit.MediaCard
 import ch.pburkhalter.navitv.ui.kit.Recycling
 import ch.pburkhalter.navitv.ui.kit.RecyclingGrid
+import ch.pburkhalter.navitv.ui.kit.keys
 import ch.pburkhalter.navitv.ui.kit.loadPicture
 import ch.pburkhalter.navitv.ui.kit.rimPad
 import ch.pburkhalter.navitv.ui.kit.textPaint
@@ -50,6 +52,12 @@ class FocusMusicGridPage(host: StackHost) : StackPage(host) {
         grid = RecyclingGrid(context, COLS, cellW, cellH, px(GAP), cellH + px(GAP_Y), {
             MediaCard(context, th, MediaCard.SQUARE, row = true).also { c ->
                 c.onClick = { (c.payload as? MusicEntry)?.let { openMusic(host, it) } }
+                // Up from the first row: the header's active section (the switch between the grids), never by geometry:
+                // the search did not reach it from Interpreten's round cards (Tizen's rule).
+                keys(c) { code ->
+                    code == KeyEvent.KEYCODE_DPAD_UP && grid.focusIndex < COLS && libraryFeature != null &&
+                        FocusHeader.sectionPart(act.root)?.requestFocus() == true
+                }
             }
         }) { c, i ->
             val e = items.getOrNull(i)

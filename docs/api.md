@@ -253,7 +253,8 @@ Bedienung → Startseite; the entries: „Karten auf der Startseite“).
 library, as its „Darstellung“ panel sets it (docs/design.md → Overview views): `view` = `wide` | `poster` (default) |
 `list` | `compact`, `size` = `large` | `medium` (default) | `small`, `sort` = `name` (default) | `added` | `released` |
 `rating` | `played` with `reverse` (the other way round: Z–A, the oldest first …), `filters` (any of `unplayed`,
-`favorites`, `resumable`), `genre` (`{"id","name"}`) and `year`. Unknown values read as the default; a page reads it
+`favorites`, `resumable`), `genre` (`{"id","name"}`), `year` and `genres` = `"row"` (Fokus: the genres as a row of
+tabs under the header instead of the panel's „Genre“ row; absent = in the panel). Unknown values read as the default; a page reads it
 when it opens (a patch shows the next time). `ui.coverSize` is gone (2026-11-24): the size is the panel's, per library.
 
 ### Playback (`POST /api/v1/play`)

@@ -102,7 +102,16 @@ reduced to one header line (the path back to Home, search, the time), plain dark
     Musik, Spielen, Zuhause) as tall pictures with the area's name above and two live lines below, a dot where
     something plays; the focused card's action („Weiter ansehen“, ⏯ …) appears under it, reached with Down. No card
     backgrounds, no buttons on the others.
-  - **Serien / Filme:** the owner's reference grid: small genre labels, posters 212 × 318, seven per row.
+  - **Serien / Filme:** the owner's reference grid: small genre labels, posters 212 × 318, seven per row. **Genre row**
+    (owner 2026-12-05, mockups of real screenshots with the row composed in): the Darstellung panel's „Genres ‹ Im Menü
+    | Als Leiste ›“ (per library, `watch.views.<key>.genres` = `row`; default Im Menü, today's „Genre“ row in the
+    panel). Als Leiste: „Alle“ and the library's genres as Anfragen's text tabs (`TextTab`) in one row under the
+    header (`TabStrip`, y 136, 56 high: the tabs a pool of 24 made with the page, clipped at the content's width with
+    soft 56 px edges and „‹“/„›“ in the margins while more lies that way, scrolling with the focus, never a sliver of
+    the first or last tab); OK chooses (like Anfragen's tabs) — the same genre filter the panel sets, so the panel then
+    has no „Genre“ row; „Alle“ is the overview by genre. The chosen tab keeps its line while the focus is below; Up
+    from the content lands on it, Up from the row goes to the header's path, Down from the header to it. Everything
+    below moves down 84 px. Klar keeps its own way (the „Genres“ tab with its genre tiles and the panel's filter).
   - **Details:** poster left with „Weiter · S2 F4“ and ☆; right the title, one meta line, the chapters Übersicht ·
     Folgen › · Ähnliche · Besetzung and the open chapter beside them. „Folgen“ opens its own view (the path grows).
   - **Folgen** over the whole width, the seasons as text tabs, three views (the view icon opens „Darstellung“:

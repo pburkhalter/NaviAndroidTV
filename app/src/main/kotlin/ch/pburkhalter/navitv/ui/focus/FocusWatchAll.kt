@@ -47,6 +47,12 @@ import ch.pburkhalter.navitv.ui.kit.textPaint
  * Genre, Jahr; kept per library like Klar's, config `watch.views.<key>`): any other look, sort or filter shows one
  * paged grid of every title in that look ([LibraryView]: its query and geometry), with the A–Z bar while sorted by name.
  * The colour field follows the focused title a moment after the focus rests.
+ *
+ * „Genres · Als Leiste“ in the panel (owner 2026-12-05, kept per library like the rest) puts the genres as a row of text
+ * tabs under the header instead of the panel's „Genre“ row ([TabStrip]: „Alle“, then the library's genres, Anfragen's
+ * tabs): OK on a tab shows that genre's titles (the same filter, one source of truth: the view's genre), „Alle“ the
+ * overview as without it; the chosen tab keeps its line while the focus is below. Up from the content's first row goes
+ * to the chosen tab, Up from the row to the header; everything under the row moves down by its height.
  */
 @SuppressLint("ViewConstructor")
 internal class FocusAllPage(host: StackHost) : StackPage(host) {
@@ -91,6 +97,11 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
     private val emptyLooks = FButton(context, th, t("focus.view.appearance") + "  ›", centred = true)
     /** Holds the focus while the first titles load (the header's tools would take it); the first poster takes it over. */
     private val holder = View(context).apply { isFocusable = true; defaultFocusHighlightEnabled = false }
+    /** The genre row (its tabs made with the page) and the genres it shows after „Alle“. */
+    private val genreRow = TabStrip(context, th, m - px(16f), right + px(16f))
+    private var rowGenres: List<Genre> = emptyList()
+    private val titleTop: Float
+    private val metaTop: Float
 
     override val crumb: String get() = if (kind == MediaKind.SERIES) t("watch.tab.series") else t("watch.tab.movies")
     override var art: String? = null
@@ -126,6 +137,13 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         emptyLooks.onClick = { openLooks() }
         empty.visibility = GONE
         put(holder, m, px(TOP + LABEL_H), 1f, 1f)
+        put(genreRow, 0f, px(ROW_Y) - genreRow.pad, px(1920f), px(TabStrip.TAB_H) + 2 * genreRow.pad)
+        genreRow.visibility = GONE
+        genreRow.onChoose = { i -> chooseGenre(rowGenres.getOrNull(i - 1)) }
+        genreRow.onUp = { FocusHeader.sectionPart(act.root)?.requestFocus() == true }
+        genreRow.onDown = { (if (empty.visibility == VISIBLE) defaultFocus() else contentFocus())?.requestFocus() == true }
+        titleTop = (selectionTitle.layoutParams as LayoutParams).topMargin.toFloat()
+        metaTop = (selectionMeta.layoutParams as LayoutParams).topMargin.toFloat()
     }
 
     private val byGenre: Boolean get() = view.look == Look.POSTER && view.sort == MediaSort.NAME && !view.reversed &&
@@ -135,7 +153,19 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
 
     override fun defaultFocus(): View? =
         if (empty.visibility == VISIBLE) resetFilters.takeIf { it.visibility == VISIBLE } ?: emptyLooks
-        else (if (byGenre) blocks.firstOrNull()?.row?.let { it.cellFor(it.focusIndex) } else grid.cellFor(grid.focusIndex)) ?: holder
+        else contentFocus() ?: holder
+
+    private fun contentFocus(): View? =
+        if (byGenre) blocks.firstOrNull()?.row?.let { it.cellFor(it.focusIndex) } else grid.cellFor(grid.focusIndex)
+
+    override fun headerDown(): View? = if (view.genreRow) genreRow.current() else null
+
+    /** Up from the content lands on the chosen genre, never on the tab that happens to lie above. */
+    override fun focusSearch(focused: View?, direction: Int): View? {
+        val v = super.focusSearch(focused, direction)
+        if (direction != FOCUS_UP || v?.parent !== genreRow || focused?.parent === genreRow) return v
+        return genreRow.current() ?: v
+    }
 
     /** Shows every title of [k] in the look kept for its library; the same kind again keeps where it was. */
     fun show(k: MediaKind) {
@@ -154,11 +184,14 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
 
     private fun change(v: LibraryView) {
         if (v == view) return
-        val onlySelectionInfo = v == view.copy(selectionInfo = v.selectionInfo)
+        val onlyLayout = v == view.copy(selectionInfo = v.selectionInfo, genreRow = v.genreRow)
         view = v
         cfg.setLibraryView(key(), v.toJson())
-        if (onlySelectionInfo) layoutSelection() else apply()
+        if (onlyLayout) layoutSelection() else apply()
     }
+
+    /** A tab of the genre row: its titles ([g] null: „Alle“, the overview by genre). */
+    private fun chooseGenre(g: Genre?) = change(view.copy(genreId = g?.id, genreName = g?.name.orEmpty()))
 
     private fun apply() {
         req++
@@ -169,6 +202,7 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         selected = null
         removeCallbacks(settle)
         layoutSelection()
+        if (view.genreRow) genreRow.choose(rowIndex())
         if (byGenre) {
             grid.visibility = GONE; letters.visibility = GONE; empty.visibility = GONE
             list.visibility = VISIBLE
@@ -372,7 +406,7 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         MediaRepo.genres(act, k) { gs -> MediaRepo.years(act, k) { ys -> showLooks(gs.orEmpty(), ys.orEmpty()) } }
     }
 
-    private fun showLooks(genres: List<Genre>, years: List<Int>) {
+    private fun showLooks(genres: List<Genre>, years: List<Int>, focusGenres: Boolean = false) {
         val looks = Look.entries
         val sorts = MediaSort.entries.filter { it != MediaSort.PLAYED || kind != null }
         fun lookName(l: Look) = when (l) {
@@ -382,7 +416,14 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         fun <T> next(all: List<T>, cur: T, d: Int): T = all[(all.indexOf(cur).coerceAtLeast(0) + d + all.size) % all.size]
         val genreNames = listOf<Genre?>(null) + genres
         val yearList = listOf(0) + years.sortedDescending()
-        val entries = listOf(
+        fun genresWay(row: Boolean) = if (row) t("focus.view.genres_row") else t("focus.view.genres_menu")
+        // Im Menü · Als Leiste: the panel is made again, with or without its „Genre“ row.
+        val genresEntry = Menu.Entry(t("focus.view.genres"), genresWay(view.genreRow), step = { _ ->
+            change(view.copy(genreRow = !view.genreRow))
+            post { closeLooks(focus = false); showLooks(genres, years, focusGenres = true) }
+            genresWay(view.genreRow)
+        })
+        val entries = listOfNotNull(
             Menu.Entry(t("view.look"), lookName(view.look), step = { d -> change(view.copy(look = next(looks, view.look, d))); lookName(view.look) }),
             Menu.Entry(t("focus.view.selection_info"), onOff(view.selectionInfo), step = {
                 change(view.copy(selectionInfo = !view.selectionInfo))
@@ -394,7 +435,8 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
             Menu.Entry(t("filter.unplayed"), onOff(view.unplayed), step = { _ -> change(view.copy(unplayed = !view.unplayed)); onOff(view.unplayed) }),
             Menu.Entry(t("filter.resumable"), onOff(view.resumable), step = { _ -> change(view.copy(resumable = !view.resumable)); onOff(view.resumable) }),
             Menu.Entry(t("filter.favorites"), onOff(view.favorites), step = { _ -> change(view.copy(favorites = !view.favorites)); onOff(view.favorites) }),
-            Menu.Entry(t("filter.genre_title"), view.genreName.ifEmpty { t("filter.any") }, step = { d ->
+            genresEntry,
+            if (view.genreRow) null else Menu.Entry(t("filter.genre_title"), view.genreName.ifEmpty { t("filter.any") }, step = { d ->
                 val cur = genreNames.firstOrNull { it?.id == view.genreId }
                 val g = next(genreNames, cur, d)
                 change(view.copy(genreId = g?.id, genreName = g?.name.orEmpty()))
@@ -412,14 +454,15 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         val h = m.wantedHeight
         put(m, right - px(PANEL_W), px(112f), px(PANEL_W), h)
         menu = m
-        m.focusFirst()
+        if (focusGenres) m.focus(genresEntry) else m.focusFirst()
     }
 
-    private fun closeLooks() {
+    private fun closeLooks(focus: Boolean = true) {
         val m = menu ?: return
+        if (!focus) m.findFocus()?.clearFocus()
         removeView(m)
         menu = null
-        defaultFocus()?.requestFocus()
+        if (focus) defaultFocus()?.requestFocus()
     }
 
     override fun dismiss(): Boolean {
@@ -431,9 +474,12 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
     // ---- the colour field ------------------------------------------------------------------------------------------
 
     private fun layoutSelection() {
-        val offset = if (view.selectionInfo) 98f else 0f
+        val row = if (view.genreRow) ROW_H else 0f
+        val offset = row + if (view.selectionInfo) 98f else 0f
         selectionTitle.visibility = if (view.selectionInfo) VISIBLE else GONE
         selectionMeta.visibility = selectionTitle.visibility
+        moveY(selectionTitle, titleTop + px(row))
+        moveY(selectionMeta, metaTop + px(row))
         moveY(list, px(offset))
         val top = px(TOP + offset)
         val pad = rimPad(th)
@@ -441,8 +487,40 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         lp.topMargin = (top - pad).toInt()
         lp.height = (px(1080f) - top + pad).toInt()
         grid.layoutParams = lp
+        val bar = letters.layoutParams as LayoutParams
+        bar.topMargin = (px(TOP + row) - letters.pad).toInt()
+        bar.height = (px(CONTENT_BOTTOM - TOP - row) + 2 * letters.pad).toInt()
+        letters.layoutParams = bar
         moveY(holder, top + px(LABEL_H))
+        showGenreRow()
         bindSelection(selected)
+    }
+
+    // ---- the genre row ---------------------------------------------------------------------------------------------
+
+    /** Shows the row (its labels once the library's genres are known) or hides it; the focus in it goes below. */
+    private fun showGenreRow() {
+        if (!view.genreRow) {
+            if (genreRow.hasFocus()) defaultFocus()?.requestFocus()
+            genreRow.visibility = GONE
+            return
+        }
+        genreRow.visibility = VISIBLE
+        val k = kind ?: return
+        val r = req
+        MediaRepo.genres(act, k) { gs ->
+            if (r != req || gs == null || !view.genreRow) return@genres
+            if (gs != rowGenres || genreRow.chosen < 0) {
+                rowGenres = gs
+                genreRow.bind(listOf(t("tab.all")) + gs.map { it.name }, rowIndex())
+            }
+        }
+    }
+
+    /** The view's genre in the row: 0 „Alle“, else its tab (a genre the library no longer has: „Alle“'s place, -1). */
+    private fun rowIndex(): Int {
+        val id = view.genreId ?: return 0
+        return rowGenres.indexOfFirst { it.id == id }.let { if (it < 0) -1 else it + 1 }
     }
 
     private fun bindSelection(item: MediaItem?) {
@@ -486,5 +564,8 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         private const val PAGE = 60
         private const val ART_DELAY_MS = 350L
         private const val PANEL_W = 520f
+        /** The genre row's tabs (Anfragen's place) and what it moves the content down by. */
+        private const val ROW_Y = 136f
+        private const val ROW_H = 84f
     }
 }

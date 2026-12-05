@@ -488,6 +488,9 @@ internal class Menu(ctx: Context, private val th: Theme, entries: List<Entry>, p
 
     fun focusFirst() { rows.firstOrNull()?.requestFocus() }
 
+    /** Focuses [e]'s row (a panel made again keeps its place). */
+    fun focus(e: Entry) { (rows.firstOrNull { it.entry === e } ?: rows.firstOrNull())?.requestFocus() }
+
     override fun onDraw(canvas: Canvas) {
         canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), radius, radius, panel)
         for (y in hairlines) canvas.drawRect(th.px(24f), y, width - th.px(24f), y + th.px(1f), line)

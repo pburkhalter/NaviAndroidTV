@@ -40,8 +40,19 @@ class LibraryViewTest {
         assertEquals(v, LibraryView.from(JSONObject(o.toString())))
     }
 
+    @Test fun theGenreRowIsKeptAndSurvivesAReset() {
+        assertFalse(LibraryView.from(null).genreRow)
+        val v = LibraryView(genreRow = true, genreId = "g7", genreName = "Krimi")
+        val o = v.toJson()
+        assertEquals("row", o.getString("genres"))
+        assertEquals(v, LibraryView.from(JSONObject(o.toString())))
+        assertFalse(LibraryView().toJson().has("genres"))
+        // „Filter zurücksetzen“ drops the chosen genre, not the row.
+        assertEquals(LibraryView(genreRow = true), v.unfiltered())
+    }
+
     @Test fun unknownValuesKeepTheDefaults() {
-        val v = LibraryView.from(JSONObject("""{"view":"huge","size":"giant","sort":"loudness","year":-3,"filters":["nope"],"genre":{"id":""}}"""))
+        val v = LibraryView.from(JSONObject("""{"view":"huge","size":"giant","sort":"loudness","year":-3,"filters":["nope"],"genre":{"id":""},"genres":"wall"}"""))
         assertEquals(LibraryView(), v)
     }
 

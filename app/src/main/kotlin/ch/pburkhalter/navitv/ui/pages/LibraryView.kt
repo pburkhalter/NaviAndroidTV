@@ -41,6 +41,11 @@ data class LibraryView(
     val studioId: String? = null,
     val studioName: String = "",
     val selectionInfo: Boolean = true,
+    /**
+     * The genres as a row of tabs under the header (owner 2026-12-05, Fokus: „Genres · Als Leiste“), choosing [genreId]
+     * there; false: the panel's „Genre“ row chooses it (the default).
+     */
+    val genreRow: Boolean = false,
 ) {
     /** Breitbild (16:10 cards), Poster (2:3 with two lines under them), Liste (one row each), Kompakt (posters only). */
     enum class Look(val id: String) { WIDE("wide"), POSTER("poster"), LIST("list"), COMPACT("compact") }
@@ -81,6 +86,7 @@ data class LibraryView(
         .apply {
             genreId?.let { put("genre", JSONObject().put("id", it).put("name", genreName)) }
             if (!selectionInfo) put("selectionInfo", false)
+            if (genreRow) put("genres", "row")
             if (year > 0) put("year", year)
             audio?.let { put("audio", it) }
             if (ageMax >= 0) put("age", ageMax)
@@ -145,6 +151,7 @@ data class LibraryView(
                 studioId = st?.optString("id")?.ifEmpty { null },
                 studioName = st?.optString("name").orEmpty(),
                 selectionInfo = o.optBoolean("selectionInfo", true),
+                genreRow = o.optString("genres") == "row",
             )
         }
 

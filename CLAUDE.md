@@ -18,7 +18,9 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   `docs/designs/fokus/`): dark (default) and light, fairy off unless switched on, one header line with the path from
   Home („Home · Serien · Titel“, every part leads back, no menus) plus search, profile, time and date, the colour field of
   the content behind every page, one control shape (`FButton`/`FRound` in `ui/kit`: calm fill, focused white with dark
-  text), pictures with the white rim, one accent only for what plays or is on. Fokus has its own pages for every area;
+  text), pictures with the white rim, one accent only for what plays or is on; Filme/Serien may show their genres as a
+  row of tabs under the header (owner 2026-12-05, the Darstellung panel's „Genres · Als Leiste“; docs/designs.md). Fokus
+  has its own pages for every area;
   Klar's view classes are reused for logic through additive hooks (`StackHost.openItem/openAll/openEpisodes`,
   `MusicViews`, `HomeEntry`, `Screen.crumbs/views/sections`, `DesignKit.pageBack`). The first design (the dusk mockup,
   „navi“) stays deleted; its config keys (`ui.theme`, `ui.themeTokens`, `ui.nav`, `background`, `watch.liveView`) are
@@ -555,7 +557,7 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
                            art cards), SpotlightStart (full-screen Start; its menu, dots, words and wallpaper in
                            SpotlightParts)
   ui/focus/                Fokus: FocusKit, FocusHeader (path, Screen.sections, tools, clock), FocusPages (the
-                           registry) and the pages FocusHome*, FocusWatch*, FocusMusic* (FocusMusicScreen), FocusPlay*,
+                           registry) and the pages FocusHome*, FocusWatch* (+ FocusTabStrip: Filme/Serien's genre row), FocusMusic* (FocusMusicScreen), FocusPlay*,
                            FocusApps, FocusZuhause*
                            (Parts, Room, Lists), FocusSettings (+ FocusSplitPage with FRow, FocusSettingsPages),
                            FocusSearch, FocusProfile, FocusSubpages
@@ -595,7 +597,7 @@ scripts/                   env.sh (shared), setup, emulator, deploy, measure, in
 
 Config v6 (`files/config.json`, `GET/PATCH /api/v1/config`): `ui.language`, `ui.navHide` (destination keys),
 `ui.startStyle` (`cards`/`design`), `watch.views.movies`/`watch.views.series` (the overviews per library: view, size,
-sort, filters; set in the Darstellung panel), `ui.demo` (demo stand-ins for every area whose plugin is not ready),
+sort, filters, `genres` = `row` for Fokus's genre row; set in the Darstellung panel), `ui.demo` (demo stand-ins for every area whose plugin is not ready),
 `ui.demoMedia` (the demo streams' base URL), `fairy`, `start` (Start's entries: top-level pages and Filme/Serien, `Nav.startKeys`; a patch with another section or an unknown key is
 `400`), `location.lat/lon/name` (sun; `name` = the place on the Zuhause card),
 `apps.order`/`apps.hidden` (the Apps page: packages; seeded once from the old `watch.apps`), `watch.library`,

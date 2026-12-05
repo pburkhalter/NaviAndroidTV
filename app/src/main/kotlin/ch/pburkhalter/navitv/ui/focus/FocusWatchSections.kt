@@ -113,18 +113,30 @@ internal class FocusRequestsPage(host: StackHost) : StackPage(host) {
     override fun onHidden() { removeCallbacks(settle) }
 }
 
-/** A text tab (the seasons', the requests'): muted; chosen in ink with a line under it; focused a white pill. */
+/**
+ * A text tab (the seasons', the requests', the genre row's): muted; chosen in ink with a line under it; focused a white
+ * pill. A pool's tab gets its [label] when it is bound.
+ */
 @SuppressLint("ViewConstructor")
-internal class TextTab(ctx: Context, th: Theme, private val label: String) : FocusItem(ctx, th) {
+internal class TextTab(ctx: Context, th: Theme, label: String) : FocusItem(ctx, th) {
     private val idle = textPaint(th.px(26f), th.muted, 500)
     private val on = textPaint(th.px(26f), th.ink, 500)
     private val lit = textPaint(th.px(26f), FocusHeader.FOCUS_INK, 500)
     private val fill = fillPaint(th.focusSolid ?: th.ink)
-    val wantedWidth = idle.measureText(label) + th.px(32f)
+    var label: String = ""
+        set(v) {
+            if (v == field) return
+            field = v
+            wantedWidth = idle.measureText(v) + th.px(32f)
+            contentDescription = v
+            invalidate()
+        }
+    var wantedWidth = 0f
+        private set
     var chosen = false
         set(v) { if (v == field) return; field = v; invalidate() }
 
-    init { contentDescription = label }
+    init { this.label = label; wantedWidth = idle.measureText(label) + th.px(32f) }
 
     override fun onDraw(canvas: Canvas) {
         val f = isFocused

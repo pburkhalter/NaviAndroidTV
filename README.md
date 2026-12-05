@@ -101,9 +101,11 @@ Everything is set up on the TV and on a phone; no file needs editing:
 
 ## Install
 
-See [`docs/install.md`](docs/install.md): from another Navi TV with a 4-digit code (Downloader app), with
-`scripts/install.sh <tv-ip>`, or from a GitHub release (tags `v*`, built by GitHub Actions). On first start the setup
-wizard walks through home key, TV, external sources, media library and the phone setup.
+On any Android TV or Google TV box: allow the app „Downloader“ to install apps and open
+`https://github.com/pburkhalter/NaviAndroidTV/releases/latest/download/navi.apk` in it (the newest GitHub release,
+built and signed by GitHub Actions; the same address updates). From a computer: `scripts/install.sh <tv-ip>` over adb.
+Step by step, updating and releases: [`docs/install.md`](docs/install.md). On first start the setup wizard walks
+through home key, TV, external sources, media library and the phone setup.
 
 ## Develop on a Mac
 

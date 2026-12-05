@@ -410,6 +410,12 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   tags `v*`. Own release key with v3 key rotation from the old debug key (`signing/lineage.bin`); a TV with a
   release-signed Navi accepts only release-signed updates. Other TVs: `scripts/install.sh` or the release's APK (the
   in-app „Auf anderem Fernseher installieren“ is gone, owner 2026-12-04: „unnötig“). See `docs/install.md`.
+  Friends sideload, not Play (owner 2026-12-05: „Sideload ist bei den TV-Boxen auch immer möglich? Dann nicht Play
+  Store, sondern im Repo via CI GitHub das APK bauen und releasen für Sideload.“): `.github/workflows/build.yml` runs
+  Go's and the JVM unit tests before the APK; a tag's release carries `navi-<tag>.apk`, `navi.apk` (the stable link
+  `releases/latest/download/navi.apk` for Downloader on the box) and `SHA256SUMS`, notes = the commits since the last
+  tag. The secrets `NAVI_KEYSTORE_B64`, `NAVI_KEYSTORE_PASS` (+ optional `NAVI_KEY_ALIAS`) are the owner's to set
+  (`docs/install.md` → Releases); an agent never reads the key or runs `gh secret`.
 - **Google Play (owner 2026-12-05: „abklären, was noch nötig ist … möglichst schnell releasen“; `docs/release/`):**
   `./gradlew -Pnavi.play bundleRelease` builds the Play build: the same app without the box shell (`BoxShell` never
   ready), the Menu key's accessibility service, WRITE_SECURE_SETTINGS, the overlay, the HOME alias, power-on and the

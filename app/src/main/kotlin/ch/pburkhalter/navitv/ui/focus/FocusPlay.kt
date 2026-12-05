@@ -179,7 +179,8 @@ class FocusConsolesPage(host: StackHost) : StackPage(host) {
         state.text = stateLine(console)
         other.label = all[(focusIndex + 1) % all.size].name + "  ›"
         other.visibility = if (all.size > 1) VISIBLE else GONE
-        val next = GamesRepo.artUrl(act, console.id) ?: GamesRepo.shotUrl(act, console.id)
+        // The hero is wider than the card picture (≈ 840 px): the whole 1920 one, decoded at the hero's size.
+        val next = GamesRepo.wallUrl(act, console.id) ?: GamesRepo.shotUrl(act, console.id)
         if (pictureUrl != next) {
             pictureUrl = next
             picture.image = null

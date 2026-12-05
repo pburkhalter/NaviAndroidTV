@@ -145,9 +145,20 @@ object GamesRepo {
         }
     }
 
-    /** The card picture shipped for console [id] (`sources/<id>_card.jpg`, made by tools/consolecards), or null. Cheap after the first call. */
+    /**
+     * The card picture shipped for console [id] (`sources/<id>_card.jpg`, 640 × 344, made by tools/consolecards), or
+     * null: for cards, tiles and colour fields. Cheap after the first call.
+     */
     fun artUrl(ctx: Context, id: String): String? =
         if ("${id}_card.jpg" in cards(ctx)) "${Images.ASSET}sources/${id}_card.jpg" else null
+
+    /**
+     * The same picture whole at 1920 × 1080 (`sources/<id>_wall.jpg`, tools/consolecards) for a console that fills the
+     * screen or a stage larger than the card (owner 2026-12-05: the card stretched over the screen was pixelated);
+     * without one the card ([artUrl]). Loaded at the display size like every picture.
+     */
+    fun wallUrl(ctx: Context, id: String): String? =
+        if ("${id}_wall.jpg" in cards(ctx)) "${Images.ASSET}sources/${id}_wall.jpg" else artUrl(ctx, id)
 
     /** The product picture staged for Spielen (`sources/<id>_shot.png`, made by tools/consoleshot), or null. */
     fun shotUrl(ctx: Context, id: String): String? =

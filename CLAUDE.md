@@ -410,7 +410,7 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
 - **Google Play (owner 2026-12-05: „abklären, was noch nötig ist … möglichst schnell releasen“; `docs/release/`):**
   `./gradlew -Pnavi.play bundleRelease` builds the Play build: the same app without the box shell (`BoxShell` never
   ready), the Menu key's accessibility service, WRITE_SECURE_SETTINGS, the overlay, the HOME alias, power-on and the
-  plugins `cec`, `swisscomtv`, `psn`, `nintendo`, `spotify` (`app/src/play`: its manifest overlay, plugin `Catalog`
+  plugins `cec`, `swisscomtv`, `psn`, `nintendo` (Spotify: the owner's decision, docs/release/play-store.md → P8; `app/src/play`: its manifest overlay, plugin `Catalog`
   and a banner with the name; the sideload's catalog is `app/src/full`), leanback required, the wizard's „Beispiele
   ansehen“ (sets `ui.demo`; Einstellungen → Allgemein → Einrichtung → „Beispielinhalte“ turns it off; the demo stands
   in only for capabilities the build has) and the privacy policy's URL in Einstellungen → System (`-Pnavi.privacyUrl`). `BuildConfig.PLAY` gates the rest. It

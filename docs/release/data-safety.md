@@ -12,6 +12,7 @@ network call is added.
 | Library queries, playback progress, watched marks, the device's name | the person's own **Jellyfin** server | watching |
 | Device states and commands | the person's own **Home Assistant** | Zuhause |
 | Requests, problem reports (with an optional note) | the person's own **Seerr**; posters from **image.tmdb.org** (sees the IP address) | Anfragen |
+| OAuth login, library queries, playback control; the Web Playback SDK in a WebView | **Spotify** (accounts.spotify.com, api.spotify.com, sdk.scdn.co), with the person's own Client ID (out if the owner drops Spotify, play-store.md → P8) | Musik |
 | Input and volume commands | the person's **Samsung TV** on the LAN | inputs |
 | Device name, WireGuard keys, IP addresses (only once remote access is set up) | **Tailscale**'s coordination server or the person's own (Headscale) | Fernzugang |
 | Trailer link | the **YouTube** app (an intent; nothing sent by Navi) | trailers |
@@ -33,7 +34,7 @@ collected" with that reasoning, which a reviewer may question):
 
 1. **Does your app collect or share any of the required user data types?** Yes.
 2. **Is all of the user data collected by your app encrypted in transit?** No — Jellyfin, Home Assistant and Seerr may
-   be plain `http://` on the home network (the person's choice; Tailscale and TMDB are HTTPS).
+   be plain `http://` on the home network (the person's choice; Spotify, Tailscale and TMDB are HTTPS).
 3. **Do you provide a way for users to request that their data is deleted?** Yes — in the app: clear the app's data or
    uninstall; the privacy policy says so (the developer holds none).
 4. **Data types** (each: *collected*, not *shared*; processed *not ephemerally*; collection **required** for the
@@ -41,7 +42,7 @@ collected" with that reasoning, which a reviewer may question):
 
 | Category → type | Collected | Purpose | Notes |
 |---|---|---|---|
-| Personal info → User IDs | yes | App functionality, Account management | the library's user ID, profile names |
+| Personal info → User IDs | yes | App functionality, Account management | the library's user ID, the Spotify user ID, profile names |
 | App activity → App interactions | yes | App functionality | playback progress and watched marks to the person's Jellyfin |
 | App activity → Other user-generated content | yes | App functionality | Seerr requests and problem notes |
 | App info and performance → none | no | | no crash logs or diagnostics leave the TV |

@@ -17,7 +17,7 @@ launcher entry and banner, works with the D-pad, has no ads, analytics or SDKs, 
 but the microphone. What blocks the **sideload build** on Play is what makes it a box tool: its own adb key into the
 box's shell, an accessibility service that remaps the Menu key and is kept enabled through WRITE_SECURE_SETTINGS (and
 switches adb back on after boot), reading the Swisscom app's log, logins to PlayStation and Nintendo through
-unofficial APIs, and Spotify (its terms allow TVs only with Spotify's written approval). Those are not fixable by wording; so the **Play build** (`-Pnavi.play`) leaves them out, and the
+unofficial APIs. Those are not fixable by wording; so the **Play build** (`-Pnavi.play`) leaves them out, and the
 sideload APK stays exactly as it is.
 
 The longest part is the owner's: a developer account, and — for a personal account made after 2023-11-13 — a closed
@@ -39,7 +39,7 @@ Legend: ✅ done · 🤖 agent can do (next session) · 👤 owner
 | R8 | **Store listing** de/en (`listing.md`, "Android TV" in the description for the opt-in), graphics (`graphics/`): icon 512×512 (32-bit PNG), feature graphic 1024×500 per language and TV banner 1280×720 (24-bit, no alpha), 6 unaltered TV screenshots 1920×1080 per language from the Play build's samples (TV-G4) | ✅ drafts / 👤 approve |
 | R9 | **Privacy policy URL** (required for every app, linked in the listing **and in the app**): `privacy.html`, bilingual; fill in the 3 `[OWNER: …]` placeholders (name, postal address, e-mail — Swiss nDSG/GDPR want the controller's identity) and host it (GitHub Pages of a public repo, or any page); build with `-Pnavi.privacyUrl=<url>` (or `navi.privacyUrl=` in gradle.properties): Einstellungen → System shows it under „Datenschutz“ | ✅ draft + in-app row / 👤 fill + host |
 | R10 | **Data safety form**, content rating (IARC), target audience, ads, app access, FGS declaration, advertising ID: answers in `data-safety.md` | ✅ drafts / 👤 enter |
-| R11 | **Reviewer path without accounts** (TV-G5 and "App access" expect reusable credentials; demo modes are not named, so the instructions describe it): the wizard's first step has „Beispiele ansehen“ (Play build only) → Navi with the demo's made-up content (only for areas the build has plugins for: no music, no live TV); playing a sample says the samples have no video; Einstellungen → Allgemein → Einrichtung → „Beispielinhalte“ turns it off. Tested on the emulator. Optional, safer: also give Jellyfin's public demo server in the instructions | ✅ |
+| R11 | **Reviewer path without accounts** (TV-G5 and "App access" expect reusable credentials; demo modes are not named, so the instructions describe it): the wizard's first step has „Beispiele ansehen“ (Play build only) → Navi with the demo's made-up content (only for areas the build has plugins for: no live TV); playing a sample says the samples have no video; Einstellungen → Allgemein → Einrichtung → „Beispielinhalte“ turns it off. Tested on the emulator. Optional, safer: also give Jellyfin's public demo server in the instructions | ✅ |
 | R12 | **Developer account** (US$ 25 once, credit/debit card), identity verification (legal name and address), contact e-mail/phone by code, and for a personal account the device check in the Play Console app (a physical Android 10+ phone) | 👤 |
 | R13 | **Closed test** for a personal account made after 2023-11-13: ≥ 12 testers opted in for 14 continuous days, then "Apply for production" (questions about the test; Google answers in ≈ 7 days). An organisation account (D-U-N-S number) skips it | 👤 |
 | R14 | **Android developer verification**: every app on a certified Android device must come from a registered, verified developer, "regardless of your app's download source" — enforced from 2026-09-30 in BR/ID/SG/TH, worldwide from 2027. Play developers are registered automatically; the sideload APK (same package, own key) needs its key registered too, or a limited-distribution registration (≤ 50 devices, no ID check), or friends use Android's "advanced flow". Whether it covers Android TV is not stated (unverified) | 👤 (also matters without Play) |
@@ -56,9 +56,9 @@ Legend: ✅ done · 🤖 agent can do (next session) · 👤 owner
 | P5 | **PlayStation and Nintendo plugins**: logins with the NPSSO cookie and the Nintendo Store app's session — unofficial, against those services' terms (Device and Network Abuse: "access a service in a manner that violates its terms") | high | removed |
 | P6 | **CEC plugin**: only through the box shell | — | removed |
 | P7 | **SYSTEM_ALERT_WINDOW, HOME alias, power-on start from the background** | medium (the HOME alias is fine on stock Android TV, but Google TV refuses third-party launchers and the reviewer may see it as one) | removed |
-| P8 | **Spotify**: Developer Terms v10 (2025-05-15) §II.1 allow "desktop computers, laptops, netbook PCs, tablets, mobile, and such other devices that we approve in writing" — a TV needs Spotify's written approval; the Developer Policy permits no commercial use, the Web Playback SDK "must not be used in commercial projects without Spotify's prior written approval", and since 2026-02 Development Mode is for "non-commercial learning, experimentation, and personal projects" (owner with Premium, ≤ 5 users per Client ID). Navi's bring-your-own-Client-ID on a Play-distributed TV app is not covered by any of it | high | **removed** (plugin and listing); back once Spotify approves in writing: `app/src/play/kotlin/…/Catalog.kt`, `app/build.gradle.kts`, a MUSIK paragraph in `listing.md`, the privacy policy and Data safety |
+| P8 | **Spotify**: Developer Terms v10 (2025-05-15) §II.1 allow "desktop computers, laptops, netbook PCs, tablets, mobile, and such other devices that we approve in writing" — a TV needs Spotify's written approval; the Developer Policy permits no commercial use, the Web Playback SDK "must not be used in commercial projects without Spotify's prior written approval", and since 2026-02 Development Mode is for "non-commercial learning, experimentation, and personal projects" (owner with Premium, ≤ 5 users per Client ID). Navi's bring-your-own-Client-ID on a Play-distributed TV app is not covered by any of it | high | **kept — the owner decides**: keep it (and perhaps ask Spotify for written approval) or leave it out (remove `SpotifyPlugin()` from `app/src/play/kotlin/…/Catalog.kt`, move its dependency in `app/build.gradle.kts` into `if (!play)`, drop the MUSIK paragraph in `listing.md` and the Spotify lines of `privacy.html` and `data-safety.md`) |
 | P9 | **Foreground service `specialUse`** (ApiService: the phone page and the control API, always on) | medium: Play reviews the justification and wants a video; a persistent notification-less TV service can be questioned | kept; declaration text in `data-safety.md`. Fallback if refused: start the API only while Navi is in front (the phone page then works only with Navi open) |
-| P10 | **Other names in UI and listing**: Jellyfin, Home Assistant, Samsung, Seerr, Tailscale, YouTube appear only as "works with"; the listing says Navi is independent. The demo's consoles carry "PlayStation 5", "Nintendo Switch", "Xbox" and console likenesses (`assets/sources`, logo-free renders) | low | screenshots leave out Spielen and Musik; consider neutral demo console names for Play (🤖, small) |
+| P10 | **Other names in UI and listing**: Jellyfin, Home Assistant, Samsung, Seerr, Spotify, Tailscale, YouTube appear only as "works with"; the listing says Navi is independent. The demo's consoles carry "PlayStation 5", "Nintendo Switch", "Xbox" and console likenesses (`assets/sources`, logo-free renders) | low | screenshots leave out Spielen and Musik (Musik depends on P8); consider neutral demo console names for Play (🤖, small) |
 | P11 | Cleartext HTTP (`usesCleartextTraffic`) to the person's LAN services | low (allowed; the Data safety answer "encrypted in transit" must be **No**) | kept |
 | P12 | Local HTTPS API on port 8765 with pairing, the phone page with PIN; MCP | low (local, user-paired); mention in app access + privacy policy | kept |
 | P13 | Tailscale's tsnet node: a userspace proxy in its own process, **no `VpnService`** — the VpnService policy, written around that API, does not apply; Device and Network Abuse allows proxy *services* only as an app's core purpose, but this proxy serves Navi's own connections only | low | kept; the listing names it as remote access to the person's own library |
@@ -67,8 +67,8 @@ Legend: ✅ done · 🤖 agent can do (next session) · 👤 owner
 
 ## Recommended release path
 
-1. **Owner decisions** (one sitting): P1 (name/icon), account type (personal vs. organisation), countries; whether to
-   ask Spotify for written approval (P8) for a later version. Fill in and host the privacy policy.
+1. **Owner decisions** (one sitting): P1 (name/icon), P8 (Spotify in or out; the research makes it high risk), account
+   type (personal vs. organisation), countries. Fill in and host the privacy policy.
 2. **Account**: create the Play developer account (personal: identity documents, US$ 25; organisation: D-U-N-S, can
    take 1–4 weeks to get). Verify phone/e-mail and, if asked, a device with the Play Console app.
 3. **Upload key** (on the owner's Mac, never in the repo):
@@ -95,8 +95,8 @@ organisation account or an older personal account (no closed test): ≈ **2026-1
 
 ## What the owner must do (👤)
 
-- Decide P1 (name, icon, fairy in the store graphics), personal vs. organisation account; P8: ask Spotify for written
-  approval only if Spotify should come back.
+- Decide P1 (name, icon, fairy in the store graphics), P8 (Spotify in or out, or ask Spotify for written approval),
+  personal vs. organisation account.
 - Create the Play developer account (US$ 25), pass identity verification; for an organisation get a D-U-N-S number.
 - Make the upload key and `keystore.properties` (step 3); back them up.
 - Fill in and host the privacy policy; give a public support e-mail.
@@ -114,8 +114,7 @@ organisation account or an older personal account (no closed test): ≈ **2026-1
 - The Tizen app: no change needed (Play is Android-only); its i18n sync will see the new keys
   (`wizard.welcome.demo`, `settings.demo`, `settings.demo_sub`, `player.error.demo`, `settings.info.privacy`) and needs
   them in its `EXCLUDED` list.
-- Musik in the Play build: without a music service it shows the TV's music apps only; hide the Start card when there
-  are none either.
+- If P8 drops Spotify: Musik then shows the TV's music apps only; hide its Start card when there are none either.
 
 ## Sources (read 2026-12-05)
 

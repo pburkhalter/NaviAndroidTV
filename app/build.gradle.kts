@@ -122,13 +122,12 @@ dependencies {
     implementation(project(":plugins:jellyfin"))
     implementation(project(":plugins:homeassistant"))
     implementation(project(":plugins:samsungtv"))
+    implementation(project(":plugins:spotify"))
     implementation(project(":plugins:seerr"))
     implementation(project(":plugins:tailscale"))
     // Not in the Play build (docs/release/play-store.md → Policy): the box shell's CEC, the Swisscom box's live TV
-    // (its log through the shell, an operator's private app), PlayStation's and Nintendo's unofficial logins, Spotify
-    // (its terms: TVs only with written approval).
+    // (its log through the shell, an operator's private app), PlayStation's and Nintendo's unofficial logins.
     if (!play) {
-        implementation(project(":plugins:spotify"))
         implementation(project(":plugins:cec"))
         implementation(project(":plugins:psn"))
         implementation(project(":plugins:nintendo"))

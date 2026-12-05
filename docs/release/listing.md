@@ -4,8 +4,8 @@ Drafts for Play Console → Grow → Store presence → Main store listing, Germ
 short description ≤ 80, full description ≤ 4000 characters (checked with `python3 -I tools/storeshots/listing_check.py`).
 Other companies' names appear only to say what Navi works with (Play's metadata policy: no logos, no claims of a
 partnership, no keyword lists); the last paragraph says Navi is independent. Before publishing: the owner's choice of
-the name (play-store.md → Policy → P1); the texts describe the Play build as it is on `feature/playstore` (without
-Spotify, play-store.md → P8: if it comes back, so does a MUSIK paragraph). Play's TV opt-in wants "Android TV" in the
+the name (play-store.md → Policy → P1) and on Spotify (P8): the texts describe the Play build with Spotify; without
+it the MUSIK/MUSIC paragraph and the name in the last paragraph go. Play's TV opt-in wants "Android TV" in the
 description: it is in the first sentence.
 
 ## Deutsch (de-DE, Standardsprache)
@@ -29,6 +29,9 @@ ZUHAUSE
 • Home Assistant: Lichter, Storen, Heizung und Szenen mit der Fernbedienung steuern
 • Das Wetter deines Zuhauses auf der Startseite
 
+MUSIK
+• Dein Spotify-Konto: zuletzt gehört, Playlists, Künstler und Wiedergabe auf deinen Geräten
+
 FERNSEHER UND QUELLEN
 • Samsung-Fernseher: Eingänge umschalten und Lautstärke über die lokale Schnittstelle des Fernsehers
 • Konsolen und Player an den HDMI-Eingängen als eigene Quellen
@@ -46,7 +49,7 @@ FÜR TÜFTLER
 DEINE DATEN BLEIBEN BEI DIR
 Navi hat kein eigenes Konto, keine Werbung, keine Analyse und keinen eigenen Server. Navi spricht nur mit den Diensten, die du selbst einrichtest, und speichert deine Anmeldungen nur auf dem Fernseher.
 
-Navi braucht für Filme und Serien einen eigenen Jellyfin-Server. Navi ist ein unabhängiges Open-Source-Projekt und steht in keiner Verbindung zu Jellyfin, Home Assistant, Samsung, Seerr oder Tailscale; die Namen gehören ihren Inhabern.
+Navi braucht für Filme und Serien einen eigenen Jellyfin-Server. Navi ist ein unabhängiges Open-Source-Projekt und steht in keiner Verbindung zu Jellyfin, Spotify, Home Assistant, Samsung, Seerr oder Tailscale; die Namen gehören ihren Inhabern.
 ```
 
 ## English (en-US)
@@ -70,6 +73,9 @@ HOME
 • Home Assistant: lights, blinds, heating and scenes with the remote
 • Your home's weather on the start screen
 
+MUSIC
+• Your Spotify account: recently played, playlists, artists and playback on your devices
+
 TV AND SOURCES
 • Samsung TVs: switch inputs and volume through the TV's local interface
 • Consoles and players on the HDMI inputs as sources of their own
@@ -87,7 +93,7 @@ FOR TINKERERS
 YOUR DATA STAYS WITH YOU
 Navi has no account of its own, no ads, no analytics and no server of its own. It talks only to the services you set up yourself and keeps your logins on the TV.
 
-Films and series need your own Jellyfin server. Navi is an independent open-source project, not affiliated with Jellyfin, Home Assistant, Samsung, Seerr or Tailscale; their names belong to their owners.
+Films and series need your own Jellyfin server. Navi is an independent open-source project, not affiliated with Jellyfin, Spotify, Home Assistant, Samsung, Seerr or Tailscale; their names belong to their owners.
 ```
 
 ## Other fields

@@ -28,7 +28,8 @@ import ch.pburkhalter.navitv.ui.kit.textPaint
 /**
  * Fokus's one header line (docs/designs.md → Fokus): at the left the path from Home to what shows („Home · Serien ·
  * Nordlicht“), every part a place to go back to (Left/Right walk it, OK goes there, no menus); at the right search,
- * settings, profile (Klar's three tools, owner 2026-12-01) after the bell (owner 2026-12-04: first of the tools) and the time with the date. Rebuilt only when the path changes ([show]); nothing allocates while drawing.
+ * settings, profile (Klar's three tools, owner 2026-12-01) after the bell (owner 2026-12-04: first of the tools) and the time with the date; in the
+ * middle a page's sections (Ansehen's Für dich · Filme · …, [arrange]). Rebuilt only when the path changes ([show]); nothing allocates while drawing.
  */
 @SuppressLint("ViewConstructor")
 class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
@@ -47,7 +48,7 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
     private var sectionLabels: List<String> = emptyList()
     private var sectionIndex = -1
     private var pathCollapsed = false
-    private var middleCollapsed = true
+    private var middleCollapsed = false
     private val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, focus ->
         if (sections.isNotEmpty()) arrange(focus, animate = true)
     }
@@ -153,9 +154,15 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
         }
     }
 
+    /**
+     * With sections, the path and the sections never both stand at full length: the path shows only its last part
+     * („Ansehen ›“) unless it has the focus, and the sections stay whole (the current one chosen, the others muted)
+     * unless the path has it — then they fold to the current one („‹ Filme ›“), because the path needs the room
+     * (owner 2026-12-05: „nur kollapsen …, wenn wir links das Menü fokussieren“).
+     */
     private fun arrange(focus: View?, animate: Boolean = false) {
         val compactPath = sections.isNotEmpty() && focus !in parts
-        val compactSections = focus !in sections
+        val compactSections = focus in parts
         if (animate) {
             if (compactPath == pathCollapsed && compactSections == middleCollapsed) return
             if (isLaidOut) animateNavigation()
@@ -180,10 +187,21 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
             part.visibility = if (visible) VISIBLE else GONE
             if (visible) {
                 part.hint = compactSections
+                part.chosen = !compactSections && part.here
                 setX(part, x)
                 x += part.wantedWidth
             }
         }
+    }
+
+    /**
+     * Up from the page lands on the current section, never on the path or a tool that happens to lie above (the path
+     * would fold the sections the page was just showing).
+     */
+    override fun addFocusables(views: ArrayList<View>, direction: Int, focusableMode: Int) {
+        val current = sections.getOrNull(sectionIndex)
+        if (direction == FOCUS_UP && current != null && current.isShown && !hasFocus()) views.add(current)
+        else super.addFocusables(views, direction, focusableMode)
     }
 
     private fun animateNavigation() {
@@ -208,6 +226,9 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
         var here = false
             set(value) { if (field != value) { field = value; idle.color = if (value) th.ink else th.muted; invalidate() } }
         var hint = false
+            set(value) { if (field != value) { field = value; invalidate() } }
+        /** The current section among the whole row: its line under the text while not focused (Fokus's chosen tab). */
+        var chosen = false
             set(value) { if (field != value) { field = value; invalidate() } }
         private val lit = textPaint(th.px(28f), FOCUS_INK, 500)
         private val fill = fillPaint(th.focusSolid ?: th.ink)
@@ -234,6 +255,7 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
             if (isFocused) canvas.drawRoundRect(0f, 0f, width.toFloat(), h, h / 2, h / 2, fill)
             val p = if (isFocused) lit else idle
             canvas.drawText(label, inset, h / 2 - (p.ascent() + p.descent()) / 2, p)
+            if (chosen && !isFocused) canvas.drawRoundRect(inset, h - th.px(4f), inset + labelWidth, h - th.px(1f), th.px(2f), th.px(2f), idle)
             if (hint) {
                 val gap = th.px(8f)
                 val size = th.px(4f)

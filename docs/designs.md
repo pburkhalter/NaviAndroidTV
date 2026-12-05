@@ -160,7 +160,17 @@ reduced to one header line (the path back to Home, search, the time), plain dark
 - **Built (2026-12-01, worktree `design-fokus`):** Fokus's chrome. `FocusHeader` (ui/focus): the path from Home
   (`Screen.crumbs`: a destination's title, a stack's views by their heading's title or `StackPage.crumb`, the library its
   section; every part focusable, OK goes back there via `StackScreen.popToIndex`), search, profile, the time over the
-  date. `DesignKit.pageBack = false`: Klar's views shown under Fokus drop their „‹ Zurück“. The colour field
+  date. A page with sections (`Screen.sections`: Ansehen's „Für dich · Filme · Serien · Anfragen · Live-TV“, Musik's
+  „Für dich · Alben · … · Gäste“) shows them centred on the line, and the path and the sections never both stand at
+  full length (owner 2026-12-05: „nur kollapsen auf das aktuelle Item …, wenn wir links das Menü fokussieren, damit es
+  nie Platzprobleme gibt“): while the focus is on the content, a section or a tool, the path shows only its last part
+  („Ansehen ›“) and the sections stand whole — the current one in ink with its line (Fokus's chosen tab, like Anfragen's
+  „Entdecken · Meine Anfragen“), the others muted, a focused one the solid pill; only while the path has the focus does
+  it stand whole and the sections fold to the current one („‹ Filme ›“), a 160 ms bounds-and-fade transition both ways
+  (`FocusHeader.arrange`). Up from the content lands on the current section, never on the path or a tool above it
+  (`FocusHeader.addFocusables`). Measured at 1080p (German, the longest): Ansehen's sections 648–1272 px, Musik's
+  582–1337 px, the folded path ends at 223 px, the first tool starts at 1391 px (with „Darstellung“) or 1441 px.
+  `DesignKit.pageBack = false`: Klar's views shown under Fokus drop their „‹ Zurück“. The colour field
   (`ThemeArt.field`): the page's or item's picture decoded at 1/64 and stretched (the blur), under a radial veil of the
   design's bottom colour; pages without a picture get the design's gradient. Until Fokus has its own buttons, Klar's
   focused controls get a translucent fill (`focus_lift`), so their light text stays readable.

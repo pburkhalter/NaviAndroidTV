@@ -19,7 +19,10 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   Home („Home · Serien · Titel“, every part leads back, no menus) plus search, profile, time and date, the colour field of
   the content behind every page, one control shape (`FButton`/`FRound` in `ui/kit`: calm fill, focused white with dark
   text), pictures with the white rim, one accent only for what plays or is on; Filme/Serien may show their genres as a
-  row of tabs under the header (owner 2026-12-05, the Darstellung panel's „Genres · Als Leiste“; docs/designs.md). Fokus
+  row of tabs under the header (owner 2026-12-05, the Darstellung panel's „Genres · Als Leiste“; docs/designs.md); the
+  header's middle holds a page's sections (Ansehen's „Für dich · Filme · …“, Musik's), whole unless the path has the
+  focus (owner 2026-12-05: „nur kollapsen …, wenn wir links das Menü fokussieren“), Up from the content lands on the
+  current one. Fokus
   has its own pages for every area;
   Klar's view classes are reused for logic through additive hooks (`StackHost.openItem/openAll/openEpisodes`,
   `MusicViews`, `HomeEntry`, `Screen.crumbs/views/sections`, `DesignKit.pageBack`). The first design (the dusk mockup,

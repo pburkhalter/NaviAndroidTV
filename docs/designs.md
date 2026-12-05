@@ -116,8 +116,9 @@ reduced to one header line (the path back to Home, search, the time), plain dark
     `off`, absent = right): beside a grid sorted by name the bar stands at the right (56 px, 24 from the grid); off, the
     cells keep the size they have beside it and the gaps widen until the last column ends on the content's right edge
     (`LibraryView.fit`: cell = (W − 80 − (n−1)·g) / n, gap = (width − n·cell) / (n−1), width W − 80 beside the bar, W
-    without; a list row takes the width); a bar at the left is one more `BarSide` entry (the grid then starts after it
-    and the titles with it). Switching moves the same cells (`RecyclingGrid.reshape` with other gaps only). Klar keeps its own way (the „Genres“ tab with its genre tiles and the panel's filter).
+    without; a list row takes the width); a bar at the left is one more `BarSide` entry, not offered yet (owner deciding;
+    shots exist): the bar at the margin from the grid's top, the grid 80 px later to the right edge, the title details
+    and the genre row staying at the margin. Switching moves the same cells (`RecyclingGrid.reshape` with other gaps only). Klar keeps its own way (the „Genres“ tab with its genre tiles and the panel's filter).
   - **Details:** poster left with „Weiter · S2 F4“ and ☆; right the title, one meta line, the chapters Übersicht ·
     Folgen › · Ähnliche · Besetzung and the open chapter beside them. „Folgen“ opens its own view (the path grows).
   - **Folgen** over the whole width, the seasons as text tabs, three views (the view icon opens „Darstellung“:

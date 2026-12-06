@@ -535,7 +535,9 @@ object DemoLibrary : MediaLibrary {
             val eps = episodes["$seriesId:$n"].orEmpty()
             // c1's season cards: lake, landscape, aurora (other series: the card cycle).
             Season("$seriesId:$n", seriesId, n, t("media.season", n), eps.size, eps.count { !it.played },
-                image = Images.ART + if (s === series[0]) SEASON_ART[(n - 1) % SEASON_ART.size] else tile(n + series.indexOf(s)))
+                image = Images.ART + if (s === series[0]) SEASON_ART[(n - 1) % SEASON_ART.size] else tile(n + series.indexOf(s)),
+                // c1's seasons have descriptions of their own (the others show their next episode's).
+                overview = if (s === series[0]) t("demo.media.aurora_season", n) else "")
         }
     }
 

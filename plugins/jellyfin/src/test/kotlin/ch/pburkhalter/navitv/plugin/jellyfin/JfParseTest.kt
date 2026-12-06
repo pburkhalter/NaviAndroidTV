@@ -112,6 +112,9 @@ class JfParseTest {
         assertEquals(6, s[1].episodeCount)
         assertEquals(0, s[1].unplayedCount)
         assertTrue(s[1].played)
+        // A season's own description, empty without one.
+        assertEquals("Die erste Saison am Hafen.", s[0].overview)
+        assertEquals("", s[1].overview)
         // Card pictures (2:3): the season's poster before its thumb, else the series' backdrop.
         assertEquals("$BASE/Items/c0000000000000000000000000000001/Images/Primary?maxWidth=640&quality=85&tag=p1", s[0].image)
         assertEquals("$BASE/Items/c0000000000000000000000000000002/Images/Primary?maxWidth=640&quality=85&tag=p2", s[1].image)

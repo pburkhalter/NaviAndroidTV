@@ -433,17 +433,18 @@ internal class FocusDetailsPage(host: StackHost) : StackPage(host) {
 
     /**
      * ▷'s words: a series „Weiter · S2 F4 · noch 18 Min.“ (the next episode, what is left of it when it is started), its
-     * first episode „Abspielen“; a film „Weiter bei 1:12 · noch 40 Min.“ or „Abspielen“.
+     * first episode „Abspielen“; a film „Weiter bei 1:12 · noch 40 Min.“ or „Abspielen“. Watched to the end (a film, or
+     * a series with no next episode left): „Erneut abspielen“ (owner 2026-12-06).
      */
     private fun playLabel(it: MediaItem): String {
         if (it.kind == MediaKind.SERIES) {
-            val n = next ?: return t("action.play")
+            val n = next ?: return t(if (it.played) "action.play_again" else "action.play")
             val first = n.seasonNumber <= 1 && n.episodeNumber <= 1 && n.progress < 0.01f
             if (first) return t("action.play")
             return MediaText.join(t("focus.resume_episode", n.seasonNumber, n.episodeNumber), if (EpisodeLogic.started(n)) MediaText.left(n) else "")
         }
         return if (EpisodeLogic.started(it) && it.positionMs > 0) MediaText.join(t("focus.resume_at", MediaText.clock(it.positionMs)), MediaText.left(it))
-        else t("action.play")
+        else t(if (it.played) "action.play_again" else "action.play")
     }
 
     private fun start(it: MediaItem) {

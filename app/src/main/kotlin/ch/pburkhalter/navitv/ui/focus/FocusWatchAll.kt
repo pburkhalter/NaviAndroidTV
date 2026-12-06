@@ -498,7 +498,20 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
             change(view.copy(genreRow = i == 1))
             post { menu?.let { m -> val (l, g) = lookLines(genres, years); m.show(l, g); m.onResize() } }
         }
+        // Filter first, then Darstellung with the genres' way, Zurücksetzen last (owner 2026-12-06).
         val lines = listOfNotNull(
+            LooksPanel.Line.Label(t("view.filter")),
+            LooksPanel.Line.Toggle(t("filter.unplayed"), { view.unplayed }) { on -> change(view.copy(unplayed = on)) },
+            LooksPanel.Line.Toggle(t("filter.resumable"), { view.resumable }) { on -> change(view.copy(resumable = on)) },
+            LooksPanel.Line.Toggle(t("filter.favorites"), { view.favorites }) { on -> change(view.copy(favorites = on)) },
+            if (view.genreRow) null else LooksPanel.Line.Choice(t("filter.genre_title"), { genreList.map { it?.name ?: t("filter.any") } },
+                { genreList.indexOfFirst { it?.id == view.genreId }.coerceAtLeast(0) }, list = true) { i ->
+                val g = genreList[i]
+                change(view.copy(genreId = g?.id, genreName = g?.name.orEmpty()))
+            },
+            LooksPanel.Line.Choice(t("filter.year_title"), { yearList.map { if (it > 0) it.toString() else t("filter.any") } },
+                { yearList.indexOf(view.year).coerceAtLeast(0) }, list = true) { i -> change(view.copy(year = yearList[i])) },
+            LooksPanel.Line.Separator,
             LooksPanel.Line.Label(t("view.panel")),
             LooksPanel.Line.Segments(listOf(t("view.poster"), t("view.wide"), t("view.list"), t("view.compact")),
                 chosen = { looks.indexOf(view.look) }) { i -> change(view.copy(look = looks[i])) },
@@ -511,19 +524,7 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
             LooksPanel.Line.Toggle(t("focus.view.letters"), { view.letters.shown }) { on ->
                 change(view.copy(letters = if (on) LibraryView.BarSide.RIGHT else LibraryView.BarSide.OFF))
             },
-            LooksPanel.Line.Separator,
-            LooksPanel.Line.Label(t("view.filter")),
-            LooksPanel.Line.Toggle(t("filter.unplayed"), { view.unplayed }) { on -> change(view.copy(unplayed = on)) },
-            LooksPanel.Line.Toggle(t("filter.resumable"), { view.resumable }) { on -> change(view.copy(resumable = on)) },
-            LooksPanel.Line.Toggle(t("filter.favorites"), { view.favorites }) { on -> change(view.copy(favorites = on)) },
             genresLine,
-            if (view.genreRow) null else LooksPanel.Line.Choice(t("filter.genre_title"), { genreList.map { it?.name ?: t("filter.any") } },
-                { genreList.indexOfFirst { it?.id == view.genreId }.coerceAtLeast(0) }, list = true) { i ->
-                val g = genreList[i]
-                change(view.copy(genreId = g?.id, genreName = g?.name.orEmpty()))
-            },
-            LooksPanel.Line.Choice(t("filter.year_title"), { yearList.map { if (it > 0) it.toString() else t("filter.any") } },
-                { yearList.indexOf(view.year).coerceAtLeast(0) }, list = true) { i -> change(view.copy(year = yearList[i])) },
             LooksPanel.Line.Separator,
             LooksPanel.Line.Action(t("focus.view.reset")) { change(view.unfiltered().copy(look = Look.POSTER, sort = MediaSort.NAME, reversed = false)) },
         )

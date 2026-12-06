@@ -118,11 +118,11 @@ internal class JfApi(private val userId: String) {
     fun similar(id: String, limit: Int = 12) = q("/Items/$id/Similar").p("limit", limit).p("fields", "Overview").toString()
 
     /**
-     * Seasons with one picture of each type for their cards ([JfParse.seasons]), each with its episodes and the
-     * unwatched ones (`RecursiveItemCount` and `UserData.UnplayedItemCount`, counted without missing episodes).
+     * Seasons with one picture of each type for their cards ([JfParse.seasons]), their description, each with its
+     * episodes and the unwatched ones (`RecursiveItemCount` and `UserData.UnplayedItemCount`, without missing episodes).
      */
     fun seasons(seriesId: String) = q("/Shows/$seriesId/Seasons").p("isMissing", false)
-        .cards("RecursiveItemCount", "Primary,Thumb,Backdrop").toString()
+        .cards("Overview,RecursiveItemCount", "Primary,Thumb,Backdrop").toString()
 
     fun episodes(seriesId: String, seasonId: String?) = q("/Shows/$seriesId/Episodes").p("seasonId", seasonId)
         .p("isMissing", false).cards().toString()

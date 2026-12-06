@@ -140,6 +140,8 @@ class CollectionRef(val id: String, val name: String, val index: Int, val count:
 class Season(
     val id: String, val seriesId: String, val number: Int, val title: String, val episodeCount: Int = 0, val unplayedCount: Int = 0,
     val image: String? = null,
+    /** The season's own description (the library's Overview; empty when it has none). */
+    val overview: String = "",
 ) {
     /** Every episode watched. */
     val played: Boolean get() = episodeCount > 0 && unplayedCount == 0

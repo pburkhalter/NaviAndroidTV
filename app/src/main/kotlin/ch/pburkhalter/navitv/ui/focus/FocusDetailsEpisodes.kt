@@ -652,7 +652,8 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
         infoMeta.text = infoState(g)
         val ep = seasonNext(g)
         infoNext.text = ep?.let { MediaText.join(code(it), it.name) }.orEmpty()
-        infoDesc.text = ep?.overview.orEmpty().replace('\n', ' ')
+        // The season's own description when the library has one, else the episode's it plays from.
+        infoDesc.text = g.season.overview.takeIf { it.isNotBlank() }.orEmpty().ifEmpty { ep?.overview.orEmpty() }.replace('\n', ' ')
         val started = ep?.let { EpisodeLogic.started(it) } == true
         infoPlay.label = when {
             ep == null -> t("action.play")

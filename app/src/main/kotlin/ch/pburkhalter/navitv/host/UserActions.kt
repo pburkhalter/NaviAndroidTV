@@ -31,7 +31,7 @@ object UserActions {
      * person returns ([leftForSource]; Start's own card passes none and stays where it is). [done] on the main thread:
      * null = it worked, else what went wrong ("" = nothing to say).
      */
-    fun startConsole(c: Console, leave: PageHost?, done: (String?) -> Unit) = GamesRepo.start(c) { err ->
+    fun startConsole(ctx: Context, c: Console, leave: PageHost?, done: (String?) -> Unit) = GamesRepo.start(ctx, c) { err ->
         if (err == null && leave != null) leftForSource(leave)
         done(err)
     }

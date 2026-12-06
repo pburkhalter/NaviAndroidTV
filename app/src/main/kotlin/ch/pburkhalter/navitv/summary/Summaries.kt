@@ -10,6 +10,7 @@ import ch.pburkhalter.navitv.content.MediaRepo
 import ch.pburkhalter.navitv.content.MusicEntry
 import ch.pburkhalter.navitv.content.MusicRepo
 import ch.pburkhalter.navitv.content.MusicSource
+import ch.pburkhalter.navitv.core.Bg
 import ch.pburkhalter.navitv.core.DeviceKind
 import ch.pburkhalter.navitv.core.EntityState
 import ch.pburkhalter.navitv.core.I18n
@@ -207,20 +208,28 @@ class MusicSummary(private val ctx: Context, private val highResolution: Boolean
 }
 
 /**
- * Spielen: the console that matters now (the one online, else the one of the last played game, else the first) with
- * its card art, and "›" to put it on the TV ([GamesRepo]: the same consoles and game data as the Spielen pages).
+ * Spielen: the console that matters now (the one online, else the one used last — put on the TV through Navi or the
+ * console of the last played game, whichever was later, [GamesRepo.lastStarted] — else the first) with its card art,
+ * and "›" to put it on the TV ([GamesRepo]: the same consoles and game data as the Spielen pages).
  */
 class PlaySummary(private val ctx: Context, private val fullscreen: Boolean = false) : SummarySource {
     // GamesRepo asks the game accounts at most every 5 minutes for every page and card together.
     override val refreshMs = 5 * 60_000L
 
-    override fun load(cb: (DestinationSummary?, Boolean) -> Unit) = GamesRepo.consoles(ctx) { list -> cb(summary(list), false) }
+    override fun load(cb: (DestinationSummary?, Boolean) -> Unit) = GamesRepo.consoles(ctx) { list ->
+        Bg.cpu.execute {
+            val started = GamesRepo.lastStarted(ctx)
+            Bg.main.post { cb(summary(list, started), false) }
+        }
+    }
 
-    private fun summary(consoles: List<Console>): DestinationSummary? {
+    private fun summary(consoles: List<Console>, started: Pair<String, Long>?): DestinationSummary? {
         if (consoles.isEmpty()) return null
         val online = consoles.firstOrNull { it.online }
         val last = consoles.mapNotNull { c -> c.recent.firstOrNull()?.let { c to it } }.maxByOrNull { it.second.lastPlayed ?: 0 }
-        val c = online ?: last?.first ?: consoles.first()
+        // Navi's own last switch, unless a game was played on another console since.
+        val used = started?.let { (id, at) -> consoles.firstOrNull { it.id == id }?.takeIf { at >= (last?.second?.lastPlayed ?: 0L) } }
+        val c = online ?: used ?: last?.first ?: consoles.first()
         val game = c.playing?.takeIf { online === c }
         val played = last?.second?.takeIf { last.first === c }
         return DestinationSummary(
@@ -249,7 +258,7 @@ class PlaySummary(private val ctx: Context, private val fullscreen: Boolean = fa
 
     override fun perform(actionId: String, say: (String?) -> Unit) {
         val c = GamesRepo.console(ctx, actionId.removePrefix("start:")) ?: return say(null)
-        UserActions.startConsole(c, leave = null) { err -> say(err?.ifEmpty { null }) }
+        UserActions.startConsole(ctx, c, leave = null) { err -> say(err?.ifEmpty { null }) }
     }
 }
 

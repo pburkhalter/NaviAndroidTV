@@ -101,7 +101,7 @@ internal fun startConsole(host: StackHost, c: Console) {
     val p = host.page(HdmiPage::class.java) { HdmiPage(host) }
     val token = p.connecting(c)
     host.push(p)
-    GamesRepo.start(c) { err ->
+    GamesRepo.start(host.main, c) { err ->
         if (!p.showing(token)) return@start
         when {
             err == null -> checkSignal(host, p, token, c, SIGNAL_TRIES)

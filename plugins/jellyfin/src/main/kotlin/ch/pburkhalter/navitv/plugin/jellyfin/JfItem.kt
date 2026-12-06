@@ -371,6 +371,7 @@ internal object JfParse {
                 episodeCount = s.optInt("RecursiveItemCount", s.optInt("ChildCount", 0)),
                 unplayedCount = s.optJSONObject("UserData")?.optInt("UnplayedItemCount", 0) ?: 0,
                 image = image,
+                overview = s.str("Overview").orEmpty(),
             )
         }
 

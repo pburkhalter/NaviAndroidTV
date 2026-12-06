@@ -140,7 +140,7 @@ class JfApiTest {
         assertEquals("/Items/a01/Similar", req(api.similar("a01")).path)
         val se = req(api.seasons("b01"))
         assertEquals("/Shows/b01/Seasons", se.path)
-        assertEquals("RecursiveItemCount", se.params["fields"])
+        assertEquals("Overview,RecursiveItemCount", se.params["fields"])
         assertEquals("true", se.params["enableUserData"])
         assertEquals("Primary,Thumb,Backdrop", se.params["enableImageTypes"])
         assertEquals("1", se.params["imageTypeLimit"])

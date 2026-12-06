@@ -56,6 +56,10 @@ class AccountGames(val name: String, val ready: Boolean, val playing: PlayedTitl
  * [DemoGames] stands in. "Zuletzt gespielt" is information only; starting a console puts it on the TV.
  */
 object GamesRepo {
+    private const val PREFS = "navi_games"
+    private const val LAST = "lastConsole"
+    private const val LAST_AT = "lastConsoleAt"
+
     private const val TAG = "NaviGames"
     private const val TTL_MS = 5 * 60_000L
     /** Titles asked per account (the API's list); the pages show the newest [PAGE_RECENT]. */
@@ -185,19 +189,32 @@ object GamesRepo {
      * Wakes [c] through its wake device, if it has one, then puts it on the TV. The blocking work runs on [Bg.flows],
      * since a TV may take seconds. [cb] runs on the main thread: null = the TV switched, else what went wrong in the UI
      * language ([Errors.text], never the platform's English; "" = nothing to say; [Console.hint] while its input is
-     * unknown, after the wake).
+     * unknown, after the wake). A console that switched is kept as the one last used ([lastStarted]).
      */
-    fun start(c: Console, cb: (String?) -> Unit) {
+    fun start(ctx: Context, c: Console, cb: (String?) -> Unit) {
         val src = PluginRegistry.source(c.sourceRef)
         if (src == null && c.wake.isEmpty()) return cb(c.hint)
+        val app = ctx.applicationContext
         Bg.flows.execute {
             // The wake comes first: a console needs seconds for a picture, and the TV can switch meanwhile.
             if (c.wake.isNotEmpty()) HomeRepo.wakeBlocking(c.wake)
             val err = if (src == null) c.hint else try { src.first.activate(src.second); null } catch (e: Exception) {
                 Log.w(TAG, "start ${c.id}: ${e.message}"); Errors.text(e)
             }
+            if (err == null) app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(LAST, c.id).putLong(LAST_AT, System.currentTimeMillis()).apply()
             Bg.main.post { cb(err) }
         }
+    }
+
+    /**
+     * The console last put on the TV through Navi and when (ms), or null (owner 2026-12-06: Vollbild's Spielen shows
+     * the console used last). Blocking (its first read loads the preferences file): a worker thread.
+     */
+    fun lastStarted(ctx: Context): Pair<String, Long>? {
+        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val id = p.getString(LAST, null) ?: return null
+        return id to p.getLong(LAST_AT, 0L)
     }
 
     /** The consoles as they stand now: the config and the last game data (no network). */

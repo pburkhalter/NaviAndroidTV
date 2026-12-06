@@ -340,8 +340,9 @@ internal object JfParse {
     private const val PERSON_PAGE_WIDTH = 700
 
     /**
-     * The seasons with their counts and a card picture each ([SEASON_IMAGE_WIDTH]): the season's own thumb or backdrop
-     * (landscape), else its poster (seasons differ by it), else the series' backdrop.
+     * The seasons with their counts and a card picture each ([SEASON_IMAGE_WIDTH]): Fokus's season cards are 2:3, so the
+     * season's poster (seasons differ by it), else the series' poster, else the season's thumb or backdrop, else the
+     * series' backdrop (owner 2026-12-06: the cards showed centre-crops of landscape pictures).
      */
     fun seasons(o: JSONObject, seriesId: String, base: String): List<Season> =
         (o.optJSONArray("Items") ?: JSONArray()).objects().map { s ->
@@ -352,10 +353,12 @@ internal object JfParse {
                 "$base/Items/$item/Images/$type?maxWidth=$SEASON_IMAGE_WIDTH&quality=85" + (tag?.let { "&tag=$it" } ?: "")
             val own = s.optJSONArray("BackdropImageTags")?.optString(0)?.ifEmpty { null }
             val parent = s.optJSONArray("ParentBackdropImageTags")?.optString(0)?.ifEmpty { null }
+            val seriesPoster = s.str("SeriesPrimaryImageTag")
             val image = when {
+                tags?.str("Primary") != null -> img(id, "Primary", tags.str("Primary"))
+                seriesPoster != null -> img(s.str("SeriesId") ?: seriesId, "Primary", seriesPoster)
                 tags?.str("Thumb") != null -> img(id, "Thumb", tags.str("Thumb"))
                 own != null -> img(id, "Backdrop", own)
-                tags?.str("Primary") != null -> img(id, "Primary", tags.str("Primary"))
                 parent != null -> s.str("ParentBackdropItemId")?.let { img(it, "Backdrop", parent) }
                 else -> null
             }

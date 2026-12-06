@@ -112,10 +112,15 @@ class JfParseTest {
         assertEquals(6, s[1].episodeCount)
         assertEquals(0, s[1].unplayedCount)
         assertTrue(s[1].played)
-        // Card pictures: the season's thumb, else its poster, else the series' backdrop.
-        assertEquals("$BASE/Items/c0000000000000000000000000000001/Images/Thumb?maxWidth=640&quality=85&tag=t1", s[0].image)
+        // Card pictures (2:3): the season's poster before its thumb, else the series' backdrop.
+        assertEquals("$BASE/Items/c0000000000000000000000000000001/Images/Primary?maxWidth=640&quality=85&tag=p1", s[0].image)
         assertEquals("$BASE/Items/c0000000000000000000000000000002/Images/Primary?maxWidth=640&quality=85&tag=p2", s[1].image)
         assertEquals("$BASE/Items/b0000000000000000000000000000001/Images/Backdrop?maxWidth=640&quality=85&tag=sb1", s[2].image)
+        // Without a poster of its own a season shows the series' poster before any landscape picture.
+        val o = JSONObject(fixture("seasons.json"))
+        o.getJSONArray("Items").getJSONObject(2).put("SeriesPrimaryImageTag", "sp1").put("ImageTags", JSONObject().put("Thumb", "t3"))
+        assertEquals("$BASE/Items/b0000000000000000000000000000001/Images/Primary?maxWidth=640&quality=85&tag=sp1",
+            JfParse.seasons(o, "b0000000000000000000000000000001", BASE)[2].image)
     }
 
     @Test fun seriesFacts() {

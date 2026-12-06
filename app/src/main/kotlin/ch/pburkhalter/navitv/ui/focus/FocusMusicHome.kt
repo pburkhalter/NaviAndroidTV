@@ -37,6 +37,10 @@ import ch.pburkhalter.navitv.ui.kit.textPaint
 /**
  * Fokus's Musik start: the current cover and playback controls sit directly above the discovery rows.
  * The library and the guest sheet are reached through the header chooser. Data comes through [MusicRepo].
+ * Keys by explicit rules ([FocusRowKeys], as Ansehen's Für dich), never by geometry — the headings („Deine
+ * Top-Künstler ›“) lie between rows of different shapes (square covers, round artists): Down from a card to the nearest
+ * card of the next row, Up to its row's heading, from there to the card left in the row above (the first row: the
+ * playback controls, else the header's sections); Down on a heading to its row, Left/Right on it stay.
  */
 @SuppressLint("ViewConstructor")
 class FocusMusicHomePage(host: StackHost) : StackPage(host), MusicStart {
@@ -82,7 +86,7 @@ class FocusMusicHomePage(host: StackHost) : StackPage(host), MusicStart {
         val row: RecyclingRow<MediaCard> = RecyclingRow(context, cellW, cellH, px(GAP), {
             MediaCard(context, th, if (round) MediaCard.ROUND else MediaCard.SQUARE, row = true).also { c ->
                 c.onClick = { (c.payload as? MusicEntry)?.let { openMusic(host, it) } }
-                keys(c) { code -> code == KeyEvent.KEYCODE_DPAD_UP && link.requestFocus() }
+                keys(c) { code -> cardKey(this@Row, code) }
             }
         }) { c, i ->
             val e = items.getOrNull(i)
@@ -102,14 +106,7 @@ class FocusMusicHomePage(host: StackHost) : StackPage(host), MusicStart {
             layer.item(link, m - px(14f), y - px(31f), link.wantedWidth, px(44f))
             link.onClick = open
             link.visibility = INVISIBLE
-            keys(link) { code ->
-                when {
-                    code == KeyEvent.KEYCODE_DPAD_DOWN -> row.focusCurrent()
-                    code == KeyEvent.KEYCODE_DPAD_UP && this === firstShelf() ->
-                        playbackFocus()?.requestFocus() ?: focusSelector()
-                    else -> false
-                }
-            }
+            keys(link) { code -> headingKey(this@Row, code) }
         }
 
         fun position() {
@@ -176,6 +173,40 @@ class FocusMusicHomePage(host: StackHost) : StackPage(host), MusicStart {
     }
 
     private fun firstShelf() = rows.firstOrNull { it.items.isNotEmpty() }
+
+    // Keys by explicit rules ([FocusRowKeys]): a row with cards shows its heading as a link.
+
+    private fun shape() = rows.map { r -> r.items.isNotEmpty().let { FocusRowKeys.Row(shown = it, heading = it) } }
+
+    /** A card of [r]'s row (the focused one: the row's focus index). */
+    private fun cardKey(r: Row, code: Int): Boolean {
+        val key = FocusRowKeys.key(code) ?: return false
+        val row = r.row
+        return go(FocusRowKeys.fromCard(shape(), r.k, row.focusIndex, key), row.left + row.centreX(row.focusIndex))
+    }
+
+    private fun headingKey(r: Row, code: Int): Boolean {
+        val key = FocusRowKeys.key(code) ?: return false
+        return go(FocusRowKeys.fromHeading(shape(), r.k, key), null)
+    }
+
+    /** Carries out [move]; [x] the centre of the card it leaves (in the layer), for the nearest card below. */
+    private fun go(move: FocusRowKeys.Move, x: Float?): Boolean = when (move) {
+        FocusRowKeys.Move.Stay -> true
+        FocusRowKeys.Move.Along -> false
+        // Above the first row: the playback controls, else the header's sections (the layer scrolls back up).
+        FocusRowKeys.Move.Header -> {
+            layer.to(0, animate = true)
+            playbackFocus()?.requestFocus() ?: focusSelector()
+            true
+        }
+        is FocusRowKeys.Move.Heading -> rows[move.row].link.requestFocus()
+        is FocusRowKeys.Move.Card -> {
+            val row = rows[move.row].row
+            if (move.nearest && x != null) row.focusCurrent(row.nearestTo(x - row.left)) else row.focusCurrent()
+            true
+        }
+    }
 
     private fun focusSelector() = FocusHeader.sectionPart(act.root)?.requestFocus() == true
 

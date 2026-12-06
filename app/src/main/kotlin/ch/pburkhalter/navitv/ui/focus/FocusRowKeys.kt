@@ -1,9 +1,12 @@
 package ch.pburkhalter.navitv.ui.focus
 
+import android.view.KeyEvent
+
 /**
- * The keys of a page of rows whose headings are links („Filme ›“; Ansehen's Für dich, [FocusAnsehenPage]): explicit
- * rules, never the geometric search — a heading lies between two rows, so the search took it from a row's first card on
- * Down and went back up to the row above from it on Right (2026-12-06). Tizen's FocusAnsehenPage keeps the same order.
+ * The keys of a page of rows whose headings are links („Filme ›“; Ansehen's Für dich, [FocusAnsehenPage], and Musik's
+ * Für dich, [FocusMusicHomePage]): explicit rules, never the geometric search — a heading lies between two rows, so the
+ * search took it from a row's first card on Down and went back up to the row above from it on Right (2026-12-06).
+ * Tizen's FocusAnsehenPage keeps the same order.
  *
  * - A card: Down → the next row's card nearest under it (a shorter row: its last card); Up → its row's heading, a row
  *   without one (Weiterschauen) the previous row's nearest card, the first row the header's sections; Left on the first
@@ -15,6 +18,15 @@ package ch.pburkhalter.navitv.ui.focus
  */
 internal object FocusRowKeys {
     enum class Key { UP, DOWN, LEFT, RIGHT }
+
+    /** The D-pad key of [code], null for any other key. */
+    fun key(code: Int): Key? = when (code) {
+        KeyEvent.KEYCODE_DPAD_UP -> Key.UP
+        KeyEvent.KEYCODE_DPAD_DOWN -> Key.DOWN
+        KeyEvent.KEYCODE_DPAD_LEFT -> Key.LEFT
+        KeyEvent.KEYCODE_DPAD_RIGHT -> Key.RIGHT
+        else -> null
+    }
 
     /** One row: whether it shows (has cards) and whether its heading is a link that takes the focus. */
     data class Row(val shown: Boolean, val heading: Boolean)

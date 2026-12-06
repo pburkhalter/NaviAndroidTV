@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.RectF
-import android.view.KeyEvent
 import android.view.View
 import ch.pburkhalter.navitv.content.MediaRepo
 import ch.pburkhalter.navitv.core.ImageKind
@@ -162,24 +161,16 @@ internal class FocusAnsehenPage(host: StackHost) : StackPage(host) {
 
     private fun shape() = blocks.map { FocusRowKeys.Row(shown = it.row != null && it.items.isNotEmpty(), heading = it.link != null) }
 
-    private fun keyOf(code: Int) = when (code) {
-        KeyEvent.KEYCODE_DPAD_UP -> FocusRowKeys.Key.UP
-        KeyEvent.KEYCODE_DPAD_DOWN -> FocusRowKeys.Key.DOWN
-        KeyEvent.KEYCODE_DPAD_LEFT -> FocusRowKeys.Key.LEFT
-        KeyEvent.KEYCODE_DPAD_RIGHT -> FocusRowKeys.Key.RIGHT
-        else -> null
-    }
-
     /** A card of [block]'s row (the focused one: the row's focus index). */
     private fun cardKey(block: Block, code: Int): Boolean {
-        val key = keyOf(code) ?: return false
+        val key = FocusRowKeys.key(code) ?: return false
         val row = block.row ?: return false
         val i = blocks.indexOf(block).takeIf { it >= 0 } ?: return false
         return go(FocusRowKeys.fromCard(shape(), i, row.focusIndex, key), row.left + row.centreX(row.focusIndex))
     }
 
     private fun headingKey(block: Block, code: Int): Boolean {
-        val key = keyOf(code) ?: return false
+        val key = FocusRowKeys.key(code) ?: return false
         val i = blocks.indexOf(block).takeIf { it >= 0 } ?: return false
         return go(FocusRowKeys.fromHeading(shape(), i, key), null)
     }

@@ -190,7 +190,7 @@ reduced to one header line (the path back to Home, search, the time), plain dark
 - **Every page (2026-12-01, owner: „rendere mir alle Seiten, die es geben kann“):** 46 renderings, generators
   `build.py` (Home, Serien, Details, Folgen), `pages_ansehen.py`, `pages_musik_spielen.py`, `pages_zuhause_system.py`
   (`python3 <file>`), all in `index.html` (`python3 -I gallery.py`). Decisions taken there: Ansehen is a page of rows
-  whose labels („Filme ›“) open the section (path „Home · Filme“; keys: Down from a card to the nearest card of the next row, Up first to its row's label, then to the card left above, Left/Right on a label stay — `FocusRowKeys`); panels (Darstellung, player menu, Audioausgabe,
+  whose labels („Filme ›“) open the section (path „Home · Filme“; keys: Down from a card to the nearest card of the next row, Up first to its row's label, then to the card left above, Left/Right on a label stay — `FocusRowKeys`; Musik's Für dich the same, its covers and round artists by place, Up from the first label to the playback controls); panels (Darstellung, player menu, Audioausgabe,
   queue) open over the page and grow the path; a focused slider is a rimmed row; pages without content art take a
   calm picture (Zuhause the room, settings a night sky); pairing and messages are dialogs over whatever shows.
 - **Owner 2026-12-01 on all pages:** the header keeps the profile next to search; „Wer schaut?“ shows only the

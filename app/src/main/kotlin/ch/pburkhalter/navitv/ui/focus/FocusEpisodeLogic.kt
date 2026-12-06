@@ -2,11 +2,13 @@ package ch.pburkhalter.navitv.ui.focus
 
 import ch.pburkhalter.navitv.core.MediaItem
 import ch.pburkhalter.navitv.core.Season
+import ch.pburkhalter.navitv.core.t
+import ch.pburkhalter.navitv.ui.pages.MediaText
 
 /*
  * The pure rules of the details' Folgen tab (owner 2026-12-06, variant E; docs/designs.md → Fokus → Details): which
- * episodes show in which order with the seasons' heads between, what a mark changes and when it asks. No views, no
- * texts: the page words them (JVM-tested in EpisodeLogicTest).
+ * episodes show in which order with the seasons' heads between, what a mark changes and when it asks, and the words of
+ * a season's state ([SeasonWords]). No views (JVM-tested in EpisodeLogicTest).
  */
 
 /** One line of Folgen's Liste: a season's head or one of its episodes ([group] the season's place in [EpisodeLogic.group]'s list). */
@@ -150,6 +152,26 @@ internal object EpisodeLogic {
         return all.drop(last + 1).firstOrNull { !it.played && it.id !in marked }
     }
 
+    /**
+     * How far season [g] is, 0 … 1 (Staffeln's bar, owner 2026-12-06: „Liste (mit Fortschrittsbalken)“): its watched
+     * episodes plus the started one's part, 1 when every episode is watched, 0 without episodes.
+     */
+    fun seasonProgress(g: SeasonGroup): Float {
+        if (g.complete) return 1f
+        val total = g.total
+        if (total <= 0) return 0f
+        return ((g.watched + (g.started?.progress ?: 0f)) / total).coerceIn(0f, 1f)
+    }
+
+    /**
+     * Staffeln's grid of cards (owner 2026-12-06: „so verkleinern, dass mindestens 6 sichtbar sind“): how many cards of
+     * [cellW] fit in [width] at least [gap] apart, and the gap that makes the last one end on [width]'s edge.
+     */
+    fun columns(width: Float, cellW: Float, gap: Float): Pair<Int, Float> {
+        val n = ((width + gap) / (cellW + gap)).toInt().coerceAtLeast(1)
+        return n to if (n < 2) 0f else (width - n * cellW) / (n - 1)
+    }
+
     /** A run of episode numbers „4 bis 8“ when [items] are one season's consecutive episodes; null otherwise. */
     fun run(items: List<MediaItem>): IntRange? {
         if (items.size < 2 || items.map { it.seasonNumber }.distinct().size != 1) return null
@@ -157,4 +179,25 @@ internal object EpisodeLogic {
         if (n.first() <= 0) return null
         return if (n.zipWithNext().all { (a, b) -> b == a + 1 }) n.first()..n.last() else null
     }
+}
+
+/** A season's state in words (the heads of Liste, the cards and rows of Staffeln, its options). */
+internal object SeasonWords {
+    /** „3 von 8 gesehen · F4 angefangen“, „8 von 8 gesehen“, „6 Folgen · neu“ (a head of Liste, a row of Staffeln). */
+    fun state(g: SeasonGroup): String {
+        val started = g.started?.let { t("focus.season.started", it.episodeNumber) }.orEmpty()
+        return if (g.watched == 0 && started.isEmpty()) MediaText.join(MediaText.episodes(g.total), t("media.new"))
+        else MediaText.join(t("focus.season.watched_of", g.watched, g.total), started)
+    }
+
+    /** A card's line (short, under a small picture): „8 Folgen · gesehen“, „3 von 8 gesehen“, „6 Folgen · neu“. */
+    fun card(g: SeasonGroup): String = when {
+        g.complete -> MediaText.join(MediaText.episodes(g.total), t("media.watched"))
+        g.watched == 0 && g.started == null -> MediaText.join(MediaText.episodes(g.total), t("media.new"))
+        else -> t("focus.season.watched_of", g.watched, g.total)
+    }
+
+    /** The details column's and the options' line: „8 Folgen · 3 gesehen · F4 angefangen“. */
+    fun info(g: SeasonGroup): String = MediaText.join(MediaText.episodes(g.total),
+        if (g.watched > 0) t("focus.season.watched_n", g.watched) else "", g.started?.let { t("focus.season.started", it.episodeNumber) }.orEmpty())
 }

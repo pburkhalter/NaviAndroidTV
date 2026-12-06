@@ -50,7 +50,8 @@ assets/designs/<id>/   design.json and the design's own pictures
 
   `Theme.spotlight()` (the full-screen Start's dark tokens) still reads Fokus's design.json by name.
 - **Bell (owner 2026-12-04, drafts `docs/design/benachrichtigungen/`):** the first of the header tools in every
-  design (Fokus: left of the views tool when a page has one), always shown, a dot in `on` while something is unread
+  design (Fokus: the first of the four tools that never move, bell · search · settings · profile; a page's own tool —
+  the views tool — stands left of it, owner 2026-12-06), always shown, a dot in `on` while something is unread
   for the active profile. Data in `content/Notifications` (+ `NotificationsModel`: per profile, 30 days, a baseline at
   the first sync; `NotificationsSources`: `RequestsSource` = `MediaRequests.availableRequests`/`seesAllRequests`,
   `ServiceProblems` = logins run out, the tunnel cut off while signed in, a server without any answer; the file
@@ -111,7 +112,10 @@ reduced to one header line (the path back to Home, search, the time), plain dark
   - **Header, left: the path.** „Home“ alone on Home, else „Home · Serien · Nordlicht · Folgen“. Every part is a place:
     Up from the top row reaches the last part, Left/Right walk the parts, OK goes there (`serien_pfad`: „Home“ in
     focus). No menus. Back goes one part up; the Menu key goes Home. **Right:** the view icon where a page has views,
-    search, profile, the time with the date. Nothing else.
+    search, profile, the time with the date. Nothing else. (Since 2026-12-06: bell · search · settings · profile always
+    in these places, a page's tool left of the bell — owner: „zusätzliche reihen sich links an“ —; the time and the
+    short date on one line, „11:18  So. 06.12“, the date lighter and muted; `DateClock(oneLine)`, Klar's clock and the
+    full-screen Start's keep two lines.)
   - **Home** (Klar's live cards, reduced): „Guten Abend.“ and one line; the entries (config `start`, here Serien, Filme,
     Musik, Spielen, Zuhause) as tall pictures with the area's name above and two live lines below, a dot where
     something plays; the focused card's action („Weiter ansehen“, ⏯ …) appears under it, reached with Down. No card
@@ -152,11 +156,19 @@ reduced to one header line (the path back to Home, search, the time), plain dark
     ✓ when complete, „3 von 8 gesehen · F4 angefangen“; Up from its first episode focuses it like a row with „OK ·
     Optionen der Staffel“; Left/Right jump to the previous/next season; it starts at the next episode's season),
     **Bilder** (a row of 400 × 225 stills per season, the seasons stacked with the same heads; Down to the next season's
-    row, Up to the head) and **Staffeln** (280 × 420 cards with the progress in the picture — bar, ✓ when complete —,
-    at the right the season's state, its next episode and ▷ Weiterschauen · F4, ✓ Staffel gesehen, ⋯; OK on a card shows
-    Liste from that season, Back returns to the card). Darstellung also has Reihenfolge (Älteste/Neueste zuerst),
-    Gesehene ausblenden, Beschreibung zeigen and „Springen zu“ a season; per profile for every series
-    (`watch.episodes.<account>`). A season's options: Weiterschauen F4, Von vorne F1, Staffel als gesehen / ungesehen;
+    row, Up to the head) and **Staffeln** (owner 2026-12-06: „vertikal scrollen und so verkleinern, dass mindestens 6
+    sichtbar sind … mit Fadeout“: a vertical `RecyclingGrid` from y 250 to the content's bottom, the row that does not
+    fit cut there with the scroll fade; „Staffeln als“ **Cover** — 168 × 252 cards with the progress in the picture, bar
+    and ✓, as many a row as fit (`EpisodeLogic.columns`: five beside the details, nine without), two rows and the third
+    cut — or **Liste** — 112 px rows in the episode lines' style: a 60 × 90 picture, name with ✓, „3 von 5 gesehen · F4
+    angefangen“, a 220 px bar at the right, six rows and the seventh cut; „Details rechts“ (on by default) the column at
+    x 1120 with the season's state, its next episode and ▷ Weiterschauen · F4, ✓ Staffel gesehen, ⋯ — Right from a
+    row's last card —, off the grid takes the content's width; OK on a season shows Liste from it, Back returns to it, a
+    long OK its options, Up from the first row the tabs). Darstellung also has Reihenfolge (Älteste/Neueste zuerst),
+    Gesehene ausblenden, Beschreibung zeigen, the group „Staffeln“ (Staffeln als, Details rechts; only while Staffeln is
+    the look, the panel's lines change in place when the look does) and „Springen zu“ a season; per profile for every
+    series (`watch.episodes.<account>`: `look`, `text`, `hideSeen`, `newestFirst`, `seasons` covers/list,
+    `seasonInfo`). The demo's „Leuchtfeuer“ has nine seasons. A season's options: Weiterschauen F4, Von vorne F1, Staffel als gesehen / ungesehen;
     an episode's (never empty): Weiterschauen/Abspielen, Von vorne, Als gesehen/ungesehen, „Bis hier gesehen“. A mark
     asks one question only when more than one episode or a saved position changes (`AskSheet`: no dim, the episodes
     that change outlined), then a toast („Staffel 2 als gesehen markiert · Weiter mit S3 F1“). Rules JVM-tested
@@ -216,7 +228,8 @@ reduced to one header line (the path back to Home, search, the time), plain dark
   it stand whole and the sections fold to the current one („‹ Filme ›“), a 160 ms bounds-and-fade transition both ways
   (`FocusHeader.arrange`). Up from the content lands on the current section, never on the path or a tool above it
   (`FocusHeader.addFocusables`). Measured at 1080p (German, the longest): Ansehen's sections 648–1272 px, Musik's
-  582–1337 px, the folded path ends at 223 px, the first tool starts at 1391 px (with „Darstellung“) or 1441 px.
+  582–1337 px, the folded path ends at 223 px, the first tool starts at 1391 px (with „Darstellung“) or 1441 px (since
+  the one-line clock, 2026-12-06: 1372 px with the views tool, else the bell at 1422 px).
   `DesignKit.pageBack = false`: Klar's views shown under Fokus drop their „‹ Zurück“. The colour field
   (`ThemeArt.field`): the page's or item's picture decoded at 1/64 and stretched (the blur), under a radial veil of the
   design's bottom colour; pages without a picture get the design's gradient. Until Fokus has its own buttons, Klar's

@@ -204,11 +204,21 @@ object DemoLibrary : MediaLibrary {
      */
     private fun watchedOf(i: Int): Int = when {
         i in WATCHING -> WATCHING.getValue(i)
+        // The long series: four seasons watched, two of the fifth, its third started.
+        i == LONG -> 4 * 6 + 2
         i % 5 == 4 -> 12
         i >= 10 && i % 4 == 1 -> 3 + i % 5
         else -> 0
     }
     private val WATCHING = mapOf(1 to 2, 2 to 6, 3 to 5, 7 to 7)
+
+    /**
+     * The series with many seasons („Leuchtfeuer“: Fokus's Staffeln shows more than fit at once, owner 2026-12-06);
+     * Aurora has its three from the design, every other series two.
+     */
+    private const val LONG = 17
+    private const val LONG_SEASONS = 12
+    private fun seasonsOf(i: Int): Int = when (i) { 0 -> AURORA.size; LONG -> LONG_SEASONS; else -> 2 }
 
     private val series: List<Item> by lazy {
         SERIES_TITLES.mapIndexed { i, (title, art) ->
@@ -216,7 +226,7 @@ object DemoLibrary : MediaLibrary {
             Item("s$i", title, MediaKind.SERIES, art, 2023 - i % 6, 0,
                 if (i == 0) t("demo.media.aurora") else overview(i + 2), genres = genresOf(i, MediaKind.SERIES),
                 rating = rating(i + 3), addedAt = added(i, 4),
-                seasonCount = if (i == 0) AURORA.size else 2, poster = POSTER_ART[(i + 2) % POSTER_ART.size],
+                seasonCount = seasonsOf(i), poster = POSTER_ART[(i + 2) % POSTER_ART.size],
                 // The design's order of "Als Nächstes": Aurora, Nordlicht, Still Water, Monolith, Hafenstadt.
                 lastPlayedAt = lastPlayed(i, 7, watching || watchedOf(i) > 0), ageRating = AGES[(i + 4) % AGES.size],
                 status = if (i % 3 == 2) SeriesStatus.ENDED else SeriesStatus.CONTINUING,
@@ -248,7 +258,7 @@ object DemoLibrary : MediaLibrary {
     private val episodes: Map<String, List<Item>> by lazy {
         val m = HashMap<String, List<Item>>()
         series.forEachIndexed { si, s ->
-            val seasons = if (si == 0) AURORA.size else 2
+            val seasons = seasonsOf(si)
             val watched = watchedOf(si)
             for (season in 1..seasons) {
                 m["${s.id}:$season"] = if (si == 0) AURORA[season - 1].mapIndexed { e, (title, min, art) ->
@@ -261,7 +271,7 @@ object DemoLibrary : MediaLibrary {
                 } else (0 until 6).map { e ->
                     val k = (season - 1) * 6 + e
                     // Still Water's next one is started (the design's bar on its card).
-                    val progress = if (k < watched) 1f else if (k == watched && si == 2) 0.12f else 0f
+                    val progress = if (k < watched) 1f else if (k == watched && si == 2) 0.12f else if (k == watched && si == LONG) 0.45f else 0f
                     val title = EPISODE_TITLES[(e + si + season) % EPISODE_TITLES.size]
                     Item("${s.id}e$season.${e + 1}", title, MediaKind.EPISODE, tile(e + si), s.year, 42 + (e * 3 + si) % 12,
                         overview(e + si), baseProgress = progress, seriesId = s.id, seriesName = s.title, seasonNumber = season,
@@ -521,7 +531,7 @@ object DemoLibrary : MediaLibrary {
 
     override fun seasons(seriesId: String): List<Season> {
         val s = series.firstOrNull { it.id == seriesId } ?: return emptyList()
-        return (1..(if (s === series[0]) AURORA.size else 2)).map { n ->
+        return (1..seasonsOf(series.indexOf(s))).map { n ->
             val eps = episodes["$seriesId:$n"].orEmpty()
             // c1's season cards: lake, landscape, aurora (other series: the card cycle).
             Season("$seriesId:$n", seriesId, n, t("media.season", n), eps.size, eps.count { !it.played },

@@ -71,15 +71,29 @@ internal class LooksPanel(ctx: Context, private val th: Theme, width: Float) : F
     /** The panel changed its height (a list opened or closed): the page resizes it. */
     var onResize: () -> Unit = {}
 
-    init { setWillNotDraw(false) }
+    init { setWillNotDraw(false); defaultFocusHighlightEnabled = false }
 
-    /** Builds the panel for [lines] with the focus on [focus]'s line (else the first that takes it). */
-    fun show(lines: List<Line>, focus: Line? = null) {
+    /**
+     * Builds the panel for [lines] with the focus on [focus]'s line (else the first that takes it); called again while
+     * it shows, the lines change in place (another look brings its own group).
+     */
+    fun show(lines: List<Line>, focus: Line? = null) = parked {
         this.lines = lines
         listOf = null
         build()
         val target = stops.firstOrNull { it.first === focus } ?: stops.firstOrNull()
         target?.let { (l, views) -> chosenOf(l, views).requestFocus() }
+    }
+
+    /**
+     * Runs [change], which removes the focused line, with the focus parked on the panel itself: a focused view taken
+     * out hands the focus to the window's first view (a header part, a tab that chooses itself on focus).
+     */
+    private inline fun parked(change: () -> Unit) {
+        val park = hasFocus()
+        if (park) { isFocusable = true; requestFocus() }
+        change()
+        if (park) isFocusable = false
     }
 
     /** Back inside the panel: an open list closes (true); else false (the page closes the panel). */
@@ -234,7 +248,7 @@ internal class LooksPanel(ctx: Context, private val th: Theme, width: Float) : F
         (listRows.getOrNull(c.current()) ?: listRows.firstOrNull())?.let { r -> post { r.requestFocus() } }
     }
 
-    private fun closeList(c: Line.Choice) {
+    private fun closeList(c: Line.Choice) = parked {
         list.set(emptyList())
         listOf = null
         build()

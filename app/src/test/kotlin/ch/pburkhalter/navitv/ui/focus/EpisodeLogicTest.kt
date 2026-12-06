@@ -105,6 +105,38 @@ class EpisodeLogicTest {
         assertNull(EpisodeLogic.nextAfter(eps, groups[2].episodes.map { it.id }))
     }
 
+    @Test fun aSeasonsBarCountsItsWatchedEpisodesAndTheStartedOnesPart() {
+        assertEquals(1f, EpisodeLogic.seasonProgress(groups[0]), 0.001f)
+        assertEquals((3 + 0.6f) / 5, EpisodeLogic.seasonProgress(groups[1]), 0.001f)
+        assertEquals(0f, EpisodeLogic.seasonProgress(groups[2]), 0.001f)
+        // A season the library knows without its episodes: nothing to count.
+        assertEquals(0f, EpisodeLogic.seasonProgress(SeasonGroup(Season("s9", "x", 9, "", 0), emptyList())), 0.001f)
+    }
+
+    @Test fun staffelnFitsAsManyCardsAsTheRoomTakesAndEndsOnItsEdge() {
+        // Beside the details: five cards of 168 in 936 (24 apart); across the content's width: nine, the gaps wider.
+        val (beside, gap) = EpisodeLogic.columns(936f, 168f, 24f)
+        assertEquals(5, beside)
+        assertEquals(24f, gap, 0.001f)
+        val (across, wide) = EpisodeLogic.columns(1728f, 168f, 24f)
+        assertEquals(9, across)
+        assertEquals(1728f, across * 168f + (across - 1) * wide, 0.001f)
+        assertEquals(1, EpisodeLogic.columns(100f, 168f, 24f).first)
+    }
+
+    @Test fun aSeasonsStateInWords() {
+        val o = org.json.JSONObject(java.io.File("src/main/assets/i18n/en.json").readText())
+        val texts = HashMap<String, String>()
+        for (k in o.keys()) texts[k] = o.getString(k)
+        for (field in listOf("texts", "fallback")) ch.pburkhalter.navitv.core.I18n::class.java.getDeclaredField(field).apply { isAccessible = true }.set(null, texts)
+        assertEquals("5 of 5 watched", SeasonWords.state(groups[0]))
+        assertEquals("3 of 5 watched · E4 started", SeasonWords.state(groups[1]))
+        assertEquals("4 episodes · new", SeasonWords.state(groups[2]))
+        assertEquals("5 episodes · watched", SeasonWords.card(groups[0]))
+        assertEquals("3 of 5 watched", SeasonWords.card(groups[1]))
+        assertEquals("5 episodes · 3 watched · E4 started", SeasonWords.info(groups[1]))
+    }
+
     @Test fun aSeasonsConsecutiveEpisodesReadAsARun() {
         assertEquals(4..5, EpisodeLogic.run(groups[1].episodes.drop(3)))
         assertNull(EpisodeLogic.run(listOf(eps[0], eps[2])))

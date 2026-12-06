@@ -302,16 +302,17 @@ internal class StillCell(ctx: Context, th: Theme, private val stillW: Float, pri
 }
 
 /**
- * A season as a card of Staffeln (mockup 13): its picture (280 × 420) with how far it is watched in it — a bar at its
- * bottom, ✓ when every episode is watched — and its name and state under it („3 von 8 gesehen“).
+ * A season as a card of Staffeln (mockup 13; owner 2026-12-06 smaller, in a grid: [PIC_W] × [PIC_H]): its picture with
+ * how far it is watched in it — a bar at its bottom, ✓ when every episode is watched — and its name and state under it
+ * („3 von 8 gesehen“).
  */
 @SuppressLint("ViewConstructor")
 internal class SeasonCard(ctx: Context, th: Theme) : FocusItem(ctx, th) {
     private val round = RoundImage()
     private val placeholder = fillPaint(th.placeholderBottom)
-    private val numberPaint = textPaint(th.px(72f), th.light, 700, Paint.Align.CENTER)
-    private val titlePaint = textPaint(th.px(24f), th.ink, 500)
-    private val subPaint = textPaint(th.px(19f), th.muted, 400)
+    private val numberPaint = textPaint(th.px(56f), th.light, 700, Paint.Align.CENTER)
+    private val titlePaint = textPaint(th.px(22f), th.ink, 500)
+    private val subPaint = textPaint(th.px(18f), th.muted, 400)
     private val track = fillPaint(th.track)
     private val bar = fillPaint(th.light)
     private val disc = fillPaint(0x8C000000.toInt())
@@ -335,13 +336,13 @@ internal class SeasonCard(ctx: Context, th: Theme) : FocusItem(ctx, th) {
     fun bind(g: SeasonGroup?, name: String, state: String) {
         payload = g
         number = g?.season?.number?.takeIf { it > 0 }?.toString().orEmpty()
-        title = name
-        sub = state
+        val w = th.px(PIC_W)
+        title = TextUtils.ellipsize(name, titlePaint, w, TextUtils.TruncateAt.END).toString()
+        sub = TextUtils.ellipsize(state, subPaint, w, TextUtils.TruncateAt.END).toString()
         seen = g?.complete == true
-        progress = if (g != null && !seen && g.total > 0 && g.watched > 0) g.watched.toFloat() / g.total else -1f
-        contentDescription = if (seen) "$name ✓" else name
-        val w = th.px(PIC_W).toInt()
-        loadPicture(g?.season?.image, w, th.px(PIC_H).toInt()) { b -> image = b }
+        progress = if (g != null && !seen) EpisodeLogic.seasonProgress(g).takeIf { it > 0f } ?: -1f else -1f
+        contentDescription = if (seen) "$name ✓, $state" else "$name, $state"
+        loadPicture(g?.season?.image, w.toInt(), th.px(PIC_H).toInt()) { b -> image = b }
         invalidate()
     }
 
@@ -349,21 +350,109 @@ internal class SeasonCard(ctx: Context, th: Theme) : FocusItem(ctx, th) {
         val f = isFocused
         if (f) rimOuter(canvas, pic, radius)
         round.drawOr(canvas, image, pic, radius, placeholder)
-        if (image == null && number.isNotEmpty()) canvas.drawText(number, pic.centerX(), pic.top + th.px(110f), numberPaint)
-        if (progress >= 0f) drawBar(canvas, pic, progress, th.px(20f), th.px(16f), th.px(5f), track, bar)
-        if (seen) drawSeen(canvas, th, pic.right - th.px(28f), pic.top + th.px(28f), disc, tick)
+        if (image == null && number.isNotEmpty()) canvas.drawText(number, pic.centerX(), pic.centerY() + th.px(20f), numberPaint)
+        if (progress >= 0f) drawBar(canvas, pic, progress, th.px(14f), th.px(12f), th.px(4f), track, bar)
+        if (seen) drawSeen(canvas, th, pic.right - th.px(24f), pic.top + th.px(24f), disc, tick)
         if (f) rimInner(canvas, pic, radius)
-        canvas.drawText(title, pic.left, pic.bottom + th.px(44f), titlePaint)
-        canvas.drawText(sub, pic.left, pic.bottom + th.px(76f), subPaint)
+        canvas.drawText(title, pic.left, pic.bottom + th.px(34f), titlePaint)
+        canvas.drawText(sub, pic.left, pic.bottom + th.px(61f), subPaint)
     }
 
     override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {}
 
     companion object {
-        const val PIC_W = 280f
-        const val PIC_H = 420f
+        const val PIC_W = 168f
+        const val PIC_H = 252f
         /** The card with its two lines. */
-        const val CELL_H = 506f
+        const val CELL_H = 324f
+    }
+}
+
+/**
+ * A season as a row of Staffeln's Liste (owner 2026-12-06: „umschaltbar … zwischen den Covern und Liste (mit
+ * Fortschrittsbalken)“), in the episode lines' style: its small picture, its name with ✓ once every episode is watched,
+ * the state („3 von 5 gesehen · F4 angefangen“) and a bar of how far it is at the right (the row's width is its view's).
+ */
+@SuppressLint("ViewConstructor")
+internal class SeasonRow(ctx: Context, th: Theme) : FocusItem(ctx, th) {
+    private val round = RoundImage()
+    private val placeholder = fillPaint(th.placeholderBottom)
+    private val lit = fillPaint(th.veil)
+    private val numberPaint = textPaint(th.px(30f), th.light, 700, Paint.Align.CENTER)
+    private val titlePaint = textPaint(th.px(26f), th.ink, 500)
+    private val subPaint = textPaint(th.px(21f), th.muted, 400)
+    private val track = fillPaint(th.track)
+    private val bar = fillPaint(th.light)
+    private val tickInk = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = th.px(2.5f); color = th.ink; strokeCap = Paint.Cap.ROUND }
+    private val pic = RectF()
+    var image: Bitmap? = null
+        set(v) { field = v; invalidate() }
+    private var number = ""
+    private var name = ""
+    private var title = ""
+    private var sub = ""
+    private var progress = 0f
+    private var seen = false
+    private var titleW = 0f
+
+    init { radius = th.px(14f) }
+
+    override fun sized() {
+        pic.set(box.left + th.px(18f), box.centerY() - th.px(PIC_H / 2), box.left + th.px(18f + PIC_W), box.centerY() + th.px(PIC_H / 2))
+        cut()
+    }
+
+    fun bind(g: SeasonGroup?, name: String, state: String) {
+        payload = g
+        number = g?.season?.number?.takeIf { it > 0 }?.toString().orEmpty()
+        this.name = name
+        sub = state
+        seen = g?.complete == true
+        progress = g?.let { EpisodeLogic.seasonProgress(it) } ?: 0f
+        contentDescription = if (seen) "$name ✓, $state" else "$name, $state"
+        cut()
+        loadPicture(g?.season?.image, th.px(PIC_W).toInt(), th.px(PIC_H).toInt()) { b -> image = b }
+        invalidate()
+    }
+
+    /** The name cut to the room left of the bar (once a size is known). */
+    private fun cut() {
+        val room = box.width() - th.px(18f + PIC_W + 24f) - th.px(BAR_W + 120f)
+        title = if (room > 0) TextUtils.ellipsize(name, titlePaint, room, TextUtils.TruncateAt.END).toString() else name
+        titleW = titlePaint.measureText(title)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val f = isFocused
+        if (f) { rimOuter(canvas, box, radius); canvas.drawRoundRect(box, radius, radius, lit) }
+        val cy = box.centerY()
+        round.drawOr(canvas, image, pic, th.px(6f), placeholder)
+        if (image == null && number.isNotEmpty()) canvas.drawText(number, pic.centerX(), pic.centerY() + th.px(11f), numberPaint)
+        val x = pic.right + th.px(24f)
+        canvas.drawText(title, x, cy - th.px(8f), titlePaint)
+        if (seen) {
+            val tx = x + titleW + th.px(14f)
+            val ty = cy - th.px(16f)
+            canvas.drawLine(tx, ty, tx + th.px(6f), ty + th.px(6f), tickInk)
+            canvas.drawLine(tx + th.px(6f), ty + th.px(6f), tx + th.px(17f), ty - th.px(6f), tickInk)
+        }
+        canvas.drawText(sub, x, cy + th.px(26f), subPaint)
+        val bw = th.px(BAR_W)
+        val bx = box.right - th.px(28f) - bw
+        val bh = th.px(5f)
+        canvas.drawRoundRect(bx, cy - bh / 2, bx + bw, cy + bh / 2, bh / 2, bh / 2, track)
+        if (progress > 0f) canvas.drawRoundRect(bx, cy - bh / 2, bx + bw * progress, cy + bh / 2, bh / 2, bh / 2, bar)
+        if (f) rimInner(canvas, box, radius)
+    }
+
+    override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {}
+
+    companion object {
+        const val PIC_W = 60f
+        const val PIC_H = 90f
+        const val ROW_H = 112f
+        const val ROW_SLOT = 120f
+        private const val BAR_W = 220f
     }
 }
 

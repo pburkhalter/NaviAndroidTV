@@ -27,19 +27,23 @@ import ch.pburkhalter.navitv.ui.kit.textPaint
 
 /**
  * Fokus's one header line (docs/designs.md → Fokus): at the left the path from Home to what shows („Home · Serien ·
- * Nordlicht“), every part a place to go back to (Left/Right walk it, OK goes there, no menus); at the right search,
- * settings, profile (Klar's three tools, owner 2026-12-01) after the bell (owner 2026-12-04: first of the tools) and the time with the date; in the
- * middle a page's sections (Ansehen's Für dich · Filme · …, [arrange]). Rebuilt only when the path changes ([show]); nothing allocates while drawing.
+ * Nordlicht“), every part a place to go back to (Left/Right walk it, OK goes there, no menus); at the right always the
+ * same four tools in the same places — bell (owner 2026-12-04), search, settings, profile (Klar's three, owner
+ * 2026-12-01) — then the time with the short date on one line („11:18  So. 06.12“, owner 2026-12-06); a page's own tool
+ * (the views tool) stands left of the bell, never between them (owner 2026-12-06: „Diese Abfolge Glocke, Lupe,
+ * Settings, Profil bleibt also immer, und zusätzliche reihen sich links an“); in the middle a page's sections (Ansehen's
+ * Für dich · Filme · …, [arrange]). Rebuilt only when the path changes ([show]); nothing allocates while drawing.
  */
 @SuppressLint("ViewConstructor")
 class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
     val search = HeaderTool(ctx, th, HeaderTool.SEARCH, t("topbar.search"))
     val settings = HeaderTool(ctx, th, HeaderTool.SETTINGS, t("settings.title"))
     val profile = HeaderTool(ctx, th, HeaderTool.PROFILE, t("profile"))
-    /** The bell (owner 2026-12-04): the first of the tools, left of the views tool when a page has one. */
+    /** The bell (owner 2026-12-04): the first of the four fixed tools. */
     val bell = BellTool(ctx, th)
-    val clock = DateClock(ctx, th)
-    /** The page's looks („Darstellung“), left of search; shown only while the page has some ([show]'s views). */
+    /** The time and the short date on one line (owner 2026-12-06: „11:18  So. 06.12“). */
+    val clock = DateClock(ctx, th, oneLine = true)
+    /** The page's looks („Darstellung“), left of the bell; shown only while the page has some ([show]'s views). */
     val views = ViewsTool(ctx, th)
     private val divider = Divider(ctx, th)
     private val parts = ArrayList<View>()
@@ -73,22 +77,21 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
         val right = th.canvasW * th.scale - th.margin
         put(clock, right - clock.wantedWidth(), th.px(HeaderTool.CLOCK_TOP), clock.wantedWidth(), th.px(HeaderTool.CLOCK_H))
         put(divider, 0f, th.px(HeaderTool.DIVIDER_TOP), th.px(HeaderTool.DIVIDER_W), th.px(HeaderTool.DIVIDER_H))
-        for (tool in listOf(profile, settings, search, views, bell)) item(tool, 0f, y, 2 * r, 2 * r)
+        // In the order they read (left to right): the page's tool, then the four fixed ones.
+        for (tool in listOf(views, bell, search, settings, profile)) item(tool, 0f, y, 2 * r, 2 * r)
         views.visibility = GONE
         place(clock.wantedWidth())
         // The date's width changes once a day: the divider and the tools follow it.
         clock.onWidth = { place(it) }
-        for (tool in listOf(search, settings, profile, views, bell)) downKey(tool)
+        for (tool in listOf(views, bell, search, settings, profile)) downKey(tool)
     }
 
     /**
      * The tools for a clock text [w] wide: the same room between the profile, the divider and the text (owner
-     * 2026-12-01: „gleich viel wie Uhr zu Strich“); the tools [HeaderTool.TOOL_PITCH] apart.
+     * 2026-12-01: „gleich viel wie Uhr zu Strich“); the tools [HeaderTool.TOOL_PITCH] apart, from the right profile,
+     * settings, search, bell (always these places) and a page's own tool left of them.
      */
-    private var clockW = 0f
-
     private fun place(w: Float) {
-        clockW = w
         val right = th.canvasW * th.scale - th.margin
         val gap = th.px(HeaderTool.DIVIDER_GAP)
         val r = th.px(HeaderTool.TOOL_R)
@@ -97,12 +100,7 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
         val divX = right - w - gap
         setX(divider, divX)
         val first = divX - gap - r
-        move(profile, first - r, y)
-        move(settings, first - pitch - r, y)
-        move(search, first - 2 * pitch - r, y)
-        move(views, first - 3 * pitch - r, y)
-        val tools = if (views.visibility == VISIBLE) 4 else 3
-        move(bell, first - tools * pitch - r, y)
+        for ((k, tool) in listOf(profile, settings, search, bell, views).withIndex()) move(tool, first - k * pitch - r, y)
     }
 
     private fun setX(v: View, x: Float) {
@@ -114,7 +112,7 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
     internal fun show(home: Crumb, crumbs: List<Crumb>, looks: (() -> Unit)? = null, selection: Sections? = null) {
         views.onClick = looks
         val vv = if (looks != null) VISIBLE else GONE
-        if (views.visibility != vv) { views.visibility = vv; place(clockW) }
+        if (views.visibility != vv) views.visibility = vv
         val all = listOf(home) + crumbs
         val labels = all.map { it.label }
         if (labels != shown) {

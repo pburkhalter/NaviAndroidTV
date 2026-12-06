@@ -16,7 +16,9 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   public; `tools/design_sync.py <path>`, default `~/Development/Navi/Design`, read-only; `render.py` holds the exact
   geometry). **Fokus** (`focus`, owner: „absolut minimal, content steht im Fokus“; `ui/focus`, mockups and generators in
   `docs/designs/fokus/`): dark (default) and light, fairy off unless switched on, one header line with the path from
-  Home („Home · Serien · Titel“, every part leads back, no menus) plus search, profile, time and date, the colour field of
+  Home („Home · Serien · Titel“, every part leads back, no menus) plus bell · search · settings · profile always in these
+  places, a page's own tool (the views tool) left of the bell (owner 2026-12-06: „zusätzliche reihen sich links an“),
+  and the time with the short date on one line („11:18  So. 06.12“, `DateClock(oneLine)`), the colour field of
   the content behind every page, one control shape (`FButton`/`FRound` in `ui/kit`: calm fill, focused white with dark
   text), pictures with the white rim, one accent only for what plays or is on; Filme/Serien may show their genres as a
   row of tabs under the header (owner 2026-12-05, the Darstellung panel's „Genres · Als Leiste“; docs/designs.md); the
@@ -24,7 +26,9 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   focus (owner 2026-12-05: „nur kollapsen …, wenn wir links das Menü fokussieren“), Up from the content lands on the
   current one. A title's details (owner 2026-12-06, variant E; docs/designs.md → Fokus → Details) have a row of tabs
   Übersicht · Folgen · Besetzung · Ähnliche · Extras (`FocusDetailsPage`; Folgen `FolgenTab` with Liste/Bilder/Staffeln,
-  `watch.episodes.<account>`; no episodes page of its own any more) and every „Darstellung“ is the one `LooksPanel`
+  `watch.episodes.<account>`; no episodes page of its own any more; Staffeln a vertical `RecyclingGrid` with the scroll
+  fade, owner 2026-12-06: „mindestens 6 sichtbar“, as Cover or Liste, „Details rechts“ switchable, long OK = the
+  season's options) and every „Darstellung“ is the one `LooksPanel`
   (pills, switches, choices with a list, chips). Fokus
   has its own pages for every area;
   Klar's view classes are reused for logic through additive hooks (`StackHost.openItem/openAll/openEpisodes` — Fokus's
@@ -645,7 +649,8 @@ Config v6 (`files/config.json`, `GET/PATCH /api/v1/config`): `ui.language`, `ui.
 `ui.startStyle` (`cards`/`design`), `watch.views.movies`/`watch.views.series` (the overviews per library: view, size,
 sort, filters, `genres` = `row` for Fokus's genre row, `letters` = `off` without Fokus's A–Z bar; set in the Darstellung
 panel), `watch.episodes.<account>` (Fokus's Folgen per profile: `look` list/pictures/seasons, `text`, `hideSeen`,
-`newestFirst`; a profile without one reads the older `watch.episodes` itself), `ui.demo` (demo stand-ins for every area
+`newestFirst`, `seasons` covers/list, `seasonInfo` (Staffeln's details column, default true); a profile without one
+reads the older `watch.episodes` itself), `ui.demo` (demo stand-ins for every area
 whose plugin is not ready),
 `ui.demoMedia` (the demo streams' base URL), `fairy`, `start` (Start's entries: top-level pages and Filme/Serien, `Nav.startKeys`; a patch with another section or an unknown key is
 `400`), `location.lat/lon/name` (sun; `name` = the place on the Zuhause card),

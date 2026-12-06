@@ -18,6 +18,7 @@ import ch.pburkhalter.navitv.ui.kit.FixedLayer
 import ch.pburkhalter.navitv.ui.kit.FocusItem
 import ch.pburkhalter.navitv.ui.kit.Glyphs
 import ch.pburkhalter.navitv.ui.kit.Recycling
+import ch.pburkhalter.navitv.ui.kit.RecyclingGrid
 import ch.pburkhalter.navitv.ui.kit.RecyclingList
 import ch.pburkhalter.navitv.ui.kit.RecyclingRow
 import ch.pburkhalter.navitv.ui.kit.ScrollLayer
@@ -40,13 +41,19 @@ import org.json.JSONObject
  *   previous/next season.
  * - **Bilder**: a row of 16:9 stills per season, the seasons stacked with the same heads; Down goes to the next season's
  *   row, Up to the row's head and from there to the season above.
- * - **Staffeln**: a card per season with how far it is in its picture; at the right the focused season's state, a line
- *   about its next episode and its buttons (▷ Weiterschauen · F4, ✓ Staffel gesehen, ⋯). OK on a card shows Liste from
- *   that season (the look stays Staffeln: Back returns to the card).
+ * - **Staffeln** (owner 2026-12-06: „vertikal scrollen und so verkleinern, dass mindestens 6 sichtbar sind … mit
+ *   Fadeout“): the seasons in a vertical [RecyclingGrid] — small cards with how far each is in its picture (beside the
+ *   details five a row, two rows and the third cut with the scroll fade; without them nine a row), or as a list of rows
+ *   („Staffeln als · Liste“: picture, name, „3 von 5 gesehen · F4 angefangen“, a bar, ✓). At the right (Darstellung's
+ *   „Details rechts“, on by default) the focused season's state, a line about its next episode and its buttons
+ *   (▷ Weiterschauen · F4, ✓ Staffel gesehen, ⋯; Right from a row's last card); without them the grid takes the whole
+ *   width. OK on a season shows Liste from it (the look stays Staffeln: Back returns to it), a long OK its options (the
+ *   head's sheet). Up from the first row goes to the tabs.
  *
- * „Darstellung“ also has Reihenfolge (Älteste/Neueste zuerst), Gesehene ausblenden, Beschreibung zeigen and „Springen
- * zu“ a season; kept per profile (the library's account) for every series (config `watch.episodes.<account>`; the
- * older `watch.episodes` without an account is read when a profile has none yet).
+ * „Darstellung“ also has Reihenfolge (Älteste/Neueste zuerst), Gesehene ausblenden, Beschreibung zeigen, while Staffeln
+ * is the look a group „Staffeln“ (Staffeln als Cover/Liste, Details rechts) and „Springen zu“ a season; kept per profile
+ * (the library's account) for every series (config `watch.episodes.<account>`; the older `watch.episodes` without an
+ * account is read when a profile has none yet).
  *
  * OK on an episode plays it, a long OK opens its options, never empty: Weiterschauen/Abspielen, Von vorne, Als gesehen /
  * ungesehen markieren, Bis hier gesehen. A mark asks one question only when more than one episode or a saved position
@@ -89,6 +96,10 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
     private var withText = true
     private var hideSeen = false
     private var newestFirst = false
+    /** Staffeln as cards (true) or as a list of rows. */
+    private var seasonCovers = true
+    /** Staffeln's right column with the focused season's details and buttons. */
+    private var seasonInfo = true
     private val shownLook: String get() = if (drilled >= 0) LISTE else look
 
     // ---- Liste ----
@@ -104,7 +115,10 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
     private var shownBlocks = 0
 
     // ---- Staffeln ----
-    private val cards: RecyclingRow<SeasonCard>
+    private val cards: RecyclingGrid<SeasonCard>
+    private val rows: RecyclingGrid<SeasonRow>
+    /** The grid Staffeln shows: the cards or the rows. */
+    private val seasonGrid: RecyclingGrid<*> get() = if (seasonCovers) cards else rows
     private var cardGroups: List<Int> = emptyList()
     private var cardIndex = 0
     private val staffeln = FixedLayer(context)
@@ -129,15 +143,21 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
 
         put(pics, 0f, 0f, px(1920f), px(1080f) * 12)
 
-        cards = RecyclingRow(context, px(SeasonCard.PIC_W), px(SeasonCard.CELL_H), px(CARD_GAP), {
-            SeasonCard(context, th).also { c ->
-                c.onClick = { (c.payload as? SeasonGroup)?.let { g -> drill(groups.indexOf(g)) } }
-                c.onLongPress = { (c.payload as? SeasonGroup)?.let { g -> seasonOptions(groups.indexOf(g), c) } }
-                keys(c) { code -> code == KeyEvent.KEYCODE_DPAD_DOWN && infoPlay.requestFocus() }
-            }
-        }) { c, i -> val g = groups.getOrNull(cardGroups.getOrElse(i) { -1 }); c.bind(g, g?.let { seasonName(it) }.orEmpty(), g?.let { cardState(it) }.orEmpty()) }
-        cards.onFocusIndex = { i -> showInfo(i) }
-        staffeln.put(cards, m - pad, px(CARDS_TOP) - pad, px(CARDS_W) + 2 * pad, px(SeasonCard.CELL_H) + 2 * pad)
+        cards = RecyclingGrid(context, 1, px(SeasonCard.PIC_W), px(SeasonCard.CELL_H), px(SEASON_GAP),
+            px(SeasonCard.CELL_H + SEASON_ROW_GAP), { SeasonCard(context, th).also { c -> wireSeason(c) } }) { c, i ->
+            val g = seasonAt(i)
+            c.bind(g, g?.let { seasonName(it) }.orEmpty(), g?.let { SeasonWords.card(it) }.orEmpty())
+        }
+        rows = RecyclingGrid(context, 1, px(CARDS_W), px(SeasonRow.ROW_H), 0f, px(SeasonRow.ROW_SLOT),
+            { SeasonRow(context, th).also { c -> wireSeason(c) } }) { c, i ->
+            val g = seasonAt(i)
+            c.bind(g, g?.let { seasonName(it) }.orEmpty(), g?.let { SeasonWords.state(it) }.orEmpty())
+        }
+        // Down to the content's bottom line: a row that does not fit is cut there and fades (more seasons below).
+        for (grid in listOf(cards, rows)) {
+            grid.onFocusIndex = { i -> showInfo(i) }
+            staffeln.put(grid, m - pad, px(CARDS_TOP) - pad, px(CARDS_W) + 2 * pad, px(CONTENT_BOTTOM - CARDS_TOP) + pad)
+        }
         val ix = px(INFO_X)
         val iw = right - ix
         infoTitle = staffeln.text(textPaint(px(48f), th.ink, 700), ix, px(292f), iw)
@@ -153,15 +173,58 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
         infoMore.onClick = { seasonOptions(cardGroupNow(), infoMore) }
         for (b in listOf(infoPlay, infoMark, infoMore)) keys(b) { code ->
             when (code) {
-                KeyEvent.KEYCODE_DPAD_UP -> cards.focusCurrent()
+                KeyEvent.KEYCODE_DPAD_UP -> seasonGrid.focusCurrent()
                 KeyEvent.KEYCODE_DPAD_DOWN -> true
-                KeyEvent.KEYCODE_DPAD_LEFT -> b === infoPlay && cards.focusCurrent()
+                KeyEvent.KEYCODE_DPAD_LEFT -> b === infoPlay && seasonGrid.focusCurrent()
                 KeyEvent.KEYCODE_DPAD_RIGHT -> b === infoMore
                 else -> false
             }
         }
         put(staffeln, 0f, 0f, px(1920f), px(1080f))
         readLooks()
+        layoutSeasons()
+    }
+
+    /** A season's card or row: OK shows Liste from it, a long OK its options; Right from a row's end to the buttons. */
+    private fun wireSeason(c: FocusItem) {
+        c.onClick = { (c.payload as? SeasonGroup)?.let { g -> drill(groups.indexOf(g)) } }
+        c.onLongPress = { (c.payload as? SeasonGroup)?.let { g -> seasonOptions(groups.indexOf(g), c) } }
+        keys(c) { code ->
+            val grid = seasonGrid
+            val i = grid.focusIndex
+            when (code) {
+                // The row's last card: on to the season's buttons (with the details), else nowhere.
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    val end = i % grid.columns == grid.columns - 1 || i == grid.count - 1
+                    if (end && seasonInfo) infoPlay.requestFocus()
+                    end
+                }
+                KeyEvent.KEYCODE_DPAD_LEFT -> i % grid.columns == 0
+                else -> false
+            }
+        }
+    }
+
+    private fun seasonAt(i: Int): SeasonGroup? = groups.getOrNull(cardGroups.getOrElse(i) { -1 })
+
+    /**
+     * Staffeln's shape for its settings: the grid beside the details column ([CARDS_W]) or across the whole width, the
+     * cards as many a row as fit there ([EpisodeLogic.columns]), the rows that wide; the details shown or not.
+     */
+    private fun layoutSeasons() {
+        val w = if (seasonInfo) px(CARDS_W) else contentW
+        val (n, gap) = EpisodeLogic.columns(w, px(SeasonCard.PIC_W), px(SEASON_GAP))
+        cards.reshape(n, px(SeasonCard.PIC_W), px(SeasonCard.CELL_H), px(SeasonCard.CELL_H + SEASON_ROW_GAP), gap)
+        rows.reshape(1, w, px(SeasonRow.ROW_H), px(SeasonRow.ROW_SLOT), 0f)
+        for (grid in listOf(cards, rows)) {
+            val lp = grid.layoutParams as LayoutParams
+            val gw = (w + 2 * pad).toInt()
+            if (lp.width != gw) { lp.width = gw; grid.layoutParams = lp }
+        }
+        cards.visibility = if (seasonCovers) VISIBLE else GONE
+        rows.visibility = if (seasonCovers) GONE else VISIBLE
+        val info = if (seasonInfo) VISIBLE else GONE
+        for (v in listOf(infoTitle, infoMeta, infoNext, infoDesc, infoPlay, infoMark, infoMore)) v.visibility = info
     }
 
     // ---- data ------------------------------------------------------------------------------------------------------
@@ -178,8 +241,10 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
         marked.clear()
         closePanel(focusBack = false)
         readLooks()
+        layoutSeasons()
         list.setLines(0, { 0f }, { 0f }, keepFocus = false)
         cards.setCount(0, keepFocus = false)
+        rows.setCount(0, keepFocus = false)
         for (b in blocks) b.row.setCount(0, keepFocus = false)
         load(r, keep = false)
     }
@@ -236,14 +301,18 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
         // Bilder: a block per season shown, made only while Bilder shows (else when it is chosen).
         blocksStale = true
         if (shownLook == BILDER) buildBlocks()
-        // Staffeln: the seasons' cards.
+        // Staffeln: the seasons' cards and rows (both kept at the same season, wherever it now stands).
+        val wasGroup = cardGroups.getOrNull(cardIndex)
         cardGroups = seasonOrder().filter { g -> !hideSeen || !groups[g].complete }
-        cards.setCount(cardGroups.size, keepFocus = keep)
-        cards.rebind()
         val startGroup = entries.getOrNull(start)?.group ?: 0
-        if (!keep) cardGroups.indexOf(startGroup).takeIf { it >= 0 }?.let { cardIndex = it }
+        (if (keep) wasGroup else startGroup)?.let { g -> cardGroups.indexOf(g).takeIf { it >= 0 }?.let { cardIndex = it } }
         cardIndex = cardIndex.coerceIn(0, (cardGroups.size - 1).coerceAtLeast(0))
-        if (!cards.hasFocus()) cards.moveTo(cardIndex)
+        for (grid in listOf(cards, rows)) {
+            grid.setCount(cardGroups.size, keepFocus = keep)
+            grid.rebind()
+            if (!grid.hasFocus()) grid.moveTo(cardIndex)
+            else if (grid.focusIndex != cardIndex) grid.focusCurrent(cardIndex)
+        }
         showInfo(cardIndex)
         if (hadFocus && !hasFocus()) defaultFocus()?.requestFocus()
         panel?.refresh()
@@ -272,12 +341,15 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
         withText = o?.optBoolean("text", true) ?: true
         hideSeen = o?.optBoolean("hideSeen", false) ?: false
         newestFirst = o?.optBoolean("newestFirst", false) ?: false
+        seasonCovers = o?.optString("seasons") != SEASONS_LIST
+        seasonInfo = o?.optBoolean("seasonInfo", true) ?: true
     }
 
     private fun saveLooks() {
         val w = cfg.obj("watch")
         val all = w.optJSONObject("episodes")?.takeIf { !it.has("look") } ?: JSONObject()
-        all.put(account(), JSONObject().put("look", look).put("text", withText).put("hideSeen", hideSeen).put("newestFirst", newestFirst))
+        all.put(account(), JSONObject().put("look", look).put("text", withText).put("hideSeen", hideSeen).put("newestFirst", newestFirst)
+            .put("seasons", if (seasonCovers) SEASONS_COVERS else SEASONS_LIST).put("seasonInfo", seasonInfo))
         w.put("episodes", all)
         cfg.changed()
     }
@@ -294,14 +366,14 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
         get() = when (shownLook) {
             LISTE -> list
             BILDER -> blocks.getOrNull(blockOfStart())?.row
-            else -> cards
+            else -> seasonGrid
         }
 
     /** Where Down from the tab lands: the next episode (its season's card in Staffeln). */
     fun defaultFocus(): View? = when (shownLook) {
         LISTE -> list.cellFor(list.focusIndex)
         BILDER -> blocks.getOrNull(blockOfStart())?.let { b -> b.row.cellFor(b.row.focusIndex) }
-        else -> cards.cellFor(cards.focusIndex)
+        else -> seasonGrid.let { it.cellFor(it.focusIndex) }
     }
 
     /** Focuses [defaultFocus] (the recycler takes it over once it can). */
@@ -325,29 +397,48 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
         if (panel != null || !loaded) return
         panelFrom = act.root.findFocus()
         val p = LooksPanel(context, th, PANEL_W)
-        val looks = listOf(LISTE, BILDER, STAFFELN)
-        val seasonsShown = if (shownLook == STAFFELN) cardGroups else seasonOrder().filter { g -> entries.any { it.group == g } }
-        val lines = listOf(
-            LooksPanel.Line.Label(t("view.panel")),
-            LooksPanel.Line.Segments(listOf(t("view.list"), t("focus.episodes.pictures"), t("series.tab.seasons")),
-                chosen = { looks.indexOf(look) }) { i -> setLook(looks[i]) },
-            LooksPanel.Line.Choice(t("focus.view.way"), { listOf(t("focus.episodes.oldest"), t("focus.episodes.newest")) },
-                { if (newestFirst) 1 else 0 }) { i -> newestFirst = i == 1; saveLooks(); arrange(keep = true) },
-            LooksPanel.Line.Toggle(t("focus.episodes.hide_seen"), { hideSeen }) { on -> hideSeen = on; saveLooks(); arrange(keep = true) },
-            LooksPanel.Line.Toggle(t("focus.episodes.text"), { withText }) { on -> withText = on; saveLooks(); list.rebind() },
-            LooksPanel.Line.Separator,
-            LooksPanel.Line.Label(t("focus.episodes.jump")),
-            LooksPanel.Line.Chips(seasonsShown.map { seasonName(groups[it]) }, chosen = { seasonsShown.indexOf(currentGroup()) }) { i ->
-                closePanel(focusBack = false)
-                jumpTo(seasonsShown[i])
-            },
-        )
         page.put(p, right - px(PANEL_W), px(LooksPanel.TOP), px(PANEL_W), 0f)
         p.onResize = { (p.layoutParams as LayoutParams).let { lp -> lp.height = p.wantedHeight.toInt(); p.layoutParams = lp } }
-        p.show(lines)
-        p.onResize()
         panel = p
+        showLines(p)
         for (v in listOf(list, pics, staffeln)) v.alpha = LooksPanel.DIM
+    }
+
+    /**
+     * The panel's lines for the look now ([focusLooks]: the focus on the looks' pills, after a look was chosen): the
+     * group „Staffeln“ only while Staffeln is the look, „Springen zu“ with the seasons the look shows.
+     */
+    private fun showLines(p: LooksPanel, focusLooks: Boolean = false) {
+        val looks = listOf(LISTE, BILDER, STAFFELN)
+        val seasonsShown = if (shownLook == STAFFELN) cardGroups else seasonOrder().filter { g -> entries.any { it.group == g } }
+        val segments = LooksPanel.Line.Segments(listOf(t("view.list"), t("focus.episodes.pictures"), t("series.tab.seasons")),
+            chosen = { looks.indexOf(look) }) { i ->
+            val was = look
+            setLook(looks[i])
+            if (look != was) panel?.let { showLines(it, focusLooks = true) }
+        }
+        val lines = ArrayList<LooksPanel.Line>()
+        lines += LooksPanel.Line.Label(t("view.panel"))
+        lines += segments
+        lines += LooksPanel.Line.Choice(t("focus.view.way"), { listOf(t("focus.episodes.oldest"), t("focus.episodes.newest")) },
+            { if (newestFirst) 1 else 0 }) { i -> newestFirst = i == 1; saveLooks(); arrange(keep = true) }
+        lines += LooksPanel.Line.Toggle(t("focus.episodes.hide_seen"), { hideSeen }) { on -> hideSeen = on; saveLooks(); arrange(keep = true) }
+        lines += LooksPanel.Line.Toggle(t("focus.episodes.text"), { withText }) { on -> withText = on; saveLooks(); list.rebind() }
+        if (look == STAFFELN) {
+            lines += LooksPanel.Line.Separator
+            lines += LooksPanel.Line.Label(t("series.tab.seasons"))
+            lines += LooksPanel.Line.Choice(t("focus.seasons.as"), { listOf(t("focus.seasons.covers"), t("view.list")) },
+                { if (seasonCovers) 0 else 1 }) { i -> setSeasonCovers(i == 0) }
+            lines += LooksPanel.Line.Toggle(t("focus.seasons.details"), { seasonInfo }) { on -> setSeasonInfo(on) }
+        }
+        lines += LooksPanel.Line.Separator
+        lines += LooksPanel.Line.Label(t("focus.episodes.jump"))
+        lines += LooksPanel.Line.Chips(seasonsShown.map { seasonName(groups[it]) }, chosen = { seasonsShown.indexOf(currentGroup()) }) { i ->
+            closePanel(focusBack = false)
+            jumpTo(seasonsShown[i])
+        }
+        p.show(lines, if (focusLooks) segments else null)
+        p.onResize()
     }
 
     private fun setLook(l: String) {
@@ -357,7 +448,25 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
         saveLooks()
         showLook()
         if (l == BILDER) { if (blocksStale) buildBlocks(); scrollToBlock(blockOfStart(), animate = false) }
-        if (l == STAFFELN) showInfo(cards.focusIndex)
+        if (l == STAFFELN) showInfo(seasonGrid.focusIndex)
+    }
+
+    /** „Staffeln als“: the cards or the rows, at the same season. */
+    private fun setSeasonCovers(on: Boolean) {
+        if (on == seasonCovers) return
+        seasonCovers = on
+        saveLooks()
+        layoutSeasons()
+        seasonGrid.moveTo(cardIndex)
+    }
+
+    /** „Details rechts“: the details column, or the grid across the whole width. */
+    private fun setSeasonInfo(on: Boolean) {
+        if (on == seasonInfo) return
+        seasonInfo = on
+        saveLooks()
+        layoutSeasons()
+        showInfo(cardIndex)
     }
 
     /** Back in the tab: the panel's list, the panel, the Liste of a season card; false: nothing of its own was open. */
@@ -396,7 +505,7 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
                 list.focusCurrent(first)
             }
             BILDER -> blocks.take(shownBlocks).indexOfFirst { it.group == g }.takeIf { it >= 0 }?.let { b -> focusBlock(b, top = true) }
-            else -> cardGroups.indexOf(g).takeIf { it >= 0 }?.let { cards.focusCurrent(it) }
+            else -> cardGroups.indexOf(g).takeIf { it >= 0 }?.let { seasonGrid.focusCurrent(it) }
         }
     }
 
@@ -571,30 +680,18 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
         val k = drilled
         drilled = -1
         showLook()
-        cards.focusCurrent(k)
+        seasonGrid.focusCurrent(k)
     }
 
     // ---- the seasons' words ----------------------------------------------------------------------------------------
 
     private fun seasonName(g: SeasonGroup): String = g.season.title.ifEmpty { t("media.season", g.season.number) }
 
-    /** A head's state: „3 von 8 gesehen · F4 angefangen“, „8 von 8 gesehen“, „6 Folgen · neu“. */
-    private fun headState(g: SeasonGroup): String {
-        val started = g.started?.let { t("focus.season.started", it.episodeNumber) }.orEmpty()
-        return if (g.watched == 0 && started.isEmpty()) MediaText.join(MediaText.episodes(g.total), t("media.new"))
-        else MediaText.join(t("focus.season.watched_of", g.watched, g.total), started)
-    }
+    /** A head's state ([SeasonWords.state]). */
+    private fun headState(g: SeasonGroup): String = SeasonWords.state(g)
 
-    /** A card's line: „8 Folgen · gesehen“, „3 von 8 gesehen“, „6 Folgen · neu“. */
-    private fun cardState(g: SeasonGroup): String = when {
-        g.complete -> MediaText.join(MediaText.episodes(g.total), t("media.watched"))
-        g.watched == 0 && g.started == null -> MediaText.join(MediaText.episodes(g.total), t("media.new"))
-        else -> t("focus.season.watched_of", g.watched, g.total)
-    }
-
-    /** The right column's line: „8 Folgen · 3 gesehen · F4 angefangen“. */
-    private fun infoState(g: SeasonGroup): String = MediaText.join(MediaText.episodes(g.total),
-        if (g.watched > 0) t("focus.season.watched_n", g.watched) else "", g.started?.let { t("focus.season.started", it.episodeNumber) }.orEmpty())
+    /** The right column's and the options' line ([SeasonWords.info]). */
+    private fun infoState(g: SeasonGroup): String = SeasonWords.info(g)
 
     private fun code(e: MediaItem) = t("focus.episode_code", e.seasonNumber, e.episodeNumber)
 
@@ -732,8 +829,13 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
         private const val STILL_H = 225f
         private const val STILL_GAP = 28f
         private const val CARDS_TOP = 250f
+        /** Staffeln's grid beside the details column (five cards a row); without them the content's width. */
         private const val CARDS_W = 936f
-        private const val CARD_GAP = 48f
+        /** The least room between two cards (the last card of a row ends on the grid's edge) and between their rows. */
+        private const val SEASON_GAP = 24f
+        private const val SEASON_ROW_GAP = 20f
+        private const val SEASONS_COVERS = "covers"
+        private const val SEASONS_LIST = "list"
         private const val INFO_X = 1120f
         private const val INFO_BUTTONS = 500f
         private const val PANEL_W = 500f

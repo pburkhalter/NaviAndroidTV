@@ -27,7 +27,7 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   current one. A title's details (owner 2026-12-06, variant E; docs/designs.md → Fokus → Details) have a row of tabs
   Übersicht · Folgen · Besetzung · Ähnliche · Extras (`FocusDetailsPage`; Folgen `FolgenTab` with Liste/Bilder/Staffeln,
   `watch.episodes.<account>`; no episodes page of its own any more; Staffeln a vertical `RecyclingGrid` with the scroll
-  fade, owner 2026-12-06: „mindestens 6 sichtbar“, as Cover or Liste, „Details rechts“ switchable, long OK = the
+  fade, owner 2026-12-06: „mindestens 6 sichtbar“, as Cover — fewer seasons than a row larger, up to 280 × 420, always named — or Liste, „Details rechts“ switchable, long OK = the
   season's options) and every „Darstellung“ is the one `LooksPanel`
   (pills, switches, choices with a list, chips). Fokus
   has its own pages for every area;

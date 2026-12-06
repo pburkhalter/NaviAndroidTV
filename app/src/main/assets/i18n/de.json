@@ -629,6 +629,7 @@
   "season.confirm_played": "Staffel {0} als gesehen markieren?",
   "season.confirm_unplayed": "Staffel {0} als ungesehen markieren?",
   "media.season": "Staffel {0}",
+  "media.specials": "Specials",
   "episode": "Folge {0}",
   "runtime.m": "{0} Min.",
   "runtime.h": "{0} Std.",

@@ -135,6 +135,45 @@ class EpisodeLogicTest {
         assertEquals("5 episodes · watched", SeasonWords.card(groups[0]))
         assertEquals("3 of 5 watched", SeasonWords.card(groups[1]))
         assertEquals("5 episodes · 3 watched · E4 started", SeasonWords.info(groups[1]))
+        // A card always has its name: the library's, else „Season 3“, season 0 „Specials“ (a name of blanks is none).
+        assertEquals("Staffel 2", SeasonWords.name(Season("s2", "x", 2, "Staffel 2")))
+        assertEquals("Season 3", SeasonWords.name(Season("s3", "x", 3, " ")))
+        assertEquals("Specials", SeasonWords.name(Season("", "x", 0, "")))
+        // The groups the library's seasons do not know (Jellyfin's specials without their season) are named too.
+        val extra = EpisodeLogic.group(listOf(season(1, 1)), listOf(Ep(1, 1), Ep(0, 1)))
+        assertEquals(listOf("Staffel 1", "Specials"), extra.map { SeasonWords.name(it.season) })
+        assertEquals("1 episode · new", SeasonWords.card(extra[1]))
+    }
+
+    @Test fun fewSeasonsFillTheRowWithLargerCardsManyKeepTheDenseGrid() {
+        // Without the details (1728 px): twelve seasons nine a row at 168, spread to the edge.
+        val many = EpisodeLogic.cardShape(1728f, 12)
+        assertEquals(9, many.columns)
+        assertEquals(168f, many.picW, 0.001f)
+        assertEquals(1728f, 9 * many.picW + 8 * many.gap, 0.001f)
+        assertEquals(252f + 72f, many.cellH, 0.001f)
+        // Two or three seasons: the large card (280 × 420) with its larger lines, 24 apart from the left.
+        val two = EpisodeLogic.cardShape(1728f, 2)
+        assertEquals(2, two.columns)
+        assertEquals(280f, two.picW, 0.001f)
+        assertEquals(420f, two.picH, 0.001f)
+        assertEquals(420f + 86f, two.cellH, 0.001f)
+        assertEquals(24f, two.gap, 0.001f)
+        // Six to eight: as large as the row takes, ending on its edge.
+        val seven = EpisodeLogic.cardShape(1728f, 7)
+        assertEquals(7, seven.columns)
+        assertEquals(1728f, 7 * seven.picW + 6 * seven.gap, 0.001f)
+        assertTrue(seven.picW > 168f && seven.picW < 280f)
+        // Beside the details (936 px): three seasons large, four between, five and more the dense five a row.
+        assertEquals(280f, EpisodeLogic.cardShape(936f, 3).picW, 0.001f)
+        assertEquals(216f, EpisodeLogic.cardShape(936f, 4).picW, 0.001f)
+        assertEquals(5, EpisodeLogic.cardShape(936f, 5).columns)
+        assertEquals(168f, EpisodeLogic.cardShape(936f, 12).picW, 0.001f)
+        // Nothing yet: the dense grid. On a screen of another scale everything scales with it.
+        assertEquals(168f, EpisodeLogic.cardShape(1728f, 0).picW, 0.001f)
+        val half = EpisodeLogic.cardShape(864f, 2, unit = 0.5f)
+        assertEquals(140f, half.picW, 0.001f)
+        assertEquals(210f + 43f, half.cellH, 0.001f)
     }
 
     @Test fun aSeasonsConsecutiveEpisodesReadAsARun() {

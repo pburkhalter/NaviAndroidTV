@@ -302,21 +302,33 @@ internal class StillCell(ctx: Context, th: Theme, private val stillW: Float, pri
 }
 
 /**
- * A season as a card of Staffeln (mockup 13; owner 2026-12-06 smaller, in a grid: [PIC_W] × [PIC_H]): its picture with
- * how far it is watched in it — a bar at its bottom, ✓ when every episode is watched — and its name and state under it
- * („3 von 8 gesehen“).
+ * A season as a card of Staffeln (mockup 13; owner 2026-12-06 smaller, in a grid): its 2:3 picture [picW] wide (screen
+ * px, [EpisodeLogic.cardShape]: the dense card, or larger while few seasons fill the row) with how far it is watched in
+ * it — a bar at its bottom, ✓ when every episode is watched — and its name and state under it („3 von 8 gesehen“),
+ * always, with or without the details beside the grid. Lines and marks grow with the card ([EpisodeLogic.cardGrow]).
  */
 @SuppressLint("ViewConstructor")
-internal class SeasonCard(ctx: Context, th: Theme) : FocusItem(ctx, th) {
+internal class SeasonCard(ctx: Context, th: Theme, private val picW: Float) : FocusItem(ctx, th) {
+    /** 0 at the dense card, 1 at the large one. */
+    private val grow = EpisodeLogic.cardGrow(picW / th.px(1f))
+    private fun size(small: Float, big: Float) = th.px(EpisodeLogic.lerp(small, big, grow))
+    private val picH = picW * EpisodeLogic.CARD_RATIO
     private val round = RoundImage()
     private val placeholder = fillPaint(th.placeholderBottom)
-    private val numberPaint = textPaint(th.px(56f), th.light, 700, Paint.Align.CENTER)
-    private val titlePaint = textPaint(th.px(22f), th.ink, 500)
-    private val subPaint = textPaint(th.px(18f), th.muted, 400)
+    private val numberPaint = textPaint(size(56f, 72f), th.light, 700, Paint.Align.CENTER)
+    private val titlePaint = textPaint(size(22f, 24f), th.ink, 500)
+    private val subPaint = textPaint(size(18f, 19f), th.muted, 400)
     private val track = fillPaint(th.track)
     private val bar = fillPaint(th.light)
     private val disc = fillPaint(0x8C000000.toInt())
     private val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = th.px(3f); color = th.light; strokeCap = Paint.Cap.ROUND }
+    private val numberY = size(20f, 26f)
+    private val titleY = size(34f, 44f)
+    private val subY = size(61f, 76f)
+    private val barInset = size(14f, 20f)
+    private val barBottom = size(12f, 16f)
+    private val barH = size(4f, 5f)
+    private val seenAt = size(24f, 28f)
     private val pic = RectF()
     var image: Bitmap? = null
         set(v) { field = v; invalidate() }
@@ -329,20 +341,19 @@ internal class SeasonCard(ctx: Context, th: Theme) : FocusItem(ctx, th) {
     init { radius = th.px(10f) }
 
     override fun sized() {
-        box.bottom = box.top + th.px(PIC_H)
+        box.bottom = box.top + picH
         pic.set(box)
     }
 
     fun bind(g: SeasonGroup?, name: String, state: String) {
         payload = g
         number = g?.season?.number?.takeIf { it > 0 }?.toString().orEmpty()
-        val w = th.px(PIC_W)
-        title = TextUtils.ellipsize(name, titlePaint, w, TextUtils.TruncateAt.END).toString()
-        sub = TextUtils.ellipsize(state, subPaint, w, TextUtils.TruncateAt.END).toString()
+        title = TextUtils.ellipsize(name, titlePaint, picW, TextUtils.TruncateAt.END).toString()
+        sub = TextUtils.ellipsize(state, subPaint, picW, TextUtils.TruncateAt.END).toString()
         seen = g?.complete == true
         progress = if (g != null && !seen) EpisodeLogic.seasonProgress(g).takeIf { it > 0f } ?: -1f else -1f
         contentDescription = if (seen) "$name ✓, $state" else "$name, $state"
-        loadPicture(g?.season?.image, w.toInt(), th.px(PIC_H).toInt()) { b -> image = b }
+        loadPicture(g?.season?.image, picW.toInt(), picH.toInt()) { b -> image = b }
         invalidate()
     }
 
@@ -350,22 +361,15 @@ internal class SeasonCard(ctx: Context, th: Theme) : FocusItem(ctx, th) {
         val f = isFocused
         if (f) rimOuter(canvas, pic, radius)
         round.drawOr(canvas, image, pic, radius, placeholder)
-        if (image == null && number.isNotEmpty()) canvas.drawText(number, pic.centerX(), pic.centerY() + th.px(20f), numberPaint)
-        if (progress >= 0f) drawBar(canvas, pic, progress, th.px(14f), th.px(12f), th.px(4f), track, bar)
-        if (seen) drawSeen(canvas, th, pic.right - th.px(24f), pic.top + th.px(24f), disc, tick)
+        if (image == null && number.isNotEmpty()) canvas.drawText(number, pic.centerX(), pic.centerY() + numberY, numberPaint)
+        if (progress >= 0f) drawBar(canvas, pic, progress, barInset, barBottom, barH, track, bar)
+        if (seen) drawSeen(canvas, th, pic.right - seenAt, pic.top + seenAt, disc, tick)
         if (f) rimInner(canvas, pic, radius)
-        canvas.drawText(title, pic.left, pic.bottom + th.px(34f), titlePaint)
-        canvas.drawText(sub, pic.left, pic.bottom + th.px(61f), subPaint)
+        canvas.drawText(title, pic.left, pic.bottom + titleY, titlePaint)
+        canvas.drawText(sub, pic.left, pic.bottom + subY, subPaint)
     }
 
     override fun drawOver(canvas: Canvas, r: RectF, focused: Boolean) {}
-
-    companion object {
-        const val PIC_W = 168f
-        const val PIC_H = 252f
-        /** The card with its two lines. */
-        const val CELL_H = 324f
-    }
 }
 
 /**

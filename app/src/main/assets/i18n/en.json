@@ -629,6 +629,7 @@
   "season.confirm_played": "Mark season {0} as watched?",
   "season.confirm_unplayed": "Mark season {0} as unwatched?",
   "media.season": "Season {0}",
+  "media.specials": "Specials",
   "episode": "Episode {0}",
   "runtime.m": "{0} min",
   "runtime.h": "{0} h",

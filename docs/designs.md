@@ -160,7 +160,10 @@ reduced to one header line (the path back to Home, search, the time), plain dark
     sichtbar sind … mit Fadeout“: a vertical `RecyclingGrid` from y 250 to the content's bottom, the row that does not
     fit cut there with the scroll fade; „Staffeln als“ **Cover** — 168 × 252 cards with the progress in the picture, bar
     and ✓, as many a row as fit (`EpisodeLogic.columns`: five beside the details, nine without), two rows and the third
-    cut — or **Liste** — 112 px rows in the episode lines' style: a 60 × 90 picture, name with ✓, „3 von 5 gesehen · F4
+    cut; fewer seasons than a row fill it with larger cards, 24 apart, up to 280 × 420 with larger lines (owner
+    2026-12-06: „volle Breite … aber da muss ja immer noch die Staffel etc. angeschrieben sein“; `EpisodeLogic.cardShape`:
+    two or three seasons large, eight without the details 189 px across the whole width); every card always has its name
+    („Staffel 3“, season 0 „Specials“ when the library names none) and its state under it — or **Liste** — 112 px rows in the episode lines' style: a 60 × 90 picture, name with ✓, „3 von 5 gesehen · F4
     angefangen“, a 220 px bar at the right, six rows and the seventh cut; „Details rechts“ (on by default) the column at
     x 1120 with the season's state, its next episode and ▷ Weiterschauen · F4, ✓ Staffel gesehen, ⋯ — Right from a
     row's last card —, off the grid takes the content's width; OK on a season shows Liste from it, Back returns to it, a

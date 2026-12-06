@@ -172,6 +172,41 @@ internal object EpisodeLogic {
         return n to if (n < 2) 0f else (width - n * cellW) / (n - 1)
     }
 
+    /**
+     * Staffeln's cards for [count] seasons in [width] (screen px; [unit] = one design px): as many [CARD_W] cards a row as
+     * fit, spread to end on [width]'s edge ([columns]); fewer seasons than that fill the row with larger cards instead
+     * (owner 2026-12-06: „volle Breite … aber da muss ja immer noch die Staffel etc. angeschrieben sein“), [CARD_GAP]
+     * apart and at most [CARD_BIG_W] wide (the earlier large card), so two or three seasons are no small covers in a
+     * corner. The picture is 2:3, the two lines under it grow with it ([cardGrow]).
+     */
+    fun cardShape(width: Float, count: Int, unit: Float = 1f): CardShape {
+        val base = CARD_W * unit
+        val gap = CARD_GAP * unit
+        val (n, spread) = columns(width, base, gap)
+        if (count !in 1 until n) return shapeOf(n, base, spread, unit)
+        val w = ((width - (count - 1) * gap) / count).coerceIn(base, CARD_BIG_W * unit)
+        return shapeOf(count, w, gap, unit)
+    }
+
+    private fun shapeOf(columns: Int, picW: Float, gap: Float, unit: Float): CardShape {
+        val picH = picW * CARD_RATIO
+        return CardShape(columns, picW, picH, picH + lerp(LABEL_H, LABEL_BIG_H, cardGrow(picW / unit)) * unit, gap)
+    }
+
+    /** How far a card of [picW] design px is from the dense card (0) to the large one (1): its lines and marks follow. */
+    fun cardGrow(picW: Float): Float = ((picW - CARD_W) / (CARD_BIG_W - CARD_W)).coerceIn(0f, 1f)
+
+    fun lerp(a: Float, b: Float, f: Float): Float = a + (b - a) * f
+
+    /** The dense card (design px; six and more seen at once, owner 2026-12-06) and the largest one. */
+    const val CARD_W = 168f
+    const val CARD_BIG_W = 280f
+    const val CARD_RATIO = 1.5f
+    const val CARD_GAP = 24f
+    /** The two lines under a card (name, state) with their room: the dense card's and the large one's. */
+    const val LABEL_H = 72f
+    const val LABEL_BIG_H = 86f
+
     /** A run of episode numbers „4 bis 8“ when [items] are one season's consecutive episodes; null otherwise. */
     fun run(items: List<MediaItem>): IntRange? {
         if (items.size < 2 || items.map { it.seasonNumber }.distinct().size != 1) return null
@@ -181,8 +216,17 @@ internal object EpisodeLogic {
     }
 }
 
+/** Staffeln's cards ([EpisodeLogic.cardShape]): [columns] a row of [picW] × [picH] with their lines ([cellH]), [gap] apart. */
+internal data class CardShape(val columns: Int, val picW: Float, val picH: Float, val cellH: Float, val gap: Float)
+
 /** A season's state in words (the heads of Liste, the cards and rows of Staffeln, its options). */
 internal object SeasonWords {
+    /**
+     * A season's name, never empty: the library's, else „Staffel 3“, season 0 „Specials“ (Jellyfin's specials without a
+     * name, or their episodes without a season the list knows).
+     */
+    fun name(s: Season): String = s.title.trim().ifEmpty { if (s.number == 0) t("media.specials") else t("media.season", s.number) }
+
     /** „3 von 8 gesehen · F4 angefangen“, „8 von 8 gesehen“, „6 Folgen · neu“ (a head of Liste, a row of Staffeln). */
     fun state(g: SeasonGroup): String {
         val started = g.started?.let { t("focus.season.started", it.episodeNumber) }.orEmpty()

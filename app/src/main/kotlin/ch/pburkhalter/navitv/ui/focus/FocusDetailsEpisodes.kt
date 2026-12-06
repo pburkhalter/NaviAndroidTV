@@ -43,7 +43,8 @@ import org.json.JSONObject
  *   row, Up to the row's head and from there to the season above.
  * - **Staffeln** (owner 2026-12-06: „vertikal scrollen und so verkleinern, dass mindestens 6 sichtbar sind … mit
  *   Fadeout“): the seasons in a vertical [RecyclingGrid] — small cards with how far each is in its picture (beside the
- *   details five a row, two rows and the third cut with the scroll fade; without them nine a row), or as a list of rows
+ *   details five a row, two rows and the third cut with the scroll fade; without them nine a row; fewer seasons than a
+ *   row fill it with larger cards, [EpisodeLogic.cardShape]; always with name and state), or as a list of rows
  *   („Staffeln als · Liste“: picture, name, „3 von 5 gesehen · F4 angefangen“, a bar, ✓). At the right (Darstellung's
  *   „Details rechts“, on by default) the focused season's state, a line about its next episode and its buttons
  *   (▷ Weiterschauen · F4, ✓ Staffel gesehen, ⋯; Right from a row's last card); without them the grid takes the whole
@@ -116,6 +117,8 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
 
     // ---- Staffeln ----
     private val cards: RecyclingGrid<SeasonCard>
+    /** The cards' shape now (their size follows the seasons shown and the room: [layoutSeasons]). */
+    private var shape: CardShape
     private val rows: RecyclingGrid<SeasonRow>
     /** The grid Staffeln shows: the cards or the rows. */
     private val seasonGrid: RecyclingGrid<*> get() = if (seasonCovers) cards else rows
@@ -143,8 +146,10 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
 
         put(pics, 0f, 0f, px(1920f), px(1080f) * 12)
 
-        cards = RecyclingGrid(context, 1, px(SeasonCard.PIC_W), px(SeasonCard.CELL_H), px(SEASON_GAP),
-            px(SeasonCard.CELL_H + SEASON_ROW_GAP), { SeasonCard(context, th).also { c -> wireSeason(c) } }) { c, i ->
+        shape = EpisodeLogic.cardShape(px(CARDS_W), 0, px(1f))
+        // A cell is made for the shape of its time: a new shape makes new cells (RecyclingGrid.reshape).
+        cards = RecyclingGrid(context, shape.columns, shape.picW, shape.cellH, shape.gap, shape.cellH + px(SEASON_ROW_GAP),
+            { SeasonCard(context, th, shape.picW).also { c -> wireSeason(c) } }) { c, i ->
             val g = seasonAt(i)
             c.bind(g, g?.let { seasonName(it) }.orEmpty(), g?.let { SeasonWords.card(it) }.orEmpty())
         }
@@ -208,13 +213,14 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
     private fun seasonAt(i: Int): SeasonGroup? = groups.getOrNull(cardGroups.getOrElse(i) { -1 })
 
     /**
-     * Staffeln's shape for its settings: the grid beside the details column ([CARDS_W]) or across the whole width, the
-     * cards as many a row as fit there ([EpisodeLogic.columns]), the rows that wide; the details shown or not.
+     * Staffeln's shape for its settings and the seasons shown: the grid beside the details column ([CARDS_W]) or across
+     * the whole width, the cards as many a row as fit there, or larger while fewer seasons than that fill the row
+     * ([EpisodeLogic.cardShape]), the rows that wide; the details shown or not.
      */
     private fun layoutSeasons() {
         val w = if (seasonInfo) px(CARDS_W) else contentW
-        val (n, gap) = EpisodeLogic.columns(w, px(SeasonCard.PIC_W), px(SEASON_GAP))
-        cards.reshape(n, px(SeasonCard.PIC_W), px(SeasonCard.CELL_H), px(SeasonCard.CELL_H + SEASON_ROW_GAP), gap)
+        shape = EpisodeLogic.cardShape(w, cardGroups.size, px(1f))
+        cards.reshape(shape.columns, shape.picW, shape.cellH, shape.cellH + px(SEASON_ROW_GAP), shape.gap)
         rows.reshape(1, w, px(SeasonRow.ROW_H), px(SeasonRow.ROW_SLOT), 0f)
         for (grid in listOf(cards, rows)) {
             val lp = grid.layoutParams as LayoutParams
@@ -237,7 +243,7 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
         wanted = focus
         loaded = false
         drilled = -1
-        seasons = emptyList(); all = emptyList(); groups = emptyList(); entries = emptyList()
+        seasons = emptyList(); all = emptyList(); groups = emptyList(); entries = emptyList(); cardGroups = emptyList()
         marked.clear()
         closePanel(focusBack = false)
         readLooks()
@@ -307,6 +313,8 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
         val startGroup = entries.getOrNull(start)?.group ?: 0
         (if (keep) wasGroup else startGroup)?.let { g -> cardGroups.indexOf(g).takeIf { it >= 0 }?.let { cardIndex = it } }
         cardIndex = cardIndex.coerceIn(0, (cardGroups.size - 1).coerceAtLeast(0))
+        // The cards' size for this many seasons (a series with two seasons gets larger cards than one with twelve).
+        layoutSeasons()
         for (grid in listOf(cards, rows)) {
             grid.setCount(cardGroups.size, keepFocus = keep)
             grid.rebind()
@@ -314,7 +322,8 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
             else if (grid.focusIndex != cardIndex) grid.focusCurrent(cardIndex)
         }
         showInfo(cardIndex)
-        if (hadFocus && !hasFocus()) defaultFocus()?.requestFocus()
+        // A new card size made new cells (the focused one went with the old): the grid focuses its card once laid out.
+        if (hadFocus && !hasFocus()) { if (shownLook == STAFFELN) seasonGrid.focusCurrent(cardIndex) else defaultFocus()?.requestFocus() }
         panel?.refresh()
     }
 
@@ -685,7 +694,7 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
 
     // ---- the seasons' words ----------------------------------------------------------------------------------------
 
-    private fun seasonName(g: SeasonGroup): String = g.season.title.ifEmpty { t("media.season", g.season.number) }
+    private fun seasonName(g: SeasonGroup): String = SeasonWords.name(g.season)
 
     /** A head's state ([SeasonWords.state]). */
     private fun headState(g: SeasonGroup): String = SeasonWords.state(g)
@@ -831,8 +840,7 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
         private const val CARDS_TOP = 250f
         /** Staffeln's grid beside the details column (five cards a row); without them the content's width. */
         private const val CARDS_W = 936f
-        /** The least room between two cards (the last card of a row ends on the grid's edge) and between their rows. */
-        private const val SEASON_GAP = 24f
+        /** The room between two rows of cards (between two cards: [EpisodeLogic.CARD_GAP] at least). */
         private const val SEASON_ROW_GAP = 20f
         private const val SEASONS_COVERS = "covers"
         private const val SEASONS_LIST = "list"

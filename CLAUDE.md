@@ -18,7 +18,7 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   `docs/designs/fokus/`): dark (default) and light, fairy off unless switched on, one header line with the path from
   Home („Home · Serien · Titel“, every part leads back, no menus) plus bell · search · settings · profile always in these
   places, a page's own tool (the views tool) left of the bell (owner 2026-12-06: „zusätzliche reihen sich links an“),
-  and the time with the short date on one line („11:18  So. 06.12“, `DateClock(oneLine)`), the colour field of
+  and the time with the short date on one line („11:18  So. 06.12“, `DateClock`, the full-screen Start the same), the colour field of
   the content behind every page, one control shape (`FButton`/`FRound` in `ui/kit`: calm fill, focused white with dark
   text), pictures with the white rim, one accent only for what plays or is on; Filme/Serien may show their genres as a
   row of tabs under the header (owner 2026-12-05, the Darstellung panel's „Genres · Als Leiste“; docs/designs.md); the

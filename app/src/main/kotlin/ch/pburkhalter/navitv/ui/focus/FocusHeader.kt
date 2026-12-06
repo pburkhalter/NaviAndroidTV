@@ -42,7 +42,7 @@ class FocusHeader(ctx: Context, private val th: Theme) : FixedLayer(ctx) {
     /** The bell (owner 2026-12-04): the first of the four fixed tools. */
     val bell = BellTool(ctx, th)
     /** The time and the short date on one line (owner 2026-12-06: „11:18  So. 06.12“). */
-    val clock = DateClock(ctx, th, oneLine = true)
+    val clock = DateClock(ctx, th)
     /** The page's looks („Darstellung“), left of the bell; shown only while the page has some ([show]'s views). */
     val views = ViewsTool(ctx, th)
     private val divider = Divider(ctx, th)

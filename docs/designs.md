@@ -114,8 +114,8 @@ reduced to one header line (the path back to Home, search, the time), plain dark
     focus). No menus. Back goes one part up; the Menu key goes Home. **Right:** the view icon where a page has views,
     search, profile, the time with the date. Nothing else. (Since 2026-12-06: bell · search · settings · profile always
     in these places, a page's tool left of the bell — owner: „zusätzliche reihen sich links an“ —; the time and the
-    short date on one line, „11:18  So. 06.12“, the date lighter and muted; `DateClock(oneLine)`, Klar's clock and the
-    full-screen Start's keep two lines.)
+    short date on one line, „11:18  So. 06.12“, the date lighter and muted; `DateClock`, the full-screen Start's the same
+    (owner 2026-12-06: „Start analog Seiten“); Klar's clock keeps its two lines.)
   - **Home** (Klar's live cards, reduced): „Guten Abend.“ and one line; the entries (config `start`, here Serien, Filme,
     Musik, Spielen, Zuhause) as tall pictures with the area's name above and two live lines below, a dot where
     something plays; the focused card's action („Weiter ansehen“, ⏯ …) appears under it, reached with Down. No card

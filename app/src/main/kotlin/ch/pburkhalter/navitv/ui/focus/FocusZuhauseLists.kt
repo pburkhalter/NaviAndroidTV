@@ -125,9 +125,12 @@ internal class FocusScenesPage(host: StackHost) : StackPage(host) {
             val s = if (all != null && r != null) HomeRepo.roomScenes(all, r.id) else all
             scenes = s.orEmpty()
             empty.text = when { s == null -> HomeRepo.lastError ?: t("status.unreachable_text"); s.isEmpty() -> t("home.no_scenes"); else -> "" }
-            grid.setCount(scenes.size, keepFocus = false)
+            // Before the view shows (a cached answer) its opening places the first focus ([claimFocus]); a slow home's
+            // answer only while the person has not moved the focus since ([unmoved]: not from the search they went to).
+            val place = !isShown || unmoved()
+            grid.setCount(scenes.size, keepFocus = !place)
             grid.rebind()
-            if (isShown && scenes.isNotEmpty()) grid.post { if (isShown) grid.focusCurrent() }
+            if (place && isShown && scenes.isNotEmpty()) grid.post { if (isShown && unmoved()) grid.focusCurrent() }
         }
     }
 }

@@ -36,14 +36,17 @@ object StrictChecks {
     }
 
     /**
-     * The media library's answers wait this long (± half, at random) before they come (config `debug.libraryDelayMs`,
+     * The media library's answers (and the home's rooms and scenes) wait this long (± half, at random) before they come (config `debug.libraryDelayMs`,
      * adb/API only, 0 = off; read at process start): the emulator's demo library answers from memory, the box's Jellyfin
      * over the LAN in 100–800 ms, so keys pressed while data arrives are only seen with it ([libraryDelay]).
      */
     @Volatile var libraryDelayMs = 0L
         private set
 
-    /** On a library worker before each request ([ch.pburkhalter.navitv.content.MediaRepo]): the simulated latency. */
+    /**
+     * On a worker before each request ([ch.pburkhalter.navitv.content.MediaRepo], the rooms and scenes of
+     * [ch.pburkhalter.navitv.content.HomeRepo]): the simulated latency.
+     */
     fun libraryDelay() {
         val d = libraryDelayMs
         if (d > 0) try { Thread.sleep(d / 2 + (Math.random() * d).toLong()) } catch (_: InterruptedException) {}

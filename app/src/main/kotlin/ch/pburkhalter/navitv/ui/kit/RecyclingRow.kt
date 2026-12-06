@@ -113,6 +113,12 @@ class RecyclingRow<C : FocusItem>(
 
     private var focusPending = false
 
+    /** The centre of card [index] in this row's coordinates, with the row where it scrolls to (Up/Down by place). */
+    fun centreX(index: Int): Float = inset + pad + (index - first) * pitch + cellW / 2
+
+    /** The card on screen whose centre lies nearest [x] (this row's coordinates, as [centreX]); -1 without cards. */
+    fun nearestTo(x: Float): Int = RowMath.nearest(x - inset - pad, first, visible, count, pitch, cellW)
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec))
         val ws = MeasureSpec.makeMeasureSpec(cellW.toInt() + 2 * pad, MeasureSpec.EXACTLY)
@@ -233,5 +239,20 @@ class RecyclingRow<C : FocusItem>(
     companion object {
         private const val SCROLL_MS = 180L
         private val DECEL = DecelerateInterpolator(1.6f)
+    }
+}
+
+/** A row's arithmetic without views (JVM-tested). */
+object RowMath {
+    /**
+     * The card nearest [x] among those on screen of a row whose card [first] is the first visible one, [visible] fit,
+     * [count] exist, [pitch] apart and [cellW] wide; [x] is measured from the first visible card's left edge. A row
+     * shorter than the place: its last card. -1 without cards.
+     */
+    fun nearest(x: Float, first: Int, visible: Int, count: Int, pitch: Float, cellW: Float): Int {
+        if (count <= 0) return -1
+        val last = min(count, first + max(1, visible)) - 1
+        val k = first + Math.round((x - cellW / 2) / pitch)
+        return k.coerceIn(min(first, last), last)
     }
 }

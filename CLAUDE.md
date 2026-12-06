@@ -392,7 +392,7 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   `debug.slowMessageMs` (16; 3 on the emulator, whose CPU is several times the box's) or longer with its stacks sampled
   (tag `NaviStrict`; `debug/StrictChecks`) plus every key press with the focus it found and where it ended (tag
   `NaviKeys`: lost presses); `debug.libraryDelayMs` (e.g. 400) makes the demo library answer as slowly as the box's
-  Jellyfin over the LAN (keys pressed while data arrives). Release stacks: `retrace` with the build's `mapping.txt`.
+  Jellyfin over the LAN, and the home's rooms and scenes (keys pressed while data arrives). Release stacks: `retrace` with the build's `mapping.txt`.
 - **Pages (spec `docs/design.md`):** `theme/` (Theme: the design's tokens from `assets/designs/<id>/design.json`, parsed once,
   px × screen/canvas, Navi's own colours and radii in `tokens.colors/radii` — nothing in `ui/pages` writes its own;
   ThemeArt: page backgrounds baked once, gradient + art at 24 %). `ui/pages/ClearKit`: which page a key is, the

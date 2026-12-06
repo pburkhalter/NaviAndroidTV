@@ -16,6 +16,7 @@ import ch.pburkhalter.navitv.core.net.Errors
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.data.HomeScene
+import ch.pburkhalter.navitv.debug.StrictChecks
 import ch.pburkhalter.navitv.plugins.PluginRegistry
 import ch.pburkhalter.navitv.util.Idle
 
@@ -196,7 +197,7 @@ object HomeRepo {
     fun rooms(ctx: Context, force: Boolean = false, cb: (List<Room>?) -> Unit) {
         val h = current() ?: return cb(null)
         // A refresh that failed keeps the rooms there are.
-        cache.get<List<Room>>("rooms", { r -> cb(r ?: cache.last<List<Room>>("rooms")?.takeIf { !force }) }, force) { h.rooms() }
+        cache.get<List<Room>>("rooms", { r -> cb(r ?: cache.last<List<Room>>("rooms")?.takeIf { !force }) }, force) { StrictChecks.libraryDelay(); h.rooms() }
     }
 
     /**
@@ -208,7 +209,7 @@ object HomeRepo {
         val h = current() ?: return cb(null)
         val chosen = if (roomId == null) chosenScenes(ctx).filter { it.entity.isEmpty() || h.canActivate(it.entity) } else emptyList()
         if (chosen.isNotEmpty()) return cb(chosen.map { Scene(it) })
-        cache.get("scenes:${roomId.orEmpty()}", cb) { h.scenes(roomId).map { Scene(it.id, it.name, roomId = it.roomId, members = it.members) } }
+        cache.get("scenes:${roomId.orEmpty()}", cb) { StrictChecks.libraryDelay(); h.scenes(roomId).map { Scene(it.id, it.name, roomId = it.roomId, members = it.members) } }
     }
 
     /**

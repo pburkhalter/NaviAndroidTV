@@ -10,6 +10,7 @@ import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.Ui
 import ch.pburkhalter.navitv.ui.kit.BaselineText
+import ch.pburkhalter.navitv.ui.kit.BellTool
 import ch.pburkhalter.navitv.ui.kit.FixedLayer
 import ch.pburkhalter.navitv.ui.kit.HeaderTool
 import ch.pburkhalter.navitv.ui.kit.Recycling
@@ -21,6 +22,7 @@ import ch.pburkhalter.navitv.ui.pages.BackButton
 import ch.pburkhalter.navitv.ui.pages.ChoicePill
 import ch.pburkhalter.navitv.ui.pages.PanelSurface
 import ch.pburkhalter.navitv.ui.pages.TabGroup
+import ch.pburkhalter.navitv.util.Idle
 
 /** What a [StackPage] needs from the screen that shows it (its stack of views). */
 interface StackHost {
@@ -115,19 +117,34 @@ abstract class StackPage(val host: StackHost) : FixedLayer(host.main) {
      */
     fun claimFocus(placed: View?) {
         standIn = placed
+        claimKeyAt = Idle.lastKeyAt
         val c = content ?: return
-        fun still() = content === c && isShown && unchosen()
+        fun still() = content === c && isShown && unchosen() && unmoved()
         // An asynchronous first answer (the apps on a cold start) arrives after the view showed: the cell takes over then.
         if (c.count > 0) focusLater(c) { still() } else c.whenFilled { if (still()) focusLater(c) { still() } }
     }
 
+    /** The last key when [claimFocus] placed the first focus. */
+    private var claimKeyAt = 0L
+
+    /**
+     * The person has not taken the focus over since the view placed its first one ([claimFocus]): no key since (the press
+     * that opened the view came before), or the focus still on the stand-in, or lost. Data that arrives later places the
+     * first focus only then — not after the person went on to the header's search, its path or Back's way (2026-12-06).
+     */
+    protected fun unmoved(): Boolean {
+        val f = act.root.findFocus()
+        return Idle.lastKeyAt == claimKeyAt || f === standIn || f == null || !f.isShown
+    }
+
     /**
      * The person has not placed the focus here yet: it is nowhere, in a hidden view, on the stand-in of [claimFocus], or
-     * on "‹ Zurück" or a header tool (where Android puts it when the focused view goes away).
+     * on "‹ Zurück" or a header tool (where Android puts it when the focused view goes away; since the bell stands first
+     * among the tools, on the bell: a view opened before its grid was laid out kept the focus there, Zuhause's Szenen).
      */
     protected fun unchosen(): Boolean {
         val f = act.root.findFocus()
-        return f == null || !f.isShown || f === standIn || f is BackButton || f is HeaderTool
+        return f == null || !f.isShown || f === standIn || f is BackButton || f is HeaderTool || f is BellTool
     }
 
     /** A view of a moment (the HDMI view, a scene's confirmation): it leaves the stack when its page is left. */

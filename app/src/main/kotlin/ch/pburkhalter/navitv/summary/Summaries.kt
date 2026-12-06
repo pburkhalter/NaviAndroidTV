@@ -2,6 +2,7 @@ package ch.pburkhalter.navitv.summary
 
 import android.content.Context
 import ch.pburkhalter.navitv.content.Console
+import ch.pburkhalter.navitv.content.ConsoleOrder
 import ch.pburkhalter.navitv.content.GamesRepo
 import ch.pburkhalter.navitv.content.HomeBoard
 import ch.pburkhalter.navitv.content.HomeRepo
@@ -224,12 +225,10 @@ class PlaySummary(private val ctx: Context, private val fullscreen: Boolean = fa
     }
 
     private fun summary(consoles: List<Console>, started: Pair<String, Long>?): DestinationSummary? {
-        if (consoles.isEmpty()) return null
+        // The console used last: the same rule as Fokus's Spielen ([ConsoleOrder]).
+        val c = ConsoleOrder.usedLast(consoles, started) ?: return null
         val online = consoles.firstOrNull { it.online }
-        val last = consoles.mapNotNull { c -> c.recent.firstOrNull()?.let { c to it } }.maxByOrNull { it.second.lastPlayed ?: 0 }
-        // Navi's own last switch, unless a game was played on another console since.
-        val used = started?.let { (id, at) -> consoles.firstOrNull { it.id == id }?.takeIf { at >= (last?.second?.lastPlayed ?: 0L) } }
-        val c = online ?: used ?: last?.first ?: consoles.first()
+        val last = ConsoleOrder.lastPlayed(consoles)
         val game = c.playing?.takeIf { online === c }
         val played = last?.second?.takeIf { last.first === c }
         return DestinationSummary(

@@ -77,7 +77,9 @@ object SettingsModel {
         SettingsCategory("music", t("settings.cat.music"), R.drawable.ic_music_note, { listOf(t("settings.apps.music")) }) { apps(host, "music") },
         // The Apps page (owner 2026-12-04): which apps it shows; „Ausblenden“ on the page hides one, this brings it back.
         SettingsCategory("apps", t("nav.apps"), R.drawable.ic_apps, { listOf(t("settings.apps.page")) }) { appsPage(host) },
-        SettingsCategory("sources", t("settings.cat.sources"), R.drawable.ic_input, { listOf(t("settings.sources.title")) }) { sources(host) },
+        SettingsCategory("sources", t("settings.cat.sources"), R.drawable.ic_input, {
+            listOfNotNull(t("settings.sources.title"), t("settings.section.play").takeIf { Theme.get(host.context).freeConsoles })
+        }) { sources(host) },
         SettingsCategory("home", t("settings.cat.home"), R.drawable.ic_home, {
             val cfg = Config.get(host.context)
             listOfNotNull(t("settings.home.section"), t("settings.home.scenes").takeIf { cfg.homeScenes.isNotEmpty() })
@@ -386,7 +388,11 @@ object SettingsModel {
 
     // ---- Quellen -----------------------------------------------------------------------------------------------
 
-    /** External sources: one switch per source (shown or hidden); consoles appear on Spielen. */
+    /**
+     * External sources: one switch per source (shown or hidden); consoles appear on Spielen. A design whose consoles
+     * stand free (Fokus, [Theme.freeConsoles]) adds how Spielen shows them (owner 2026-12-06: „in den Einstellungen …
+     * die Ansicht wechseln“; the page's own „Quellen“ button went, „das machen wir über die Einstellungen“).
+     */
     private fun sources(host: SettingsHost): List<SettingItem> {
         val cfg = Config.get(host.context)
         val out = ArrayList<SettingItem>()
@@ -403,6 +409,15 @@ object SettingsModel {
         // Which Home device wakes a source (a console that the TV cannot wake) is chosen on the phone, like Zuhause's tiles.
         if (cfg.sources.isNotEmpty() && HomeRepo.ready(host.context)) {
             out += Action(t("settings.sources.wake"), t("settings.sources.wake_sub")) { host.open(Routes.phone(WebSetup.ANCHOR_WAKE)) }
+        }
+        if (Theme.get(host.context).freeConsoles) {
+            out += Heading(t("settings.section.play"))
+            out += Choice(t("settings.play.look"), listOf(
+                Config.PLAY_CAROUSEL to t("settings.play.look.carousel"),
+                Config.PLAY_LIST to t("settings.play.look.list"),
+            ), { cfg.playLook }, { cfg.playLook = it }) { k ->
+                if (k == Config.PLAY_LIST) t("settings.play.look.list_sub") else t("settings.play.look.carousel_sub")
+            }
         }
         return out
     }

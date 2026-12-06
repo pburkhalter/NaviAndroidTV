@@ -150,6 +150,11 @@ class Theme(json: JSONObject, screenW: Int, val id: String = Designs.CLEAR, val 
      * centred on the page; the path leads back).
      */
     val centredHdmi: Boolean = look.optString("hdmi") == "centre"
+    /**
+     * `play`: `scene` (Klar: the consoles in their scene) or `free` (Fokus, owner 2026-12-06: the consoles stand free on
+     * the colour field, as a carousel or a list — config `play.look`, offered in Einstellungen → Quellen only then).
+     */
+    val freeConsoles: Boolean = look.optString("play") == "free"
 
     // Corner radii (`tokens.radii`, px).
     /** List, choice and search rows. */

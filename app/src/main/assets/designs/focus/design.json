@@ -33,7 +33,8 @@
     "look": {
       "background": "field",
       "player": "minimal",
-      "hdmi": "centre"
+      "hdmi": "centre",
+      "play": "free"
     }
   },
   "modes": {

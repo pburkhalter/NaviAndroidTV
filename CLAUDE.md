@@ -29,7 +29,10 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   `watch.episodes.<account>`; no episodes page of its own any more; Staffeln a vertical `RecyclingGrid` with the scroll
   fade, owner 2026-12-06: „mindestens 6 sichtbar“, as Cover — fewer seasons than a row larger, up to 280 × 420, always named — or Liste, „Details rechts“ switchable, long OK = the
   season's options) and every „Darstellung“ is the one `LooksPanel`
-  (pills, switches, choices with a list, chips). Fokus
+  (pills, switches, choices with a list, chips). Spielen (owner 2026-12-06, docs/designs.md → Spielen without a card):
+  the consoles' renders stand free, the one used last first (`content/ConsoleOrder`, shared with Vollbild's Spielen),
+  as Karussell (the name is the button) or Liste (the chosen one large at the right), config `play.look` in
+  Einstellungen → Quellen → Spielen; the state line is state · input, never the wake path; no „Quellen“ on the page. Fokus
   has its own pages for every area;
   Klar's view classes are reused for logic through additive hooks (`StackHost.openItem/openAll/openEpisodes` — Fokus's
   episodes are its details on Folgen —,
@@ -183,8 +186,9 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   with `design.json`), `art/sources/<id>_4k.png` (console key art, 3840 × 2160 without logos; `tools/consolecards` →
   `assets/sources/<id>_card.jpg` 640 × 344 for cards, tiles and colour fields (`GamesRepo.artUrl`) and `<id>_wall.jpg`
   1920 × 1080 for a console that fills the screen or a larger stage: the full-screen Start's Spielen slide, Fokus's
-  Spielen hero (`GamesRepo.wallUrl`, owner 2026-12-05: the stretched card was pixelated)) and `<id>_render.png`
-  (`tools/consoleshot` → `assets/sources/<id>_shot.png`), `art/weather/` (`tools/weather_art.sh`), `art/music/`.
+  Spielen list's large console without a render (`GamesRepo.wallUrl`, owner 2026-12-05: the stretched card was
+  pixelated)) and `<id>_render.png` (`tools/consoleshot` → `assets/sources/<id>_shot.png`, `GamesRepo.shotUrl`: Fokus's
+  Spielen, the consoles standing free), `art/weather/` (`tools/weather_art.sh`), `art/music/`.
 - **Start (owner, 2026-11-23/27; spec `docs/navigation.md` → Start, `docs/design.md` → Start):** config
   `ui.startStyle` = `cards` (live cards, default since 2026-11-27) | `design` (the design's tall art cards with one live
   line; any other value reads as it), Einstellungen → Allgemein → Bedienung → Startseite. Entries from `Nav.startEntries`.
@@ -564,7 +568,7 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
                            Notifications (+ Model, Sources, Text: the bell), ProfileAdd (adding a profile), AppsRepo (+ AppsModel: the Apps page's
                            apps, order, hidden ones, Navi's launches), SearchRepo, AsyncCache (the
                            one cache), AreaStatus, HomeText (device wording by DeviceKind); demo stand-ins DemoLibrary,
-                           DemoLiveTv, DemoMusic, DemoGames, DemoHome, DemoRequests (handed out by PluginRegistry)
+                           DemoLiveTv, DemoMusic, DemoGames, DemoHome, DemoRequests (handed out by PluginRegistry); ConsoleOrder (the console used last)
   summary/                 Summary.kt (DestinationSummary, SummaryAction), Summaries (one SummarySource per destination
                            on the repositories; HomeSummary's fullscreen slide), SpotlightSummaries (full-screen
                            Start), AppsSummary (the app used last), SummaryPoller (Start)
@@ -653,7 +657,7 @@ sort, filters, `genres` = `row` for Fokus's genre row, `letters` = `off` without
 panel), `watch.episodes.<account>` (Fokus's Folgen per profile: `look` list/pictures/seasons, `text`, `hideSeen`,
 `newestFirst`, `seasons` covers/list, `seasonInfo` (Staffeln's details column, default true); a profile without one
 reads the older `watch.episodes` itself), `ui.demo` (demo stand-ins for every area
-whose plugin is not ready),
+whose plugin is not ready; `debug.demoConsoles` 1–4 how many demo consoles, default 3), `play.look` (Fokus's Spielen: `carousel`/`list`),
 `ui.demoMedia` (the demo streams' base URL), `fairy`, `start` (Start's entries: top-level pages and Filme/Serien, `Nav.startKeys`; a patch with another section or an unknown key is
 `400`), `location.lat/lon/name` (sun; `name` = the place on the Zuhause card),
 `apps.order`/`apps.hidden` (the Apps page: packages; seeded once from the old `watch.apps`), `watch.library`,
@@ -667,7 +671,7 @@ Wi-Fi; its password is the secret `guests.wifi`), `plugins.<id>` (e.g.
 `watch.player` (`navi`/`external`), `watch.library`/`watch.liveTv` (plugin
 ids), the player's defaults `watch.audioLanguage`/`subtitleLanguage` (ISO 639-1, "" = original / Navi's),
 `watch.subtitleMode` (`default`/`always`/`forced`/`off`), `watch.rememberPerSeries`, `watch.subtitleSize`/
-`subtitleBackground`/`subtitlePosition`, `debug.perfOverlay/dirtyRegions/overdraw/strictMode/slowMessageMs/libraryDelayMs`, `update.auto`
+`subtitleBackground`/`subtitlePosition`, `debug.perfOverlay/dirtyRegions/overdraw/strictMode/slowMessageMs/libraryDelayMs/demoConsoles`, `update.auto`
 (default true)/`lastCheck` and the self-update's bookkeeping (`found`/`foundAt`, `installing`/`installingAt`, `relaunch`,
 `failed`, `seenCode`; `source` in debug builds only). Typed accessors in `Config` own each default and validation.
 Saving: `save()`/`changed()` only request a write (one writer thread, 350 ms debounce); `flush()` before killing the

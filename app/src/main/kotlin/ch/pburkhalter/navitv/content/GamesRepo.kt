@@ -79,7 +79,7 @@ object GamesRepo {
      * every [TTL_MS]).
      */
     fun consoles(ctx: Context, cb: (List<Console>) -> Unit) {
-        if (PluginRegistry.demoConsoles()) return cb(DemoGames.consoles)
+        if (PluginRegistry.demoConsoles()) return cb(DemoGames.shown(ctx))
         cb(build(ctx))
         val gs = PluginRegistry.games().filter { it.status().ready }
         if (gs.isEmpty() || cache.fresh(KEY)) return
@@ -179,10 +179,13 @@ object GamesRepo {
     private fun cards(ctx: Context): Set<String> =
         cardFiles ?: (ctx.assets.list("sources")?.toSet() ?: emptySet()).also { cardFiles = it }
 
-    /** Lists the console pictures on a worker at process start (Spielen's pages ask for them while built). */
+    /**
+     * Lists the console pictures and reads the console last started on a worker at process start (Spielen's pages ask
+     * for both while built: [lastStartedNow]).
+     */
     fun warm(ctx: Context) {
         val app = ctx.applicationContext
-        Bg.cpu.execute { cards(app) }
+        Bg.cpu.execute { cards(app); lastStarted(app) }
     }
 
     /**
@@ -201,8 +204,12 @@ object GamesRepo {
             val err = if (src == null) c.hint else try { src.first.activate(src.second); null } catch (e: Exception) {
                 Log.w(TAG, "start ${c.id}: ${e.message}"); Errors.text(e)
             }
-            if (err == null) app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putString(LAST, c.id).putLong(LAST_AT, System.currentTimeMillis()).apply()
+            if (err == null) {
+                val at = System.currentTimeMillis()
+                started = c.id to at
+                startedRead = true
+                app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(LAST, c.id).putLong(LAST_AT, at).commit()
+            }
             Bg.main.post { cb(err) }
         }
     }
@@ -213,12 +220,26 @@ object GamesRepo {
      */
     fun lastStarted(ctx: Context): Pair<String, Long>? {
         val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val id = p.getString(LAST, null) ?: return null
-        return id to p.getLong(LAST_AT, 0L)
+        val id = p.getString(LAST, null)
+        val last = id?.let { it to p.getLong(LAST_AT, 0L) }
+        // A start since the read is newer than the file's answer.
+        if (startedRead) return started
+        started = last
+        startedRead = true
+        return last
     }
 
+    /**
+     * [lastStarted] as far as it is known without the disk (read by [warm] at process start, kept by [start]): for the
+     * main thread (Fokus's Spielen orders its consoles while it is built). Null before the first read too.
+     */
+    fun lastStartedNow(): Pair<String, Long>? = started
+
+    @Volatile private var started: Pair<String, Long>? = null
+    @Volatile private var startedRead = false
+
     /** The consoles as they stand now: the config and the last game data (no network). */
-    fun current(ctx: Context): List<Console> = if (PluginRegistry.demoConsoles()) DemoGames.consoles else build(ctx)
+    fun current(ctx: Context): List<Console> = if (PluginRegistry.demoConsoles()) DemoGames.shown(ctx) else build(ctx)
 
     /** The console [id] of config `sources[]` as it stands now (no network), or null. */
     fun console(ctx: Context, id: String): Console? = current(ctx).firstOrNull { it.id == id }

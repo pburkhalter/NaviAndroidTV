@@ -47,6 +47,7 @@ assets/designs/<id>/   design.json and the design's own pictures
   | `look.background` | `art` (gradient + page art at 24 %, item photos) | `field` (the content's picture as a colour field) | `Theme.fieldBackground`: `ThemeArt.bake/bakeScale`, Ansehen's hero art |
   | `look.player` | `glass` (night-blue panels, the rim) | `minimal` (black panels, focused controls white, title at the top) | `Theme.minimalPlayer` → the player's `Style.minimal` (overlay, menu, resume question) |
   | `look.hdmi` | `margin` (on the left margin, „‹ Quelle“) | `centre` (centred, the path leads back) | `Theme.centredHdmi`: Spielen's HDMI view |
+  | `look.play` | `scene` (the consoles in their scene) | `free` (the consoles stand free: Karussell or Liste) | `Theme.freeConsoles`: Einstellungen → Quellen offers `play.look` |
 
   `Theme.spotlight()` (the full-screen Start's dark tokens) still reads Fokus's design.json by name.
 - **Bell (owner 2026-12-04, drafts `docs/design/benachrichtigungen/`):** the first of the header tools in every
@@ -204,7 +205,27 @@ reduced to one header line (the path back to Home, search, the time), plain dark
   light on a soft floor, the others dimmed), Left/Right change it, OK starts it (wakes it, switches the TV), Down reaches
   „Ausschalten“ and „Quellen“, then „Zuletzt gespielt · <Konsole>“, which follows the focus. One console stands in the
   middle (`spielen_eine`), two side by side (`spielen`, `spielen_switch`), three or more as a carousel with the focused one
-  in the middle and the neighbours cut at the edges (`spielen_karussell`).
+  in the middle and the neighbours cut at the edges (`spielen_karussell`). *Replaced 2026-12-06 (below).*
+- **Spielen without a card (owner 2026-12-06, mockups `spielen-frei` T1–T3, S4, U1/U2; `FocusConsolesPage`):** each
+  console's transparent render (`sources/<id>_shot.png`, its slight reflection part of the picture) stands free on the
+  colour field; without a render its card art (rounded), without any picture a calm card with its short name. The one
+  used last comes first (`content/ConsoleOrder`, the same rule as Vollbild's Spielen: online, else Navi's last switch
+  unless a game was played since, else the last game's console, else the first). Two looks, config `play.look`
+  (Einstellungen → Quellen → Spielen → „Konsolen zeigen als“; owner: „beide Varianten einbauen … in den Einstellungen …
+  die Ansicht wechseln“), the page follows it when it shows next:
+  **Karussell** (default) — all consoles the same size on one line, no depth, no floor, no scaling: two a centred pair
+  (640, 120 apart; the one used last at the left), three across the content (560, 24 apart), four and more 460 wide
+  from the margin out over the right edge, scrolling with the focus, dots for the count. The console's NAME is its
+  button (a pill, white when focused), its state line under it; the others at 42 % and desaturated, their names plain.
+  Left/Right walk, OK puts the console on the TV (wake + switch, the HDMI view), Down → its games, Up → the header.
+  **Liste** — „Konsolen“ at the left as rows (name + state line; focused white with „⎚ OK · wechseln“, the chosen one a
+  soft fill while the focus is on its games), the chosen console large at the right (1060 × 640); Up/Down walk and the
+  large one follows, OK starts, Down from the last row → the games, Up from the first → the header.
+  Both: the colour field (after 250 ms rest) and „Zuletzt gespielt auf <Konsole>“ follow the chosen console. The state
+  line is always state and input („Verbunden · HDMI 3“, „Aus · HDMI 2“, „… · Eingang noch nicht erkannt“), never the
+  wake path (owner: „Dieses spezielle Wecken … müssen wir da nicht extra aufzeigen“); the accent dot only for a console
+  that is on. No „Quellen“, no switch buttons on the page (owner: „den Knopf für die Quelle brauchen wir gar nicht, denn
+  das machen wir über die Einstellungen“): Einstellungen → Quellen.
 - **From the live tree (2026-11-29 features, `pages_anfragen.py`):** Anfragen as a destination of its own („Home ·
   Anfragen“: `anfragen_entdecken`, `anfragen_meine`; a title only the service knows `anfragen_titel` under „Home ·
   Anfragen · <Titel>“; the sheets `anfragen_senden`, `anfragen_problem`), a library series with seasons missing
@@ -242,8 +263,8 @@ reduced to one header line (the path back to Home, search, the time), plain dark
   owner 2026-12-05 —, Musik's cover on a stretched copy of itself), Ansehen
   (`FocusWatch*`: a `WatchScreen` whose details and Alle are Fokus's — genre rows of posters, the details with their
   tabs, variant E above; an episode or `openEpisodes` opens its series' details on Folgen), Musik (`FocusMusic*`: Klar's MusicScreen with Fokus's player and album
-  page through `MusicViews`), Spielen (`FocusPlay`: free-standing consoles, focus = light and floor, carousel by
-  translation, „Quellen“, recently played following the focus). Shared hooks, additive: `StackHost.openItem/openAll/
+  page through `MusicViews`), Spielen (`FocusPlay`: free-standing consoles — since 2026-12-06 Karussell or Liste,
+  above —, recently played following the focus). Shared hooks, additive: `StackHost.openItem/openAll/
   openEpisodes` (Klar: false), `WatchScreen` open, `MusicViews`, `ThemeArt.field` for `cover:` keys.
   **Still Klar's pages in Fokus's tokens:** Ansehen's Für dich/Live-TV/Anfragen, Musik's Für dich/library/
   Audioausgabe/Gäste, Zuhause, Einstellungen, Suche, Profil, the subpages, the video player. **Missing:** Folgen

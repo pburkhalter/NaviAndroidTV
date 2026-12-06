@@ -82,6 +82,15 @@ class Config private constructor(private val file: File, src: JSONObject) {
         set(v) { obj("ui").put("startStyle", startStyleValue(v)); changed() }
 
     /**
+     * How Fokus's Spielen shows the consoles (`play.look`, owner 2026-12-06: „beide Varianten einbauen und in den
+     * Einstellungen … die Ansicht wechseln“): [PLAY_CAROUSEL] (default; any other value reads as it) or [PLAY_LIST].
+     * Einstellungen → Quellen → Spielen; the page follows it when it shows next.
+     */
+    var playLook: String
+        get() = playLookValue(obj("play").optString("look"))
+        set(v) { obj("play").put("look", playLookValue(v)); changed() }
+
+    /**
      * The design (`ui.design`, docs/designs.md): an id of [Designs] ([Designs.CLEAR] by default and for an unknown id).
      * Applies at the next start. Switching it hands the fairy back to the new design's default ([fairyEnabled]).
      */
@@ -683,6 +692,13 @@ class Config private constructor(private val file: File, src: JSONObject) {
         const val START_CARDS = "cards"
         const val START_DESIGN = "design"
         const val START_FULLSCREEN = "fullscreen"
+
+        /** [playLook]: all consoles the same size on one line, the one used last first. */
+        const val PLAY_CAROUSEL = "carousel"
+        /** [playLook]: the consoles as a list at the left, the focused one large at the right. */
+        const val PLAY_LIST = "list"
+
+        private fun playLookValue(v: String): String = if (v == PLAY_LIST) PLAY_LIST else PLAY_CAROUSEL
 
         private fun startStyleValue(v: String): String = when (v) {
             "", START_CARDS -> START_CARDS

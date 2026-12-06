@@ -12,6 +12,7 @@ import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.data.Images
 import ch.pburkhalter.navitv.host.PageActivity
 import ch.pburkhalter.navitv.host.Screen
+import ch.pburkhalter.navitv.theme.Designs
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.theme.ThemeArt
 import ch.pburkhalter.navitv.ui.kit.BaselineText
@@ -288,7 +289,8 @@ class FocusConsolesPage(host: StackHost) : StackPage(host) {
     }
 
     private fun buildList() {
-        listLabel = text(textPaint(px(22f), th.muted), m + px(26f), px(LIST_LABEL_BASE), px(LIST_W), text = t("focus.play.consoles"))
+        val labelPaint = textPaint(px(22f), th.muted).also { if (th.mode == Designs.LIGHT) consoleSecondary(th, it, chosen = false) }
+        listLabel = text(labelPaint, m + px(26f), px(LIST_LABEL_BASE), px(LIST_W), text = t("focus.play.consoles"))
         val grid = RecyclingGrid(context, 1, px(LIST_W), px(LIST_ROW_H), 0f, px(LIST_PITCH), {
             ConsoleRow(context, th).also { r ->
                 r.onClick = ::startCurrent

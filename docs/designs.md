@@ -216,7 +216,8 @@ reduced to one header line (the path back to Home, search, the time), plain dark
   **Karussell** (default) — all consoles the same size on one line, no depth, no floor, no scaling: two a centred pair
   (640, 120 apart; the one used last at the left), three across the content (560, 24 apart), four and more 460 wide
   from the margin out over the right edge, scrolling with the focus, dots for the count. The console's NAME is its
-  button (a pill, white when focused), its state line under it; the others at 42 % and desaturated, their names plain.
+  button (a pill, white when focused), its state line under it; the others at 42 % and desaturated, their names plain
+  (light mode: names and state lines in the ink at 70 %/85 %, the muted grey vanished on the light colour field).
   Left/Right walk, OK puts the console on the TV (wake + switch, the HDMI view), Down → its games, Up → the header.
   **Liste** — „Konsolen“ at the left as rows (name + state line; focused white with „⎚ OK · wechseln“, the chosen one a
   soft fill while the focus is on its games), the chosen console large at the right (1060 × 640); Up/Down walk and the

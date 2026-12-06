@@ -15,6 +15,7 @@ import ch.pburkhalter.navitv.content.Console
 import ch.pburkhalter.navitv.content.GamesRepo
 import ch.pburkhalter.navitv.core.t
 import ch.pburkhalter.navitv.data.Images
+import ch.pburkhalter.navitv.theme.Designs
 import ch.pburkhalter.navitv.theme.Theme
 import ch.pburkhalter.navitv.ui.kit.Fitted
 import ch.pburkhalter.navitv.ui.kit.FocusItem
@@ -132,8 +133,29 @@ private fun dimFilter() = ColorMatrixColorFilter(ColorMatrix().apply { setSatura
 private const val DIM_SATURATION = 0.55f
 /** 42 % of 255: the picture of a console that is not chosen. */
 private const val DIM_ALPHA = 107
-/** 75 % of 255: its state line. */
+/** 75 % of 255: its state line (dark mode). */
 private const val SOFT_ALPHA = 191
+
+/**
+ * A console's state line on the colour field (in light mode also the carousel's name of a console not chosen and the
+ * list's „Konsolen“). Dark: the muted colour, 75 % for a console not chosen. Light: the light colour field is a mid tone
+ * under which the muted grey all but vanished, the more so at 75 % beside a console dimmed to 42 % (owner 2026-12-06) —
+ * the ink, softened: 85 % for the chosen console (and the list's rows), 70 % for one not chosen (both darker than the
+ * muted grey on the design's light ground).
+ */
+internal fun consoleSecondary(th: Theme, paint: Paint, chosen: Boolean) {
+    if (th.mode == Designs.LIGHT) {
+        paint.color = th.ink
+        paint.alpha = if (chosen) LIGHT_CHOSEN_ALPHA else LIGHT_DIM_ALPHA
+    } else {
+        paint.color = th.muted
+        paint.alpha = if (chosen) 255 else SOFT_ALPHA
+    }
+}
+
+/** Light mode: the ink at 85 % (the chosen console's state line) and 70 % (a console not chosen). */
+private const val LIGHT_CHOSEN_ALPHA = 217
+private const val LIGHT_DIM_ALPHA = 179
 
 /**
  * One console of the carousel (owner 2026-12-06, mockups T1–T3): its picture on the colour field, its NAME as its
@@ -230,15 +252,16 @@ class ConsoleCell(ctx: Context, th: Theme, private val shotW: Float, private val
 
     private fun tint() {
         val f = isFocused
-        namePaint.color = when {
-            f -> INK_ON_LIGHT
-            current -> th.ink
-            else -> th.muted
+        when {
+            f -> namePaint.color = INK_ON_LIGHT
+            current -> namePaint.color = th.ink
+            // Plain text, dimmed: the muted colour (dark), the softened ink (light, as [consoleSecondary]).
+            th.mode == Designs.LIGHT -> consoleSecondary(th, namePaint, chosen = false)
+            else -> namePaint.color = th.muted
         }
-        statePaint.color = th.muted
-        statePaint.alpha = if (current) 255 else SOFT_ALPHA
+        consoleSecondary(th, statePaint, current)
         dot.color = if (on) th.on else th.inactive
-        dot.alpha = if (current) 255 else SOFT_ALPHA
+        dot.alpha = if (current || th.mode == Designs.LIGHT) 255 else SOFT_ALPHA
     }
 
     override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
@@ -328,7 +351,8 @@ class ConsoleRow(ctx: Context, th: Theme) : FocusItem(ctx, th) {
     private fun tint() {
         val f = isFocused
         namePaint.color = if (f) INK_ON_LIGHT else th.ink
-        statePaint.color = if (f) SOFT_INK else th.muted
+        // Unfocused on the colour field: the muted colour (dark), the softened ink (light; [consoleSecondary]).
+        if (f) statePaint.color = SOFT_INK else consoleSecondary(th, statePaint, chosen = true)
         dot.color = if (on) th.on else th.inactive
     }
 

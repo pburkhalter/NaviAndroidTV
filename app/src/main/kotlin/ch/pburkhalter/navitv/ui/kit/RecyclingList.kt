@@ -102,13 +102,34 @@ class RecyclingList<C : FocusItem>(
         if (count == 0) return false
         focusIndex = index.coerceIn(0, count - 1)
         if (isAttachedToWindow && !isShown) return false
-        if (height == 0 || pad < 0) { focusPending = true; return true }
+        if (height == 0 || pad < 0) { waitForCells(); return true }
         reveal(focusIndex, animate = false)
         // Laid out just now (a key's layout ran before the frame's): the cells its first size posts are made here.
         if (cellFor(focusIndex) == null) rebuild()
         val c = cellFor(focusIndex) ?: return false
-        if (c.width == 0) { focusPending = true; requestLayout(); return true }
+        if (c.width == 0) { waitForCells(); requestLayout(); return true }
         return c.requestFocus()
+    }
+
+    /**
+     * [focusCurrent] came before the list had its cells (a tab shown in the same key: Fokus's Folgen, Right then Down at
+     * once): its line takes the focus once they are made ([takePending]), as long as the focus is still where it was.
+     */
+    private fun waitForCells() {
+        focusPending = true
+        pendingFrom = rootView.findFocus()
+    }
+
+    /** Where the focus was when [focusCurrent] had to wait: the person may have gone on meanwhile, then it lapses. */
+    private var pendingFrom: View? = null
+
+    private fun takePending() {
+        if (!focusPending || lineOf.isEmpty()) return
+        focusPending = false
+        val from = pendingFrom
+        pendingFrom = null
+        val now = rootView.findFocus()
+        if (isShown && (now == null || now === from)) focusCurrent()
     }
 
     /** Makes [index] the current line without the focus, shown from the list's top ([atTop]) or as far as it needs. */
@@ -144,12 +165,15 @@ class RecyclingList<C : FocusItem>(
             scrollTo(0, target)
             if (pendingReveal) { pendingReveal = false; reveal(focusIndex, animate = false) }
             rebuild()
+            // The first cells are made here, after the layout that gave the list its size: a request that waited for
+            // them is served now (no further layout may come to serve it, and a late one took the focus out of turn).
+            takePending()
         }
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         for (c in cells) lineOf[c]?.let { place(c, it) }
-        if (focusPending && lineOf.isNotEmpty()) { focusPending = false; post { if (isShown) focusCurrent() } }
+        if (focusPending && lineOf.isNotEmpty()) post { takePending() }
     }
 
     private fun place(c: C, line: Int) {

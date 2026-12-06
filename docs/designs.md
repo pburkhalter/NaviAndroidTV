@@ -222,7 +222,9 @@ reduced to one header line (the path back to Home, search, the time), plain dark
   **Liste** — „Konsolen“ at the left as rows (name + state line; focused white with „⎚ OK · wechseln“, the chosen one a
   soft fill while the focus is on its games), the chosen console large at the right (1060 × 640); Up/Down walk and the
   large one follows, OK starts, Down from the last row → the games, Up from the first → the header.
-  Both: the colour field (after 250 ms rest) and „Zuletzt gespielt auf <Konsole>“ follow the chosen console. The state
+  Both: the colour field (after 250 ms rest) and „Zuletzt gespielt auf <Konsole>“ follow the chosen console. Every
+  showing (from Start, the Menu key's `navi:play`, Back from a page above) chooses the one used last again and puts the
+  first focus on it, never where the page was left; keys pressed while the consoles are laid out walk from there. The state
   line is always state and input („Verbunden · HDMI 3“, „Aus · HDMI 2“, „… · Eingang noch nicht erkannt“), never the
   wake path (owner: „Dieses spezielle Wecken … müssen wir da nicht extra aufzeigen“); the accent dot only for a console
   that is on. No „Quellen“, no switch buttons on the page (owner: „den Knopf für die Quelle brauchen wir gar nicht, denn

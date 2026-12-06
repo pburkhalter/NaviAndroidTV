@@ -51,6 +51,10 @@ class FocusPlayScreen(act: PageActivity, th: Theme) : StackScreen(act, th) {
         // Shown anew: the look chosen in Einstellungen meanwhile, the console used last first and chosen. Before the
         // stack's own show, which asks the page where the first focus goes (a carousel built anew: its stand-in).
         consoles.load(fresh = true)
+        // The activity brings the focus back to where the page was left (Focus.LAST: opened again from Start, the
+        // Menu key's navi:play, Back from a page above): a console or game that is no longer the chosen one, and taking
+        // the focus it would choose it again. The first focus is the chosen console's ([defaultFocus], 2026-12-06).
+        if (top === consoles) lastFocus = null
         super.onShow()
     }
 

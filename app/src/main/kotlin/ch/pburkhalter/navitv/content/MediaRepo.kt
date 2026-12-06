@@ -230,6 +230,13 @@ object MediaRepo {
     fun setPlayed(ctx: Context, id: String, played: Boolean, cb: (Boolean) -> Unit) =
         change(ctx, "played", cb) { it.setPlayed(id, played) }
 
+    /**
+     * Marks every one of [ids] (episodes and seasons; Fokus's „Bis hier gesehen“, a season's question) watched or not on
+     * one worker, then one change for the pages; [cb] gets whether all of them worked.
+     */
+    fun setPlayedAll(ctx: Context, ids: List<String>, played: Boolean, cb: (Boolean) -> Unit) =
+        change(ctx, "played", cb) { lib -> for (id in ids) lib.setPlayed(id, played) }
+
     /** "Aus Weiterschauen entfernen": [id]'s resume position goes. */
     fun resetProgress(ctx: Context, id: String, cb: (Boolean) -> Unit) = change(ctx, "progress", cb) { it.resetProgress(id) }
 

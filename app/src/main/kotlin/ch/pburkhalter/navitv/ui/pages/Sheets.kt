@@ -20,7 +20,8 @@ class SheetEntry(val icon: Int, var label: String, val hint: String = "", val li
 
 /**
  * A row of a sheet (d1): its line icon, the label (body, semibold), a muted hint at the right or a › for a link; focused
- * the light fill with the rim.
+ * the light fill with the rim. A design whose controls fill solid (Fokus, owner 2026-12-06's mockups `details-e`): the
+ * focused row white with dark text and no rim, like its buttons and the „Darstellung“ panel's rows.
  */
 @SuppressLint("ViewConstructor")
 class SheetRow(ctx: android.content.Context, th: ch.pburkhalter.navitv.theme.Theme, val entry: SheetEntry) : FocusItem(ctx, th) {
@@ -33,10 +34,28 @@ class SheetRow(ctx: android.content.Context, th: ch.pburkhalter.navitv.theme.The
     private val icon = Path()
     private val chevron = Path()
     private val fitted = Fitted(text)
+    private val solid = th.focusSolid
+    private val solidFill = fillPaint(solid ?: 0)
 
     init {
         contentDescription = entry.label
         fairyX = 0.97f; fairyY = 0.1f; fairyScale = 0.4f
+    }
+
+    override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
+        if (solid != null) {
+            val ink = if (gainFocus) ch.pburkhalter.navitv.ui.kit.INK_ON_LIGHT else th.ink
+            text.color = ink
+            stroke.color = ink
+            hint.color = if (gainFocus) DARK_MUTED else th.muted
+        }
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (solid == null) return super.onDraw(canvas)
+        if (isFocused) canvas.drawRoundRect(box, th.px(12f), th.px(12f), solidFill)
+        drawOver(canvas, box, false)
     }
 
     /** The label changed (an entry corrected when its answer came). */
@@ -65,15 +84,24 @@ class SheetRow(ctx: android.content.Context, th: ch.pburkhalter.navitv.theme.The
         val x = r.left + th.px(84f)
         canvas.drawText(fitted.of(entry.label, end - x), x, base, text)
     }
+
+    private companion object {
+        /** The muted hint on the white fill. */
+        const val DARK_MUTED = 0xFF3A3D44.toInt()
+    }
 }
 
 /**
  * The options of a card or row (owner 2026-11-29, D1, draft d1): its title and a line about it, the actions, a hairline,
- * the links (›). An entry runs after the sheet closed (the focus back on the card first).
+ * the links (›). An entry runs after the sheet closed (the focus back on the card first). [groups]: more than two groups
+ * of entries, a hairline between each (Fokus's details' ⋯, owner 2026-12-06: Von vorne … | the marks | Problem melden).
  */
 @SuppressLint("ViewConstructor")
-class OptionsSheet(page: StackPage, from: View?, title: String, meta: String, actions: List<SheetEntry>, links: List<SheetEntry>) :
+class OptionsSheet(page: StackPage, from: View?, title: String, meta: String, groups: List<List<SheetEntry>>) :
     Sheet(page, from) {
+    constructor(page: StackPage, from: View?, title: String, meta: String, actions: List<SheetEntry>, links: List<SheetEntry>) :
+        this(page, from, title, meta, listOf(actions, links))
+
     val rows: List<SheetRow>
     private val line = fillPaint(th.divider)
     private val lines = ArrayList<RectF>()
@@ -86,8 +114,10 @@ class OptionsSheet(page: StackPage, from: View?, title: String, meta: String, ac
         val gap = px(2f)
         fun block(n: Int) = if (n == 0) 0f else n * rowH + (n - 1) * gap
         val head = px(56f) + px(20f)
-        // d1: the head (56) and 20 to the hairline, 10 to the rows; the links after 10, a hairline and 10 more.
-        val h = pad + head + 1 + px(10f) + block(actions.size) + (if (links.isEmpty()) 0f else px(10f) + 1 + px(10f) + block(links.size)) + pad
+        val shown = groups.filter { it.isNotEmpty() }
+        // d1: the head (56) and 20 to the hairline, 10 to the rows; each further group after 10, a hairline and 10 more.
+        val h = pad + head + 1 + px(10f) + shown.withIndex().sumOf { (k, g) ->
+            ((if (k == 0) 0f else px(10f) + 1 + px(10f)) + block(g.size)).toDouble() }.toFloat() + pad
         place(rowW + 2 * pad, h)
         val x = box.left + pad
         var y = box.top + pad
@@ -97,15 +127,16 @@ class OptionsSheet(page: StackPage, from: View?, title: String, meta: String, ac
         lines += RectF(x + px(28f), y, x + rowW - px(28f), y + 1)
         y += 1 + px(10f)
         val made = ArrayList<SheetRow>()
-        for ((i, e) in actions.withIndex()) {
-            made += row(e, x, y, rowW, rowH)
-            y += rowH + if (i < actions.size - 1) gap else 0f
-        }
-        if (links.isNotEmpty()) {
-            y += px(10f)
-            lines += RectF(x + px(28f), y, x + rowW - px(28f), y + 1)
-            y += 1 + px(10f)
-            for (e in links) { made += row(e, x, y, rowW, rowH); y += rowH + gap }
+        for ((k, g) in shown.withIndex()) {
+            if (k > 0) {
+                y += px(10f)
+                lines += RectF(x + px(28f), y, x + rowW - px(28f), y + 1)
+                y += 1 + px(10f)
+            }
+            for ((i, e) in g.withIndex()) {
+                made += row(e, x, y, rowW, rowH)
+                y += rowH + if (i < g.size - 1) gap else 0f
+            }
         }
         rows = made
     }

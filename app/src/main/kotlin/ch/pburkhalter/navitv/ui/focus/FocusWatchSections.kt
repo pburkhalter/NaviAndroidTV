@@ -114,35 +114,48 @@ internal class FocusRequestsPage(host: StackHost) : StackPage(host) {
 }
 
 /**
- * A text tab (the seasons', the requests', the genre row's): muted; chosen in ink with a line under it; focused a white
- * pill. A pool's tab gets its [label] when it is bound.
+ * A text tab (the seasons', the requests', the genre row's, the details' tabs): muted; chosen in ink with a line under
+ * it; focused a white pill. A pool's tab gets its [label] when it is bound; a [count] after it in small muted figures
+ * (the details' „Folgen 22“, „Extras 4“; owner 2026-12-06), under the same line.
  */
 @SuppressLint("ViewConstructor")
 internal class TextTab(ctx: Context, th: Theme, label: String) : FocusItem(ctx, th) {
     private val idle = textPaint(th.px(26f), th.muted, 500)
     private val on = textPaint(th.px(26f), th.ink, 500)
     private val lit = textPaint(th.px(26f), FocusHeader.FOCUS_INK, 500)
+    private val small = textPaint(th.px(20f), th.muted, 400)
+    private val smallLit = textPaint(th.px(20f), 0xFF3A3D44.toInt(), 400)
     private val fill = fillPaint(th.focusSolid ?: th.ink)
+    private var labelW = 0f
     var label: String = ""
         set(v) {
             if (v == field) return
             field = v
-            wantedWidth = idle.measureText(v) + th.px(32f)
+            measure()
             contentDescription = v
             invalidate()
         }
+    var count: String = ""
+        set(v) { if (v == field) return; field = v; measure(); invalidate() }
     var wantedWidth = 0f
         private set
     var chosen = false
         set(v) { if (v == field) return; field = v; invalidate() }
 
-    init { this.label = label; wantedWidth = idle.measureText(label) + th.px(32f) }
+    init { this.label = label; measure() }
+
+    private fun measure() {
+        labelW = idle.measureText(label)
+        wantedWidth = labelW + th.px(32f) + if (count.isEmpty()) 0f else th.px(10f) + small.measureText(count)
+    }
 
     override fun onDraw(canvas: Canvas) {
         val f = isFocused
         if (f) canvas.drawRoundRect(box, box.height() / 2, box.height() / 2, fill)
         val p = if (f) lit else if (chosen) on else idle
-        canvas.drawText(label, box.left + th.px(16f), box.centerY() - (p.ascent() + p.descent()) / 2, p)
+        val base = box.centerY() - (p.ascent() + p.descent()) / 2
+        canvas.drawText(label, box.left + th.px(16f), base, p)
+        if (count.isNotEmpty()) canvas.drawText(count, box.left + th.px(26f) + labelW, base, if (f) smallLit else small)
         if (chosen && !f) canvas.drawRoundRect(box.left + th.px(16f), box.bottom - th.px(4f), box.right - th.px(16f), box.bottom - th.px(1f),
             th.px(2f), th.px(2f), on)
     }

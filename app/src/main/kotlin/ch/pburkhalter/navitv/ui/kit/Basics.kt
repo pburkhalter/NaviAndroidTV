@@ -402,13 +402,20 @@ abstract class FocusItem(ctx: Context, protected val th: Theme, private val seam
         invalidate()
     }
 
-    /** With [onLongPress]: OK starts its timer (the key's repeats are swallowed); else the platform's own handling. */
+    /**
+     * With [onLongPress]: OK starts its timer (the key's repeats are swallowed; a repeat the platform marks as a long
+     * press — held past its own timeout, or adb's `input keyevent --longpress` — runs it at once); else the platform's own
+     * handling.
+     */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (onLongPress == null || !confirm(keyCode)) return super.onKeyDown(keyCode, event)
         if (event.repeatCount == 0) {
             held = true
             longRan = false
             postDelayed(longPress, LONG_PRESS_MS)
+        } else if (event.isLongPress && held && !longRan) {
+            removeCallbacks(longPress)
+            longPress.run()
         }
         return true
     }

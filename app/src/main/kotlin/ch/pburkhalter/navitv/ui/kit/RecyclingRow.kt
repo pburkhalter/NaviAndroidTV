@@ -85,6 +85,16 @@ class RecyclingRow<C : FocusItem>(
         if (count > 0 && width > 0 && indexOf.isNotEmpty()) reveal(0, animate = true)
     }
 
+    /**
+     * Makes [index] the current card without the focus (Fokus's Folgen as Bilder: each season's row at its episode to
+     * continue), scrolled into view once the row has its cells.
+     */
+    fun moveTo(index: Int) {
+        if (count == 0) return
+        focusIndex = index.coerceIn(0, count - 1)
+        if (width > 0 && indexOf.isNotEmpty()) reveal(focusIndex, animate = false) else first = focusIndex
+    }
+
     /** Focuses [index] (scrolled into view at once); before the row has its cells the request waits for them. */
     override fun focusCurrent(index: Int): Boolean {
         if (count == 0) return false

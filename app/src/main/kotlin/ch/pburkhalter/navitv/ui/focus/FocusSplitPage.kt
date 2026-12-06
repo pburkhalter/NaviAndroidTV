@@ -181,7 +181,8 @@ class FRow(ctx: Context, th: Theme) : FocusItem(ctx, th) {
     private val valueFit = Fitted(valuePaint)
     private val chevron = textPaint(th.px(26f), th.muted, 400, Paint.Align.RIGHT)
     private val lit = fillPaint(th.focusSolid ?: th.ink)
-    private val trackOff = fillPaint(0x33FFFFFF)
+    /** The switch's track when off: the design's track (white on dark, dark on the light mode; owner 2026-12-06's panel). */
+    private val trackOff = fillPaint(th.track)
     private val trackOn = fillPaint(th.on)
     private val knob = fillPaint(th.ink)
     private val bar = fillPaint(th.ink)
@@ -214,6 +215,8 @@ class FRow(ctx: Context, th: Theme) : FocusItem(ctx, th) {
         valuePaint.color = muted
         chevron.color = muted
         knob.color = ink
+        // On the white fill the off track darkens (the mockups' `.prow.focus i`).
+        trackOff.color = if (dark) 0x33000000 else th.track
         bar.color = ink
         check.color = ink
     }

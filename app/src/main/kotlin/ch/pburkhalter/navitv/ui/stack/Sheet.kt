@@ -25,7 +25,8 @@ abstract class Sheet(protected val page: StackPage, private val from: View?) : F
     protected val th = page.host.th
     protected fun px(v: Float) = th.px(v)
     private val dim = Paint().apply { color = th.dim }
-    private val fill = fillPaint(th.sheet)
+    /** The sheet's panel: solid, so a design's white focus fill stands out in its light mode too ([ch.pburkhalter.navitv.theme.Theme.panelSolid]). */
+    private val fill = fillPaint(th.panelSolid)
     private val dimPath = Path()
     /** The sheet's rectangle (page px), set by [place]. */
     protected val box = RectF()

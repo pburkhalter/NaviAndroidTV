@@ -297,7 +297,7 @@ object DemoLibrary : MediaLibrary {
 
     private fun find(id: String): Item? = movies.firstOrNull { it.id == id } ?: series.firstOrNull { it.id == id } ?: orionSet.takeIf { id == it.id }
         ?: episodes.values.firstNotNullOfOrNull { list -> list.firstOrNull { it.id == id } } ?: trailer.takeIf { it.id == id }
-        ?: extras.firstOrNull { it.id == id }
+        ?: (extras + orionExtras + auroraExtras).firstOrNull { it.id == id }
 
     // ---- MediaLibrary ----------------------------------------------------------------------------------------------
 
@@ -355,7 +355,7 @@ object DemoLibrary : MediaLibrary {
             upcoming = auroraNext.takeIf { id == series[0].id }, trailers = if (item.trailerCount > 0) listOf(trailer) else emptyList(),
             // The Orion films' trailer is on the web (E4): row 2 under „Mehr“ beside the collection's pill.
             trailerUrls = if (collectionRef(item) != null) listOf("https://www.example.com/trailer/orion") else emptyList(),
-            people = castOf(item), extras = if (item.id == movies[0].id) extras else emptyList(), collection = collectionRef(item))
+            people = castOf(item), extras = extrasOf(item), collection = collectionRef(item))
     }
 
     // ---- phase 2: similar, the last finished, people, collections, studios, ratings -------------------------------------
@@ -473,6 +473,32 @@ object DemoLibrary : MediaLibrary {
             t("demo.media.extra_talk") to 8).mapIndexed { k, (name, min) ->
             Item("m0:extra$k", name, MediaKind.OTHER, PORTRAITS[k % PORTRAITS.size], 2025, min, null)
         }
+    }
+
+    /**
+     * Fokus's details in variant E (owner 2026-12-06) show the extras as a tab of their own: Aurora (the series with its
+     * seasons) and Orion (the started film) have some too, each with its kind as the line under it.
+     */
+    private val orionExtras: List<Item> by lazy {
+        listOf(t("demo.media.extra_making_of") to 18, t("demo.media.extra_behind") to 9, t("demo.media.extra_deleted") to 7)
+            .mapIndexed { k, (name, min) ->
+                Item("m1:extra$k", name, MediaKind.OTHER, POSTER_ART[(k + 1) % POSTER_ART.size], 2021, min, null, subtitle = t("demo.media.extra_kind"))
+            }
+    }
+
+    private val auroraExtras: List<Item> by lazy {
+        listOf(Triple(t("demo.media.trailer_season", 3), t("action.trailer"), 2), Triple(t("demo.media.trailer_season", 2), t("action.trailer"), 2),
+            Triple(t("demo.media.extra_behind"), t("demo.media.extra_kind"), 13), Triple(t("demo.media.extra_talk"), t("demo.media.extra_interview"), 18))
+            .mapIndexed { k, (name, kind, min) ->
+                Item("s0:extra$k", name, MediaKind.OTHER, SEASON_ART[k % SEASON_ART.size], 2024, min, null, subtitle = kind)
+            }
+    }
+
+    private fun extrasOf(item: Item): List<Item> = when (item.id) {
+        movies[0].id -> extras
+        movies[1].id -> orionExtras
+        series[0].id -> auroraExtras
+        else -> emptyList()
     }
 
     /** f5's studios (movies) and made-up networks (series). */

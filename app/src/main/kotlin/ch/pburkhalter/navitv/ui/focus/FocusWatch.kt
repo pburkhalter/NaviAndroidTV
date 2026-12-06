@@ -128,7 +128,7 @@ internal class FocusWatchScreen(act: PageActivity, th: Theme) : StackScreen(act,
         return true
     }
 
-    /** The API's item: its details (an episode: its series' episodes) over the rows. */
+    /** The API's item: its details (an episode: its series' details on Folgen, at that episode) over the rows. */
     override fun showItem(itemId: String): Boolean {
         MediaRepo.details(act, itemId) { d ->
             val item = d?.item ?: return@details
@@ -146,21 +146,29 @@ internal class FocusWatchScreen(act: PageActivity, th: Theme) : StackScreen(act,
     }
 }
 
-/** A title's Fokus view on any page's stack (Ansehen, Suche, Home …: [ch.pburkhalter.navitv.theme.DesignKit.openItem]). */
+/**
+ * A title's Fokus view on any page's stack (Ansehen, Suche, Home …: [ch.pburkhalter.navitv.theme.DesignKit.openItem]): a
+ * film's or series' details; an episode its series' details on Folgen at that episode (owner 2026-12-06, variant E: the
+ * episodes page of its own went into the details), once the series is known.
+ */
 internal fun focusOpenItem(host: StackHost, item: MediaItem): Boolean = when (item.kind) {
     MediaKind.MOVIE, MediaKind.SERIES -> {
         host.push(host.page(FocusDetailsPage::class.java) { FocusDetailsPage(host) }.also { it.bind(item) })
         true
     }
     MediaKind.EPISODE -> item.seriesId?.let { sid ->
-        host.push(host.page(FocusEpisodesPage::class.java) { FocusEpisodesPage(host) }.also { it.bind(sid, item.seriesName.orEmpty(), item) })
+        MediaRepo.details(host.main, sid) { d ->
+            val series = d?.item ?: return@details
+            host.push(host.page(FocusDetailsPage::class.java) { FocusDetailsPage(host) }.also { it.bind(series, FocusDetailsPage.Tab.EPISODES, item) })
+        }
         true
     } ?: false
     else -> false
 }
 
+/** A series' episodes ([ch.pburkhalter.navitv.theme.DesignKit.openEpisodes]): its details on Folgen. */
 internal fun focusOpenEpisodes(host: StackHost, series: MediaItem): Boolean {
-    host.push(host.page(FocusEpisodesPage::class.java) { FocusEpisodesPage(host) }.also { it.bind(series.id, series.title, null) })
+    host.push(host.page(FocusDetailsPage::class.java) { FocusDetailsPage(host) }.also { it.bind(series, FocusDetailsPage.Tab.EPISODES) })
     return true
 }
 

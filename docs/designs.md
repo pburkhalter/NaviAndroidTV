@@ -133,13 +133,40 @@ reduced to one header line (the path back to Home, search, the time), plain dark
     without; a list row takes the width); a bar at the left is one more `BarSide` entry, not offered yet (owner deciding;
     shots exist): the bar at the margin from the grid's top, the grid 80 px later to the right edge, the title details
     and the genre row staying at the margin. Switching moves the same cells (`RecyclingGrid.reshape` with other gaps only). Klar keeps its own way (the „Genres“ tab with its genre tiles and the panel's filter).
-  - **Details:** poster left with „Weiter · S2 F4“ and ☆; right the title, one meta line, the chapters Übersicht ·
-    Folgen › · Ähnliche · Besetzung and the open chapter beside them. „Folgen“ opens its own view (the path grows).
-  - **Folgen** over the whole width, the seasons as text tabs, three views (the view icon opens „Darstellung“:
-    Bilder · Raster · Liste, Beschreibung zeigen, Gesehene ausblenden, Neueste zuerst; remembered per library like
-    Klar's overviews): **Bilder** large 760 × 428 stills in a row with title, length and description; **Raster** the
-    whole season at once, four per row; **Liste** full-width rows with still, title, one line, length, seen mark or
-    progress.
+  - **Details, variant E (owner 2026-12-06: „Variante E mit der Übersicht E1c; Folgen und Staffeln sind ein Reiter,
+    umschaltbar über das Ansichts-Icon“; 23 mockups and the rules in the session's `details-e`, superseding the
+    chapters and the episodes page of their own):** under the header a row of text tabs like the genre row
+    (`TabStrip` with `chooseOnFocus` and small counts): a series Übersicht · Folgen 22 · Besetzung · Ähnliche · Extras 4,
+    a film without Folgen; a tab without content is left out. Up from the content's first row → the chosen tab,
+    Left/Right on the row change the tab and its content shows at once, Down → the content (Folgen: the next episode),
+    Back in the content → the row, Back on the row leaves; Up from the row → the path. OK plays, a long OK opens options.
+    **Übersicht (E1c):** poster 400 × 600, title 84, one meta line with ★, three lines of overview, „Regie/Idee … · Mit
+    …“, then ▷ „Weiter · S2 F4 · noch 18 Min.“ / „Weiter bei 1:12 · noch 40 Min.“, a film's round ✓ (watched or not at
+    once, the toast offers „Rückgängig“), ☆, ⋯ (series: Von vorne S1 F1, Zufällige Folge | Serie als gesehen/ungesehen |
+    the request service's actions; film: Von vorne, Trailer when there is one | the request service's actions). No
+    „Als Nächstes“ card, no score column. **Besetzung** a grid of portraits (eight a row; OK the person's page),
+    **Ähnliche** a poster grid (OK their details, Back returns to the tab), **Extras** the library's trailers and extras
+    as 16:9 stills (▷ length on them; OK plays).
+  - **Folgen** (`FolgenTab`): one tab, three looks in the header's view tool („Darstellung“, only on this tab):
+    **Liste** (default; `RecyclingList`: every episode of every season, each season's head between — only text: name,
+    ✓ when complete, „3 von 8 gesehen · F4 angefangen“; Up from its first episode focuses it like a row with „OK ·
+    Optionen der Staffel“; Left/Right jump to the previous/next season; it starts at the next episode's season),
+    **Bilder** (a row of 400 × 225 stills per season, the seasons stacked with the same heads; Down to the next season's
+    row, Up to the head) and **Staffeln** (280 × 420 cards with the progress in the picture — bar, ✓ when complete —,
+    at the right the season's state, its next episode and ▷ Weiterschauen · F4, ✓ Staffel gesehen, ⋯; OK on a card shows
+    Liste from that season, Back returns to the card). Darstellung also has Reihenfolge (Älteste/Neueste zuerst),
+    Gesehene ausblenden, Beschreibung zeigen and „Springen zu“ a season; per profile for every series
+    (`watch.episodes.<account>`). A season's options: Weiterschauen F4, Von vorne F1, Staffel als gesehen / ungesehen;
+    an episode's (never empty): Weiterschauen/Abspielen, Von vorne, Als gesehen/ungesehen, „Bis hier gesehen“. A mark
+    asks one question only when more than one episode or a saved position changes (`AskSheet`: no dim, the episodes
+    that change outlined), then a toast („Staffel 2 als gesehen markiert · Weiter mit S3 F1“). Rules JVM-tested
+    (`EpisodeLogic`).
+  - **Darstellung panels** (`LooksPanel`, owner 2026-12-06: „mit Buttons etc … damit diese sauber und effektiv
+    nutzbar sind“; Filme/Serien and Folgen): section labels, a segmented row of pills for the look (chosen lighter,
+    focused white), switches (accent track when on), choices „Name … Wert ›“ (Left/Right step; Sortieren, Genre, Jahr
+    open their list on OK, ✓ on the current value), chips (Springen zu), hairlines, an action (Zurücksetzen). Changes
+    apply at once, the panel stays open and the page behind it dims; Back closes a list, then the panel, the focus
+    back where it came from.
   - **Musik-Player:** the cover large on its own colour field, title, artist, album, the room line in the accent (opens
     the Audioausgabe), ⏮ ⏯ ⏭ and the queue, a thin progress line, „Als Nächstes“.
   - **Focus:** a picture's rim (3 px white, 5 px gap); a button, path part or row fills white with dark text; no glow,
@@ -197,9 +224,8 @@ reduced to one header line (the path back to Home, search, the time), plain dark
 - **Fokus's own pages (2026-12-01, `ui/focus`, registry `FocusPages`):** Home (`FocusHome`, `FocusHomeCard`: Klar's
   live cards minimal, every action an `FButton`/`FRound` — a `centred` FButton centres its sign and label as one group,
   owner 2026-12-05 —, Musik's cover on a stretched copy of itself), Ansehen
-  (`FocusWatch*`: a `WatchScreen` whose details, Alle and episodes are Fokus's — genre rows of posters, the details with
-  poster, ▶ ☆ … as wide as the poster and the „…“ list (Von vorne, Trailer when there is one, gesehen/ungesehen), the
-  chapters; Folgen as its own view, Bilder), Musik (`FocusMusic*`: Klar's MusicScreen with Fokus's player and album
+  (`FocusWatch*`: a `WatchScreen` whose details and Alle are Fokus's — genre rows of posters, the details with their
+  tabs, variant E above; an episode or `openEpisodes` opens its series' details on Folgen), Musik (`FocusMusic*`: Klar's MusicScreen with Fokus's player and album
   page through `MusicViews`), Spielen (`FocusPlay`: free-standing consoles, focus = light and floor, carousel by
   translation, „Quellen“, recently played following the focus). Shared hooks, additive: `StackHost.openItem/openAll/
   openEpisodes` (Klar: false), `WatchScreen` open, `MusicViews`, `ThemeArt.field` for `cover:` keys.

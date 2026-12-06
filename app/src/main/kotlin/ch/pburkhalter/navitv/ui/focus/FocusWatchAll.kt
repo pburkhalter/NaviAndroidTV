@@ -43,8 +43,9 @@ import ch.pburkhalter.navitv.ui.kit.textPaint
  * Every title of a kind in Fokus (mockups `serien.png`, `filme_*.png`), path „Home · Filme“. Its default look is the
  * owner's reference: the library's genres as small labels, each with a row of posters (212 × 318, seven to a row,
  * pictures only; rows recycled, a genre asked when its row comes near). The header's view tool opens „Darstellung“
- * (Ansicht Poster · Breitbild · Liste · Kompakt, Sortierung and its way, the filters Ungesehen, Angefangen, Favoriten,
- * Genre, Jahr; kept per library like Klar's, config `watch.views.<key>`): any other look, sort or filter shows one
+ * ([LooksPanel], owner 2026-12-06: pills for Poster · Breitbild · Liste · Kompakt, switches, choices with their list for
+ * Sortierung, Genre and Jahr; the way, the filters Ungesehen, Angefangen, Favoriten; kept per library like Klar's,
+ * config `watch.views.<key>`): any other look, sort or filter shows one
  * paged grid of every title in that look ([LibraryView]: its query and geometry), with the A–Z bar while sorted by name.
  * The colour field follows the focused title a moment after the focus rests.
  *
@@ -69,7 +70,9 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
     private val selectionTitle = text(textPaint(px(44f), th.ink, 650), m, px(181f), contentW - px(96f))
     private val selectionMeta = text(textPaint(px(24f), th.muted), m, px(220f), contentW - px(96f))
     private val settle = Runnable { pending?.let { setArt(it) } }
-    private var menu: Menu? = null
+    private var menu: LooksPanel? = null
+    /** Where the focus was when „Darstellung“ opened (the view tool, the empty page's button): it goes back there. */
+    private var menuFrom: View? = null
 
     // ---- by genre ----
     private val list = object : ScrollLayer(context, px(CLIP), px(CONTENT_BOTTOM)) {
@@ -469,74 +472,80 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         MediaRepo.genres(act, k) { gs -> MediaRepo.years(act, k) { ys -> showLooks(gs.orEmpty(), ys.orEmpty()) } }
     }
 
-    private fun showLooks(genres: List<Genre>, years: List<Int>, focusGenres: Boolean = false) {
-        val looks = Look.entries
+    private fun showLooks(genres: List<Genre>, years: List<Int>) {
+        if (menu != null || !isShown) return
+        menuFrom = act.root.findFocus()
+        val p = LooksPanel(context, th, PANEL_W)
+        put(p, right - px(PANEL_W), px(LooksPanel.TOP), px(PANEL_W), 0f)
+        p.onResize = { (p.layoutParams as LayoutParams).let { lp -> lp.height = p.wantedHeight.toInt(); p.layoutParams = lp } }
+        menu = p
+        dim(LooksPanel.DIM)
+        val (lines, _) = lookLines(genres, years)
+        p.show(lines)
+        p.onResize()
+    }
+
+    /** The panel's lines for the view as it is now, and its „Genres“ line (the panel is made again when that changes). */
+    private fun lookLines(genres: List<Genre>, years: List<Int>): Pair<List<LooksPanel.Line>, LooksPanel.Line> {
+        val looks = listOf(Look.POSTER, Look.WIDE, Look.LIST, Look.COMPACT)
         val sorts = MediaSort.entries.filter { it != MediaSort.PLAYED || kind != null }
-        fun lookName(l: Look) = when (l) {
-            Look.POSTER -> t("view.poster"); Look.WIDE -> t("view.wide"); Look.LIST -> t("view.list"); Look.COMPACT -> t("view.compact")
-        }
-        fun onOff(b: Boolean) = if (b) t("focus.on") else t("focus.off")
-        // A bar at the left too: the sides get their names here.
-        fun barName(side: LibraryView.BarSide) = onOff(side.shown)
-        fun <T> next(all: List<T>, cur: T, d: Int): T = all[(all.indexOf(cur).coerceAtLeast(0) + d + all.size) % all.size]
-        val genreNames = listOf<Genre?>(null) + genres
+        val genreList = listOf<Genre?>(null) + genres
         val yearList = listOf(0) + years.sortedDescending()
-        fun genresWay(row: Boolean) = if (row) t("focus.view.genres_row") else t("focus.view.genres_menu")
-        // Im Menü · Als Leiste: the panel is made again, with or without its „Genre“ row.
-        val genresEntry = Menu.Entry(t("focus.view.genres"), genresWay(view.genreRow), step = { _ ->
-            change(view.copy(genreRow = !view.genreRow))
-            post { closeLooks(focus = false); showLooks(genres, years, focusGenres = true) }
-            genresWay(view.genreRow)
-        })
-        val entries = listOfNotNull(
-            Menu.Entry(t("view.look"), lookName(view.look), step = { d -> change(view.copy(look = next(looks, view.look, d))); lookName(view.look) }),
-            Menu.Entry(t("focus.view.selection_info"), onOff(view.selectionInfo), step = {
-                change(view.copy(selectionInfo = !view.selectionInfo))
-                onOff(view.selectionInfo)
-            }),
-            Menu.Entry(t("view.sort"), OverviewPage.sortName(view.sort), step = { d -> change(view.copy(sort = next(sorts, view.sort, d))); OverviewPage.sortName(view.sort) }),
-            Menu.Entry(t("focus.view.way"), OverviewPage.sortWay(view.sort, view.reversed), step = { _ -> change(view.copy(reversed = !view.reversed)); OverviewPage.sortWay(view.sort, view.reversed) }),
-            Menu.Entry(t("focus.view.letters"), barName(view.letters), step = { d ->
-                change(view.copy(letters = next(LibraryView.BarSide.entries, view.letters, d)))
-                barName(view.letters)
-            }),
-            Menu.Entry(null),
-            Menu.Entry(t("filter.unplayed"), onOff(view.unplayed), step = { _ -> change(view.copy(unplayed = !view.unplayed)); onOff(view.unplayed) }),
-            Menu.Entry(t("filter.resumable"), onOff(view.resumable), step = { _ -> change(view.copy(resumable = !view.resumable)); onOff(view.resumable) }),
-            Menu.Entry(t("filter.favorites"), onOff(view.favorites), step = { _ -> change(view.copy(favorites = !view.favorites)); onOff(view.favorites) }),
-            genresEntry,
-            if (view.genreRow) null else Menu.Entry(t("filter.genre_title"), view.genreName.ifEmpty { t("filter.any") }, step = { d ->
-                val cur = genreNames.firstOrNull { it?.id == view.genreId }
-                val g = next(genreNames, cur, d)
+        val genresWays = listOf(t("focus.view.genres_menu"), t("focus.view.genres_row"))
+        // Im Menü · Als Leiste: the panel is made again, with or without its „Genre“ line.
+        lateinit var genresLine: LooksPanel.Line
+        genresLine = LooksPanel.Line.Choice(t("focus.view.genres"), { genresWays }, { if (view.genreRow) 1 else 0 }) { i ->
+            change(view.copy(genreRow = i == 1))
+            post { menu?.let { m -> val (l, g) = lookLines(genres, years); m.show(l, g); m.onResize() } }
+        }
+        val lines = listOfNotNull(
+            LooksPanel.Line.Label(t("view.panel")),
+            LooksPanel.Line.Segments(listOf(t("view.poster"), t("view.wide"), t("view.list"), t("view.compact")),
+                chosen = { looks.indexOf(view.look) }) { i -> change(view.copy(look = looks[i])) },
+            LooksPanel.Line.Toggle(t("focus.view.selection_info"), { view.selectionInfo }) { on -> change(view.copy(selectionInfo = on)) },
+            LooksPanel.Line.Choice(t("view.sort"), { sorts.map { OverviewPage.sortName(it) } }, { sorts.indexOf(view.sort) }, list = true) { i ->
+                change(view.copy(sort = sorts[i]))
+            },
+            LooksPanel.Line.Choice(t("focus.view.way"), { listOf(OverviewPage.sortWay(view.sort, false), OverviewPage.sortWay(view.sort, true)) },
+                { if (view.reversed) 1 else 0 }) { i -> change(view.copy(reversed = i == 1)) },
+            LooksPanel.Line.Toggle(t("focus.view.letters"), { view.letters.shown }) { on ->
+                change(view.copy(letters = if (on) LibraryView.BarSide.RIGHT else LibraryView.BarSide.OFF))
+            },
+            LooksPanel.Line.Separator,
+            LooksPanel.Line.Label(t("view.filter")),
+            LooksPanel.Line.Toggle(t("filter.unplayed"), { view.unplayed }) { on -> change(view.copy(unplayed = on)) },
+            LooksPanel.Line.Toggle(t("filter.resumable"), { view.resumable }) { on -> change(view.copy(resumable = on)) },
+            LooksPanel.Line.Toggle(t("filter.favorites"), { view.favorites }) { on -> change(view.copy(favorites = on)) },
+            genresLine,
+            if (view.genreRow) null else LooksPanel.Line.Choice(t("filter.genre_title"), { genreList.map { it?.name ?: t("filter.any") } },
+                { genreList.indexOfFirst { it?.id == view.genreId }.coerceAtLeast(0) }, list = true) { i ->
+                val g = genreList[i]
                 change(view.copy(genreId = g?.id, genreName = g?.name.orEmpty()))
-                g?.name ?: t("filter.any")
-            }),
-            Menu.Entry(t("filter.year_title"), if (view.year > 0) view.year.toString() else t("filter.any"), step = { d ->
-                val y = next(yearList, view.year, d)
-                change(view.copy(year = y))
-                if (y > 0) y.toString() else t("filter.any")
-            }),
-            Menu.Entry(null),
-            Menu.Entry(t("focus.view.reset")) { change(view.unfiltered().copy(look = Look.POSTER, sort = MediaSort.NAME, reversed = false)) },
+            },
+            LooksPanel.Line.Choice(t("filter.year_title"), { yearList.map { if (it > 0) it.toString() else t("filter.any") } },
+                { yearList.indexOf(view.year).coerceAtLeast(0) }, list = true) { i -> change(view.copy(year = yearList[i])) },
+            LooksPanel.Line.Separator,
+            LooksPanel.Line.Action(t("focus.view.reset")) { change(view.unfiltered().copy(look = Look.POSTER, sort = MediaSort.NAME, reversed = false)) },
         )
-        val m = Menu(context, th, entries, { closeLooks() }, width = PANEL_W)
-        val h = m.wantedHeight
-        put(m, right - px(PANEL_W), px(112f), px(PANEL_W), h)
-        menu = m
-        if (focusGenres) m.focus(genresEntry) else m.focusFirst()
+        return lines to genresLine
     }
 
     private fun closeLooks(focus: Boolean = true) {
         val m = menu ?: return
+        menu = null
+        dim(1f)
         if (!focus) m.findFocus()?.clearFocus()
         removeView(m)
-        menu = null
-        if (focus) defaultFocus()?.requestFocus()
+        if (focus) (menuFrom?.takeIf { it.isAttachedToWindow && it.isShown } ?: defaultFocus())?.requestFocus()
+        menuFrom = null
     }
 
+    /** The titles under „Darstellung“ ([LooksPanel.DIM] while it is open). */
+    private fun dim(a: Float) { for (v in listOf(list, grid, letters, genreRow, selectionTitle, selectionMeta)) v.alpha = a }
+
     override fun dismiss(): Boolean {
-        if (menu == null) return false
-        closeLooks()
+        val m = menu ?: return false
+        if (!m.back()) closeLooks()
         return true
     }
 
@@ -615,7 +624,7 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
     override fun onHidden() {
         removeCallbacks(settle)
         removeCallbacks(jump)
-        menu?.let { removeView(it); menu = null }
+        menu?.let { removeView(it); menu = null; menuFrom = null; dim(1f) }
         super.onHidden()
     }
 

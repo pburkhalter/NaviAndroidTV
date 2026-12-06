@@ -22,9 +22,13 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   row of tabs under the header (owner 2026-12-05, the Darstellung panel's „Genres · Als Leiste“; docs/designs.md); the
   header's middle holds a page's sections (Ansehen's „Für dich · Filme · …“, Musik's), whole unless the path has the
   focus (owner 2026-12-05: „nur kollapsen …, wenn wir links das Menü fokussieren“), Up from the content lands on the
-  current one. Fokus
+  current one. A title's details (owner 2026-12-06, variant E; docs/designs.md → Fokus → Details) have a row of tabs
+  Übersicht · Folgen · Besetzung · Ähnliche · Extras (`FocusDetailsPage`; Folgen `FolgenTab` with Liste/Bilder/Staffeln,
+  `watch.episodes.<account>`; no episodes page of its own any more) and every „Darstellung“ is the one `LooksPanel`
+  (pills, switches, choices with a list, chips). Fokus
   has its own pages for every area;
-  Klar's view classes are reused for logic through additive hooks (`StackHost.openItem/openAll/openEpisodes`,
+  Klar's view classes are reused for logic through additive hooks (`StackHost.openItem/openAll/openEpisodes` — Fokus's
+  episodes are its details on Folgen —,
   `MusicViews`, `HomeEntry`, `Screen.crumbs/views/sections`, `DesignKit.pageBack`). The first design (the dusk mockup,
   „navi“) stays deleted; its config keys (`ui.theme`, `ui.themeTokens`, `ui.nav`, `background`, `watch.liveView`) are
   ignored. **No logo.** UI text in German ("Guten Abend"), code in English.
@@ -587,7 +591,7 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
   ui/kit/                  pieces any design may use, drawn only from Theme tokens: Basics (FocusItem rim/seam,
                            FixedLayer, ScrollLayer, BaselineText, Fitted, paints, Recycling, HoldsPictures, keys),
                            EdgeFade (the one scroll fade of ScrollLayer, ScrollList and RecyclingGrid),
-                           RecyclingGrid, RecyclingRow, CoverGrid, RoundImage, MediaCard (+ Marks), HeaderTool, Glyphs,
+                           RecyclingGrid, RecyclingRow, RecyclingList (lines of different heights), CoverGrid, RoundImage, MediaCard (+ Marks), HeaderTool, Glyphs,
                            MetaLine, ScrollList (+ SlotText), PillButtons (FButton, FRound), DateClock, INK_ON_LIGHT,
                            AppTile (an app's banner, the Fokus lift), StageCopy (the Apps stage's words)
   ui/stack/                the page stack for every design: StackScreen + SparePool, StackPage + StackHost (views, Back, sheets,
@@ -598,7 +602,9 @@ app/src/main/kotlin/ch/pburkhalter/navitv/
                            SpotlightParts)
   ui/focus/                Fokus: FocusKit, FocusHeader (path, Screen.sections, tools, clock), FocusPages (the
                            registry) and the pages FocusHome*, FocusWatch* (+ FocusTabStrip: Filme/Serien's genre row), FocusMusic* (FocusMusicScreen), FocusPlay*,
-                           FocusApps, FocusZuhause*
+                           FocusWatchDetails (FocusDetailsPage: the tabs) + FocusDetailsEpisodes (FolgenTab) +
+                           FocusDetailsParts (lines, stills, season cards, AskSheet, FocusToast) + FocusEpisodeLogic
+                           (JVM-tested), FocusLooksPanel (every „Darstellung“), FocusApps, FocusZuhause*
                            (Parts, Room, Lists), FocusSettings (+ FocusSplitPage with FRow, FocusSettingsPages),
                            FocusSearch, FocusProfile, FocusSubpages
   ui/pages/                Klar's look: its pages and views (their logic reused by Fokus): ClearKit (page per key,
@@ -638,7 +644,9 @@ scripts/                   env.sh (shared), setup, emulator, deploy, measure, in
 Config v6 (`files/config.json`, `GET/PATCH /api/v1/config`): `ui.language`, `ui.navHide` (destination keys),
 `ui.startStyle` (`cards`/`design`), `watch.views.movies`/`watch.views.series` (the overviews per library: view, size,
 sort, filters, `genres` = `row` for Fokus's genre row, `letters` = `off` without Fokus's A–Z bar; set in the Darstellung
-panel), `ui.demo` (demo stand-ins for every area whose plugin is not ready),
+panel), `watch.episodes.<account>` (Fokus's Folgen per profile: `look` list/pictures/seasons, `text`, `hideSeen`,
+`newestFirst`; a profile without one reads the older `watch.episodes` itself), `ui.demo` (demo stand-ins for every area
+whose plugin is not ready),
 `ui.demoMedia` (the demo streams' base URL), `fairy`, `start` (Start's entries: top-level pages and Filme/Serien, `Nav.startKeys`; a patch with another section or an unknown key is
 `400`), `location.lat/lon/name` (sun; `name` = the place on the Zuhause card),
 `apps.order`/`apps.hidden` (the Apps page: packages; seeded once from the old `watch.apps`), `watch.library`,

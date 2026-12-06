@@ -112,6 +112,11 @@ class Theme(json: JSONObject, screenW: Int, val id: String = Designs.CLEAR, val 
     val scrim = fill("scrim", 0x2E1B2848)
     /** Ansehen's options and confirmations (owner 2026-11-29, draft d1): the light sheet, the page dimmed under it, its hairlines. */
     val sheet = fill("sheet", 0xFFE3E6F2.toInt())
+    /**
+     * A panel of settings over a page (Fokus's „Darstellung“, owner 2026-12-06): solid, so its rows' white focus fill
+     * stands out in the light mode too (the light [sheet] is white); the [sheet] where a design has none.
+     */
+    val panelSolid = fill("panel_solid", sheet)
     val dim = fill("dim", 0x80101D39.toInt())
     val divider = fill("divider", 0x331B2848)
     /** A chip on the page („Fortlaufend“, c1): a light veil with ink text. */

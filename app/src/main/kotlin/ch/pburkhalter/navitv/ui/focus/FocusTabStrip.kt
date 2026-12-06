@@ -59,6 +59,16 @@ internal class TabStrip(ctx: Context, private val th: Theme, private val edgeLef
     var onChoose: (Int) -> Unit = {}
     var onUp: () -> Boolean = { false }
     var onDown: () -> Boolean = { false }
+    /**
+     * A tab is chosen when the focus rests on it (the details' tabs, owner 2026-12-06: „Links/Rechts wechselt den Reiter,
+     * sein Inhalt steht sofort da“), not by OK: 120 ms after it came, so a run of Left/Right shows only the last one.
+     */
+    var chooseOnFocus = false
+    private var resting = -1
+    private val settle = Runnable {
+        val i = resting
+        if (i in 0 until count && tabs[i].isFocused && i != chosen) { choose(i); onChoose(i) }
+    }
 
     init {
         clipChildren = false
@@ -80,18 +90,27 @@ internal class TabStrip(ctx: Context, private val th: Theme, private val edgeLef
                 else -> false
             }
         }
+        tab.onFocusChangeListener = OnFocusChangeListener { _, has ->
+            if (!chooseOnFocus) return@OnFocusChangeListener
+            removeCallbacks(settle)
+            if (has) { resting = i; postDelayed(settle, SETTLE_MS) }
+        }
         item(tab, 0f, tab.pad.toFloat(), 0f, tabH)
         tabs += tab
         return tab
     }
 
-    /** The row's labels; [choose] the chosen one. Labels that did not change keep their tabs as they are. */
-    fun bind(labels: List<String>, choose: Int) {
+    /**
+     * The row's labels (with a small [counts] after them, "" none); [choose] the chosen one. Labels that did not change
+     * keep their tabs as they are.
+     */
+    fun bind(labels: List<String>, choose: Int, counts: List<String> = emptyList()) {
         while (tabs.size < labels.size) make()
         var x = edgeLeft - inset
         tabs.forEachIndexed { i, tab ->
             if (i < labels.size) {
                 tab.label = labels[i]
+                tab.count = counts.getOrElse(i) { "" }
                 tab.visibility = VISIBLE
                 move(tab, x, tab.pad.toFloat())
                 resize(tab, tab.wantedWidth)
@@ -204,6 +223,7 @@ internal class TabStrip(ctx: Context, private val th: Theme, private val edgeLef
     }
 
     override fun onDetachedFromWindow() {
+        removeCallbacks(settle)
         anim?.cancel()
         anim = null
         super.onDetachedFromWindow()
@@ -218,5 +238,6 @@ internal class TabStrip(ctx: Context, private val th: Theme, private val edgeLef
         const val TEXT_INSET = 16f
         const val ARROW_ROOM = 32f
         const val SCROLL_MS = 180L
+        const val SETTLE_MS = 120L
     }
 }

@@ -62,7 +62,7 @@ open class ProfileAddSheet(page: StackPage, from: View?, look: Look, private val
         val x1 = x0 + colW + colGap
         val top = box.top
         text(textPaint(look.title, th.ink, 700), x0, top + px(look.titleY), inner, text = t("profiles.add.title"))
-        text(textPaint(look.body, th.muted), x0, top + px(look.titleY + 48f), inner, text = t("profiles.add.text"))
+        text(textPaint(look.body, th.mutedSurface), x0, top + px(look.titleY + 48f), inner, text = t("profiles.add.text"))
         val colTop = top + px(look.titleY + 120f)
         divider.set(x0 + colW + colGap / 2, colTop - px(30f), x0 + colW + colGap / 2 + px(1f), colTop + px(40f) + qrSize)
 
@@ -71,17 +71,17 @@ open class ProfileAddSheet(page: StackPage, from: View?, look: Look, private val
         codeText = text(textPaint(look.code, th.ink, 700).apply { letterSpacing = 0.12f }, x0, codeBase, colW)
         hintBase = codeBase + px(56f)
         hintHigh = colTop + px(40f) + look.body
-        hint = text(textPaint(look.body, th.muted), x0, hintBase, colW, maxLines = 4)
+        hint = text(textPaint(look.body, th.mutedSurface), x0, hintBase, colW, maxLines = 4)
 
         text(textPaint(look.head, th.ink, 700), x1, colTop, colW, text = t("profiles.add.phone"))
         put(qr, x1, colTop + px(40f), qrSize, qrSize)
         val sx = x1 + qrSize + px(32f)
-        text(textPaint(look.body, th.muted), sx, colTop + px(40f) + look.body, x1 + colW - sx, maxLines = 6,
+        text(textPaint(look.body, th.mutedSurface), sx, colTop + px(40f) + look.body, x1 + colW - sx, maxLines = 6,
             text = t("profiles.add.phone_hint"))
 
         val by = box.bottom - px(PAD) - look.buttonH
         // „Warte auf die Bestätigung …“ on the buttons' line, at the left.
-        waiting = text(textPaint(look.caption, th.muted), x0, by + look.buttonH / 2 + look.caption * .36f, colW)
+        waiting = text(textPaint(look.caption, th.mutedSurface), x0, by + look.buttonH / 2 + look.caption * .36f, colW)
         val (c, cw) = look.button(t("action.close"), false)
         close = item(c, box.right - px(PAD) - cw, by, cw, look.buttonH)
         val (r, rw) = look.button(t("profiles.add.renew"), true)

@@ -47,7 +47,8 @@ the main thread. A plugin never knows a page. A new service is a plugin module.
 ## Tokens
 
 - **`app/src/main/assets/designs/clear/design.json`:** `tokens` (the design repo's tokens.json: margin, the colours ink,
-  muted, light, primary, surface, top/bottom, dark_top/dark_bottom, canvas size, card gap and radius, button height,
+  muted (secondary text; a design may add `muted_soft` and `muted_surface`, docs/designs.md → Secondary text), light,
+  primary, surface, top/bottom, dark_top/dark_bottom, canvas size, card gap and radius, button height,
   focus colour/width/outer, font, `type_scale` caption 20 · body 24 · body_large 26 · section 30 · symbol 32 ·
   display_small 42 · title 56 · hero 64 · metric 80) plus Navi's own groups `colors` and `radii` — the fills and radii
   render.py writes as literals (`calm` #ffffff55 for rows and keys, `focus_fill` #ffffff99, `chosen` #ffffff88, `panel`,

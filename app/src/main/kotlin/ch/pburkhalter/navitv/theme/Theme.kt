@@ -36,7 +36,19 @@ class Theme(json: JSONObject, screenW: Int, val id: String = Designs.CLEAR, val 
     val focusWidth = px("focus_width", 4f)
 
     val ink = color("ink", 0xFF1B2848.toInt())
+    /**
+     * Secondary text on the page's ground (captions' second lines, meta lines, section labels, inactive path parts and
+     * tabs, the clock's date). Fokus's light mode (owner 2026-12-06: „mach das“): the ink at 85 % — its ground is the
+     * item's colour field, a mid tone on which a grey all but vanished; translucent, so the field's hue shows through.
+     */
     val muted = color("muted", 0xFF263653.toInt())
+    /** [muted] dimmed once more (a console not chosen): `muted_soft`, else [muted] at 75 %. */
+    val mutedSoft = color("muted_soft", withAlphaOf(muted, 0.75f))
+    /**
+     * Secondary text on a solid surface of the design (sheets, panels, the toast, the notification list, dialogs): the
+     * surface is the same everywhere, so the design's grey stays readable there (`muted_surface`, else [muted]).
+     */
+    val mutedSurface = color("muted_surface", muted)
     val light = color("light", Color.WHITE)
     val primary = color("primary", 0xFFF8F9FF.toInt())
     val surface = color("surface", 0x66FFFFFF)
@@ -228,6 +240,9 @@ class Theme(json: JSONObject, screenW: Int, val id: String = Designs.CLEAR, val 
     private fun radius(key: String, def: Float): Float = radii.optDouble(key, def.toDouble()).toFloat() * scale
 
     companion object {
+        /** [c] with its alpha times [f] (rounded down: 255 × .75 = 191). */
+        fun withAlphaOf(c: Int, f: Float): Int = (c and 0xFFFFFF) or ((((c ushr 24) * f).toInt()) shl 24)
+
         /** `#rrggbb` or `#rrggbbaa` (alpha last) → ARGB; anything else → [def]. */
         fun parseColor(s: String?, def: Int): Int {
             if (s == null || !s.startsWith("#")) return def

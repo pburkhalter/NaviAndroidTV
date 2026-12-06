@@ -528,7 +528,7 @@ internal class AskSheet(page: StackPage, from: View?, question: String, body: St
         measureHole()
         val pad = px(32f)
         val w = px(700f)
-        val bodyPaint = textPaint(px(22f), th.muted, 400)
+        val bodyPaint = textPaint(px(22f), th.mutedSurface, 400)
         bodyLayout = StaticLayout.Builder.obtain(body, 0, body.length, bodyPaint, (w - 2 * pad).toInt())
             .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(px(9f), 1f).setMaxLines(4).setEllipsize(TextUtils.TruncateAt.END).build()
         val h = pad + px(40f) + px(14f) + bodyLayout.height + px(30f) + px(60f) + pad
@@ -579,7 +579,7 @@ internal class FocusToast(ctx: Context, private val th: Theme) : FixedLayer(ctx)
         if (th.focusSolid == null) color = th.light
     }
     private val textPaint = textPaint(th.px(23f), th.ink, 500)
-    private val hintPaint = textPaint(th.px(20f), th.muted, 400)
+    private val hintPaint = textPaint(th.px(20f), th.mutedSurface, 400)
     /** The action's pill (focusable while the note shows with one). */
     val action = FButton(ctx, th, "", centred = true)
     private var text = ""

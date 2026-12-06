@@ -26,7 +26,7 @@ class SheetEntry(val icon: Int, var label: String, val hint: String = "", val li
 @SuppressLint("ViewConstructor")
 class SheetRow(ctx: android.content.Context, th: ch.pburkhalter.navitv.theme.Theme, val entry: SheetEntry) : FocusItem(ctx, th) {
     private val text = textPaint(th.body, th.ink, 600)
-    private val hint = textPaint(th.px(21f), th.muted, 400, Paint.Align.RIGHT)
+    private val hint = textPaint(th.px(21f), th.mutedSurface, 400, Paint.Align.RIGHT)
     private val focusFill = fillPaint(th.primary)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = th.px(2.5f); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = th.ink
@@ -47,7 +47,7 @@ class SheetRow(ctx: android.content.Context, th: ch.pburkhalter.navitv.theme.The
             val ink = if (gainFocus) ch.pburkhalter.navitv.ui.kit.INK_ON_LIGHT else th.ink
             text.color = ink
             stroke.color = ink
-            hint.color = if (gainFocus) DARK_MUTED else th.muted
+            hint.color = if (gainFocus) DARK_MUTED else th.mutedSurface
         }
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
     }
@@ -122,7 +122,7 @@ class OptionsSheet(page: StackPage, from: View?, title: String, meta: String, gr
         val x = box.left + pad
         var y = box.top + pad
         text(textPaint(px(26f), th.ink, 700), x + px(28f), y + px(24f), rowW - px(56f), text = title)
-        text(textPaint(th.caption, th.muted), x + px(28f), y + px(54f), rowW - px(56f), text = meta)
+        text(textPaint(th.caption, th.mutedSurface), x + px(28f), y + px(54f), rowW - px(56f), text = meta)
         y += head
         lines += RectF(x + px(28f), y, x + rowW - px(28f), y + 1)
         y += 1 + px(10f)
@@ -175,7 +175,7 @@ class ConfirmSheet(page: StackPage, from: View?, question: String, meta: String,
         val h = pad + px(90f) + th.buttonHeight + pad
         place(w, h)
         text(textPaint(px(26f), th.ink, 700), box.left + pad + px(8f), box.top + pad + px(30f), w - 2 * pad, text = question)
-        text(textPaint(th.caption, th.muted), box.left + pad + px(8f), box.top + pad + px(62f), w - 2 * pad, text = meta)
+        text(textPaint(th.caption, th.mutedSurface), box.left + pad + px(8f), box.top + pad + px(62f), w - 2 * pad, text = meta)
         val by = box.bottom - pad - th.buttonHeight
         val yw = yes.widthFor()
         val nw = no.widthFor()

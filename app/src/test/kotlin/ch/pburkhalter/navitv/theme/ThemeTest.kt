@@ -97,6 +97,52 @@ class ThemeTest {
         assertEquals(0xFF111111.toInt(), Theme(json, 1920, Designs.FOCUS, Designs.DARK).ink)
     }
 
+    @Test fun secondaryTextDefaultsToMuted() {
+        val th = Theme(JSONObject("""{ "tokens": { "muted": "#9aa0aa" } }"""), 1920)
+        assertEquals(0xFF9AA0AA.toInt(), th.mutedSurface)
+        // Dimmed once more: the muted colour at 75 % (191), as Spielen's state line of a console not chosen always was.
+        assertEquals(0xBF9AA0AA.toInt(), th.mutedSoft)
+        assertEquals(0x6016181D, Theme.withAlphaOf(0xC016181D.toInt(), 0.5f))
+    }
+
+    /**
+     * Fokus's light mode (owner 2026-12-06): secondary text on the colour field reads at WCAG AA against the fields the
+     * emulator showed (details, Zuhause, Filme: #9b9bb3 … #c7becb), the solid surfaces keep their grey (AA on the panel),
+     * and the dark mode keeps its muted grey to the pixel.
+     */
+    @Test fun fokusSecondaryTextReadsOnTheLightField() {
+        val json = JSONObject(java.io.File("src/main/assets/designs/focus/design.json").readText())
+        val light = Theme(json, 1920, Designs.FOCUS, Designs.LIGHT)
+        for (field in listOf(0xFF9B9BB3.toInt(), 0xFFB1AEBF.toInt(), 0xFFC7BECB.toInt(), 0xFFDFE2E7.toInt())) {
+            val c = contrast(over(light.muted, field), field)
+            assertTrue("muted on #%06x: %.2f".format(field and 0xFFFFFF, c), c >= 4.5)
+            // The softer line (a console not chosen) stays readable, lighter than the muted line.
+            assertTrue(contrast(over(light.mutedSoft, field), field) in 3.0..c)
+        }
+        val panel = light.panelSolid or 0xFF000000.toInt()
+        assertTrue(contrast(over(light.mutedSurface, panel), panel) >= 4.5)
+        val dark = Theme(json, 1920, Designs.FOCUS, Designs.DARK)
+        assertEquals(0xFF9AA0AA.toInt(), dark.muted)
+        assertEquals(dark.muted, dark.mutedSurface)
+        assertEquals(0xBF9AA0AA.toInt(), dark.mutedSoft)
+    }
+
+    /** [c] (ARGB) laid over the opaque [ground]. */
+    private fun over(c: Int, ground: Int): Int {
+        val a = (c ushr 24) / 255.0
+        fun ch(s: Int) = ((c shr s and 0xFF) * a + (ground shr s and 0xFF) * (1 - a)).toInt()
+        return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+    }
+
+    private fun contrast(a: Int, b: Int): Double {
+        fun lum(c: Int): Double {
+            fun ch(s: Int): Double { val v = (c shr s and 0xFF) / 255.0; return if (v <= 0.04045) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4) }
+            return 0.2126 * ch(16) + 0.7152 * ch(8) + 0.0722 * ch(0)
+        }
+        val (x, y) = lum(a) to lum(b)
+        return (maxOf(x, y) + 0.05) / (minOf(x, y) + 0.05)
+    }
+
     @Test fun designsFallBackToKlarAndTheirFirstMode() {
         assertEquals(Designs.CLEAR, Designs.byId("navi").id)
         assertEquals(Designs.CLEAR, Designs.byId(null).id)

@@ -19,7 +19,7 @@ import ch.pburkhalter.navitv.theme.Theme
 class NotifyRow(ctx: Context, th: Theme) : FocusItem(ctx, th), HoldsPictures {
     private val solid = th.focusSolid
     private val titlePaint = textPaint(th.px(24f), th.ink, 600)
-    private val linePaint = textPaint(th.px(20f), th.muted)
+    private val linePaint = textPaint(th.px(20f), th.mutedSurface)
     private val pillPaint = textPaint(th.px(21f), th.ink, 500)
     private val titleFit = Fitted(titlePaint)
     private val lineFit = Fitted(linePaint)
@@ -88,7 +88,7 @@ class NotifyRow(ctx: Context, th: Theme) : FocusItem(ctx, th), HoldsPictures {
             val ink = if (gainFocus) th.focusInk else th.ink
             titlePaint.color = ink
             pillPaint.color = ink
-            linePaint.color = if (gainFocus) (th.focusInk and 0xFFFFFF) or 0xB0000000.toInt() else th.muted
+            linePaint.color = if (gainFocus) (th.focusInk and 0xFFFFFF) or 0xB0000000.toInt() else th.mutedSurface
             sign?.setTint(ink)
         }
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)

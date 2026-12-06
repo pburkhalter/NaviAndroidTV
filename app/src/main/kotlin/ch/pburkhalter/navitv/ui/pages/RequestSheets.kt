@@ -164,7 +164,7 @@ class RequestSheet(page: StackPage, from: View?, private val d: RequestDetails, 
         val iw = w - 2 * pad
         text(textPaint(px(32f), th.ink, 700), x, box.top + pad + px(30f), iw,
             text = t(if (only4k) "requests.title_ask_4k" else "requests.title_ask", d.title.title))
-        text(textPaint(th.caption, th.muted), x, box.top + pad + px(66f), iw,
+        text(textPaint(th.caption, th.mutedSurface), x, box.top + pad + px(66f), iw,
             text = t(if (series) "requests.choose_season" else "search.kind.movie"))
         var y = box.top + pad + px(78f)
         lines += RectF(x, y, x + iw, y + 1)
@@ -317,7 +317,7 @@ class IssueSheet(page: StackPage, from: View?, private val title: RequestTitle, 
         val x = box.left + pad
         val iw = w - 2 * pad
         text(textPaint(px(32f), th.ink, 700), x, box.top + pad + px(30f), iw, text = t("requests.report.title"))
-        text(textPaint(th.caption, th.muted), x, box.top + pad + px(66f), iw, text = t("requests.report.meta"))
+        text(textPaint(th.caption, th.mutedSurface), x, box.top + pad + px(66f), iw, text = t("requests.report.meta"))
         var y = box.top + pad + px(78f)
         lines += RectF(x, y, x + iw, y + 1)
         y += px(9f)

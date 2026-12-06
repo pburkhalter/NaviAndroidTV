@@ -93,7 +93,9 @@
     },
     "light": {
       "ink": "#16181d",
-      "muted": "#5d636e",
+      "muted": "#16181dd9",
+      "muted_soft": "#16181db3",
+      "muted_surface": "#5d636e",
       "light": "#ffffff",
       "primary": "#ffffff",
       "surface": "#0000000d",

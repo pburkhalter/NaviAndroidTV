@@ -64,7 +64,7 @@ internal class LooksPanel(ctx: Context, private val th: Theme, width: Float) : F
     private var listOf: Line.Choice? = null
     private val listRows = ArrayList<FRow>()
     private val list = ScrollList(context)
-    private val listTitle = SlotText(context, textPaint(th.px(20f), th.muted, 500), th.px(26f), th.px(8f))
+    private val listTitle = SlotText(context, textPaint(th.px(20f), th.mutedSurface, 500), th.px(26f), th.px(8f))
     /** The panel's height for its lines (px). */
     var wantedHeight = 0f
         private set
@@ -121,7 +121,7 @@ internal class LooksPanel(ctx: Context, private val th: Theme, width: Float) : F
         var y = pad
         for (l in lines) when (l) {
             is Line.Label -> {
-                val t = SlotText(context, textPaint(th.px(20f), th.muted, 500), th.px(26f), th.px(8f))
+                val t = SlotText(context, textPaint(th.px(20f), th.mutedSurface, 500), th.px(26f), th.px(8f))
                 t.text = l.text
                 put(t, pad, y, innerW, th.px(LABEL_H))
                 y += th.px(LABEL_H)
@@ -181,7 +181,7 @@ internal class LooksPanel(ctx: Context, private val th: Theme, width: Float) : F
     }
 
     private fun row(label: String, y: Float): FRow {
-        val r = FRow(context, th)
+        val r = FRow(context, th, surface = true)
         r.title = label
         return item(r, pad, y, innerW, th.px(ROW_H))
     }
@@ -229,7 +229,7 @@ internal class LooksPanel(ctx: Context, private val th: Theme, width: Float) : F
         listTitle.text = c.label
         put(listTitle, pad, pad, innerW, th.px(LABEL_H))
         val values = c.values()
-        while (listRows.size < values.size) listRows += FRow(context, th).also { r -> r.isFocusable = true }
+        while (listRows.size < values.size) listRows += FRow(context, th, surface = true).also { r -> r.isFocusable = true }
         val room = FRow.room(th)
         val rows = values.indices.map { i ->
             val r = listRows[i]
@@ -279,7 +279,7 @@ internal class LooksPanel(ctx: Context, private val th: Theme, width: Float) : F
      */
     @SuppressLint("ViewConstructor")
     private class Pill(ctx: Context, th: Theme, val label: String, size: Float) : FocusItem(ctx, th) {
-        private val idle = textPaint(size, th.muted, 400, android.graphics.Paint.Align.CENTER)
+        private val idle = textPaint(size, th.mutedSurface, 400, android.graphics.Paint.Align.CENTER)
         private val on = textPaint(size, th.ink, 500, android.graphics.Paint.Align.CENTER)
         private val lit = textPaint(size, FocusHeader.FOCUS_INK, 500, android.graphics.Paint.Align.CENTER)
         private val calm = fillPaint(th.calm)

@@ -126,7 +126,7 @@ class FocusPairScreen(act: PageActivity, private val th: Theme, private val id: 
         val sign = act.getDrawable(R.drawable.ic_link)?.mutate()?.apply { setTint(th.ink) }
         layer.put(SignView(act, sign), ix, y + th.px(48f), th.px(44f), th.px(44f))
         layer.text(textPaint(th.px(40f), th.ink, 700), ix, y + th.px(150f), w - th.px(108f), text = t("pair.title"))
-        layer.text(textPaint(th.px(23f), th.muted, 300), ix, y + th.px(196f), w - th.px(108f), maxLines = 2,
+        layer.text(textPaint(th.px(23f), th.mutedSurface, 300), ix, y + th.px(196f), w - th.px(108f), maxLines = 2,
             text = if (req == null) t("pair.expired") else t("pair.request", req.name, req.remote))
         if (req != null) layer.text(textPaint(th.px(56f), th.ink, 700), ix, y + th.px(300f), w - th.px(108f), text = req.code)
             .apply { paint.letterSpacing = 0.18f }
@@ -137,7 +137,7 @@ class FocusPairScreen(act: PageActivity, private val th: Theme, private val id: 
             bx += aw + th.px(16f)
         }
         layer.item(deny, bx, y + th.px(350f), deny.wantedWidth(th.px(56f)) - 2 * deny.pad, th.px(56f))
-        layer.text(textPaint(th.px(19f), th.muted), ix, y + th.px(456f), w - th.px(108f), maxLines = 2, text = t("pair.hint"))
+        layer.text(textPaint(th.px(19f), th.mutedSurface), ix, y + th.px(456f), w - th.px(108f), maxLines = 2, text = t("pair.hint"))
         allow.onClick = {
             val app = act.applicationContext
             val name = req?.name

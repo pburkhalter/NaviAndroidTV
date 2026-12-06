@@ -50,6 +50,15 @@ assets/designs/<id>/   design.json and the design's own pictures
   | `look.play` | `scene` (the consoles in their scene) | `free` (the consoles stand free: Karussell or Liste) | `Theme.freeConsoles`: Einstellungen → Quellen offers `play.look` |
 
   `Theme.spotlight()` (the full-screen Start's dark tokens) still reads Fokus's design.json by name.
+- **Secondary text (owner 2026-12-06: „mach das“, readable on the light colour field):** three tokens, so no page
+  decides by mode. Measured on the emulator (demo, light): 1.4–3.4 : 1 before, 4.9–7.2 : 1 on the usual fields after
+  (3.4–4.0 on the darkest, Spielen's and a dark cover's, where even the ink reaches only ≈ 3.6).
+
+  | Token | Klar, Fokus dark | Fokus light | Theme · used for |
+  |---|---|---|---|
+  | `muted` | the grey (#9aa0aa dark) | the ink at 85 % (`#16181dd9`; translucent, the field's hue shows through) | `muted`: secondary text on the page's ground — captions' second lines, meta and credits lines, section labels, list rows' second lines and values, tab counts, inactive path parts and sections, the clock's date, Folgen's lines, Spielen's state lines |
+  | `muted_soft` | — (= `muted` at 75 %) | the ink at 70 % | `mutedSoft`: dimmed once more (Spielen: the state line of a console not chosen) |
+  | `muted_surface` | — (= `muted`) | the grey `#5d636e` (≥ 4.6 : 1 on `panel_solid`) | `mutedSurface`: secondary text on a solid surface — sheets, every „Darstellung“ (`FRow(surface = true)`), the toast, the bell's list, the pairing dialog, Audioausgabe's and the group's panel, Gäste's sheet |
 - **Bell (owner 2026-12-04, drafts `docs/design/benachrichtigungen/`):** the first of the header tools in every
   design (Fokus: the first of the four tools that never move, bell · search · settings · profile; a page's own tool —
   the views tool — stands left of it, owner 2026-12-06), always shown, a dot in `on` while something is unread
@@ -217,7 +226,7 @@ reduced to one header line (the path back to Home, search, the time), plain dark
   (640, 120 apart; the one used last at the left), three across the content (560, 24 apart), four and more 460 wide
   from the margin out over the right edge, scrolling with the focus, dots for the count. The console's NAME is its
   button (a pill, white when focused), its state line under it; the others at 42 % and desaturated, their names plain
-  (light mode: names and state lines in the ink at 70 %/85 %, the muted grey vanished on the light colour field).
+  (`muted`; their state lines `muted_soft` — light mode: the ink at 85 %/70 %, see Secondary text above).
   Left/Right walk, OK puts the console on the TV (wake + switch, the HDMI view), Down → its games, Up → the header.
   **Liste** — „Konsolen“ at the left as rows (name + state line; focused white with „⎚ OK · wechseln“, the chosen one a
   soft fill while the focus is on its games), the chosen console large at the right (1060 × 640); Up/Down walk and the

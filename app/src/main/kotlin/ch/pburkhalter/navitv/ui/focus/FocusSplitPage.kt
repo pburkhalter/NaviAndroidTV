@@ -147,10 +147,11 @@ abstract class FocusSplitPage(host: StackHost) : StackPage(host) {
 /**
  * Fokus's list row: the title at the left, the value muted at the right (a switch for a toggle, a bar for a volume, ›
  * for a link); idle no fill, focused a white fill with dark text (the design's focus for rows). Paints change only
- * when the focus changes; the title is cut once per text and width.
+ * when the focus changes; the title is cut once per text and width. [surface]: the row lies on a solid panel (a
+ * „Darstellung“), whose secondary text is [Theme.mutedSurface]; else on the colour field ([Theme.muted]).
  */
 @SuppressLint("ViewConstructor")
-class FRow(ctx: Context, th: Theme) : FocusItem(ctx, th) {
+class FRow(ctx: Context, th: Theme, surface: Boolean = false) : FocusItem(ctx, th) {
     var title = ""
         set(v) { if (v == field) return; field = v; contentDescription = v; invalidate() }
     var value = ""
@@ -176,10 +177,11 @@ class FRow(ctx: Context, th: Theme) : FocusItem(ctx, th) {
     var lifted = false
         set(v) { if (v == field) return; field = v; recolor(isFocused); invalidate() }
 
+    private val secondary = if (surface) th.mutedSurface else th.muted
     private val titleFit = Fitted(textPaint(th.px(24f), th.ink, 400))
-    private val valuePaint = textPaint(th.px(21f), th.muted, 400, Paint.Align.RIGHT)
+    private val valuePaint = textPaint(th.px(21f), secondary, 400, Paint.Align.RIGHT)
     private val valueFit = Fitted(valuePaint)
-    private val chevron = textPaint(th.px(26f), th.muted, 400, Paint.Align.RIGHT)
+    private val chevron = textPaint(th.px(26f), secondary, 400, Paint.Align.RIGHT)
     private val lit = fillPaint(th.focusSolid ?: th.ink)
     /** The switch's track when off: the design's track (white on dark, dark on the light mode; owner 2026-12-06's panel). */
     private val trackOff = fillPaint(th.track)
@@ -210,7 +212,7 @@ class FRow(ctx: Context, th: Theme) : FocusItem(ctx, th) {
     private fun recolor(focused: Boolean) {
         val dark = focused && !gripFocus || lifted
         val ink = if (dark) FocusHeader.FOCUS_INK else th.ink
-        val muted = if (dark) DARK_MUTED else th.muted
+        val muted = if (dark) DARK_MUTED else secondary
         titleFit.paint.color = ink
         valuePaint.color = muted
         chevron.color = muted

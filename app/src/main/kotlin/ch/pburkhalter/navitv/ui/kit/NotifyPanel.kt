@@ -104,7 +104,7 @@ abstract class NotifyPanel(ctx: Context, protected val th: Theme) : FixedLayer(c
         val titleText = t("notify.title")
         text(title, left + pad, top + px(58f), title.measureText(titleText) + px(4f), text = titleText)
         val newOnes = s.available.count { "r:${it.requestId}" in dots }
-        if (newOnes > 0) text(textPaint(px(22f), th.muted), left + pad + title.measureText(titleText) + px(16f), top + px(58f), px(160f),
+        if (newOnes > 0) text(textPaint(px(22f), th.mutedSurface), left + pad + title.measureText(titleText) + px(16f), top + px(58f), px(160f),
             text = t("notify.new", newOnes))
         val filters = ArrayList<NotifyButton>()
         if (s.seesAll) {
@@ -148,7 +148,7 @@ abstract class NotifyPanel(ctx: Context, protected val th: Theme) : FixedLayer(c
                 clear.onClick = { actions?.clear() }
                 focusables += clear
             }
-            if (hint) text(textPaint(px(19f), th.muted, align = Paint.Align.RIGHT), right, dividerY + px(54f), w - px(300f), text = t("notify.problems_stay"))
+            if (hint) text(textPaint(px(19f), th.mutedSurface, align = Paint.Align.RIGHT), right, dividerY + px(54f), w - px(300f), text = t("notify.problems_stay"))
             bottom = dividerY + px(92f)
         } else bottom += px(24f)
         box.set(left, top, left + w, bottom)
@@ -165,7 +165,7 @@ abstract class NotifyPanel(ctx: Context, protected val th: Theme) : FixedLayer(c
     private lateinit var content: (ScrollLayer) -> Unit
 
     private fun rows(s: Notifications.Snapshot, dots: Set<String>, w: Float, focusables: MutableList<View>): Float {
-        val label = textPaint(px(20f), th.muted, 500)
+        val label = textPaint(px(20f), th.mutedSurface, 500)
         val items = ArrayList<Pair<Float, (ScrollLayer) -> View>>()
         var y = px(4f)
         val rowW = w - px(44f)
@@ -242,7 +242,7 @@ abstract class NotifyPanel(ctx: Context, protected val th: Theme) : FixedLayer(c
         val bell = EmptyBell(context, th)
         put(bell, cx - px(42f), top + px(24f), px(84f), px(84f))
         text(textPaint(px(26f), th.ink, 600, Paint.Align.CENTER), cx, top + px(150f), w - px(72f), text = t("notify.empty"))
-        text(textPaint(px(21f), th.muted, align = Paint.Align.CENTER), cx, top + px(190f), w - px(72f), maxLines = 2, text = t("notify.empty_text"))
+        text(textPaint(px(21f), th.mutedSurface, align = Paint.Align.CENTER), cx, top + px(190f), w - px(72f), maxLines = 2, text = t("notify.empty_text"))
     }
 
     /** The focused row in view: the list scrolls so it shows whole (with its rim's room), a section's first with its heading. */

@@ -49,7 +49,7 @@ class FocusGuestSheet(page: StackPage, from: View?) : Sheet(page, from) {
     private val password = Secrets.get(act, GuestWifi.SECRET)
     private val code = GuestWifi.qrText(ssid, password)?.let { try { QrCode.encode(it) } catch (e: IllegalArgumentException) { null } }
     private val disc = fillPaint(th.calm)
-    private val number = textPaint(px(19f), th.muted, 500, Paint.Align.CENTER)
+    private val number = textPaint(px(19f), th.mutedSurface, 500, Paint.Align.CENTER)
     private val qrCard = fillPaint(0xFFFFFFFF.toInt())
     private val rowFill = fillPaint(th.calm)
     private val marks = ArrayList<RectF>()
@@ -79,13 +79,13 @@ class FocusGuestSheet(page: StackPage, from: View?) : Sheet(page, from) {
             qrBox.set(x, qy, x + px(QR), qy + px(QR))
             val inset = px(16f)
             put(QrView(context).also { it.code = code }, x + inset, qy + inset, px(QR) - 2 * inset, px(QR) - 2 * inset)
-            text(textPaint(px(20f), th.muted, 400, Paint.Align.CENTER), x + px(QR) / 2, qy + px(QR + 35f), px(QR + 80f), text = ssid)
+            text(textPaint(px(20f), th.mutedSurface, 400, Paint.Align.CENTER), x + px(QR) / 2, qy + px(QR + 35f), px(QR + 80f), text = ssid)
         } else {
             val by = top + px(440f)
             val h = px(56f)
             val w = setup.wantedWidth(h) - 2 * setup.pad
             item(setup, box.right - px(PAD) - w, by, w, h)
-            text(textPaint(px(22f), th.muted), x, by + h / 2 + px(8f), box.right - px(PAD) - w - x - px(24f),
+            text(textPaint(px(22f), th.mutedSurface), x, by + h / 2 + px(8f), box.right - px(PAD) - w - x - px(24f),
                 text = t(if (ssid.isEmpty()) "music.guests.no_wifi" else "music.guests.too_long"))
             setup.onClick = { page.closeSheet(focusBack = false); act.open(Routes.phone(WebSetup.ANCHOR_GUESTS)) }
         }
@@ -102,7 +102,7 @@ class FocusGuestSheet(page: StackPage, from: View?) : Sheet(page, from) {
         put(thumb, row.left + px(16f) - thumb.pad, row.centerY() - px(32f) - thumb.pad, px(64f) + 2 * thumb.pad, px(64f) + 2 * thumb.pad)
         val titleWidth = row.width() - px(390f)
         playTitle = text(textPaint(px(26f), th.ink, 600), row.left + px(100f), row.centerY() - px(3f), titleWidth)
-        playRoom = text(textPaint(px(23f), th.muted), row.left + px(100f), row.centerY() + px(27f), titleWidth)
+        playRoom = text(textPaint(px(23f), th.mutedSurface), row.left + px(100f), row.centerY() + px(27f), titleWidth)
         val d = px(54f)
         val cy = row.centerY() - d / 2
         item(level, row.right - px(165f), cy, px(148f), d)

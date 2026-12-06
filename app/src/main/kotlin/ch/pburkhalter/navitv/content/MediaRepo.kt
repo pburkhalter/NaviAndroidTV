@@ -15,6 +15,7 @@ import ch.pburkhalter.navitv.core.MediaSort
 import ch.pburkhalter.navitv.core.PersonDetails
 import ch.pburkhalter.navitv.core.Season
 import ch.pburkhalter.navitv.core.Studio
+import ch.pburkhalter.navitv.debug.StrictChecks
 import ch.pburkhalter.navitv.plugins.PluginRegistry
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
@@ -335,7 +336,7 @@ object MediaRepo {
     /** [block] on the library in use through the cache; [cb] on the main thread (null = failed or no library). */
     private fun <T> fetch(ctx: Context, key: String, cb: (T?) -> Unit, block: (MediaLibrary) -> T?) {
         val lib = current(ctx) ?: return cb(null)
-        cache.get(key, cb) { block(lib) }
+        cache.get(key, cb) { StrictChecks.libraryDelay(); block(lib) }
     }
 
     /** Cards in a row ("Neu hinzugefügt"): five on screen, the rest scroll sideways. */

@@ -32,6 +32,7 @@ import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.data.Images
 import ch.pburkhalter.navitv.debug.DevTools
 import ch.pburkhalter.navitv.debug.DirtyRegions
+import ch.pburkhalter.navitv.debug.StrictChecks
 import ch.pburkhalter.navitv.fairy.FairyLayer
 import ch.pburkhalter.navitv.fairy.OverlayFairy
 import ch.pburkhalter.navitv.host.BackgroundController
@@ -479,6 +480,46 @@ class MainActivity : PageActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        layoutPending()
+        if (StrictChecks.slowMs == 0L || event.action != KeyEvent.ACTION_DOWN) return dispatchKey(event)
+        // `debug.strictMode`: every press with the focus it found and how long it took (tag NaviKeys).
+        val before = window.decorView.findFocus()
+        val t0 = SystemClock.uptimeMillis()
+        val handled = dispatchKey(event)
+        StrictChecks.key(event, handled, before, SystemClock.uptimeMillis() - t0) { window.decorView.findFocus() }
+        return handled
+    }
+
+    /**
+     * A key that comes while a layout is pending meets the views as they were before it: Android's view groups do not
+     * hand a key to a focused view that was never laid out (a page just opened: no bounds yet), and the focus search
+     * takes the old places (a tab shown just now still at 0 × 0). On the box several presses queue up behind a long frame
+     * (a page opening, data arriving) and are delivered before its layout, one after the other: they were lost (owner
+     * 2026-12-06: „manchmal reagiert es nicht auf Tastendrücke, weil im Hintergrund noch etwas lädt?“). The pending
+     * layout runs first — the work the next frame would do anyway, only earlier — so every press acts on what the screen
+     * is about to show.
+     */
+    private fun layoutPending() {
+        val d = window.decorView
+        if (d.width == 0 || d.height == 0) return
+        if (!d.isLayoutRequested) {
+            // A request that stopped below the root (one made while a layout ran: the window lays it out in a second
+            // pass of its own) leaves the focused view's branch marked and the root not: it goes up again from the
+            // highest view still marked.
+            var marked: View? = null
+            var v: View? = d.findFocus()
+            while (v != null && v !== d) {
+                if (v.isLayoutRequested || !v.isLaidOut) marked = v
+                v = v.parent as? View
+            }
+            (marked ?: return).requestLayout()
+        }
+        d.measure(View.MeasureSpec.makeMeasureSpec(d.width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(d.height, View.MeasureSpec.EXACTLY))
+        d.layout(d.left, d.top, d.right, d.bottom)
+    }
+
+    private fun dispatchKey(event: KeyEvent): Boolean {
         fairy.wake()
         if (event.action == KeyEvent.ACTION_DOWN) Idle.touch()
         val code = event.keyCode

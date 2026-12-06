@@ -59,6 +59,8 @@ internal class TabStrip(ctx: Context, private val th: Theme, private val edgeLef
     var onChoose: (Int) -> Unit = {}
     var onUp: () -> Boolean = { false }
     var onDown: () -> Boolean = { false }
+    /** Right on the last tab (the details' tabs before their data came: Besetzung, Ähnliche and Extras follow). */
+    var onPastEnd: () -> Unit = {}
     /**
      * A tab is chosen when the focus rests on it (the details' tabs, owner 2026-12-06: „Links/Rechts wechselt den Reiter,
      * sein Inhalt steht sofort da“), not by OK: 120 ms after it came, so a run of Left/Right shows only the last one.
@@ -75,6 +77,14 @@ internal class TabStrip(ctx: Context, private val th: Theme, private val edgeLef
         repeat(POOL) { make() }
     }
 
+    /** [chooseOnFocus]: tab [i] is chosen now, without waiting for the focus to rest on it. */
+    fun settleNow(i: Int) {
+        if (!chooseOnFocus || i == chosen || i !in 0 until count) return
+        removeCallbacks(settle)
+        choose(i)
+        onChoose(i)
+    }
+
     private fun make(): TextTab {
         val tab = TextTab(context, th, "")
         val i = tabs.size
@@ -83,10 +93,12 @@ internal class TabStrip(ctx: Context, private val th: Theme, private val edgeLef
         keys(tab) { code ->
             when (code) {
                 KeyEvent.KEYCODE_DPAD_UP -> onUp()
-                KeyEvent.KEYCODE_DPAD_DOWN -> onDown()
-                // The row's ends: the focus stays (nothing beside the row may take it).
+                // Down before the focus rested on the tab (Right, Down at once): this tab's content, not the one before.
+                KeyEvent.KEYCODE_DPAD_DOWN -> { settleNow(i); onDown() }
+                // The row's ends: the focus stays (nothing beside the row may take it); Right past the end is told
+                // ([onPastEnd]: tabs that come with the data).
                 KeyEvent.KEYCODE_DPAD_LEFT -> i == 0
-                KeyEvent.KEYCODE_DPAD_RIGHT -> i == count - 1
+                KeyEvent.KEYCODE_DPAD_RIGHT -> (i == count - 1).also { end -> if (end) onPastEnd() }
                 else -> false
             }
         }
@@ -131,6 +143,12 @@ internal class TabStrip(ctx: Context, private val th: Theme, private val edgeLef
         chosen = if (i in 0 until count) i else -1
         tabs.forEachIndexed { j, t -> t.chosen = j == chosen }
     }
+
+    /** The tab with the focus (-1: none). */
+    fun focusedIndex(): Int = (0 until count).firstOrNull { tabs[it].isFocused } ?: -1
+
+    /** Tab [i] takes the focus (chosen as the focus rests on it, [chooseOnFocus]); false when there is none. */
+    fun focusTab(i: Int): Boolean = i in 0 until count && tabs[i].requestFocus()
 
     /** The chosen tab, else the first: where Up from the content and Down from the header land. */
     fun current(): View? = tabs.getOrNull(chosen.takeIf { it >= 0 } ?: 0)?.takeIf { count > 0 }

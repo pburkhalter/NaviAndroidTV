@@ -1,8 +1,10 @@
 package ch.pburkhalter.navitv.ui.focus
 
 import android.annotation.SuppressLint
+import android.view.KeyEvent
 import android.view.View
 import ch.pburkhalter.navitv.content.MediaRepo
+import ch.pburkhalter.navitv.content.both
 import ch.pburkhalter.navitv.core.Genre
 import ch.pburkhalter.navitv.core.ImageKind
 import ch.pburkhalter.navitv.core.MediaItem
@@ -32,6 +34,7 @@ import ch.pburkhalter.navitv.ui.kit.ScrollLayer
 import ch.pburkhalter.navitv.ui.stack.StackHost
 import ch.pburkhalter.navitv.ui.stack.StackPage
 import ch.pburkhalter.navitv.ui.pages.TitleRow
+import ch.pburkhalter.navitv.ui.kit.keys
 import ch.pburkhalter.navitv.ui.kit.loadPicture
 import ch.pburkhalter.navitv.ui.pages.openDetails
 import ch.pburkhalter.navitv.ui.pages.openItem
@@ -104,6 +107,8 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
     private val emptyLooks = FButton(context, th, t("focus.view.appearance") + "  ›", centred = true)
     /** Holds the focus while the first titles load (the header's tools would take it); the first poster takes it over. */
     private val holder = View(context).apply { isFocusable = true; defaultFocusHighlightEnabled = false }
+    /** Right presses on [holder] while the titles loaded: the first focus lands that many titles on. */
+    private var earlySteps = 0
     /** The genre row (its tabs made with the page) and the genres it shows after „Alle“. */
     private val genreRow = TabStrip(context, th, m, right)
     private var rowGenres: List<Genre> = emptyList()
@@ -144,6 +149,17 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
         emptyLooks.onClick = { openLooks() }
         empty.visibility = GONE
         put(holder, m, px(TOP + LABEL_H), 1f, 1f)
+        // While the first titles load the focus waits here, unseen: Left, Right, Down and OK are kept for them (the
+        // geometry sent Right to the header's sections and Down nowhere); Right walks along the first titles once they
+        // are there ([earlySteps]), Up still goes to the header.
+        keys(holder) { code ->
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_RIGHT -> { earlySteps++; true }
+                KeyEvent.KEYCODE_DPAD_LEFT -> { earlySteps = (earlySteps - 1).coerceAtLeast(0); true }
+                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> true
+                else -> false
+            }
+        }
         put(genreRow, 0f, px(ROW_Y) - genreRow.pad, px(1920f), px(TabStrip.TAB_H) + 2 * genreRow.pad)
         genreRow.visibility = GONE
         genreRow.onChoose = { i -> chooseGenre(rowGenres.getOrNull(i - 1)) }
@@ -211,6 +227,7 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
 
     private fun apply() {
         req++
+        earlySteps = 0
         askedChanges = MediaRepo.changes
         if (empty.hasFocus()) holder.requestFocus()
         empty.visibility = GONE
@@ -267,6 +284,7 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
             if (r != req || gs == null) return@genres
             build(gs)
             for (i in 0 until minOf(3, blocks.size)) ask(i)
+            prefetchLooks()
             if (isShown) claimFocus(if (holder.isFocused) holder else null)
         }
     }
@@ -315,6 +333,8 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
             if (r != req) return@page
             b.items = p?.items.orEmpty()
             b.row.setCount(b.items.size)
+            if (i == 0 && holder.isFocused && earlySteps > 0) b.row.moveTo(earlySteps)
+            if (i == 0) earlySteps = 0
             b.row.rebind()  // cells already placed keep their old item otherwise
             b.label.visibility = if (b.items.isEmpty()) GONE else VISIBLE
             if (i == 0 && selected == null) b.items.firstOrNull()?.let { follow(it) }
@@ -446,7 +466,10 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
                 (c.payload as? MediaItem)?.let { follow(it) }
             }
             if (start == 0) {
+                prefetchLooks()
                 items.firstOrNull()?.let { if (selected == null) follow(it) }
+                if (holder.isFocused && earlySteps > 0) grid.moveTo(earlySteps)
+                earlySteps = 0
                 if (isShown && grid.count > 0 && !grid.hasFocus() && menu == null) claimFocus(if (holder.isFocused) holder else null)
             }
         }
@@ -466,10 +489,23 @@ internal class FocusAllPage(host: StackHost) : StackPage(host) {
 
     // ---- „Darstellung“ ---------------------------------------------------------------------------------------------
 
+    /**
+     * „Darstellung“: the panel with the library's genres and years (asked side by side, and ahead once the first titles
+     * came: [prefetchLooks]), so it opens at once rather than after two round trips.
+     */
     private fun openLooks() {
         if (menu != null) return
         val k = kind ?: return
-        MediaRepo.genres(act, k) { gs -> MediaRepo.years(act, k) { ys -> showLooks(gs.orEmpty(), ys.orEmpty()) } }
+        both<List<Genre>, List<Int>>({ cb -> MediaRepo.genres(act, k, cb) }, { cb -> MediaRepo.years(act, k, cb) }) { gs, ys ->
+            showLooks(gs.orEmpty(), ys.orEmpty())
+        }
+    }
+
+    /** The panel's genres and years asked ahead (cached), after the titles: the view tool opens it without a wait. */
+    private fun prefetchLooks() {
+        val k = kind ?: return
+        MediaRepo.genres(act, k) {}
+        MediaRepo.years(act, k) {}
     }
 
     private fun showLooks(genres: List<Genre>, years: List<Int>) {

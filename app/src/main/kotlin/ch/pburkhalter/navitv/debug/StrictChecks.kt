@@ -7,6 +7,8 @@ import android.os.StrictMode
 import android.os.SystemClock
 import android.util.Log
 import android.util.Printer
+import android.view.KeyEvent
+import android.view.View
 import ch.pburkhalter.navitv.data.Config
 
 /**
@@ -33,7 +35,53 @@ object StrictChecks {
         if (slowMs in 1..ms) Log.w(TAG, "slow idle step $ms ms: $what")
     }
 
+    /**
+     * The media library's answers wait this long (± half, at random) before they come (config `debug.libraryDelayMs`,
+     * adb/API only, 0 = off; read at process start): the emulator's demo library answers from memory, the box's Jellyfin
+     * over the LAN in 100–800 ms, so keys pressed while data arrives are only seen with it ([libraryDelay]).
+     */
+    @Volatile var libraryDelayMs = 0L
+        private set
+
+    /** On a library worker before each request ([ch.pburkhalter.navitv.content.MediaRepo]): the simulated latency. */
+    fun libraryDelay() {
+        val d = libraryDelayMs
+        if (d > 0) try { Thread.sleep(d / 2 + (Math.random() * d).toLong()) } catch (_: InterruptedException) {}
+    }
+
+    /**
+     * A key press ([ch.pburkhalter.navitv.MainActivity.dispatchKeyEvent], checks on): its code, whether a view took it,
+     * the focus it found and how long the dispatch took (tag `NaviKeys`); 300 ms and 2.5 s after the last press the focus
+     * it ended on. The next press's focus is where this one went: a press that left the focus where it was (and opened nothing)
+     * is a lost key (owner 2026-12-06: „manchmal reagiert es nicht auf Tastendrücke“).
+     */
+    fun key(event: KeyEvent, handled: Boolean, focus: View?, ms: Long, now: () -> View?) {
+        val code = KeyEvent.keyCodeToString(event.keyCode).removePrefix("KEYCODE_")
+        val repeat = if (event.repeatCount > 0) " repeat" else ""
+        Log.i(KEYS, "$code$repeat ${if (handled) "taken" else "not taken"} $ms ms at ${describe(focus)}")
+        settled = now
+        main.removeCallbacks(settle)
+        main.removeCallbacks(later)
+        main.postDelayed(settle, 300)
+        main.postDelayed(later, 2500)
+    }
+
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+    private var settled: (() -> View?)? = null
+    private val settle = Runnable { Log.i(KEYS, "  focus now ${describe(settled?.invoke())}") }
+    /** Where presses kept for data (a list still loading) took the focus once it came. */
+    private val later = Runnable { Log.i(KEYS, "  focus later ${describe(settled?.invoke())}") }
+
+    private fun describe(v: View?): String {
+        v ?: return "none"
+        val at = IntArray(2).also { v.getLocationOnScreen(it) }
+        val label = v.contentDescription?.toString().orEmpty().take(24)
+        return v.javaClass.simpleName + "@" + at[0] + "," + at[1] + (if (label.isNotEmpty()) " '$label'" else "") +
+            (if (!v.isShown) " hidden" else "")
+    }
+
     fun init(cfg: Config) {
+        libraryDelayMs = cfg.obj("debug").optLong("libraryDelayMs", 0).coerceIn(0, 10_000)
         if (!cfg.debugStrictMode) return
         StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder()
             .detectDiskReads().detectDiskWrites().detectNetwork().detectCustomSlowCalls().detectUnbufferedIo()
@@ -85,6 +133,7 @@ object StrictChecks {
     }
 
     private const val TAG = "NaviStrict"
+    private const val KEYS = "NaviKeys"
     private const val MAX_SAMPLES = 60
     private const val STACK_DEPTH = 32
     private const val MAX_STACKS = 4

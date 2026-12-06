@@ -220,6 +220,10 @@ internal class LooksPanel(ctx: Context, private val th: Theme, width: Float) : F
 
     private fun openList(c: Line.Choice) {
         listOf = c
+        // The focused row goes with the lines: the focus waits on the panel until a row of the list takes it (else
+        // Android hands it to the window's first view meanwhile, a header part or a tab that chooses itself on focus).
+        val park = hasFocus()
+        if (park) { isFocusable = true; requestFocus() }
         removeAllViews()
         hairlines.clear()
         listTitle.text = c.label
@@ -245,7 +249,11 @@ internal class LooksPanel(ctx: Context, private val th: Theme, width: Float) : F
         wantedHeight = top + h + pad
         onResize()
         invalidate()
-        (listRows.getOrNull(c.current()) ?: listRows.firstOrNull())?.let { r -> post { r.requestFocus() } }
+        val row = listRows.getOrNull(c.current()) ?: listRows.firstOrNull()
+        post {
+            if (listOf === c) row?.requestFocus()
+            if (park) isFocusable = false
+        }
     }
 
     private fun closeList(c: Line.Choice) = parked {

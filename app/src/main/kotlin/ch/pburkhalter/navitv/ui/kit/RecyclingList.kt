@@ -104,6 +104,8 @@ class RecyclingList<C : FocusItem>(
         if (isAttachedToWindow && !isShown) return false
         if (height == 0 || pad < 0) { focusPending = true; return true }
         reveal(focusIndex, animate = false)
+        // Laid out just now (a key's layout ran before the frame's): the cells its first size posts are made here.
+        if (cellFor(focusIndex) == null) rebuild()
         val c = cellFor(focusIndex) ?: return false
         if (c.width == 0) { focusPending = true; requestLayout(); return true }
         return c.requestFocus()

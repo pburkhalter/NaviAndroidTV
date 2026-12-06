@@ -75,6 +75,10 @@ internal class FocusDetailsPage(host: StackHost) : StackPage(host) {
     private var item: MediaItem? = null
     private var details: MediaDetails? = null
     private var next: MediaItem? = null
+    /** The library answered which episode is next ([next], null: none). */
+    private var nextKnown = false
+    /** ▷ was pressed before that answer: it plays when it comes ([start]). */
+    private var startWaiting = false
     private var req = 0
     /** [MediaRepo.changes] when the details were asked (back from playback: the resume point, the next episode, ✓). */
     private var askedChanges = -1
@@ -84,6 +88,9 @@ internal class FocusDetailsPage(host: StackHost) : StackPage(host) {
     private var tabs: List<Tab> = listOf(Tab.OVERVIEW)
     private var chosen = Tab.OVERVIEW
     private val bodies = HashMap<Tab, View>()
+    /** Presses of Right past the last tab while the details were on their way ([buildTabs] walks them then). */
+    private var tabSteps = 0
+    private var downAfterSteps = false
 
     // ---- Übersicht (E1c) ----
     private val overview = FixedLayer(context)
@@ -175,7 +182,10 @@ internal class FocusDetailsPage(host: StackHost) : StackPage(host) {
         put(strip, 0f, px(STRIP_Y) - strip.pad, px(1920f), px(TabStrip.TAB_H) + 2 * strip.pad)
         strip.chooseOnFocus = true
         strip.onChoose = { i -> tabs.getOrNull(i)?.let { choose(it) } }
-        strip.onDown = { contentFocus() }
+        // Down after such presses goes into the tab they lead to, once it is there.
+        strip.onDown = { if (tabSteps > 0) { downAfterSteps = true; true } else contentFocus() }
+        // Right past the last tab before the details came (only Übersicht · Folgen so far): kept for the tabs to come.
+        strip.onPastEnd = { if (details == null && !downAfterSteps) tabSteps++ }
         put(toast, 0f, px(TOAST_Y), px(1920f), px(FocusToast.HEIGHT))
         toast.onLeave = { (if (seen.visibility == VISIBLE) seen else play).requestFocus() }
         choose(Tab.OVERVIEW)
@@ -243,8 +253,12 @@ internal class FocusDetailsPage(host: StackHost) : StackPage(host) {
         details = null
         request = null
         next = null
+        nextKnown = false
+        startWaiting = false
         folgen.next = null
         people = emptyList(); similar = emptyList(); extras = emptyList()
+        tabSteps = 0
+        downAfterSteps = false
         cast.setCount(0, keepFocus = false); similarGrid.setCount(0, keepFocus = false); extrasGrid.setCount(0, keepFocus = false)
         poster.image = null
         poster.title = it.title
@@ -282,6 +296,7 @@ internal class FocusDetailsPage(host: StackHost) : StackPage(host) {
         if (series) MediaRepo.nextUp(act, it.id) { ep ->
             if (r != req) return@nextUp
             next = ep
+            nextKnown = true
             folgen.next = ep
             fill(item ?: return@nextUp)
         }
@@ -322,10 +337,20 @@ internal class FocusDetailsPage(host: StackHost) : StackPage(host) {
         if (d != null && d.people.isNotEmpty()) list += Tab.CAST
         if (d != null && d.similar.isNotEmpty()) list += Tab.SIMILAR
         if (extras.isNotEmpty()) list += Tab.EXTRAS
+        val at = strip.focusedIndex()
         tabs = list
         if (chosen !in tabs) chosen = Tab.OVERVIEW
         strip.bind(tabs.map { label(it) }, tabs.indexOf(chosen), tabs.map { countOf(it) })
         choose(chosen)
+        // Right was pressed past the last tab while the others were on their way: the focus walks on now.
+        val steps = tabSteps
+        val down = downAfterSteps
+        tabSteps = 0
+        downAfterSteps = false
+        if (steps == 0 || at < 0 || strip.focusedIndex() != at) return
+        val to = minOf(at + steps, tabs.size - 1)
+        strip.focusTab(to)
+        if (down) { strip.settleNow(to); contentFocus() }
     }
 
     private fun label(tab: Tab): String = when (tab) {
@@ -449,6 +474,20 @@ internal class FocusDetailsPage(host: StackHost) : StackPage(host) {
 
     private fun start(it: MediaItem) {
         if (it.kind != MediaKind.SERIES) return act.playMedia(it.id, play, Player.RESUME)
+        // ▷ before the library said which episode is next: it plays that one once it is known (not the first).
+        if (!nextKnown) {
+            if (startWaiting) return
+            startWaiting = true
+            val r = req
+            MediaRepo.nextUp(act, it.id) { ep ->
+                startWaiting = false
+                if (r != req || !isShown) return@nextUp
+                next = ep
+                nextKnown = true
+                start(it)
+            }
+            return
+        }
         val n = next
         if (n != null) act.playMedia(n.id, play, Player.RESUME)
         else folgen.episodes.firstOrNull()?.let { ep -> act.playMedia(ep.id, play, 0L) }
@@ -494,7 +533,9 @@ internal class FocusDetailsPage(host: StackHost) : StackPage(host) {
         if (series) {
             val first = folgen.episodes.firstOrNull()
             ways += SheetEntry(Glyphs.START, t("action.from_start"), first?.let { e -> t("focus.episode_code", e.seasonNumber, e.episodeNumber) }.orEmpty()) {
+                // Before Folgen's episodes came: the library's first one (the same request, answered once).
                 first?.let { e -> act.playMedia(e.id, more, 0L) }
+                    ?: MediaRepo.episodes(act, it.id, null) { all -> all?.firstOrNull()?.let { e -> if (isShown) act.playMedia(e.id, more, 0L) } }
             }
             if (folgen.episodes.isNotEmpty()) ways += SheetEntry(Glyphs.SHUFFLE, t("action.shuffle")) {
                 folgen.episodes.randomOrNull()?.let { e -> act.playMedia(e.id, more, 0L) }

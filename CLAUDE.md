@@ -386,7 +386,9 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   Thread laufen“; adb/API only, no row): `debug.strictMode` (read at process start, so it applies at the next one) =
   StrictMode (disk, network, unbuffered I/O; tag `StrictMode`) plus every main-looper message of
   `debug.slowMessageMs` (16; 3 on the emulator, whose CPU is several times the box's) or longer with its stacks sampled
-  (tag `NaviStrict`; `debug/StrictChecks`). Release stacks: `retrace` with the build's `mapping.txt`.
+  (tag `NaviStrict`; `debug/StrictChecks`) plus every key press with the focus it found and where it ended (tag
+  `NaviKeys`: lost presses); `debug.libraryDelayMs` (e.g. 400) makes the demo library answer as slowly as the box's
+  Jellyfin over the LAN (keys pressed while data arrives). Release stacks: `retrace` with the build's `mapping.txt`.
 - **Pages (spec `docs/design.md`):** `theme/` (Theme: the design's tokens from `assets/designs/<id>/design.json`, parsed once,
   px × screen/canvas, Navi's own colours and radii in `tokens.colors/radii` — nothing in `ui/pages` writes its own;
   ThemeArt: page backgrounds baked once, gradient + art at 24 %). `ui/pages/ClearKit`: which page a key is, the
@@ -665,7 +667,7 @@ Wi-Fi; its password is the secret `guests.wifi`), `plugins.<id>` (e.g.
 `watch.player` (`navi`/`external`), `watch.library`/`watch.liveTv` (plugin
 ids), the player's defaults `watch.audioLanguage`/`subtitleLanguage` (ISO 639-1, "" = original / Navi's),
 `watch.subtitleMode` (`default`/`always`/`forced`/`off`), `watch.rememberPerSeries`, `watch.subtitleSize`/
-`subtitleBackground`/`subtitlePosition`, `debug.perfOverlay/dirtyRegions/overdraw/strictMode/slowMessageMs`, `update.auto`
+`subtitleBackground`/`subtitlePosition`, `debug.perfOverlay/dirtyRegions/overdraw/strictMode/slowMessageMs/libraryDelayMs`, `update.auto`
 (default true)/`lastCheck` and the self-update's bookkeeping (`found`/`foundAt`, `installing`/`installingAt`, `relaunch`,
 `failed`, `seenCode`; `source` in debug builds only). Typed accessors in `Config` own each default and validation.
 Saving: `save()`/`changed()` only request a write (one writer thread, 350 ms debounce); `flush()` before killing the
@@ -725,6 +727,14 @@ Performance rules (keep them when adding features):
   violations on 2026-11-27 (before: 15 in 7 places). StrictMode does not see binder calls: the background music asks
   the audio service (isMusicActive, focus, playback callback) on a worker and the player's thread. Page backgrounds
   bake on their own thread (`navi-bake`), an item's own picture on `Bg.io`; the fairy's sprites on `Bg.cpu`.
+- **No key press is lost (owner 2026-12-06: „manchmal reagiert es nicht auf Tastendrücke, weil im Hintergrund noch
+  etwas lädt?“):** on the box presses queue up behind a long frame and arrive before its layout; `MainActivity` runs a
+  pending layout before it hands a key on (Android gives no key to a focused view that was never laid out, and the
+  focus search takes old places). A press that needs data still on its way is kept, never dropped: Down on Folgen
+  before the episodes came, Right past the details' last tab before the others came, Left/Right/Down on Filme's and
+  Serien's stand-in while the first titles load, ▷ before the next episode is known, OK during the full-screen Start's
+  slide. Requests a view needs together go side by side (`content/both`). Check with `debug.libraryDelayMs` and
+  `NaviKeys` (above).
 - **Nothing allocates in draw code:** fitted texts are cached (`Fitted`), tints set only on change.
   Fairy sprites and the focus glow are baked on a worker before first use (nothing while the fairy is off); a glow
   drawn before its bake is done is left out of that frame and drawn when the worker has it (never baked in draw; logged

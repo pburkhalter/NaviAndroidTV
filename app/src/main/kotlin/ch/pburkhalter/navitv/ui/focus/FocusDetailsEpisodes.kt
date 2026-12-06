@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import android.view.View
 import ch.pburkhalter.navitv.R
 import ch.pburkhalter.navitv.content.MediaRepo
+import ch.pburkhalter.navitv.content.both
 import ch.pburkhalter.navitv.core.MediaItem
 import ch.pburkhalter.navitv.core.Season
 import ch.pburkhalter.navitv.core.t
@@ -242,6 +243,7 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
         seriesName = name
         wanted = focus
         loaded = false
+        focusWhenLoaded = null
         drilled = -1
         seasons = emptyList(); all = emptyList(); groups = emptyList(); entries = emptyList(); cardGroups = emptyList()
         marked.clear()
@@ -261,21 +263,33 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
         load(++req, keep = true)
     }
 
+    /**
+     * The seasons, the episodes and the next episode (the page's own request, answered once), asked side by side
+     * ([both]; one after the other they took two round trips): the tab starts at the next episode, so it waits for it.
+     */
     private fun load(r: Int, keep: Boolean) {
         val id = seriesId
-        MediaRepo.seasons(act, id) { ss ->
-            if (r != req || id != seriesId) return@seasons
-            MediaRepo.episodes(act, id, null) { eps ->
-                if (r != req || id != seriesId) return@episodes
-                seasons = ss.orEmpty()
-                all = eps.orEmpty()
-                groups = EpisodeLogic.group(seasons, all)
-                loaded = true
-                arrange(keep)
-                page.episodesChanged()
+        both<Pair<List<Season>?, List<MediaItem>?>, MediaItem>({ cb ->
+            both<List<Season>, List<MediaItem>>({ c -> MediaRepo.seasons(act, id, c) }, { c -> MediaRepo.episodes(act, id, null, c) }) { ss, eps -> cb(ss to eps) }
+        }, { cb -> MediaRepo.nextUp(act, id, cb) }) { got, nextUp ->
+            if (r != req || id != seriesId) return@both
+            nextUp?.let { next = it }
+            seasons = got?.first.orEmpty()
+            all = got?.second.orEmpty()
+            groups = EpisodeLogic.group(seasons, all)
+            loaded = true
+            arrange(keep)
+            page.episodesChanged()
+            // Down on the tab came before them: the start takes the focus now, unless it moved meanwhile.
+            focusWhenLoaded?.let { from ->
+                focusWhenLoaded = null
+                if (isShown && act.root.findFocus() === from) focusDefault()
             }
         }
     }
+
+    /** Where the focus was when Down asked for the episodes before they came ([focusDefault]). */
+    private var focusWhenLoaded: View? = null
 
     /** The episode count for the tab's label. */
     val count: Int get() = if (all.isNotEmpty()) all.size else seasons.sumOf { it.episodeCount }
@@ -387,6 +401,8 @@ internal class FolgenTab(private val page: FocusDetailsPage) : FixedLayer(page.c
 
     /** Focuses [defaultFocus] (the recycler takes it over once it can). */
     fun focusDefault(): Boolean {
+        // Before the episodes came the press is kept: they take the focus when they come ([load]).
+        if (!loaded) { focusWhenLoaded = act.root.findFocus(); return true }
         val c = content ?: return false
         if (shownLook == BILDER) scrollToBlock(blockOfStart(), animate = false)
         return c.focusCurrent()

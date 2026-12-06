@@ -456,7 +456,9 @@ internal class SpotlightStart(act: PageActivity, skin: Theme) : Screen(act) {
     }
 
     private fun perform() {
-        if (animator?.isRunning == true) return
+        // OK while the slides cross-fade (a press right after Left/Right) is the new slide's: the fade ends at once
+        // (it was dropped before, owner 2026-12-06: „reagiert manchmal nicht auf Tastendrücke“).
+        animator?.end()
         val key = displayedKey
         val summary = displayed ?: return
         val id = primary(summary)?.id ?: return

@@ -79,8 +79,10 @@ internal class ControlBar(ctx: Context, private val st: Style) : View(ctx) {
         left[2] = left[1] + widths[1] + gap
         left[4] = st.px(st.right) - widths[4]
         left[3] = left[4] - gap - widths[3]
-        menuLeft[3] = (w - widths[3] - widths[4] - gap) / 2f
-        menuLeft[4] = menuLeft[3] + widths[3] + gap
+        // Fokus: the menus stand on the right edge beside the centred transport, always (owner 2026-12-08: hidden
+        // until Right past +30 s, nobody found Audio and Untertitel).
+        menuLeft[3] = left[3]
+        menuLeft[4] = left[4]
     }
 
     fun rowStart(button: Button): Float = menuLeft[shown.indexOf(button).coerceAtLeast(0)]
@@ -132,20 +134,17 @@ internal class ControlBar(ctx: Context, private val st: Style) : View(ctx) {
         val top = st.px(BUTTON_TOP - TOP)
         val size = st.px(SIZE)
         val gap = st.px(GAP)
-        if (selected == Button.TRACKS || selected == Button.OPTIONS) {
-            for (i in 3..4) {
-                val chosen = shown[i] == selected
-                val lit = chosen && !panelOpen
-                r.set(menuLeft[i], top, menuLeft[i] + widths[i], top + size)
-                if (chosen) {
-                    paint.style = Paint.Style.FILL
-                    paint.color = if (lit) Style.LIT else Style.SECONDARY
-                    c.drawRoundRect(r, size / 2, size / 2, paint)
-                }
-                label.color = if (lit) Style.LIT_INK else st.light
-                c.drawText(captions[i], r.centerX(), r.centerY() - (label.ascent() + label.descent()) / 2, label)
+        for (i in 3..4) {
+            val chosen = shown[i] == selected
+            val lit = chosen && !panelOpen
+            r.set(menuLeft[i], top, menuLeft[i] + widths[i], top + size)
+            if (chosen) {
+                paint.style = Paint.Style.FILL
+                paint.color = if (lit) Style.LIT else Style.SECONDARY
+                c.drawRoundRect(r, size / 2, size / 2, paint)
             }
-            return
+            label.color = if (lit) Style.LIT_INK else st.light
+            c.drawText(captions[i], r.centerX(), r.centerY() - (label.ascent() + label.descent()) / 2, label)
         }
         val first = (width - 3 * size - 2 * gap) / 2
         for (i in 0..2) {

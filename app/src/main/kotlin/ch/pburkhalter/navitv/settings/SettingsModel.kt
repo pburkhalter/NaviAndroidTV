@@ -71,7 +71,7 @@ object SettingsModel {
         }) { sounds(host) },
         SettingsCategory("watch", t("settings.cat.watch"), R.drawable.ic_play_arrow, {
             listOfNotNull(t("settings.section.playback"), t("settings.section.subtitles"),
-                t("settings.section.skip").takeIf { Config.get(host.context).skipSeen.isNotEmpty() }, t("settings.section.pauses"),
+                t("settings.section.skip"), t("settings.section.pauses"),
                 t("settings.section.for_you"))
         }) { watch(host) },
         SettingsCategory("music", t("settings.cat.music"), R.drawable.ic_music_note, { listOf(t("settings.apps.music")) }) { apps(host, "music") },
@@ -302,8 +302,11 @@ object SettingsModel {
         val cfg = Config.get(host.context)
         val out = ArrayList<SettingItem>()
         val seen = cfg.skipSeen
+        out += Heading(t("settings.section.skip"))
+        // One countdown for every automatic skip and the next episode (owner 2026-12-08, default 5 s).
+        out += Choice(t("settings.watch.countdown"), Config.COUNTDOWNS.map { "$it" to t("settings.watch.countdown.s", it) },
+            { cfg.countdown.toString() }, { v -> cfg.countdown = v.toIntOrNull() ?: 5 }) { t("settings.watch.countdown_sub") }
         if (seen.isNotEmpty()) {
-            out += Heading(t("settings.section.skip"))
             val modes = listOf("ask" to t("settings.watch.skip.ask"), "auto" to t("settings.watch.skip.auto"), "never" to t("settings.watch.skip.never"))
             for (type in Config.SKIP_TYPES.filter { it in seen }) {
                 out += Choice(ch.pburkhalter.navitv.player.Marks.label(type), modes, { cfg.skipMode(type) }, { v -> cfg.setSkipMode(type, v) }) { v ->

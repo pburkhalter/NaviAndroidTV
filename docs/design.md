@@ -897,11 +897,15 @@ menu: it is built from the video template's parts (the tokens, the rim, the musi
   subtitle look stay.
 - **Überspringen** (G1, drafts g1; `Marks`, `SkipPill`): the library's media segments — intro, recap, outro (the
   credits; „credits“ counts as outro) and preview — show „⏭ <Teil> überspringen“ at the bottom right as Einstellungen →
-  Ansehen → Überspringen says per kind (`watch.skip.<type>`): „Fragen“ (OK skips), „Automatisch“ (5 s counted down in
-  the pill: the passed part under a veil, the seconds at its end; then it skips, OK at once), „Nie“. Back hides the
+  Ansehen → Überspringen says per kind (`watch.skip.<type>`): „Automatisch“ (the default since 2026-12-08: the
+  countdown of `watch.countdown`, 3–30 s, default 5, the same for the next episode's card, counted down in the pill: the passed part under a veil, the seconds at its end; then it skips, OK at once), „Nie“. Back hides the
   pill for that part. The credits' pill only without a next episode (films, a season's last): with one, its card takes
   the credits. The bar draws every skippable part as a lighter stretch and names the one with the pill above it. The
-  settings list a kind once the library has delivered it (`watch.skipSeen`).
+  settings list a kind once the library has delivered it (`watch.skipSeen`), „Fragen“ (OK skips) and „Nie“ beside it.
+- **In the menu** (owner 2026-12-08): Fokus's bar shows „Audio und Untertitel“ and „Optionen ›“ on the right edge beside
+  the centred transport at all times. Optionen has „Merken“ (✓ when on the list; an episode's is its series') and
+  „Gesehen · nächste Folge“ / „Gesehen · beenden“ (the stop is reported first, then the item is marked watched, so its
+  position does not stay as the resume point). The progress bar has a gap at each chapter's start.
 - **„Schaust du noch?“** (G2, draft g2; `StillWatching`, `StillCard`): an episode without a key counts; at the
   next-episode offer of the n-th in a row (`watch.stillWatching` 2–5, default 3, 0 = Aus; Einstellungen → Ansehen →
   Pausen) and after two hours without a key, the dark card in the middle asks: „▷ Weiter“ (focused; Back too), „Stopp“

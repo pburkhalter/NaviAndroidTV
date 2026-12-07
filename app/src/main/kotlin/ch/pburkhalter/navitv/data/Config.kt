@@ -225,11 +225,19 @@ class Config private constructor(private val file: File, src: JSONObject) {
         changed()
     }
 
-    /** What the player does at a skippable part ([SKIP_TYPES]): `watch.skip.<type>` = ask (default) | auto | never. */
-    fun skipMode(type: String): String = obj("watch").optJSONObject("skip")?.optString(type)?.takeIf { it in SKIP_MODES } ?: "ask"
+    /**
+     * What the player does at a skippable part ([SKIP_TYPES]): `watch.skip.<type>` = auto (default since 2026-12-08,
+     * owner: „nach einem definierten Timeout … automatisch starten, sonst muss aktiv abgebrochen werden“) | ask | never.
+     */
+    fun skipMode(type: String): String = obj("watch").optJSONObject("skip")?.optString(type)?.takeIf { it in SKIP_MODES } ?: "auto"
+
+    /** The countdown of an automatic skip and of the next episode, seconds (`watch.countdown`, [COUNTDOWNS], default 5). */
+    var countdown: Int
+        get() = obj("watch").optInt("countdown", 5).takeIf { it in COUNTDOWNS } ?: 5
+        set(v) { obj("watch").put("countdown", if (v in COUNTDOWNS) v else 5); changed() }
 
     fun setSkipMode(type: String, mode: String) {
-        synchronized(lock) { child(obj("watch"), "skip").put(type, mode.takeIf { it in SKIP_MODES } ?: "ask") }
+        synchronized(lock) { child(obj("watch"), "skip").put(type, mode.takeIf { it in SKIP_MODES } ?: "auto") }
         changed()
     }
 
@@ -686,6 +694,7 @@ class Config private constructor(private val file: File, src: JSONObject) {
         /** The parts the player can skip (G1) and what it does there. */
         val SKIP_TYPES = listOf("intro", "recap", "outro", "preview")
         val SKIP_MODES = listOf("ask", "auto", "never")
+        val COUNTDOWNS = listOf(3, 5, 10, 15, 20, 30)
         const val TAG = "NaviConfig"
         @Volatile private var instance: Config? = null
 

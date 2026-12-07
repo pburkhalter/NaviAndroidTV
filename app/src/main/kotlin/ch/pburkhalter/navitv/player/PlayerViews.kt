@@ -179,6 +179,9 @@ internal class ProgressRow(ctx: Context, private val st: Style) : View(ctx) {
     private var markLabel = ""
     private var labelled = -1
     private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (st.light and 0x00FFFFFF) or 0x66000000 }
+    /** Where the chapters start (ms; the first at 0 left out): a gap in the bar each, like Jellyfin's ticks. */
+    private var chapters = LongArray(0)
+    private val gapPaint = Paint().apply { color = 0xE6000000.toInt() }
 
     init {
         Style.timecode(0, elapsed)
@@ -198,6 +201,14 @@ internal class ProgressRow(ctx: Context, private val st: Style) : View(ctx) {
         marks = pairs
         labelled = index
         markLabel = label
+        invalidate()
+    }
+
+    /** The chapters' starts in ms (an item without chapters: empty). */
+    fun chapters(starts: LongArray) {
+        val c = starts.filter { it > 0 }.toLongArray()
+        if (c.contentEquals(chapters)) return
+        chapters = c
         invalidate()
     }
 
@@ -236,6 +247,14 @@ internal class ProgressRow(ctx: Context, private val st: Style) : View(ctx) {
         if (f > 0f) {
             bar.set(x0, y, x0 + w * f, y + h)
             c.drawRoundRect(bar, r, r, fill)
+        }
+        if (dur > 0) {
+            val g = st.px(3f)
+            for (ms in chapters) {
+                if (ms >= dur) continue
+                val x = x0 + w * (ms.toFloat() / dur)
+                c.drawRect(x - g / 2, y - 1, x + g / 2, y + h + 1, gapPaint)
+            }
         }
         if (scrubbing || focused) {
             val cx = x0 + w * f

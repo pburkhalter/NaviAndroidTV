@@ -13,6 +13,7 @@ import ch.pburkhalter.navitv.core.MediaKind
 import ch.pburkhalter.navitv.core.MediaLibrary
 import ch.pburkhalter.navitv.core.PlaybackSource
 import ch.pburkhalter.navitv.core.t
+import ch.pburkhalter.navitv.content.MediaRepo
 import ch.pburkhalter.navitv.data.Config
 import ch.pburkhalter.navitv.data.Images
 import ch.pburkhalter.navitv.util.TimeText
@@ -51,6 +52,8 @@ internal class PlayerMenu(private val ui: PlayerOverlay, private val lib: MediaL
         fun panelChanged()
         /** The decoder's picture size ([Fit.pack]; 0 = not known yet). */
         fun videoSize(): Long
+        /** „Als gesehen markieren“: the item is marked watched once its stop is reported; the next episode plays, else the player ends. */
+        fun markWatched()
     }
 
     enum class Panel { NONE, TRACKS, OPTIONS, AUDIO, SUBTITLES, QUALITY, SPEED, PICTURE, CHAPTERS, EPISODES, INFO }
@@ -88,6 +91,10 @@ internal class PlayerMenu(private val ui: PlayerOverlay, private val lib: MediaL
     private var episodesOf: String? = null
     private var loadingEpisodes = false
     private var speedRefused = false
+    /** „Merken“: the list is of movies and series, so an episode's is its series'; [saved] null until its details answer. */
+    private var savedOf = ""
+    private var saved: Boolean? = null
+    private var savePill: Pill? = null
     private val requests = ArrayList<Images.Request>()
     /** While Info shows (only then): its values again every [INFO_MS] (the display mode changes with the frame rate). */
     private val infoRun = object : Runnable {
@@ -120,6 +127,23 @@ internal class PlayerMenu(private val ui: PlayerOverlay, private val lib: MediaL
         }
         val key = src.seriesId + "/" + src.seasonId
         if (key != episodesOf) { episodes = null; episodesOf = key }
+        loadSaved(src)
+    }
+
+    private fun listIdOf(src: PlaybackSource): String? =
+        if (src.kind == MediaKind.EPISODE) src.seriesId?.takeIf { it.isNotEmpty() } else src.itemId
+
+    private fun loadSaved(src: PlaybackSource) {
+        val id = listIdOf(src) ?: return
+        if (id == savedOf) return
+        savedOf = id
+        saved = null
+        // The details are usually cached from the page the item was started on.
+        MediaRepo.details(ctx, id) { d ->
+            if (savedOf != id || d == null) return@details
+            saved = d.item.favorite
+            savePill?.checked = d.item.favorite
+        }
     }
 
     /** The stream plays at [v] (a speed the platform refused at the start of a new stream is 1× again). */
@@ -200,6 +224,7 @@ internal class PlayerMenu(private val ui: PlayerOverlay, private val lib: MediaL
         // Rows and cards go with the panel: nothing of a closed panel stays in memory (stills included).
         list.rows.removeAllViews()
         strip.cards.removeAllViews()
+        savePill = null
     }
 
     private fun buttonOf(p: Panel) = when (p) {
@@ -228,8 +253,25 @@ internal class PlayerMenu(private val ui: PlayerOverlay, private val lib: MediaL
             if (src.episodeNumber > 1 || src.seasonNumber > 1) episodeOption("player.bar.previous", ControlBar.Button.PREVIOUS)
         }
         if (src.next != null) episodeOption("player.bar.next", ControlBar.Button.NEXT)
+        val listId = listIdOf(src)
+        if (listId != null) savePill = list.choice(t("action.save"), saved == true) { toggleSaved(listId) }
+        list.choice(t(if (src.next != null) "player.menu.watched_next" else "player.menu.watched_end"), false) {
+            close()
+            host.markWatched()
+        }
         option("player.menu.info", Panel.INFO)
         return first
+    }
+
+    private fun toggleSaved(id: String) {
+        val to = saved != true
+        saved = to
+        savePill?.checked = to
+        MediaRepo.setFavorite(ctx, id, to) { ok ->
+            if (ok || savedOf != id) return@setFavorite
+            saved = !to
+            savePill?.checked = !to
+        }
     }
 
     private fun option(key: String, p: Panel): View =

@@ -183,7 +183,7 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
         val cfg = Config.get(this)
         still = StillWatching(ui, timers, { cfg.stillWatching }, stillHost)
         marks = Marks(ui, timers, { session }, ::playNext, { cfg.skipMode(it) },
-            { still.atOffer(session?.source?.next?.title.orEmpty()) }, ::skipSegment)
+            { still.atOffer(session?.source?.next?.title.orEmpty()) }, ::skipSegment, { cfg.countdown })
         still.start()
         trick = TrickplayPreview(ui.preview, ui.st)
         menu = PlayerMenu(ui, l, menuHost).also { it.attach() }
@@ -323,6 +323,7 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
         resetItemUi()
         // The menu's speed and delay stay with the item (a track change, another quality, a fallback keep them).
         menu.bind(s)
+        ui.progress.chapters(LongArray(s.chapters.size) { s.chapters[it].startMs })
         sess.setSpeed(menu.speed)
         subs.delayMs = menu.delayMs
         ui.bind(Crumb.of(s), s.title)
@@ -1009,6 +1010,19 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
         }
 
         override fun play(item: MediaItem) = playItem(item)
+
+        override fun markWatched() {
+            val src = session?.source ?: return
+            val id = src.itemId
+            val next = src.next
+            // The stop goes to the library first (its position would otherwise stay as the resume point), then the mark.
+            if (next != null) playItem(next) else finishPlayback()
+            val l = lib
+            Reports.execute {
+                try { l.setPlayed(id, true) } catch (e: Exception) { Log.w(TAG, "mark watched: ${e.message}") }
+                Bg.main.post { MediaRepo.stopReported() }
+            }
+        }
 
         override fun subtitlesChanged() {
             ui.subtitleStyle(menu.style)

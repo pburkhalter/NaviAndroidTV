@@ -14,7 +14,7 @@ import kotlin.math.min
  * „⏭ Intro überspringen“ and the next episode, shown for the playback position: one timer for the next mark (no
  * polling, none while the position stands still). Skippable (owner 2026-11-29, G1): intro, recap, outro (the end
  * credits; only without a next episode, whose card takes their place) and preview, each as [mode] says — „ask“ shows
- * the pill (OK skips), „auto“ counts 5 s down in it and skips by itself, „never“ shows nothing; Back hides the pill for
+ * the pill (OK skips), „auto“ (the default) counts [seconds] down in it and skips by itself, „never“ shows nothing; Back hides the pill for
  * that segment. The next episode is offered at the credits (else 15 s before the end) with a countdown; at 0 [onNext]
  * plays it, unless [askFirst] wants „Schaust du noch?“ there (G2). Main thread.
  */
@@ -30,6 +30,8 @@ internal class Marks(
     private val askFirst: () -> Boolean = { false },
     /** Skip the segment that counted down (seek to its end). */
     private val onAutoSkip: () -> Unit = {},
+    /** The countdown of an automatic skip and of the next episode, seconds (Einstellungen → Ansehen, `watch.countdown`). */
+    private val seconds: () -> Int = { 5 },
 ) {
     private var skipSeg: MediaSegment? = null
     /** Segments Back hid (this item's; by start). */
@@ -45,6 +47,8 @@ internal class Marks(
         private set
     private var countdown = 0
     private var skipCount = 0
+    /** The skip countdown's length, for its ring. */
+    private var skipTotal = 1
     /** The bar has this stream's stretches (drawn once at its start, then on each pill). */
     private var barDrawn = false
     /** The playback speed (the menu's Geschwindigkeit): the wait for the next mark is media time divided by it. */
@@ -93,7 +97,8 @@ internal class Marks(
         ui.skip.text = label(type)
         ui.skip.visibility = View.VISIBLE
         if (mode(type) == "auto") {
-            skipCount = AUTO_S
+            skipCount = seconds().coerceAtLeast(1)
+            skipTotal = skipCount
             ui.skip.count = skipCount
             if (!s.paused) timers.postDelayed(skipRun, 1000)
         }
@@ -173,7 +178,7 @@ internal class Marks(
     private fun showNext(s: PlaybackSession) {
         val n = s.source.next ?: return
         nextShown = true
-        countdown = NEXT_COUNTDOWN_S
+        countdown = seconds().coerceAtLeast(1)
         ui.next.heading.text = t("player.next.countdown", countdown)
         ui.next.title.text = n.title
         val line = if (n.kind == MediaKind.EPISODE) Crumb.of(n) else n.subtitle
@@ -208,16 +213,13 @@ internal class Marks(
         skipCount--
         if (skipCount <= 0) { onAutoSkip(); return }
         ui.skip.count = skipCount
-        ui.skip.passed = (AUTO_S - skipCount).toFloat() / AUTO_S
+        ui.skip.passed = (skipTotal - skipCount).toFloat() / skipTotal
         timers.postDelayed(skipRun, 1000)
     }
 
     companion object {
         private const val SKIP_TAIL_MS = 1_500L
         private const val NEXT_BEFORE_END_MS = 15_000L
-        private const val NEXT_COUNTDOWN_S = 10
-        /** „Automatisch“ skips after this many seconds. */
-        const val AUTO_S = 5
 
         /** A segment's skippable type (intro, recap, outro, preview; "credits" counts as the outro), null for the others. */
         fun typeOf(s: MediaSegment): String? = when (val k = s.kind.lowercase()) {

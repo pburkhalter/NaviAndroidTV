@@ -74,7 +74,7 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   web (`ACTION_VIEW`), collections (the film's pill, `CollectionPage`), the Darstellung panel's filter page (4K,
   Untertitel vorhanden, Tonsprache, Altersfreigabe „bis 12“, Studio; „12 von 36 Titeln“; no HDR: Jellyfin has no such
   filter), the tab Studios / Sender; the player skips intro, recap, credits and preview as `watch.skip.<type>` says
-  (Fragen / Automatisch with 5 s / Nie; `Marks`, `SkipPill`) and asks „Schaust du noch?“ after n quiet episodes or 2 h
+  (Automatisch — the default since 2026-12-08, the countdown `watch.countdown` 3–30 s, default 5, also the next episode's — / Fragen / Nie; `Marks`, `SkipPill`) and asks „Schaust du noch?“ after n quiet episodes or 2 h
   without a key (`StillWatching`, `watch.stillWatching`). API item details add cast, collection, extras, trailer.
 - **Ansehen, phase 3 (owner 2026-11-29; same docs, same in the Tizen app):** the player's Spulen-Vorschau from the
   library's trickplay tiles (`TrickplayPreview`: region decode, ≤ 2 tiles); Suche's „Sprechen“ (`VoiceInput`: the box's

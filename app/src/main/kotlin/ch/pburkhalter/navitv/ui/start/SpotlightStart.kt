@@ -248,6 +248,15 @@ internal class SpotlightStart(act: PageActivity, skin: Theme) : Screen(act) {
             val available = Nav.get(key)?.let { Nav.available(it, config) } == true
             item.visibility = if (available) View.VISIBLE else View.GONE
         }
+        // The areas that show stand side by side: a hidden one leaves no gap (owner 2026-12-11).
+        var x = margin
+        for (key in AREAS) {
+            val item = nav[key]?.takeIf { it.visibility == View.VISIBLE } ?: continue
+            val lp = item.layoutParams as FrameLayout.LayoutParams
+            val left = (x - px(12f) - item.pad).toInt()
+            if (lp.leftMargin != left) { lp.leftMargin = left; item.layoutParams = lp }
+            x += item.wantedWidth() + px(12f)
+        }
         val allowed = KEYS.filter { key -> Nav.get(key)?.let { Nav.available(it, config) } == true }
         val account = MediaRepo.account(act)
         val changedSource = account != mediaAccount || demo != config.demo

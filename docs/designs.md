@@ -62,8 +62,9 @@ assets/designs/<id>/   design.json and the design's own pictures
   | `muted_surface` | — (= `muted`) | the grey `#5d636e` (≥ 4.6 : 1 on `panel_solid`) | `mutedSurface`: secondary text on a solid surface — sheets, every „Darstellung“ (`FRow(surface = true)`), the toast, the bell's list, the pairing dialog, Audioausgabe's and the group's panel, Gäste's sheet |
 - **Bell (owner 2026-12-04, drafts `docs/design/benachrichtigungen/`):** the first of the header tools in every
   design (Fokus: the first of the four tools that never move, bell · search · settings · profile; a page's own tool —
-  the views tool — stands left of it, owner 2026-12-06), always shown, a dot in `on` while something is unread
-  for the active profile. Data in `content/Notifications` (+ `NotificationsModel`: per profile, 30 days, a baseline at
+  the views tool — stands left of it, owner 2026-12-06), always shown; while something is unread
+  for the active profile the whole bell is in `on` (line, a faint fill) with a dot, and its focused disc is `on` too
+  (owner 2026-12-11, variants A + D; other people's titles count while the filter is „Alle“). Data in `content/Notifications` (+ `NotificationsModel`: per profile, 30 days, a baseline at
   the first sync; `NotificationsSources`: `RequestsSource` = `MediaRequests.availableRequests`/`seesAllRequests`,
   `ServiceProblems` = logins run out, the tunnel cut off while signed in, a server without any answer; the file
   `files/notifications.json`), polled at the start, after a profile switch, when the list opens and every 5 min while

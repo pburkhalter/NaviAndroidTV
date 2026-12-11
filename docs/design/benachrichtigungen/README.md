@@ -25,6 +25,10 @@ Klar's tokens (`assets/designs/clear/design.json`) and drafts. Titles and names 
 | `b9-klar-liste.jpg` | Klar: the open list as a light glass sheet under the bell over Klar's scrim; the focused entry with the rim, the filter as a tab capsule |
 | `b10-fokus-details.jpg` | after OK on „Sternenpfad ist verfügbar.“: its details („Home · Filme · Sternenpfad“), the focus on „▶ Abspielen“, a chip „Neu verfügbar · angefragt von dir“; the bell without its dot |
 
+Since 2026-12-11 (owner: variants A + D of six) the unread bell is drawn in the accent as a whole (line and a faint
+fill) with the dot, its focused disc in the accent with the bell dark; the drafts above show the dot alone. Under
+„Alle“ other people's unread titles count and carry the row dot too.
+
 ## How it works in the drafts
 
 - **Bell:** right of the profile, before the divider and the clock (status next to the clock, the panel opens straight

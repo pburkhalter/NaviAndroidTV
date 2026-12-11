@@ -374,7 +374,8 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   The lists scroll so rows that only read show again when the focus comes back near them (`ScrollList.reveal`).
 - **Fairy messages** (`/fairy/say`, MCP `navi_fairy_say`): bubble in Navi, overlay window over other apps.
 - **Notifications, the bell (owner 2026-12-04; drafts `docs/design/benachrichtigungen/`):** the first header tool in
-  both designs, always shown, a dot while unread; OK opens a compact list (a newer Navi first under „Navi“ with „Jetzt
+  both designs, always shown, in the accent with a dot while unread (owner 2026-12-11, A + D; others' titles count
+  under „Alle“); OK opens a compact list (a newer Navi first under „Navi“ with „Jetzt
   aktualisieren“ — the sideload build's self-update —, problems under „Dienste“, then „Jetzt
   verfügbar“: a requested title became available — no „neue Anfrage“, requests are auto-approved; filter „Meine · Alle“
   only when the Seerr account sees everyone's; „Alle löschen“ without asking, problems stay until the service is back).

@@ -164,9 +164,9 @@ object Notifications {
 
     // ---- what the bell and the API show ---------------------------------------------------------------------------
 
-    /** The bell's dot: anything unread for the active profile (0 until the file was read). */
+    /** The bell's mark: anything unread for the active profile (0 until the file was read). */
     fun unread(ctx: Context): Int = if (!loaded) 0 else notes(profileId(ctx)).let { p ->
-        NotifyModel.unread(p, problems) + (if (update(p)?.unread == true) 1 else 0)
+        NotifyModel.unread(p, problems, seesAll[profileId(ctx)] == true) + (if (update(p)?.unread == true) 1 else 0)
     }
 
     /** A newer Navi for [p]'s list (its dot until the list was opened since it was found). */
@@ -181,7 +181,7 @@ object Notifications {
         val all = seesAll[id] == true
         val update = update(p)
         return Snapshot(id, problems, NotifyModel.shown(p, p.filter, all), p.entries.size, p.filter, all,
-            NotifyModel.unread(p, problems) + (if (update?.unread == true) 1 else 0), p.entries.sortedByDescending { it.at }, update)
+            NotifyModel.unread(p, problems, all) + (if (update?.unread == true) 1 else 0), p.entries.sortedByDescending { it.at }, update)
     }
 
     /** The list was opened: everything in it is read (its rows keep their dots while it shows). */

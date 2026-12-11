@@ -133,9 +133,13 @@ object NotifyModel {
         return p.entries.size != before
     }
 
-    /** The bell's dot: the profile's own unread titles (other people's never count) and problems since the list was opened. */
-    fun unread(p: ProfileNotes, problems: List<ServiceProblem>): Int =
-        p.entries.count { it.mine && !it.read } + problems.count { it.since > p.readAt }
+    /**
+     * The bell's mark: the unread titles the list shows — the profile's own, and other people's too while its filter
+     * is „Alle“ and it [seesAll] (owner 2026-12-11: a list of others' titles showed nothing on the bell) — and problems
+     * since the list was opened.
+     */
+    fun unread(p: ProfileNotes, problems: List<ServiceProblem>, seesAll: Boolean = false): Int =
+        p.entries.count { !it.read && (it.mine || (seesAll && p.filter == NotifyFilter.ALL)) } + problems.count { it.since > p.readAt }
 
     /** The titles the list shows for [filter] (everyone's only when [seesAll]), the newest first. */
     fun shown(p: ProfileNotes, filter: NotifyFilter, seesAll: Boolean): List<NotifyEntry> =

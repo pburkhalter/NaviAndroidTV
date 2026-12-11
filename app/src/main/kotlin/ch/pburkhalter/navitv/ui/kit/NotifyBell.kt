@@ -79,7 +79,7 @@ class NotifyBell private constructor(
         val s = Notifications.snapshot(act)
         // New while the list shows: their rows get the dot too, and they are read at once.
         var fresh = false
-        for (e in s.available) if (e.mine && !e.read && dots.add("r:${e.requestId}")) fresh = true
+        for (e in s.available) if (!e.read && dots.add("r:${e.requestId}")) fresh = true
         p.bind(s, dots, p.focusedIndex().takeIf { it >= 0 } ?: NotifyPanel.FIRST_ROW)
         if (fresh || s.unread > 0) Notifications.markRead(act)
     }
@@ -87,7 +87,7 @@ class NotifyBell private constructor(
     private fun open(by: BellTool) {
         val s = Notifications.snapshot(act)
         dots.clear()
-        for (e in s.available) if (e.mine && !e.read) dots += "r:${e.requestId}"
+        for (e in s.available) if (!e.read) dots += "r:${e.requestId}"
         val p = make()
         p.actions = this
         p.names = { account -> nameOf(account) }

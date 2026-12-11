@@ -53,11 +53,16 @@ class NotificationsTest {
         assertEquals(t0 + 500, NotifyModel.dated(t0 + 500, t0, t0 + 1000))
     }
 
-    @Test fun otherPeoplesTitlesShowOnlyUnderAllAndNeverCountAsUnread() {
+    @Test fun otherPeoplesTitlesShowAndCountOnlyUnderAll() {
         val p = ProfileNotes()
         NotifyModel.merge(p, emptyList(), t0, everyone = true)
         NotifyModel.merge(p, listOf(req(5, "Mine", at = t0 + 10), req(6, "Leo's", mine = false, at = t0 + 20)), t0 + 100, everyone = true)
-        assertEquals(1, NotifyModel.unread(p, emptyList()))
+        assertEquals(1, NotifyModel.unread(p, emptyList(), seesAll = true))
+        // Under „Alle“ the bell counts what the list shows; without the right to see everyone's, the own ones.
+        p.filter = NotifyFilter.ALL
+        assertEquals(2, NotifyModel.unread(p, emptyList(), seesAll = true))
+        assertEquals(1, NotifyModel.unread(p, emptyList(), seesAll = false))
+        p.filter = NotifyFilter.MINE
         assertEquals(listOf("Mine"), NotifyModel.shown(p, NotifyFilter.MINE, seesAll = true).map { it.title })
         assertEquals(listOf("Leo's", "Mine"), NotifyModel.shown(p, NotifyFilter.ALL, seesAll = true).map { it.title })
         // „Alle“ without the right to see everyone's is the profile's own.

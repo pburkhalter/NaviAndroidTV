@@ -442,8 +442,8 @@ A newer Navi (the sideload build's self-update, docs/install.md → Updates) add
 "Navi 1.53 ist verfügbar"}` (counted in `unread` until the list was opened after it was found); the TV's list shows it
 first with „Jetzt aktualisieren“.
 
-`unread` is the bell's dot (the profile's own unread titles and problems since the list was last opened; other
-people's titles never count). `seesAll`: the request login may see everyone's requests (Seerr: admin, „Manage
+`unread` is the bell's mark (the profile's own unread titles and problems since the list was last opened; other
+people's titles count only while the filter is `all` and `seesAll`). `seesAll`: the request login may see everyone's requests (Seerr: admin, „Manage
 requests“ or „View requests“), so the TV offers „Meine · Alle“ (`filter`); `available` always lists every kept title
 with `mine` and `requestedBy` (the Navi profile's name for that account, else Seerr's; null for one's own). `text` is
 in the box's UI language (a voice assistant says it); `itemId` opens the title with the library's tools. Titles are

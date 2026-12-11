@@ -35,7 +35,8 @@ assets/designs/<id>/   design.json and the design's own pictures
 - **Config:** `ui.design` (`clear` by default, also for an unknown id), `ui.designMode` (`dark`/`light` where the design
   has both; "" = its first). Einstellungen → Aussehen → Design / Helligkeit, then „Jetzt neu starten“ (like the
   language: the tokens, baked backgrounds and glows are built once per process). `PATCH /api/v1/config` sets both.
-- **Fairy:** each design says whether she is on in a fresh setup (`Design.fairyByDefault`). `fairy.enabled` unset =
+- **Fairy:** each design says whether she is on in a fresh setup (`Design.fairyByDefault`; off in both since
+  2026-12-11, owner: „Default soll Klar sein … Fee aus“). `fairy.enabled` unset =
   that default; switching the design removes it, so the new design's default applies until the owner switches her.
 - **Modes:** `design.json` → `modes.<mode>` holds the tokens that differ (colours, `colors`, any length); a group
   (`colors`, `radii`, `type_scale`) is merged key by key, everything else replaced (`Theme.overlay`, JVM-tested).

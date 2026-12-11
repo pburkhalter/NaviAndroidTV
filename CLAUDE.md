@@ -309,7 +309,8 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   <ms>, prebuild <ms>)` (fairy off: `warmup: pages built after …`; or `not calm after … going on`). Emulator with demo
   data: Start ≈ 530 ms, pages ≈ 2.0 s, calm ≈ 2.5 s. Fokus's Start bakes each card's colour field once its picture is
   there (`PageHost.warmBackground`) and follows the focus after a 250 ms rest. A live card's newer picture replaces the shown one once decoded (no placeholder between).
-- **Fairy off** (Einstellungen → Fee → Fee zeigen, `fairy.enabled`): no fairy anywhere, no fairy
+- **Fairy off** (Einstellungen → Fee → Fee zeigen, `fairy.enabled`; the default in both designs since 2026-12-11,
+  owner: „Default soll Klar sein … Fee aus. Das als Default-Preset“ — a box that never switched her loses her with the update): no fairy anywhere, no fairy
   sounds (no call at start or on the Menu key), messages become a toast (overlay bubble without her over other apps);
   the focus shows through the rim and glow alone.
 - **Subpages are built ahead** in idle time after start (Ansehen, then Zuhause, Spielen, Musik, Einstellungen and Suche;

@@ -30,7 +30,8 @@ object Designs {
     )
 
     val all: List<Design> = listOf(
-        Design(CLEAR, { t("design.clear") }, { t("design.clear_sub") }, emptyList(), true, ::ClearKit),
+        // Owner 2026-12-11: the default preset is Klar with the fairy off (Einstellungen → Fee switches her on).
+        Design(CLEAR, { t("design.clear") }, { t("design.clear_sub") }, emptyList(), false, ::ClearKit),
         // Owner 2026-12-01: „absolut minimal, content steht im Fokus“; dark and light, the fairy off unless switched on.
         Design(FOCUS, { t("design.focus") }, { t("design.focus_sub") }, listOf(DARK, LIGHT), false, ::FocusKit),
     )

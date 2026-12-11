@@ -18,7 +18,7 @@ class ConfigTest {
         val c = cfg("{}")
         assertEquals(Config.START_CARDS, c.startStyle)
         assertEquals(listOf("watch", "music", "play", "apps", "home"), c.startPages)
-        assertTrue(c.fairyEnabled)
+        assertFalse(c.fairyEnabled)
         assertTrue(c.fairyLively)
         assertEquals(60_000L, c.fairyBoredMs)
         assertEquals(120_000L, c.fairyAwayMs)
@@ -57,7 +57,7 @@ class ConfigTest {
         assertEquals(10, c.musicVolume)
         assertTrue(c.soundTick)
         assertFalse(c.music)
-        assertTrue(c.fairyEnabled)
+        assertFalse(c.fairyEnabled)
         assertEquals(listOf("watch", "music", "play", "apps", "home"), c.startPages)
         assertEquals(Config.DEFAULT_KEYS.toSet(), Config.defaults().keys().asSequence().toSet())
     }
@@ -67,6 +67,9 @@ class ConfigTest {
         assertEquals("clear", c.design)
         assertEquals("", c.designMode)
         assertEquals("clear", cfg("""{"ui":{"design":"navi"}}""").design)
+        // The default preset (owner 2026-12-11): Klar with the fairy off unless switched on.
+        assertFalse(c.fairyEnabled)
+        assertTrue(cfg("""{"fairy":{"enabled":true}}""").fairyEnabled)
         // Fokus: dark unless light is chosen, the fairy off unless switched on.
         val f = cfg("""{"ui":{"design":"focus","designMode":"sepia"}}""")
         assertEquals("dark", f.designMode)

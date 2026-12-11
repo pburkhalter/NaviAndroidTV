@@ -131,7 +131,13 @@ the runner's throwaway debug signature (no secrets for a pull request's code). A
 - notes: the commits since the previous tag;
 - versionName = the tag without `v` (`1.0`), versionCode = 1000 + the commit count (full history).
 
-Cutting a release (the maintainer): `git tag v1.0 && git push origin v1.0`. Again for an existing tag (e.g. after
+**From the Mac, without Actions** (owner 2026-12-11: „CI kein Guthaben mehr, lokal bauen und pushen“):
+`scripts/release.sh v1.4` runs the same tests, builds with the tag as the version, signs with the release key of
+`scripts/sign.sh`, writes the same four files into `build/release/v1.4/`, pushes the tag and publishes the release with
+the gh CLI (`--dry-run`: the files only, nothing tagged or pushed; `--no-tests`). It wants a clean tree whose HEAD is
+origin/main. The tag's own Actions run, if it runs at all, finds the release published and leaves it alone.
+
+Cutting a release with Actions (the maintainer): `git tag v1.0 && git push origin v1.0`. Again for an existing tag (e.g. after
 adding the secrets): Actions → Build → Run workflow → the tag; it replaces the release's files. A tag without the
 release key fails instead of publishing a debug-signed APK.
 

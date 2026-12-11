@@ -4,7 +4,7 @@
 # Key: NAVI_KEYSTORE (+ NAVI_KEYSTORE_PASS, NAVI_KEY_ALIAS) or ~/.config/navi/release-signing.properties.
 # signing/lineage.bin proves the rotation from the old debug key to the release key (made once with
 # `apksigner rotate`), so builds signed with the release key install over the debug-signed ones without
-# losing the box's settings. minSdk 31: v3 only, the old key is not needed any more. A fork with its own key sets
+# losing the box's settings. minSdk 29: v3 only (Android 9 and newer read it), the old key is not needed any more. A fork with its own key sets
 # NAVI_LINEAGE= (empty): the lineage belongs to this project's keys.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -28,4 +28,4 @@ lineage=(--lineage "${NAVI_LINEAGE-signing/lineage.bin}" --rotation-min-sdk-vers
   ${lineage[@]+"${lineage[@]}"} \
   --v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true \
   --out "$out" "$in"
-"$apksigner" verify --min-sdk-version 31 "$out"
+"$apksigner" verify --min-sdk-version 29 "$out"

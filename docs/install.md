@@ -25,6 +25,24 @@ registered developer, sideloaded ones too (enforced in a few countries since 202
 Android TV is covered is not stated). Until Navi's release key is registered (`docs/release/play-store.md` → R14), a
 box may refuse the install or ask for Android's „advanced flow“ (a one-time confirmation in the box's settings).
 
+## A fresh install's preset
+
+Owner 2026-12-11 („Default … wie bei meiner Box, alles identisch, aber ohne Live-TV“, „Fee aus“): a fresh install
+starts as the owner's box looks and behaves (`Config.defaults()`), every item an ordinary setting to change:
+
+| | Preset | Where to change |
+|---|---|---|
+| Design | Fokus, dark | Einstellungen → Aussehen |
+| Start | full screen; Ansehen, Musik, Spielen, Zuhause (no Apps card) | Einstellungen → Allgemein → Bedienung |
+| Fairy | off | Einstellungen → Fee |
+| Sounds | volume 10, background music on at 20 | Einstellungen → Klänge |
+| Filme, Serien | compact, by name, genres as a row | the page's „Darstellung“ |
+| Folgen | seasons with covers and details | the details' „Darstellung“ |
+| Sound and subtitles | the language Navi starts in; subtitles off | Einstellungen → Ansehen |
+
+Nothing of a household is in it (services, sources, profiles, Zuhause), and no live TV: that needs its plugin. An
+installed Navi keeps its settings through updates; only a config written for the first time gets the preset.
+
 ## Android 10 and 11
 
 Since 2026-12-11 (owner: „können wir das nicht auf Android 10 lauffähig machen?“, a friend's box) the one APK installs

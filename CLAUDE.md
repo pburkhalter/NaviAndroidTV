@@ -39,6 +39,12 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   `MusicViews`, `HomeEntry`, `Screen.crumbs/views/sections`, `DesignKit.pageBack`). The first design (the dusk mockup,
   „navi“) stays deleted; its config keys (`ui.theme`, `ui.themeTokens`, `ui.nav`, `background`, `watch.liveView`) are
   ignored. **No logo.** UI text in German ("Guten Abend"), code in English.
+- **A fresh install's preset (owner 2026-12-11: „Default … wie bei meiner Box, alles identisch, aber ohne Live-TV“,
+  „Fee aus“):** `Config.defaults()` stores the owner's box's look and behaviour — Fokus dark, the full-screen Start,
+  Start without the Apps card, sound volume 10 with the background music at 20, Filme/Serien compact by name with the
+  genre row, Folgen as seasons with covers, sound and subtitles in the language Navi starts in, subtitles off, the
+  fairy off. Nothing of the household (services, sources, profiles, languages as such). An existing config keeps its
+  own; the accessors' defaults for a missing key stay Klar with live cards (docs/install.md → A fresh install's preset).
 - **Performance:** "super performant, keine Lags, schlank und effizient", and an animated fairy that stays cheap.
 - **2026-11-21: native Kotlin instead of a FLauncher fork.** The owner reopened the choice ("überlege ob Java oder C++").
   Flutter brings a second renderer and the Dart VM (slow cold start on the A53); C++ would need JNI for everything a
@@ -309,8 +315,7 @@ rules) live in the git-ignored `CLAUDE.local.md` when it exists; keep them out o
   <ms>, prebuild <ms>)` (fairy off: `warmup: pages built after …`; or `not calm after … going on`). Emulator with demo
   data: Start ≈ 530 ms, pages ≈ 2.0 s, calm ≈ 2.5 s. Fokus's Start bakes each card's colour field once its picture is
   there (`PageHost.warmBackground`) and follows the focus after a 250 ms rest. A live card's newer picture replaces the shown one once decoded (no placeholder between).
-- **Fairy off** (Einstellungen → Fee → Fee zeigen, `fairy.enabled`; the default in both designs since 2026-12-11,
-  owner: „Default soll Klar sein … Fee aus. Das als Default-Preset“ — a box that never switched her loses her with the update): no fairy anywhere, no fairy
+- **Fairy off** (Einstellungen → Fee → Fee zeigen, `fairy.enabled`; stored off in a fresh install's preset): no fairy anywhere, no fairy
   sounds (no call at start or on the Menu key), messages become a toast (overlay bubble without her over other apps);
   the focus shows through the rim and glow alone.
 - **Subpages are built ahead** in idle time after start (Ansehen, then Zuhause, Spielen, Musik, Einstellungen and Suche;

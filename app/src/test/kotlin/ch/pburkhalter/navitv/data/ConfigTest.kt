@@ -18,7 +18,7 @@ class ConfigTest {
         val c = cfg("{}")
         assertEquals(Config.START_CARDS, c.startStyle)
         assertEquals(listOf("watch", "music", "play", "apps", "home"), c.startPages)
-        assertFalse(c.fairyEnabled)
+        assertTrue(c.fairyEnabled)
         assertTrue(c.fairyLively)
         assertEquals(60_000L, c.fairyBoredMs)
         assertEquals(120_000L, c.fairyAwayMs)
@@ -50,15 +50,29 @@ class ConfigTest {
         assertFalse(c.demo)
     }
 
-    /** The defaults of a fresh install match the accessors' own (one place each, the Tizen app's numbers). */
+    /** A fresh install gets the preset (owner 2026-12-11: like the owner's box, without live TV, the fairy off). */
     @Test fun freshInstall() {
         val c = Config.of(Config.defaults())
-        assertEquals(5, c.soundVolume)
-        assertEquals(10, c.musicVolume)
-        assertTrue(c.soundTick)
-        assertFalse(c.music)
+        assertEquals("focus", c.design)
+        assertEquals("dark", c.designMode)
+        assertEquals(Config.START_FULLSCREEN, c.startStyle)
         assertFalse(c.fairyEnabled)
-        assertEquals(listOf("watch", "music", "play", "apps", "home"), c.startPages)
+        assertEquals(10, c.soundVolume)
+        assertEquals(20, c.musicVolume)
+        assertTrue(c.soundTick)
+        assertTrue(c.music)
+        assertEquals(listOf("watch", "music", "play", "home"), c.startPages)
+        assertEquals("off", c.subtitleMode)
+        assertEquals(c.audioLanguage, c.subtitleLanguage)
+        for (k in listOf("movies", "series")) {
+            val v = c.libraryView(k)!!
+            assertEquals("compact", v.getString("view"))
+            assertEquals("name", v.getString("sort"))
+            assertEquals("row", v.getString("genres"))
+            assertFalse(v.has("genre"))
+        }
+        assertEquals("seasons", Config.defaults().getJSONObject("watch").getJSONObject("episodes").getString("look"))
+        assertEquals("", c.watchLiveTv)
         assertEquals(Config.DEFAULT_KEYS.toSet(), Config.defaults().keys().asSequence().toSet())
     }
 
@@ -67,9 +81,6 @@ class ConfigTest {
         assertEquals("clear", c.design)
         assertEquals("", c.designMode)
         assertEquals("clear", cfg("""{"ui":{"design":"navi"}}""").design)
-        // The default preset (owner 2026-12-11): Klar with the fairy off unless switched on.
-        assertFalse(c.fairyEnabled)
-        assertTrue(cfg("""{"fairy":{"enabled":true}}""").fairyEnabled)
         // Fokus: dark unless light is chosen, the fairy off unless switched on.
         val f = cfg("""{"ui":{"design":"focus","designMode":"sepia"}}""")
         assertEquals("dark", f.designMode)

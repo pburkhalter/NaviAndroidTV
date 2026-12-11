@@ -804,17 +804,31 @@ class Config private constructor(private val file: File, src: JSONObject) {
          * Defaults of a fresh install; labels and hints in the current language ([I18n] is loaded before). Nothing of one
          * household (2026-11-27): no inputs, no box input (the wizard detects it), no Zuhause tiles or scenes, no service
          * address; an existing config keeps its own (only missing top-level sections are filled).
+         *
+         * The preset (owner 2026-12-11: „Default … wie bei meiner Box, alles identisch, aber ohne Live-TV“, „Fee
+         * aus“): the look and behaviour of the owner's box as a fresh install's stored choices — Fokus dark with the
+         * full-screen Start, Start without the Apps card, louder sounds with the background music, Filme and Serien
+         * compact by name with the genre row, Folgen as seasons with covers, sound and subtitles in the language Navi
+         * starts in with subtitles off, the fairy off. Only a fresh config gets them: the accessors' own defaults
+         * (an empty or older file) stay Klar with live cards.
          */
         fun defaults(): JSONObject {
+            val lang = I18n.language.takeIf { it.matches(Regex("[a-z]{2}")) }.orEmpty()
+            val view = """{"view": "compact", "size": "medium", "sort": "name", "reverse": false, "filters": [], "genres": "row"}"""
             return JSONObject(
             """
             {
               "version": $VERSION,
-              "fairy": {"lively": true},
-              "sound": {"effects": true, "volume": 5, "call": true, "tick": true, "music": false, "musicVolume": 10},
-              "ui": {"language": ""},
-              "start": ["watch", "music", "play", "apps", "home"],
-              "watch": {},
+              "fairy": {"lively": true, "enabled": false},
+              "sound": {"effects": true, "volume": 10, "call": true, "tick": true, "music": true, "musicVolume": 20},
+              "ui": {"language": "", "design": "focus", "designMode": "dark", "startStyle": "fullscreen"},
+              "start": ["watch", "music", "play", "home"],
+              "watch": {
+                "audioLanguage": "$lang", "subtitleLanguage": "$lang", "subtitleMode": "off",
+                "views": {"movies": $view, "series": $view},
+                "episodes": {"look": "seasons", "text": true, "hideSeen": false, "newestFirst": false,
+                             "seasons": "covers", "seasonInfo": true}
+              },
               "music": {"apps": [
                 {"pkg": "com.spotify.tv.android"},
                 {"pkg": "com.google.android.youtube.tvmusic"}

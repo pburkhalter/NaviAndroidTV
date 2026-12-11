@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "ch.pburkhalter.navitv.plugin.cec"
     compileSdk = 36
-    defaultConfig { minSdk = 31 }
+    defaultConfig { minSdk = 29 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

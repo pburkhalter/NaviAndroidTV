@@ -369,7 +369,10 @@ object Updater {
     /** Blocking (a worker): the way an install would take now. */
     private fun path(): InstallPath {
         val pm = app.packageManager
-        val installer = try { pm.getInstallSourceInfo(app.packageName).installingPackageName } catch (e: Exception) { null }
+        val installer = try {
+            if (Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(app.packageName).installingPackageName
+            else @Suppress("DEPRECATION") pm.getInstallerPackageName(app.packageName)
+        } catch (e: Exception) { null }
         return UpdateRules.installPath(BoxShell.ready, Build.VERSION.SDK_INT, pm.canRequestPackageInstalls(),
             installer == app.packageName && !silentRefused, !allowPageMissing)
     }

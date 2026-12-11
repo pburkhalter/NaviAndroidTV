@@ -16,7 +16,6 @@ import android.graphics.Shader
 import android.util.Log
 import ch.pburkhalter.navitv.data.Backgrounds
 import ch.pburkhalter.navitv.data.Images
-import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -126,19 +125,8 @@ object ThemeArt {
             }
         } catch (e: Exception) { Log.w(TAG, "art $art: ${e.message}"); null }
         if (src != null) try {
-            val bmp = ImageDecoder.decodeBitmap(src) { dec, info, _ ->
-                dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val iw = info.size.width
-                val ih = info.size.height
-                // Cover the canvas, centred ("xMidYMid slice").
-                val s = max(w / iw.toFloat(), h / ih.toFloat())
-                val tw = max(w, ceil(iw * s).toInt())
-                val th2 = max(h, ceil(ih * s).toInt())
-                dec.setTargetSize(tw, th2)
-                val x = (tw - w) / 2
-                val y = (th2 - h) / 2
-                dec.crop = Rect(x, y, x + w, y + h)
-            }
+            // Cover the canvas, centred ("xMidYMid slice").
+            val bmp = Images.cover(src, w, h)
             val library = art.startsWith(LIBRARY_HERO)
             if (library || art.startsWith(HERO)) {
                 val photo = BitmapShader(bmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
@@ -230,16 +218,7 @@ object ThemeArt {
         if (src != null) try {
             val sw = max(8, w / FIELD_DIV)
             val sh = max(5, h / FIELD_DIV)
-            val decoded = ImageDecoder.decodeBitmap(src) { dec, info, _ ->
-                dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val s = max(sw / info.size.width.toFloat(), sh / info.size.height.toFloat())
-                val tw = max(sw, ceil(info.size.width * s).toInt())
-                val th2 = max(sh, ceil(info.size.height * s).toInt())
-                dec.setTargetSize(tw, th2)
-                val x = (tw - sw) / 2
-                val y = (th2 - sh) / 2
-                dec.crop = Rect(x, y, x + sw, y + sh)
-            }
+            val decoded = Images.cover(src, sw, sh)
             val tiny = if (decoded.isMutable && decoded.config == Bitmap.Config.ARGB_8888) decoded
                 else decoded.copy(Bitmap.Config.ARGB_8888, true).also { decoded.recycle() }
             Backgrounds.blurSmall(tiny, FIELD_BLUR, 3)

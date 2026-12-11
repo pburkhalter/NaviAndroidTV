@@ -40,7 +40,7 @@ android {
 
     defaultConfig {
         applicationId = "ch.pburkhalter.navitv"
-        minSdk = 31
+        minSdk = 29
         // 34 is also Play's floor for Android TV apps (docs/release/play-store.md → R2; phones need 36).
         targetSdk = 34
         // NAVI_VERSION_CODE: a second upload of the same commit to Play (every upload needs a new code).

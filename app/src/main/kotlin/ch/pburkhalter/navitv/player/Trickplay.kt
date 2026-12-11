@@ -121,6 +121,11 @@ internal class TrickplayPreview(private val view: PreviewView, private val st: S
         }
     }
 
+    /** Android 12 dropped the „shareable“ argument; before it there is only that form. */
+    private fun regionDecoder(bytes: ByteArray): BitmapRegionDecoder =
+        if (android.os.Build.VERSION.SDK_INT >= 31) BitmapRegionDecoder.newInstance(bytes, 0, bytes.size)
+        else @Suppress("DEPRECATION") BitmapRegionDecoder.newInstance(bytes, 0, bytes.size, false)
+
     private fun decode(t: Trickplay, i: Int, g: Int): Bitmap? {
         if (tilesGen != g) { dropTiles(); tilesGen = g }
         val per = t.columns * t.rows
@@ -129,7 +134,7 @@ internal class TrickplayPreview(private val view: PreviewView, private val st: S
         val d = tiles[n] ?: run {
             val r = Http.get(t.url(n), headers, timeoutMs = 10_000, maxBytes = MAX_TILE_BYTES)
             if (!r.ok) { failed += n; Log.w(TAG, "trickplay tile $n: HTTP ${r.code}"); return null }
-            BitmapRegionDecoder.newInstance(r.body, 0, r.body.size).also { dec ->
+            regionDecoder(r.body).also { dec ->
                 tiles[n] = dec
                 while (tiles.size > TILES) tiles.remove(tiles.keys.first())?.recycle()
             }

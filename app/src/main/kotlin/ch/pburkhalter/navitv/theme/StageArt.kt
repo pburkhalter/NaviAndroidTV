@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.ComposeShader
-import android.graphics.ImageDecoder
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -13,8 +12,6 @@ import android.graphics.PorterDuff
 import android.graphics.Shader
 import android.util.Log
 import ch.pburkhalter.navitv.data.Images
-import kotlin.math.ceil
-import kotlin.math.max
 
 /**
  * The Apps page's live TV stage in Fokus (owner 2026-12-04, draft `docs/design/apps/` b1), baked over the colour field
@@ -56,16 +53,7 @@ internal object StageArt {
     private fun decode(ctx: Context, url: String, w: Int, h: Int): Bitmap? = try {
         val src = Images.source(ctx, url)
         src?.let {
-            ImageDecoder.decodeBitmap(it) { dec, info, _ ->
-                dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val s = max(w / info.size.width.toFloat(), h / info.size.height.toFloat())
-                val tw = max(w, ceil(info.size.width * s).toInt())
-                val th = max(h, ceil(info.size.height * s).toInt())
-                dec.setTargetSize(tw, th)
-                val x = (tw - w) / 2
-                val y = (th - h) / 2
-                dec.crop = android.graphics.Rect(x, y, x + w, y + h)
-            }
+            Images.cover(it, w, h)
         }
     } catch (e: Exception) { Log.w(TAG, "stage $url: ${e.message}"); null }
 

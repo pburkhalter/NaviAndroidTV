@@ -27,9 +27,9 @@ TAGS="$(go run -C "$here" tailscale.com/cmd/featuretags --min --add="$FEATURES")
 for abi in "${abis[@]}"; do
   arm=()
   case "$abi" in
-    armeabi-v7a) goarch=arm; cc=armv7a-linux-androideabi31-clang; arm=(GOARM=7) ;;
-    arm64-v8a)   goarch=arm64; cc=aarch64-linux-android31-clang ;;
-    x86_64)      goarch=amd64; cc=x86_64-linux-android31-clang ;;
+    armeabi-v7a) goarch=arm; cc=armv7a-linux-androideabi29-clang; arm=(GOARM=7) ;;
+    arm64-v8a)   goarch=arm64; cc=aarch64-linux-android29-clang ;;
+    x86_64)      goarch=amd64; cc=x86_64-linux-android29-clang ;;
     *) echo "build.sh: unknown ABI $abi" >&2; exit 1 ;;
   esac
   mkdir -p "$out/$abi"

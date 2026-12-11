@@ -2,7 +2,7 @@
 
 Navi is sideloaded (not in the Play Store yet; the Play build and its checklist: `docs/release/play-store.md`). Every
 APK is signed with Navi's own release key, so a newer APK always installs over an older one and keeps the settings.
-Every Android TV and Google TV box takes a sideloaded APK (Android 12 or newer, e.g. a yallo TV Box, a Chromecast with
+Every Android TV and Google TV box takes a sideloaded APK (Android 10 or newer, e.g. a yallo TV Box, a Chromecast with
 Google TV, an Nvidia Shield).
 
 ## On the TV, without a computer (Downloader)
@@ -24,6 +24,24 @@ SHA-256 for checking a download on a computer (`shasum -a 256 -c SHA256SUMS`).
 registered developer, sideloaded ones too (enforced in a few countries since 2026-09-30, worldwide from 2027; whether
 Android TV is covered is not stated). Until Navi's release key is registered (`docs/release/play-store.md` → R14), a
 box may refuse the install or ask for Android's „advanced flow“ (a one-time confirmation in the box's settings).
+
+## Android 10 and 11
+
+Since 2026-12-11 (owner: „können wir das nicht auf Android 10 lauffähig machen?“, a friend's box) the one APK installs
+from Android 10 (minSdk 29); newer APIs are asked for at run time (`Build.VERSION.SDK_INT`), no AndroidX. Below
+Android 12:
+
+- the display's frame rate is not matched to the film on Android 10 (`Surface.setFrameRate` is Android 11's; Android
+  11 gets the wish without „always“);
+- no blur behind Fokus's resume question (the picture steps back further instead);
+- an update is never silent: Android asks „Installieren?“ each time (no box shell: the bell, then the question);
+- no starting-window colours (`values-v31/themes.xml`; the window background shows);
+- pictures are cut in software (`Images.cover`): ImageDecoder's crop of a scaled picture left half of it empty on the
+  Android 10 emulator.
+
+Tested on an Android 10 phone emulator image at 1920 × 1080 (arm64; Google ships no Android TV 10 image for Apple
+Silicon): wizard, Start, the pages with demo data, the player with seeking and the trickplay preview, the Tailscale
+node up to its login QR code. Not tested: a real Android 10 box, a 32-bit one, Android 11.
 
 ## Updates (Navi updates itself)
 

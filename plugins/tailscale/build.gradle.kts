@@ -13,7 +13,7 @@ android {
     namespace = "ch.pburkhalter.navitv.plugin.tailscale"
     compileSdk = 36
     defaultConfig {
-        minSdk = 31
+        minSdk = 29
         consumerProguardFiles("consumer-rules.pro")
     }
     compileOptions {

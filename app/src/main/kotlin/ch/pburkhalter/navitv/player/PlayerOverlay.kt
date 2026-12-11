@@ -208,9 +208,11 @@ internal class PlayerOverlay(private val ctx: Context, val st: Style) {
     /** Fokus: under the resume question the picture behind is soft (the item's colour field), else sharp. */
     fun soften(on: Boolean) {
         if (!st.minimal) return
-        poster.setRenderEffect(if (on) android.graphics.RenderEffect.createBlurEffect(st.px(60f), st.px(60f),
+        // The blur is Android 12's; before it the picture only steps back further.
+        val blur = android.os.Build.VERSION.SDK_INT >= 31
+        if (blur) poster.setRenderEffect(if (on) android.graphics.RenderEffect.createBlurEffect(st.px(60f), st.px(60f),
             android.graphics.Shader.TileMode.CLAMP) else null)
-        poster.alpha = if (on) 0.7f else 1f
+        poster.alpha = if (!on) 1f else if (blur) 0.7f else 0.35f
         // The question names the title itself: the top line steps aside meanwhile.
         breadcrumb.visibility = if (on) View.INVISIBLE else View.VISIBLE
     }

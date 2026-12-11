@@ -124,3 +124,10 @@ Built against the demo; no request went to the owner's Home Assistant and no spe
   Spotify finding the speakers and the box's app under the names step 3 shows.
 - **Performance on the box:** Für dich's first opening, `gfxinfo` while moving along and down the rows (the strip and
   the scroll), PSS on Musik, a cover change (the colour field's bake, `NaviBg` log line).
+
+## Android 10 (2026-12-11, minSdk 29)
+
+- **A real Android 10 box** (emulator only so far; docs/install.md → Android 10 and 11): install by Downloader, the
+  wizard, pictures whole on Start and the cards, a film with seeking and the trickplay preview, Tailscale's login and a
+  film through the tunnel, frames while moving the focus, an update with Android's question. A 32-bit box loads the
+  armeabi-v7a Tailscale library built for API 29: not run anywhere below Android 12 yet.

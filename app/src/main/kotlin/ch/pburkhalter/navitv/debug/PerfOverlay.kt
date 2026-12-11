@@ -162,7 +162,8 @@ class PerfOverlay private constructor(
     private inner class Sampler : Window.OnFrameMetricsAvailableListener, Runnable {
         private val thread = HandlerThread("navi-perf", Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
         private val worker = Handler(thread.looper)
-        private val display = act.display
+        // Context.getDisplay is Android 11's; the window manager's default display is the same one on a TV.
+        @Suppress("DEPRECATION") private val display = act.windowManager.defaultDisplay
         // This second's frames (TOTAL_DURATION in ns; sorted in place at the sample).
         private val totals = LongArray(MAX_FRAMES)
         private var frames = 0

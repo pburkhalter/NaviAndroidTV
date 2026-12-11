@@ -492,7 +492,8 @@ python3 -I tools/demo_media/demo_media.py fetch|serve     # the demo library's s
 - Gradle 8.14 wrapper, AGP 8.13.1, Kotlin 2.2.20, JDK 17 (Homebrew `openjdk@17`, keg-only; `deploy.sh` finds it), `ANDROID_HOME=/opt/homebrew/share/android-commandlinetools`
   (`local.properties` is git-ignored). Release builds are minified (R8) and signed with the local debug key
   (`~/.android/debug.keystore`), so updates install over each other.
-- Package `ch.pburkhalter.navitv`, minSdk 31, targetSdk 34. APK ≈ 19 MB (2026-11-28: 12 MB Tailscale's Go library for
+- Package `ch.pburkhalter.navitv`, minSdk 29 (Android 10, owner 2026-12-11 for a friend's box; newer APIs behind
+  `SDK_INT` checks, pictures cut by `Images.cover`; docs/install.md → Android 10 and 11), targetSdk 34. APK ≈ 19 MB (2026-11-28: 12 MB Tailscale's Go library for
   two ABIs, compressed; ≈ 1.4 MB the design's art, 1 MB console pictures, 1.3 MB weather pictures, 1.5 MB music).
 - Measure cold starts only when the box is calm (`/proc/loadavg` < 1.2); right after an install, package scans and
   GMS make it 2× slower. Compare against TVAppLaunchR in the same run.

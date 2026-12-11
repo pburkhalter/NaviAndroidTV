@@ -3,14 +3,11 @@ package ch.pburkhalter.navitv.api
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
-import android.graphics.Rect
 import ch.pburkhalter.navitv.core.net.Tls
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
-import kotlin.math.ceil
-import kotlin.math.max
 
 /**
  * `GET /api/v1/image?url=&w=&h=[&fit=1][&format=png]`: a remote picture for other frontends on weak hardware (a
@@ -46,22 +43,11 @@ class ImageProxy(private val ctx: Context) {
     }
 
     private fun convert(data: ByteArray, w: Int, h: Int, fit: Boolean, png: Boolean): ByteArray {
-        val bmp = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(data))) { dec, info, _ ->
+        val source = ImageDecoder.createSource(ByteBuffer.wrap(data))
+        val bmp = if (!fit) ch.pburkhalter.navitv.data.Images.cover(source, w, h) else ImageDecoder.decodeBitmap(source) { dec, info, _ ->
             dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            val iw = info.size.width
-            val ih = info.size.height
-            if (fit) {
-                val k = minOf(1f, minOf(w / iw.toFloat(), h / ih.toFloat()))
-                dec.setTargetSize(maxOf(1, (iw * k).toInt()), maxOf(1, (ih * k).toInt()))
-                return@decodeBitmap
-            }
-            val s = max(w / iw.toFloat(), h / ih.toFloat())
-            val tw = max(w, ceil(iw * s).toInt())
-            val th = max(h, ceil(ih * s).toInt())
-            dec.setTargetSize(tw, th)
-            val x = (tw - w) / 2
-            val y = (th - h) / 2
-            dec.crop = Rect(x, y, x + w, y + h)
+            val k = minOf(1f, minOf(w / info.size.width.toFloat(), h / info.size.height.toFloat()))
+            dec.setTargetSize(maxOf(1, (info.size.width * k).toInt()), maxOf(1, (info.size.height * k).toInt()))
         }
         try {
             val out = ByteArrayOutputStream(32 * 1024)

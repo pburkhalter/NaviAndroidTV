@@ -557,8 +557,18 @@ class PlayerActivity : Activity(), SurfaceHolder.Callback {
         val surface = ui.surface.holder.surface
         if (!surface.isValid) return
         try {
-            if (s.frameRate > 0f) surface.setFrameRate(s.frameRate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE, Surface.CHANGE_FRAME_RATE_ALWAYS)
-            else surface.setFrameRate(0f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT, Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS)
+            when {
+                // Android 12: the display may switch its mode for the video.
+                android.os.Build.VERSION.SDK_INT >= 31 ->
+                    if (s.frameRate > 0f) surface.setFrameRate(s.frameRate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE, Surface.CHANGE_FRAME_RATE_ALWAYS)
+                    else surface.setFrameRate(0f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT, Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS)
+                // Android 11: the wish without the „always“ (the system decides whether the mode changes).
+                android.os.Build.VERSION.SDK_INT >= 30 ->
+                    if (s.frameRate > 0f) surface.setFrameRate(s.frameRate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+                    else surface.setFrameRate(0f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
+                // Android 10 has no such wish: the video plays at the display's rate.
+                else -> return
+            }
             Log.i(TAG, "frame rate ${s.frameRate} fps")
         } catch (e: Exception) {
             Log.w(TAG, "setFrameRate: ${e.message}")

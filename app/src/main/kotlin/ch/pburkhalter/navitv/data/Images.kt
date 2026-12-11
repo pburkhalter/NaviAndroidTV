@@ -199,27 +199,55 @@ object Images {
     }
 
     private fun decode(src: ImageDecoder.Source, w: Int, h: Int, fit: Boolean, alignX: Float = 0.5f, mutable: Boolean = false): Bitmap =
-        ImageDecoder.decodeBitmap(src) { dec, info, _ ->
-            if (mutable) {
-                dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                dec.isMutableRequired = true
-            } else {
-                dec.allocator = ImageDecoder.ALLOCATOR_HARDWARE
-                dec.memorySizePolicy = ImageDecoder.MEMORY_POLICY_LOW_RAM
-            }
-            val iw = info.size.width
-            val ih = info.size.height
-            if (fit) {
-                val f = minOf(1f, minOf(w / iw.toFloat(), h / ih.toFloat()))
-                dec.setTargetSize(maxOf(1, (iw * f).toInt()), maxOf(1, (ih * f).toInt()))
-                return@decodeBitmap
-            }
-            val s = max(w / iw.toFloat(), h / ih.toFloat())
-            val tw = max(w, ceil(iw * s).toInt())
-            val th = max(h, ceil(ih * s).toInt())
-            dec.setTargetSize(tw, th)
-            val x = ((tw - w) * alignX.coerceIn(0f, 1f)).toInt()
-            val y = (th - h) / 2
-            dec.crop = Rect(x, y, x + w, y + h)
+        if (!fit) cover(src, w, h, alignX, hardware = !mutable, mutable = mutable)
+        else ImageDecoder.decodeBitmap(src) { dec, info, _ ->
+            allocate(dec, !mutable, mutable)
+            val f = minOf(1f, minOf(w / info.size.width.toFloat(), h / info.size.height.toFloat()))
+            dec.setTargetSize(maxOf(1, (info.size.width * f).toInt()), maxOf(1, (info.size.height * f).toInt()))
         }
+
+    private fun allocate(dec: ImageDecoder, hardware: Boolean, mutable: Boolean) {
+        if (hardware) {
+            dec.allocator = ImageDecoder.ALLOCATOR_HARDWARE
+            dec.memorySizePolicy = ImageDecoder.MEMORY_POLICY_LOW_RAM
+        } else {
+            dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            dec.isMutableRequired = mutable
+        }
+    }
+
+    /**
+     * [src] covering [w] × [h]: scaled to cover, cut to the size ([alignX] 0 = the picture's left edge, 0.5 = centred).
+     * The one place that cuts a decoded picture (cards, page backgrounds, colour fields, the API's image proxy).
+     * A software bitmap unless [hardware]; [mutable] only for a software one.
+     */
+    internal fun cover(src: ImageDecoder.Source, w: Int, h: Int, alignX: Float = 0.5f, hardware: Boolean = false,
+                       mutable: Boolean = false): Bitmap {
+        val legacy = android.os.Build.VERSION.SDK_INT < 31
+        val whole = ImageDecoder.decodeBitmap(src) { dec, info, _ ->
+            // Before Android 12 the cut is made below, in software.
+            allocate(dec, hardware && !legacy, mutable)
+            val s = max(w / info.size.width.toFloat(), h / info.size.height.toFloat())
+            val tw = max(w, ceil(info.size.width * s).toInt())
+            val th = max(h, ceil(info.size.height * s).toInt())
+            dec.setTargetSize(tw, th)
+            if (!legacy) {
+                val x = ((tw - w) * alignX.coerceIn(0f, 1f)).toInt()
+                val y = (th - h) / 2
+                dec.crop = Rect(x, y, x + w, y + h)
+            }
+        }
+        if (!legacy) return whole
+        // Before Android 12 ImageDecoder's crop of a scaled picture leaves half of it empty (seen on the Android 10
+        // emulator, either GPU mode, software and hardware bitmaps alike; Android 11 not tried, it goes this way too).
+        val x = ((whole.width - w) * alignX.coerceIn(0f, 1f)).toInt()
+        val y = (whole.height - h) / 2
+        val cut = if (whole.width == w && whole.height == h) whole
+            else Bitmap.createBitmap(whole, x, y, w, h).also { if (it !== whole) whole.recycle() }
+        return when {
+            hardware -> cut.copy(Bitmap.Config.HARDWARE, false)?.also { cut.recycle() } ?: cut
+            mutable && !cut.isMutable -> cut.copy(Bitmap.Config.ARGB_8888, true).also { cut.recycle() }
+            else -> cut
+        }
+    }
 }

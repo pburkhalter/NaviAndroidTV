@@ -1,6 +1,6 @@
 # Navi — TV launcher
 
-A lean, native launcher for **Android TV boxes (Android TV 12 and newer)**. Its design is light and calm, with big
+A lean, native launcher for **Android TV boxes (Android TV 10 and newer)**. Its design is light and calm, with big
 pictures: Start greets you with live cards — what you were watching, the album playing with ⏮ ⏯ ⏭, the console that
 is on, the weather and your favourite lights. Pages for watching (Jellyfin with Navi's own player, live TV, apps),
 music (Spotify), games (consoles in their scene, recently played), home (Home Assistant), search and settings; a
@@ -68,9 +68,11 @@ repo show no brand logos.
 
 ## Other Android TV boxes
 
-Navi runs on any Android TV 12+ box (minSdk 31). Only the Wingo/Swisscom IP1800 has been tested; this is what differs:
+Navi runs on any Android TV 10+ box (minSdk 29). Only the Wingo/Swisscom IP1800 (Android TV 12) has been tested on
+real hardware; Android 10 only on an emulator (below Android 12: no frame rate matching on Android 10, no blur behind
+the resume question, Android asks at every update). This is what differs:
 
-| | Wingo/Swisscom IP1800 | other Android TV 12+ boxes |
+| | Wingo/Swisscom IP1800 | other Android TV boxes |
 |---|---|---|
 | Home screen | the Swisscom app is locked as home (HOME priority 2): Navi takes the Menu key through its key filter | the setup wizard offers Navi as the system home (step "Startbildschirm"; Android asks once) |
 | Long press on Menu/Home | live TV (Swisscom app) | Android TV's Live Channels app if installed, otherwise nothing |

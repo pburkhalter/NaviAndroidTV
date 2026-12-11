@@ -741,7 +741,7 @@ alternative without Navi's help: the official Tailscale app on the TV.
 | | Where | What |
 |---|---|---|
 | Go node | `plugins/tailscale/go` (`node.go`, `jni_android.go`) | tsnet (`tailscale.com` pinned in `go.mod`) behind six JNI calls with JSON (`start`, `status`, `await`, `proxy`, `stop`, `logout`, plus `network`); its own SOCKS5 proxy on 127.0.0.1 (user `navi`, a random password per start) |
-| Library | `go/build.sh` → `build/go/jniLibs/<abi>/libnavitailnet.so` | `-buildmode=c-shared`, `-trimpath -ldflags "-s -w"`, the NDK's clang for API 31; Gradle task `buildTailnetLibrary`, ABIs from gradle.properties `navi.tailnetAbis` (armeabi-v7a, arm64-v8a) |
+| Library | `go/build.sh` → `build/go/jniLibs/<abi>/libnavitailnet.so` | `-buildmode=c-shared`, `-trimpath -ldflags "-s -w"`, the NDK's clang for API 29; Gradle task `buildTailnetLibrary`, ABIs from gradle.properties `navi.tailnetAbis` (armeabi-v7a, arm64-v8a) |
 | Process | `TailnetService`, `android:process=":tailnet"` | a bound, not exported service that loads the library; Binder transactions with JSON strings; one thread waits in `await` for changes (no polling) and pushes them to Navi |
 | Navi's side | `TailnetLink`, `TailscalePlugin`, `TunnelRouter`, `TunnelRules` | binds the process while the node should run; routing; settings, phone page, setup flow, tools |
 
